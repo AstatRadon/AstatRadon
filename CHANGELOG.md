@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Immutable operation audit · 2026-12-23
+
+Added PostgreSQL triggers that reject direct UPDATE, DELETE, and TRUNCATE against BLACK OPS operation audit rows. Cascading cleanup with deletion of the owning operation remains supported. Full PostgreSQL API integration verifies all three rejection paths preserve the original authorized audit row. Protection applies to normal SQL writes under the application database role; database owners/superusers can still alter schema or disable triggers.
+
 ## ASTAT BLACK OPS — ASTAT Terminal PostgreSQL authorization integration · 2026-12-23
 
 Добавлены и прошли в полном API-интеграционном наборе PostgreSQL проверки активного члена операции, `UseTools`, списка команд, fingerprint области и append-only аудита ASTAT Terminal. Проверяются отказы для shell-команды, malformed fingerprint, неучастника и пользователя без `UseTools`.

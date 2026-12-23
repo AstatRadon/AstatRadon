@@ -699,6 +699,34 @@ if (args.Contains("--migrate"))
             created_at timestamptz NOT NULL DEFAULT now());
         CREATE INDEX IF NOT EXISTS black_ops_operation_audit_history
             ON astatradon.black_ops_operation_audit(operation,created_at DESC,id DESC);
+        CREATE OR REPLACE FUNCTION astatradon.reject_black_ops_operation_audit_row_mutation() RETURNS trigger
+        LANGUAGE plpgsql AS $$
+        BEGIN
+            IF TG_OP='UPDATE' THEN
+                RAISE EXCEPTION 'BLACK OPS operation audit rows are immutable.' USING ERRCODE='55000';
+            END IF;
+            IF TG_OP='DELETE' THEN
+                -- Permit only the existing FK cascade when the parent operation is being deleted.
+                IF EXISTS(SELECT 1 FROM astatradon.black_ops_operations WHERE id=OLD.operation) THEN
+                    RAISE EXCEPTION 'BLACK OPS operation audit rows are immutable.' USING ERRCODE='55000';
+                END IF;
+                RETURN OLD;
+            END IF;
+            RAISE EXCEPTION 'BLACK OPS operation audit rows are immutable.' USING ERRCODE='55000';
+        END $$;
+        CREATE OR REPLACE FUNCTION astatradon.reject_black_ops_operation_audit_truncate() RETURNS trigger
+        LANGUAGE plpgsql AS $$
+        BEGIN
+            RAISE EXCEPTION 'BLACK OPS operation audit rows are immutable.' USING ERRCODE='55000';
+        END $$;
+        DO $$ BEGIN
+            IF NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='astatradon.black_ops_operation_audit'::regclass AND tgname='black_ops_operation_audit_immutable_rows' AND NOT tgisinternal) THEN
+                EXECUTE 'CREATE TRIGGER black_ops_operation_audit_immutable_rows BEFORE UPDATE OR DELETE ON astatradon.black_ops_operation_audit FOR EACH ROW EXECUTE FUNCTION astatradon.reject_black_ops_operation_audit_row_mutation()';
+            END IF;
+            IF NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='astatradon.black_ops_operation_audit'::regclass AND tgname='black_ops_operation_audit_immutable_truncate' AND NOT tgisinternal) THEN
+                EXECUTE 'CREATE TRIGGER black_ops_operation_audit_immutable_truncate BEFORE TRUNCATE ON astatradon.black_ops_operation_audit FOR EACH STATEMENT EXECUTE FUNCTION astatradon.reject_black_ops_operation_audit_truncate()';
+            END IF;
+        END $$;
         CREATE TABLE IF NOT EXISTS astatradon.role_audit (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             actor uuid NOT NULL REFERENCES astatradon.accounts(id),

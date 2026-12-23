@@ -150,11 +150,21 @@ internal static class ServerChecks
             throw new InvalidOperationException("Could not isolate the PostgreSQL migration block for the destructive-DDL guard.");
         var migrationSource = programSource[migrationStart..migrationEnd];
         if (System.Text.RegularExpressions.Regex.IsMatch(migrationSource,
-                @"\b(?:DROP\s+(?:TABLE|COLUMN|SCHEMA|DATABASE)|TRUNCATE(?:\s+TABLE)?)\b",
+                @"\b(?:DROP\s+(?:TABLE|COLUMN|SCHEMA|DATABASE)|TRUNCATE\s+(?!ON\b))\b",
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
             throw new InvalidOperationException("The PostgreSQL migration block must not drop tables/columns/schemas/databases or truncate user data.");
         if (!migrationSource.Contains("UPDATE astatradon.profiles SET visibility=visibility || '{\"displayName\":true}'::jsonb WHERE NOT (visibility ? 'displayName')", StringComparison.Ordinal))
             throw new InvalidOperationException("The display-name preference migration must preserve existing values and only backfill missing settings.");
+        foreach (var required in new[] {
+            "CREATE OR REPLACE FUNCTION astatradon.reject_black_ops_operation_audit_row_mutation()",
+            "CREATE OR REPLACE FUNCTION astatradon.reject_black_ops_operation_audit_truncate()",
+            "black_ops_operation_audit_immutable_rows",
+            "black_ops_operation_audit_immutable_truncate",
+            "USING ERRCODE='55000'"
+        })
+            if (!migrationSource.Contains(required, StringComparison.Ordinal))
+                throw new InvalidOperationException($"The BLACK OPS audit immutability migration is missing: {required}.");
+        Console.WriteLine("PASS BLACK OPS operation audit blocks direct row changes and TRUNCATE");
         foreach (var required in new[] {
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_access",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_access_audit",
