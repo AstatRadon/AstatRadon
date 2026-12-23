@@ -1745,7 +1745,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - [ ] 13 Digital Forensics
 - [ ] 14 IOC Hunter
 - [ ] 15 Red Team Simulator (только контролируемая лаборатория)
-- [ ] 16 Operation Workflow — задача/статус, назначение, одобрение черновика и журнал доступны частично; добавлен один шаблон последовательности приёма материала из четырёх шагов, другие шаблоны проверок и полная проверка workflow открыты.
+- [ ] 16 Operation Workflow — задачи, назначение, одобрение черновика и журнал доступны частично; добавлены последовательности приёма материала (4 шага) и ручного триажа уязвимости точного CPE (5 шагов) с зависимостями и аудитом. Другие шаблоны и полная проверка workflow остаются открыты.
 - [ ] 17 ASTAT Tactical AI (без автономного доступа/действий)
 - [ ] 18 Tactical Communications
 - [ ] 19 Black Vault — operation-scoped material metadata and SHA-256 submission/review/file custody events are API-verifiable; member-scoped upload/download stores one per-material attachment as separately keyed AES-256-GCM ciphertext (filename included), checks SHA-256, enforces 1.5 MiB, and audits transfer. Desktop has upload/download with digest verification, per-key usage counts, and lead-triggered per-file re-encryption with an auditable reason. Active and retained server key IDs are supported; production key provisioning, key recovery, bulk re-encryption/retirement, backup/restore, external anchoring, and immutable audit remain open. Additive startup migrations expand the legacy custody action constraint and add attachment key IDs.
