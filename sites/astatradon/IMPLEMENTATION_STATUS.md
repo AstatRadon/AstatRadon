@@ -270,3 +270,6 @@ Strengthened the cross-operation Attack Surface probes with a valid exact-versio
 ## ASTAT BLACK OPS — Защита неизменяемости Black Vault · 2026-12-23
 
 PostgreSQL блокирует прямые UPDATE, DELETE и TRUNCATE событий Black Vault; полная PostgreSQL API-интеграция подтвердила три запрета и сохранность исходной цепочки из 10 событий. В тесте с привилегированным повреждением цепочки API закрывает доступ к файлу и возвращает `verified=false`. Защита не является внешним якорем и не защищает от владельца БД, отключившего триггеры. Полная Release-сборка завершена без предупреждений и ошибок. ServerChecks, Desktop Smoke, все 66 Website checks, все 12 site checks и Intel routing прошли. Portable x64: 825 записей, один launcher, один Desktop EXE, один startup manifest, PDB нет; launcher `--inspect` прошёл. Размер архива 150 987 551 байт; SHA-256 `3DB0E9D10CC74BFAA702A0D5A318786717F1005276CF4CF16A8D5038D7523E1E`. Production и live site не менялись.
+## ASTAT SPECTRE — точные фильтры PCAP отражены в каталоге · 2026-12-23
+
+Каталоги BLACK OPS на GitHub теперь указывают фильтры, уже поддержанные локальным анализатором PCAP/PCAP-NG: TCP, UDP, ICMPv4/ICMPv6 и точный IP-адрес/порт. Добавлена двуязычная регрессия публичного каталога. UI сайта уже содержал корректное описание. Проверка публичного BLACK OPS каталога прошла; продуктовый код и production не менялись.

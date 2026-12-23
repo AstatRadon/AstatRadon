@@ -410,3 +410,7 @@ PostgreSQL-интеграция проверяет, что участник оп
 ## 2026-12-23 · Attack Surface: cross-operation object binding
 
 An exact-version technology CPE owned by operation A is tested through operation B's URL by a lead belonging to both operations. Patch, revision-history, and NVD lookup requests return 403, while the record remains unchanged and no revision is created. The full PostgreSQL API integration suite passed. Live site unchanged.
+
+## ASTAT SPECTRE — PCAP filter catalog correction · 2026-12-23
+
+Documented the existing local protocol, IP-address, and port filters consistently in both public GitHub catalogs and added regression coverage.
