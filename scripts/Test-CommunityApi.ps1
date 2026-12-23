@@ -928,6 +928,24 @@ $probe$;
         Assert-Status $malwareTaskCancelled 200 'BLACK OPS lead can resolve a malware static triage task in the integration fixture'
     }
     Write-Output 'PASS malware static triage template creates five bounded tasks, four dependency edges and nine audit events without sample execution'
+    $handoffTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"responsible_handoff_v1"}'
+    Assert-Status $handoffTemplate 201 'BLACK OPS lead can create the responsible incident handoff template'
+    $handoffTasks=@(($handoffTemplate.Content|ConvertFrom-Json).tasks)
+    if($handoffTasks.Count -ne 5 -or @($handoffTasks[0].dependsOn).Count -ne 0){throw 'Responsible handoff must return five tasks beginning with an unblocked task.'}
+    for($handoffIndex=1;$handoffIndex -lt $handoffTasks.Count;$handoffIndex++){
+        if(@($handoffTasks[$handoffIndex].dependsOn).Count -ne 1 -or $handoffTasks[$handoffIndex].dependsOn[0] -ne $handoffTasks[$handoffIndex-1].id){throw "Responsible handoff dependency chain is invalid at step $($handoffIndex+1)."}
+    }
+    $handoffEdges=@(for($handoffIndex=1;$handoffIndex -lt $handoffTasks.Count;$handoffIndex++){"('$($handoffTasks[$handoffIndex].id)','$($handoffTasks[$handoffIndex-1].id)')"})
+    $handoffEdgeCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND (task,depends_on) IN ($($handoffEdges -join ','))")
+    $handoffAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND ((action='task_created' AND detail LIKE 'Template responsible_handoff_v1%') OR (action='task_dependency_added' AND detail LIKE 'Template responsible_handoff_v1%'))")
+    if($handoffEdgeCount -ne 4 -or $handoffAuditCount -ne 9){throw "Responsible handoff expected four sequential edges and nine audit events; found $handoffEdgeCount edges and $handoffAuditCount events."}
+    $handoffDescriptions=(@($handoffTasks|ForEach-Object{$_.description}) -join ' ')
+    if($handoffDescriptions -notmatch 'сам никому ничего не отправляет|does not send anything' -or $handoffDescriptions -notmatch 'ненужные персональные данные|unnecessary personal data' -or $handoffDescriptions -notmatch 'внешняя отправка выполняются отдельно|external transmission is separate'){throw 'Responsible handoff must disclose no automatic sending, privacy minimization, and separate external transmission.'}
+    foreach($handoffTask in $handoffTasks){
+        $handoffTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($handoffTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated responsible handoff template integration fixture'}|ConvertTo-Json -Compress)
+        Assert-Status $handoffTaskCancelled 200 'BLACK OPS lead can resolve a responsible handoff task in the integration fixture'
+    }
+    Write-Output 'PASS responsible incident handoff creates five bounded tasks, four dependency edges and nine audit events without automatic external sending'
     $reportContent="# Operation report fixture`n`nRevision one; report versioning integration probe."
     $reportReason='Save first immutable operation report snapshot'
     $nonLeadReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason}|ConvertTo-Json -Compress)

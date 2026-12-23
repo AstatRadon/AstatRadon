@@ -1371,6 +1371,8 @@ Check(mainWindowSource.Contains("Подготовить план реагиро�
       mainWindowSource.Contains("incident_response_planning_v1", StringComparison.Ordinal) &&
       mainWindowSource.Contains("forensic_acquisition_v1", StringComparison.Ordinal) &&
       mainWindowSource.Contains("malware_static_triage_v1", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("responsible_handoff_v1", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Подготовить пакет передачи CERT/провайдеру", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сбор с устройств не выполняется", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Автоматические действия не выполняются", StringComparison.Ordinal),
     "Operation Center exposes audited incident-response and forensic-acquisition sequences with explicit execution limits");

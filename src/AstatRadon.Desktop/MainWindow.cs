@@ -5947,6 +5947,18 @@ try {
                         }
                         catch (Exception ex) { status.Text = "Не удалось подготовить статический разбор: " + Explain(ex); }
                     }));
+                    row.Children.Add(Button("Подготовить пакет передачи CERT/провайдеру", async () =>
+                    {
+                        try
+                        {
+                            var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "responsible_handoff_v1");
+                            var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
+                            if (count != 5) throw new InvalidDataException("Сервер вернул неполную последовательность подготовки передачи.");
+                            status.Text = "Добавлена последовательность из пяти задач для подготовки проверяемого пакета. Внешняя отправка и экспорт не выполняются.";
+                            await LoadOperations();
+                        }
+                        catch (Exception ex) { status.Text = "Не удалось подготовить пакет передачи: " + Explain(ex); }
+                    }));
                     row.Children.Add(Button("Сохранить tabletop-результат в операцию", async () =>
                     {
                         try

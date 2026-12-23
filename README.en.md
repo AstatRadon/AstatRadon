@@ -35,7 +35,7 @@ In Attack Surface Analyzer, a selected name from a passive Certificate Transpare
 
 ## The 25 modules
 
-1. Operation Center — partial operation workflow with prioritized tasks and optional UTC deadlines, lead-managed audited deadline changes, reassignment limited to the operation team, approvals, action history, and four task sequences, including response planning that performs no automatic system isolation or blocking.
+1. Operation Center — partial operation workflow with prioritized tasks and optional UTC deadlines, lead-managed audited deadline changes, reassignment limited to the operation team, approvals, action history, and seven task sequences, including responsible incident handoff preparation that performs no automatic system isolation or blocking.
 2. Intelligence Transfer — controlled transfer of material.
 3. Target Matrix — artifacts and verifiable relationships.
 4. Attack Surface Analyzer — explicitly authorized infrastructure inventory, audited assessment revisions, and manual saving of sourced and timed DNS observations as leads.
@@ -50,7 +50,7 @@ In Attack Surface Analyzer, a selected name from a passive Certificate Transpare
 13. Digital Forensics — lawfully obtained digital artifacts.
 14. IOC Hunter — indicator matching against lawful sources.
 15. Red Team Simulator — lab-only MITRE ATT&CK scenarios.
-16. Operation Workflow — tasks, checks, and approvals. Six audited sequences are available: evidence intake, manual exact-version/CVE triage, passive DNS triage, response planning, forensic acquisition, and static sample triage with SHA-256 and independent review. Static triage does not execute or externally submit samples; forensic acquisition does not collect device data.
+16. Operation Workflow — tasks, checks, and approvals. Seven audited sequences are available: evidence intake, manual exact-version/CVE triage, passive DNS triage, response planning, forensic acquisition, static sample triage with SHA-256 and independent review, and responsible incident handoff preparation with recipient checks, data minimization, and independent approval. No external message is sent automatically. Static triage does not execute or externally submit samples; forensic acquisition does not collect device data or establish provenance or legal admissibility.
 17. ASTAT Tactical AI — reviewable hypotheses without autonomous system access.
 18. Tactical Communications — private rooms and material exchange.
 19. Black Vault — partial: the API and Desktop support one attachment up to 1.5 MiB per operation material; the server stores file and filename as AES-256-GCM ciphertext, verifies SHA-256, audits transfer, and includes attachment/download events in the verifiable custody chain. When a material declares a SHA-256 digest, the server accepts only an attachment with that same digest. The server supports an active key and retained keys for older files; an operation lead can re-encrypt one attachment under the active key with a reason, SHA-256 verification, and audit. Desktop shows each attachment key ID and file counts by configured key. No production key is configured; bulk re-encryption, old-key retirement, protected backup, and external anchoring remain open.
