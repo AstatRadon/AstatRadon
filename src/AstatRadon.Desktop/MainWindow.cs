@@ -4421,6 +4421,34 @@ try {
             }
         }));
         body.Children.Add(trainingHashResult);
+        Card("Упражнение · один встроенный синтетический PBKDF2-SHA256 образец", "Выберите только один из встроенных учебных вариантов. Сравнение выполняется локально с одним фиксированным примером; произвольные хеши, файлы и пароли не принимаются. Это демонстрация проверки кандидата, а не инструмент аудита реальных учётных записей.");
+        body.Children.Add(new TextBlock { Text = "Выберите один синтетический вариант. Проверка локально сверит его со скрытым образцом · соль 16 байт · PBKDF2-SHA256 · 120 000 итераций.", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+        var trainingHashCandidate = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Вариант учебной фразы", PlaceholderText = "Выберите вариант", MinWidth = 280 };
+        foreach (var item in new[]
+        {
+            ("Вариант A", "Training-only-Radon-24!"),
+            ("Вариант B", "Training-only-Radon-42!"),
+            ("Вариант C", "Training-only-BlackOps-42!"),
+            ("Вариант D", "Training-only-Radon-42")
+        }) trainingHashCandidate.Items.Add(new ComboBoxItem { Content = item.Item1, Tag = item.Item2 });
+        var trainingHashCandidateResult = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        body.Children.Add(trainingHashCandidate);
+        body.Children.Add(Button("Проверить учебный кандидат и очистить", () =>
+        {
+            var candidate = (trainingHashCandidate.SelectedItem as ComboBoxItem)?.Tag as string;
+            if (candidate is null)
+            {
+                status.Text = "Выберите один из встроенных синтетических вариантов.";
+                return;
+            }
+            var matches = CredentialTrainingHashExercise.VerifyBuiltInTrainingPhrase(candidate);
+            trainingHashCandidateResult.Text = matches
+                ? "Кандидат совпал со встроенным синтетическим PBKDF2 образцом. Это ничего не говорит о чужих или реальных учётных записях."
+                : "Кандидат не совпал со встроенным синтетическим образцом.";
+            trainingHashCandidate.SelectedIndex = -1;
+            trainingHashCandidateResult.Visibility = Visibility.Visible;
+        }));
+        body.Children.Add(trainingHashCandidateResult);
         body.Children.Add(Button("Использование ключей Black Vault", async () =>
         {
             try

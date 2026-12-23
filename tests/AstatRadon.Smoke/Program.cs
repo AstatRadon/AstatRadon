@@ -1110,6 +1110,9 @@ var duplicateHashMetadataIdRejected = false;
 try { CredentialHashMetadataAssessment.Analyze("""[{"id":"same","scheme":"bcrypt","saltHex":"0011223344556677","workFactor":1},{"id":"same","scheme":"bcrypt","saltHex":"8899aabbccddeeff","workFactor":1}]"""); }
 catch (FormatException) { duplicateHashMetadataIdRejected = true; }
 var credentialMetadataSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "CredentialHashMetadataAssessment.cs"));
+var trainingHashSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "CredentialTrainingHashExercise.cs"));
+var trainingHashMatch = CredentialTrainingHashExercise.VerifyBuiltInTrainingPhrase("Training-only-Radon-42!");
+var trainingHashMismatch = CredentialTrainingHashExercise.VerifyBuiltInTrainingPhrase("different-synthetic-phrase");
 Check(cleanHashMetadata.EntryCount == 2 && !cleanHashMetadata.HasFindings &&
       unsafeHashMetadata.EntryCount == 3 && unsafeHashMetadata.Findings.Count >= 3 &&
       unsafeHashMetadata.Findings.All(finding => !finding.Contains("0011", StringComparison.OrdinalIgnoreCase)) &&
@@ -1122,6 +1125,15 @@ Check(cleanHashMetadata.EntryCount == 2 && !cleanHashMetadata.HasFindings &&
       credentialMetadataSource.Contains("MaximumEntries = 500", StringComparison.Ordinal) &&
       credentialMetadataSource.Contains("MinimumSaltBytes = 4", StringComparison.Ordinal),
     "Credential hash lab accepts bounded metadata only, flags unsafe salt/work-factor/plaintext patterns, refuses hash fields, and clears input");
+Check(trainingHashMatch && !trainingHashMismatch &&
+      !CredentialTrainingHashExercise.VerifyBuiltInTrainingPhrase(new string('x', 257)) &&
+      trainingHashSource.Contains("FixedTimeEquals", StringComparison.Ordinal) &&
+      trainingHashSource.Contains("ZeroMemory(candidateBytes)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CredentialTrainingHashExercise.VerifyBuiltInTrainingPhrase(candidate)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("trainingHashCandidate.SelectedIndex = -1", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"Вариант B\", \"Training-only-Radon-42!\")", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Учебная фраза: Training-only-Radon-42!", StringComparison.Ordinal),
+    "Credential hash lab verifies a selected fixed synthetic PBKDF2 candidate locally without accepting free-form credentials");
 Check(mainWindowSource.Contains("Согласие с условиями использования", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Согласие с политикой конфиденциальности", StringComparison.Ordinal) &&
       mainWindowSource.Contains("privacy.IsChecked == true", StringComparison.Ordinal) &&
