@@ -1072,6 +1072,16 @@ var passwordChangedHandler = mainWindowSource.IndexOf("password.PasswordChanged 
 Check(initialPasswordHint >= 0 && initialPasswordHint < passwordChangedHandler &&
       mainWindowSource.Contains("passwordStrength.Visibility = register ? Visibility.Visible : Visibility.Collapsed", StringComparison.Ordinal),
     "Registration shows its initial local password-strength guidance before password entry");
+var shortCredential = CredentialPolicyAssessment.Assess("short");
+var longCredential = CredentialPolicyAssessment.Assess("correct horse battery");
+var commonCredential = CredentialPolicyAssessment.Assess("password123");
+var repeatedCredential = CredentialPolicyAssessment.Assess("aaaaaa-not-real");
+Check(shortCredential.CharacterCount == 5 && !shortCredential.MeetsLengthGuidance &&
+      longCredential.MeetsLengthGuidance && !longCredential.HasObviousPattern &&
+      commonCredential.HasObviousPattern && repeatedCredential.HasObviousPattern &&
+      mainWindowSource.Contains("credentialInput.Password = string.Empty", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("не оценивает утечки, повторное использование, энтропию", StringComparison.Ordinal),
+    "Credential Security Lab checks only local length and obvious patterns, clears the input, and keeps scope limitations explicit");
 Check(mainWindowSource.Contains("Согласие с условиями использования", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Согласие с политикой конфиденциальности", StringComparison.Ordinal) &&
       mainWindowSource.Contains("privacy.IsChecked == true", StringComparison.Ordinal) &&

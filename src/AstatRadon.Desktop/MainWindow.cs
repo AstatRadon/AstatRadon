@@ -4345,6 +4345,27 @@ try {
         }
 
         Card("ASTAT BLACK OPS · Operation Center", "Создавайте черновики только для разрешённых исследований. Указанная область и основание сохраняются для журнала, но сами по себе не подтверждают разрешение и не запускают сетевые действия.");
+        Card("Credential Security Lab · локальная проверка", "Проверяйте только собственный пароль. Анализ выполняется на этом устройстве: значение не отправляется по сети, не записывается в файл и очищается из поля после проверки. Это ограниченная проверка шаблонов, а не поиск по утёкшим базам и не гарантия стойкости.");
+        var credentialInput = new PasswordBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Собственный пароль для локальной проверки", PlaceholderText = "Не вводите чужой или повторно используемый пароль", MaxLength = 256 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(credentialInput, "Собственный пароль для локальной проверки Credential Security Lab");
+        var credentialConsent = new CheckBox { Content = "Подтверждаю, что проверяю только свой пароль", Foreground = Brush(UiTokens.TextBody) };
+        var credentialResult = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        body.Children.Add(credentialInput);
+        body.Children.Add(credentialConsent);
+        body.Children.Add(Button("Проверить локально и очистить", () =>
+        {
+            if (credentialConsent.IsChecked != true)
+            {
+                status.Text = "Подтвердите, что проверяете собственный пароль.";
+                return;
+            }
+            var result = CredentialPolicyAssessment.Assess(credentialInput.Password);
+            credentialResult.Text = $"{result.Summary}\nДлина: {result.CharacterCount} символов · локальная рекомендация от 14.\n" + string.Join("\n", result.Recommendations) + "\nПроверка не оценивает утечки, повторное использование, энтропию или политику конкретного сервиса.";
+            credentialResult.Visibility = Visibility.Visible;
+            credentialInput.Password = string.Empty;
+            credentialConsent.IsChecked = false;
+        }));
+        body.Children.Add(credentialResult);
         body.Children.Add(Button("Использование ключей Black Vault", async () =>
         {
             try

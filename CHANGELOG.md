@@ -251,3 +251,7 @@ Added an operation-scoped template that creates four tasks in order: scope confi
 ## ASTAT BLACK OPS — VirusTotal SHA-256 in IOC Hunter · 2026-12-23
 
 Added a scope-bound VirusTotal v3 hash lookup requiring active operation membership, UseTools, explicit external-query confirmation, and exact hash membership in scope. The API key remains server-side; only provider-reported file type, reputation and bounded analysis counts are displayed, with explicit caveats that results do not prove infection or attribution. No successful lookup with a real key was performed. Release build, ServerChecks, Desktop Smoke, all Website/site-tool checks and public disclosure checks pass. Portable x64 package: 149,728,104 bytes, SHA-256 F275D5738EDE62E91BDF042BB6C3D815DCFA2D45626D15B1845C54E7DCC806E3, 821 entries, manifest and Desktop executable present, no PDB.
+## 0.5.0 — BLACK OPS Credential Security Lab (partial)
+
+- Added a protected Desktop-only local assessment for a user's own password using length and limited obvious-pattern checks.
+- The password field is cleared after the assessment. No breach-corpus lookup, entropy estimate, or remote request is performed; training hashes and storage-policy review remain unimplemented.
