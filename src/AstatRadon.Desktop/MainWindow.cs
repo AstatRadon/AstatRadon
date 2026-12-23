@@ -4822,7 +4822,73 @@ try {
                     string EntityText(JsonElement entity, string key, string fallback = "") => entity.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? fallback : fallback;
                     Guid EntityId(JsonElement entity) => entity.TryGetProperty("id", out var value) && value.TryGetGuid(out var id) ? id : Guid.Empty;
                     var labels = entities.ToDictionary(EntityId, entity => EntityText(entity, "label", "Сущность"));
+                    string ClassificationColor(string classification) => classification switch
+                    {
+                        "fact" => UiTokens.Success,
+                        "hypothesis" => UiTokens.WarningBright,
+                        "lead" => UiTokens.Accent,
+                        _ => UiTokens.CardBorder
+                    };
+                    row.Children.Add(new TextBlock { Text = "Цвет метки показывает введённую классификацию, а не независимую проверку. Выберите узел, чтобы увидеть его источник и контекст.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
                     if (entities.Length == 0) row.Children.Add(new TextBlock { Text = "Сущностей пока нет. Метки отражают введённые участниками сведения и сами по себе не подтверждают связь.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                    else
+                    {
+                        const int columns = 5;
+                        const double nodeWidth = 168, nodeHeight = 68, left = 20, top = 20, columnGap = 190, rowGap = 104;
+                        var displayedEntities = entities.Take(60).ToArray();
+                        var nodePositions = displayedEntities.Select((entity, index) => (Entity: entity, Index: index, X: left + (index % columns) * columnGap, Y: top + (index / columns) * rowGap)).ToDictionary(x => EntityId(x.Entity));
+                        var graph = new Canvas { Width = 990, Height = Math.Max(150, top * 2 + ((displayedEntities.Length + columns - 1) / columns) * rowGap), Background = Brush(UiTokens.ContextSurface) };
+                        foreach (var link in links)
+                        {
+                            var fromId = link.TryGetProperty("fromEntity", out var fromValue) && fromValue.TryGetGuid(out var parsedFrom) ? parsedFrom : Guid.Empty;
+                            var toId = link.TryGetProperty("toEntity", out var toValue) && toValue.TryGetGuid(out var parsedTo) ? parsedTo : Guid.Empty;
+                            if (!nodePositions.TryGetValue(fromId, out var fromNode) || !nodePositions.TryGetValue(toId, out var toNode)) continue;
+                            var centerFromX = fromNode.X + nodeWidth / 2; var centerFromY = fromNode.Y + nodeHeight / 2;
+                            var centerToX = toNode.X + nodeWidth / 2; var centerToY = toNode.Y + nodeHeight / 2;
+                            var centerDeltaX = centerToX - centerFromX; var centerDeltaY = centerToY - centerFromY;
+                            var centerLength = Math.Max(1, Math.Sqrt(Math.Pow(centerDeltaX, 2) + Math.Pow(centerDeltaY, 2)));
+                            var unitX = centerDeltaX / centerLength; var unitY = centerDeltaY / centerLength;
+                            var fromEdge = Math.Min(nodeWidth / 2 / Math.Max(0.0001, Math.Abs(unitX)), nodeHeight / 2 / Math.Max(0.0001, Math.Abs(unitY)));
+                            var toEdge = fromEdge;
+                            var startX = centerFromX + unitX * fromEdge; var startY = centerFromY + unitY * fromEdge;
+                            var endX = centerToX - unitX * toEdge; var endY = centerToY - unitY * toEdge;
+                            var color = ClassificationColor(EntityText(link, "classification"));
+                            var edge = new Line { X1 = startX, Y1 = startY, X2 = endX, Y2 = endY, Stroke = Brush(color), StrokeThickness = 2, Opacity = 0.8 };
+                            graph.Children.Add(edge);
+                            foreach (var side in new[] { -1d, 1d }) graph.Children.Add(new Line { X1 = endX, Y1 = endY, X2 = endX - unitX * 11 + side * -unitY * 5, Y2 = endY - unitY * 11 + side * unitX * 5, Stroke = Brush(color), StrokeThickness = 2 });
+                            var relation = new Border { Background = Brush(UiTokens.Canvas), Padding = new Thickness(3, 1, 3, 1), Child = new TextBlock { Text = EntityText(link, "relation"), Foreground = Brush(color), FontSize = 10, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 140 } };
+                            Canvas.SetLeft(relation, (startX + endX) / 2 - 60); Canvas.SetTop(relation, (startY + endY) / 2 - 10); graph.Children.Add(relation);
+                        }
+                        var selectedNode = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 8), Text = "Выберите узел графа для просмотра деталей." };
+                        foreach (var node in nodePositions.Values.OrderBy(x => x.Index))
+                        {
+                            var entity = node.Entity;
+                            var classification = EntityText(entity, "classification");
+                            var nodeButton = new Microsoft.UI.Xaml.Controls.Button
+                            {
+                                Width = nodeWidth, Height = nodeHeight, Padding = new Thickness(8, 5, 8, 5),
+                                Background = Brush(UiTokens.ForumCard), BorderBrush = Brush(ClassificationColor(classification)), BorderThickness = new Thickness(2),
+                                Content = new StackPanel { Spacing = 2, Children =
+                                {
+                                    new TextBlock { Text = EntityText(entity, "label", "Сущность"), Foreground = Brush(UiTokens.TextPrimary), TextTrimming = TextTrimming.CharacterEllipsis },
+                                    new TextBlock { Text = $"{EntityText(entity, "kind")} · {classification}", Foreground = Brush(ClassificationColor(classification)), FontSize = 11 }
+                                } }
+                            };
+                            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(nodeButton, $"{EntityText(entity, "label")} · {classification}");
+                            nodeButton.Click += (_, _) =>
+                            {
+                                var confidence = entity.TryGetProperty("confidence", out var confidenceValue) && confidenceValue.TryGetInt32(out var score) ? score : 0;
+                                selectedNode.Text = $"{EntityText(entity, "label")} · {EntityText(entity, "kind")} · {classification} · уверенность {confidence}/5\n{EntityText(entity, "summary")}\nИсточник: {EntityText(entity, "sourceReference", "не указан")}";
+                            };
+                            Canvas.SetLeft(nodeButton, node.X); Canvas.SetTop(nodeButton, node.Y); graph.Children.Add(nodeButton);
+                        }
+                        row.Children.Add(new ScrollViewer { Content = graph, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 520, Margin = new Thickness(0, 6, 0, 4) });
+                        row.Children.Add(new TextBlock { Text = "Факт", Foreground = Brush(UiTokens.Success), Margin = new Thickness(2, 0, 10, 0) });
+                        row.Children.Add(new TextBlock { Text = "Гипотеза", Foreground = Brush(UiTokens.WarningBright), Margin = new Thickness(2, 0, 10, 0) });
+                        row.Children.Add(new TextBlock { Text = "Зацепка", Foreground = Brush(UiTokens.Accent), Margin = new Thickness(2, 0, 10, 0) });
+                        row.Children.Add(selectedNode);
+                        if (entities.Length > 60) row.Children.Add(new TextBlock { Text = $"Граф показывает первые 60 из {entities.Length} сущностей, чтобы сохранить отзывчивость интерфейса.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                    }
                     foreach (var entity in entities)
                     {
                         var confidence = entity.TryGetProperty("confidence", out var confidenceValue) && confidenceValue.TryGetInt32(out var score) ? score : 0;

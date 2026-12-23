@@ -1455,6 +1455,11 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       accountClientSource.Contains("SetBlackOperationsTaskDueDateAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("CreateBlackOperationsTaskAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsMatrixAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var displayedEntities = entities.Take(60).ToArray()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ClassificationColor(EntityText(link, \"classification\"))", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("foreach (var side in new[] { -1d, 1d })", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Выберите узел графа для просмотра деталей.", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(nodeButton", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsSurfaceAssetsAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Показать историю действий", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сформировать отчёт операции…", StringComparison.Ordinal) &&

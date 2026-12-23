@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Target Matrix interactive graph — 2026-12-23
+
+Desktop now renders Target Matrix entities and directed relations as a selectable graph. Node and edge colors distinguish user-entered fact, hypothesis and lead classifications; selecting a node shows its summary, confidence and source reference. Rendering is capped at 60 nodes while the complete textual records remain below the graph. The public RU/EN descriptions disclose that the classifications are not automatic verification or enrichment.
+
 ## ASTAT BLACK OPS — Intelligence Transfer discussion — 2026-12-23
 
 Added member-scoped comments for operation materials. The API enforces current membership and separate read/write capabilities, locks the operation, rejects closed operations, and appends the comment with an audit event that omits its text. Desktop exposes the discussion feed and composer. Public RU/EN status now distinguishes discussion from evidence custody and accurately describes the encrypted attachment and remaining limits. The portable x64 archive contains 821 entries, one launcher and a startup manifest, no PDB files; SHA-256 is `5BE156B98800E3718E05F4BA17C298D6DF48652C0E4A204B9C881C138C19F034`.
