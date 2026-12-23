@@ -623,7 +623,9 @@ $probe$;
     Assert-Status $outOfScopePtr 403 'BLACK OPS scoped PTR denies a public IP outside the active operation scope before making a provider request'
     $approvalHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($approvalHistory|Where-Object{$_.action -eq 'approval_requested'}).Count -ne 1 -or @($approvalHistory|Where-Object{$_.action -eq 'approval_decided'}).Count -ne 1){throw 'Approval request and independent decision were not recorded in operation audit history.'}
-    $materialBody=@{title='Preserve source record';sourceLabel='Public advisory test fixture';sourceReference='fixture:public-advisory-01';summary='The advisory reports a versioned issue in a test-owned product.';confidence=4;classification='fact';sha256=('a'*64)}|ConvertTo-Json -Compress
+    $evidenceBytes=[Text.Encoding]::UTF8.GetBytes('Black Vault test evidence bytes')
+    $evidenceHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($evidenceBytes))
+    $materialBody=@{title='Preserve source record';sourceLabel='Public advisory test fixture';sourceReference='fixture:public-advisory-01';summary='The advisory reports a versioned issue in a test-owned product.';confidence=4;classification='fact';sha256=$evidenceHash}|ConvertTo-Json -Compress
     $materialCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $materialBody
     Assert-Status $materialCreated 201 'BLACK OPS operation member can submit a scoped sourced material record'
     $materialId=[string]($materialCreated.Content|ConvertFrom-Json).id
@@ -641,11 +643,14 @@ $probe$;
     $nonmemberCustody=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/custody") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $nonmemberCustody 403 'BLACK OPS custody history denies a nonmember even with ReadMaterials'
     $memberMaterials=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials") -SkipCertificateCheck -Headers $outsiderHeaders)
-    if(@($memberMaterials|Where-Object{$_.id -eq $materialId -and $_.confidence -eq 4 -and $_.classification -eq 'fact' -and $_.sha256 -eq ('a'*64) -and $_.reviewStatus -eq 'pending'}).Count -ne 1){throw 'Member material view lost its source, confidence, classification, integrity hash or pending review.'}
+    if(@($memberMaterials|Where-Object{$_.id -eq $materialId -and $_.confidence -eq 4 -and $_.classification -eq 'fact' -and $_.sha256 -eq $evidenceHash -and $_.reviewStatus -eq 'pending'}).Count -ne 1){throw 'Member material view lost its source, confidence, classification, integrity hash or pending review.'}
     $nonmemberMaterials=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $nonmemberMaterials 403 'A nonmember cannot read operation materials'
-    $evidenceBytes=[Text.Encoding]::UTF8.GetBytes('Black Vault test evidence bytes')
-    $evidenceHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($evidenceBytes))
+    $mismatchedBytes=[Text.Encoding]::UTF8.GetBytes('Different evidence bytes')
+    $mismatchedUpload=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{fileName='mismatched fixture.txt';contentBase64=[Convert]::ToBase64String($mismatchedBytes);sha256=$null}|ConvertTo-Json -Compress)
+    Assert-Status $mismatchedUpload 409 'Black Vault rejects attachment bytes that differ from the material SHA-256'
+    if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_material_files WHERE material='$materialId'") -ne '0' -or (Read-Sql "SELECT count(*) FROM astatradon.black_ops_material_custody WHERE material='$materialId'") -ne '1'){throw 'Rejected digest mismatch changed attachment or custody history.'}
+    Write-Output 'PASS Black Vault digest mismatch leaves attachment storage and custody history unchanged'
     $fileUploadBody=@{fileName='evidence fixture.txt';contentBase64=[Convert]::ToBase64String($evidenceBytes);sha256=$evidenceHash}|ConvertTo-Json -Compress
     $fileUpload=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $fileUploadBody
     $fileUploadResult=$fileUpload.Content|ConvertFrom-Json

@@ -227,6 +227,7 @@ internal static class ServerChecks
             "'scoped_certificate_transparency_lookup'",
             "'scoped_ripe_ip_lookup'",
             "'scoped_ptr_lookup'",
+            "item.sha256 IS NULL OR lower(item.sha256)=lower($14)",
             "Contains(domain,StringComparer.OrdinalIgnoreCase)",
             "app.MapGet(\"/intel/epss\"",
             "api.first.org/data/v1/epss?cve=",

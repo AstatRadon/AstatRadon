@@ -6,6 +6,8 @@ Attack Surface Analyzer can now promote a selected name from a passive, exact-sc
 
 Network Recon adds passive PTR reverse-DNS lookup for a public IP exactly listed in an active operation's authorized scope. The server audits the lookup and labels PTR data as a DNS association, not proof of ownership or attribution.
 
+Black Vault now binds a material's declared SHA-256 to attachment bytes: when a digest is supplied, the server rejects a mismatching attachment before storing encrypted data or adding custody history.
+
 ## ASTAT BLACK OPS — Authenticode validation · 2026-12-22
 
 Desktop File Inspector now verifies Authenticode with the Windows trust provider, local policy, and locally available certificate chain. It does not retrieve certificates over the network and explicitly reports that revocation status was not checked. File inspection remains local, bounded, and non-executing; module 09 is still partial. Release build (0 warnings/errors), ServerChecks, Desktop Smoke (unsupported content and a locally installed signed application), and 11 Website regressions pass. Portable archive: `artifacts/AstatRadon-0.5.0-blackops-authenticode-20261222-r1-win-x64.zip` (149,681,844 bytes; SHA-256 `35BF050F825564CE8E28071670C3A71F9E8093072881CA663FED2A65B4B70290`, 821 entries, 543 Desktop files, launcher and manifest present, no PDB files). No production deployment.

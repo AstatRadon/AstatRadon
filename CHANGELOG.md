@@ -6,6 +6,8 @@ Attack Surface Analyzer can now promote a selected name from a passive, exact-sc
 
 Network Recon adds passive PTR reverse-DNS lookup for a public IP exactly listed in an active operation's authorized scope. The server audits the lookup and labels PTR data as a DNS association, not proof of ownership or attribution.
 
+Black Vault now binds declared material SHA-256 to attachment bytes: when a material supplies a digest, the server rejects an attachment with a different digest before storing encrypted data or adding custody history.
+
 ## ASTAT BLACK OPS — Capability revocation serialization — 2026-12-23
 
 Closed a TOCTOU race between BLACK OPS authorization and Owner capability revocation. A protected request now holds shared locks on access, account, and MFA records until its response completes. Revocation waits for already-authorized work; requests waiting on revocation re-evaluate permission and are denied after the revocation commits. Added a deterministic PostgreSQL integration test for the race and hardened transaction/connection cleanup. Bilingual BLACK OPS repository and website source descriptions now state the ordering guarantee. Full PostgreSQL integration, Release build, ServerChecks, Desktop Smoke, and all 78 Website/site-tool regressions passed. Full independent IDOR/BOLA route matrix remains open.
