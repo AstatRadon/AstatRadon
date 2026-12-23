@@ -23,6 +23,8 @@ for (const [label, html, lang, modules] of [
   for (const phrase of modules) if (!html.includes(phrase)) throw new Error(`${label} page is missing ${phrase}`);
   console.log(`PASS ${label} BLACK OPS page: metadata and 25 module cards`);
 }
+if (!ru.includes('<small>24</small><span class="bo-status bo-partial">Частично</span></header><h3>ASTAT HYDRA</h3><p>Локальный направленный граф синтетического tabletop')) throw new Error('Russian page does not disclose the partial ASTAT HYDRA implementation');
+if (!en.includes('<small>24</small><span class="bo-status bo-partial">Partial</span></header><h3>ASTAT HYDRA</h3><p>A local directed graph for a synthetic three-technique')) throw new Error('English page does not disclose the partial ASTAT HYDRA implementation');
 
 for (const route of ['/black-ops/', '/black-ops/en/', '/black-ops/announcement/', '/black-ops/en/announcement/']) {
   if (!sitemap.includes(`https://astatradon.online${route}</loc>`)) throw new Error(`Sitemap is missing ${route}`);

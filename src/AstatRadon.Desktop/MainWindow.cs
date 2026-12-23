@@ -4487,7 +4487,7 @@ try {
         }
 
         Card("ASTAT BLACK OPS · Operation Center", "Создавайте черновики только для разрешённых исследований. Указанная область и основание сохраняются для журнала, но сами по себе не подтверждают разрешение и не запускают сетевые действия.");
-        Card("Red Team Simulator · локальный tabletop", "Синтетический сценарий сопоставляет отдельные техники MITRE ATT&CK с вопросами по обнаружению, защите и реагированию. Это ручное учебное обсуждение: реальные системы, учётные данные, команды и сеть не используются. Отметки не являются технической проверкой или оценкой эффективности контроля.");
+        Card("ASTAT HYDRA · защитная модель tabletop", "Локальный граф связывает этапы одного синтетического сценария MITRE ATT&CK и сортирует ручные пробелы обнаружения для обсуждения. Реальные системы, учётные данные, команды и сеть не используются; это не оценка риска реальной инфраструктуры.");
         var tabletopFindings = new List<ComboBox>();
         foreach (var step in RedTeamTabletopSimulator.GetScenario())
         {
@@ -4505,14 +4505,44 @@ try {
             body.Children.Add(finding);
         }
         var tabletopResult = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Margin = new Thickness(5, 6, 5, 8) };
+        var hydraGraph = new StackPanel { Spacing = 6, Visibility = Visibility.Collapsed, Margin = new Thickness(5, 4, 5, 10) };
         body.Children.Add(Button("Сформировать итог tabletop", () =>
         {
             var findings = tabletopFindings.Select(item => item.SelectedItem is ComboBoxItem selected && selected.Tag is RedTeamTabletopFinding value ? value : RedTeamTabletopFinding.NotReviewed).ToArray();
             var result = RedTeamTabletopSimulator.Assess(findings);
-            tabletopResult.Text = $"Наблюдалось: {result.Observed} · не подтверждено: {result.NotObserved} · вне области: {result.OutOfScope} · не оценено: {result.NotReviewed}. Это ручные отметки только по синтетическому сценарию; реальная телеметрия не проверялась.";
+            var hydra = HydraScenarioPlanner.Assess(findings);
+            hydraGraph.Children.Clear();
+            foreach (var node in hydra.Nodes)
+            {
+                var findingName = node.Finding switch
+                {
+                    RedTeamTabletopFinding.Observed => "Обнаружено по данным tabletop",
+                    RedTeamTabletopFinding.NotObserved => "Обнаружение не подтверждено",
+                    RedTeamTabletopFinding.OutOfScope => "Вне области",
+                    _ => "Не оценено"
+                };
+                hydraGraph.Children.Add(new Border
+                {
+                    Background = Brush(UiTokens.Card), BorderBrush = Brush(UiTokens.CardBorder), BorderThickness = new Thickness(1), Padding = new Thickness(10),
+                    Child = new StackPanel
+                    {
+                        Children =
+                        {
+                            new TextBlock { Text = $"{node.TechniqueId} · {node.TechniqueName}  →  {findingName}", Foreground = Brush(UiTokens.Text), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap },
+                            new TextBlock { Text = node.DefensivePriority, Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap }
+                        }
+                    }
+                });
+            }
+            var priorityText = hydra.Priorities.Count == 0
+                ? "Нет неразобранных пунктов tabletop."
+                : "Приоритет обсуждения: " + string.Join(" → ", hydra.Priorities.Select(node => node.TechniqueId));
+            tabletopResult.Text = $"Наблюдалось: {result.Observed} · не подтверждено: {result.NotObserved} · вне области: {result.OutOfScope} · не оценено: {result.NotReviewed}. {priorityText} Все связи синтетические; реальная телеметрия и состояние инфраструктуры не проверялись.";
             tabletopResult.Visibility = Visibility.Visible;
+            hydraGraph.Visibility = Visibility.Visible;
         }));
         body.Children.Add(tabletopResult);
+        body.Children.Add(hydraGraph);
         Card("Credential Security Lab · локальная проверка", "Проверяйте только собственный пароль. Анализ выполняется на этом устройстве: значение не отправляется по сети, не записывается в файл и очищается из поля после проверки. Это ограниченная проверка шаблонов, а не поиск по утёкшим базам и не гарантия стойкости.");
         var credentialInput = new PasswordBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Собственный пароль для локальной проверки", PlaceholderText = "Не вводите чужой или повторно используемый пароль", MaxLength = 256 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(credentialInput, "Собственный пароль для локальной проверки Credential Security Lab");

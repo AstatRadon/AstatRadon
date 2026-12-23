@@ -1391,6 +1391,23 @@ Check(redTeamTabletopSteps.Count == 3 &&
       mainWindowSource.Contains("CreateBlackOperationsTaskAsync(operation.Id", StringComparison.Ordinal) &&
       mainWindowSource.Contains("реальная телеметрия не проверялась", StringComparison.Ordinal),
     "Red Team Simulator remains a bounded local tabletop with synthetic ATT&CK events and explicit manual-evidence limits");
+var hydraScenario = HydraScenarioPlanner.Assess([
+    RedTeamTabletopFinding.Observed,
+    RedTeamTabletopFinding.NotObserved,
+    RedTeamTabletopFinding.NotReviewed
+]);
+Check(hydraScenario.Nodes.Count == 3 && hydraScenario.Edges.Count == 2 &&
+      hydraScenario.Edges[0].FromTechniqueId == "T1566" && hydraScenario.Edges[1].ToTechniqueId == "T1059" &&
+      hydraScenario.Priorities.Select(node => node.TechniqueId).SequenceEqual(["T1078", "T1059"]) &&
+      hydraScenario.Priorities[0].PriorityRank < hydraScenario.Priorities[1].PriorityRank &&
+      mainWindowSource.Contains("HydraScenarioPlanner.Assess(findings)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Все связи синтетические", StringComparison.Ordinal),
+    "ASTAT HYDRA builds a deterministic synthetic ATT&CK graph and prioritizes manually unconfirmed defensive coverage without real-target claims");
+try { HydraScenarioPlanner.Assess([RedTeamTabletopFinding.NotReviewed]); throw new InvalidOperationException("HYDRA accepted an incomplete scenario."); }
+catch (ArgumentException) { }
+try { HydraScenarioPlanner.Assess([RedTeamTabletopFinding.Observed, (RedTeamTabletopFinding)99, RedTeamTabletopFinding.NotReviewed]); throw new InvalidOperationException("HYDRA accepted an unknown finding."); }
+catch (ArgumentOutOfRangeException) { }
+Console.WriteLine("PASS ASTAT HYDRA rejects incomplete graphs and unknown tabletop findings");
 try { RedTeamTabletopSimulator.Assess([RedTeamTabletopFinding.Observed]); throw new InvalidOperationException("Red Team tabletop accepted an incomplete assessment."); }
 catch (ArgumentException) { }
 try { RedTeamTabletopSimulator.Assess([RedTeamTabletopFinding.Observed, (RedTeamTabletopFinding)99, RedTeamTabletopFinding.NotReviewed]); throw new InvalidOperationException("Red Team tabletop accepted an unknown finding."); }

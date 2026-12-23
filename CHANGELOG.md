@@ -350,3 +350,8 @@ GitHub Quality [#1405](https://github.com/AstatRadon/AstatRadon/actions/runs/512
 ## ASTAT BLACK OPS — фильтры Nexus в Desktop · 2026-12-23
 
 Desktop Nexus now loads role and professional-status filters from the same server catalogs as Workspace. Fixed administrative role groups and the special Analyst-only option have been removed from the client.
+
+## ASTAT BLACK OPS — ASTAT HYDRA synthetic defensive graph · 2026-12-23
+
+Expanded the local tabletop into an ASTAT HYDRA defensive model. It builds a deterministic directed chain from the three synthetic ATT&CK discussion steps and ranks only manually marked, unconfirmed detection gaps ahead of unreviewed items. Observed controls remain follow-up evidence; out-of-scope steps are excluded from priorities. The Desktop displays the graph and ordered discussion priorities. No real systems, telemetry, vulnerabilities, commands, or network activity are assessed. HYDRA remains partial: multi-scenario editing, real operation data integration, consequence modelling, and risk scoring are not implemented. Tests and portable package verification are in progress.
+ Release solution build completed with 0 warnings/errors; Desktop Smoke, ServerChecks, all 78 Website/site-tool regressions, and `git diff --check` passed. No PostgreSQL integration test applies to this local-only change.

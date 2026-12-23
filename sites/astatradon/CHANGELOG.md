@@ -350,3 +350,8 @@ Desktop позволяет сочетать выбор протокола с т�
 ## 2026-12-23 · ASTAT CERBERUS: Windows Sandbox profile
 
 CERBERUS locally prepares a SHA-256-verified sample copy and a Windows Sandbox profile with network and host redirections disabled and a read-only mount. The application does not launch the sample or Sandbox. Dynamic monitoring and VM snapshots are not implemented.
+
+## 2026-12-23 · ASTAT HYDRA: directed defensive tabletop graph
+
+The local tabletop now shows a directed graph of three synthetic MITRE ATT&CK discussion steps and ranks manually marked detection gaps. It does not assess real systems or telemetry. Multi-scenario authoring and real-environment impact analysis are not implemented.
+ Release solution build completed with 0 warnings/errors; Desktop Smoke, ServerChecks, all 78 Website/site-tool regressions, and `git diff --check` passed. No PostgreSQL integration test applies to this local-only change.

@@ -1,0 +1,56 @@
+namespace AstatRadon.Core.Tools;
+
+public sealed record HydraScenarioNode(
+    string TechniqueId,
+    string TechniqueName,
+    RedTeamTabletopFinding Finding,
+    string DefensivePriority,
+    int PriorityRank);
+
+public sealed record HydraScenarioEdge(string FromTechniqueId, string ToTechniqueId, string Relationship);
+
+public sealed record HydraScenarioAssessment(
+    IReadOnlyList<HydraScenarioNode> Nodes,
+    IReadOnlyList<HydraScenarioEdge> Edges,
+    IReadOnlyList<HydraScenarioNode> Priorities);
+
+/// <summary>Builds a deterministic defensive graph from the fixed synthetic tabletop; it never models a real target.</summary>
+public static class HydraScenarioPlanner
+{
+    public static HydraScenarioAssessment Assess(IReadOnlyList<RedTeamTabletopFinding> findings)
+    {
+        ArgumentNullException.ThrowIfNull(findings);
+        var scenario = RedTeamTabletopSimulator.GetScenario();
+        if (findings.Count != scenario.Count)
+            throw new ArgumentException("HYDRA requires one manual assessment for each synthetic tabletop step.", nameof(findings));
+
+        var nodes = new List<HydraScenarioNode>(scenario.Count);
+        for (var index = 0; index < scenario.Count; index++)
+        {
+            var finding = findings[index];
+            if (!Enum.IsDefined(finding))
+                throw new ArgumentOutOfRangeException(nameof(findings), "HYDRA received an unknown tabletop finding.");
+
+            var (priority, rank) = finding switch
+            {
+                RedTeamTabletopFinding.NotObserved => ("Высокий · проверить пробел обнаружения", 1),
+                RedTeamTabletopFinding.NotReviewed => ("Средний · собрать данные для проверки", 2),
+                RedTeamTabletopFinding.Observed => ("Низкий · сохранить подтверждение контроля", 3),
+                RedTeamTabletopFinding.OutOfScope => ("Исключено · вне области tabletop", 4),
+                _ => throw new ArgumentOutOfRangeException(nameof(findings))
+            };
+
+            nodes.Add(new(scenario[index].TechniqueId, scenario[index].TechniqueName, finding, priority, rank));
+        }
+
+        var edges = scenario.Zip(scenario.Skip(1), (from, to) =>
+            new HydraScenarioEdge(from.TechniqueId, to.TechniqueId, "Синтетическая последовательность для обсуждения")).ToArray();
+        var priorities = nodes
+            .Where(node => node.Finding is RedTeamTabletopFinding.NotObserved or RedTeamTabletopFinding.NotReviewed)
+            .OrderBy(node => node.PriorityRank)
+            .ThenBy(node => node.TechniqueId, StringComparer.Ordinal)
+            .ToArray();
+
+        return new(nodes.AsReadOnly(), Array.AsReadOnly(edges), Array.AsReadOnly(priorities));
+    }
+}
