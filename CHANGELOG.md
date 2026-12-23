@@ -2,7 +2,7 @@
 
 ## ASTAT BLACK OPS — Responsible incident handoff · 2026-12-23
 
-Added a lead-only five-step, audited handoff preparation workflow with authority/recipient checks, evidence timeline and hashes, fact/hypothesis separation, data minimization, and independent review. It does not send or export materials. Updated RU/EN README, module catalog, and public Website source. PostgreSQL integration coverage is queued for CI.
+Added a lead-only five-step, audited handoff preparation workflow with authority/recipient checks, evidence timeline and hashes, fact/hypothesis separation, data minimization, and independent review. It does not send or export materials. Updated RU/EN README, module catalog, and public Website source. PostgreSQL integration passed in GitHub Quality [#1460](https://github.com/AstatRadon/AstatRadon/actions/runs/51382405847).
 
 ## ASTAT BLACK OPS — Operation-linked YARA report · 2026-12-23
 
