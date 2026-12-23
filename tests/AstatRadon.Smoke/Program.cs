@@ -309,6 +309,8 @@ var dnsFrame = new byte[14 + 20 + 8 + dnsQuestionBytes.Length]; System.Buffers.B
 dnsFrame[14] = 0x45; dnsFrame[23] = 17; new byte[] { 192, 0, 2, 10 }.CopyTo(dnsFrame, 26); new byte[] { 198, 51, 100, 20 }.CopyTo(dnsFrame, 30);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsFrame.AsSpan(34, 2), 51_000); System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsFrame.AsSpan(36, 2), 53); dnsQuestionBytes.CopyTo(dnsFrame, 42);
 var dnsPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, dnsFrame, (uint)dnsFrame.Length)));
+var dnsTcpPayload = new byte[2 + dnsQuestionBytes.Length]; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsTcpPayload.AsSpan(0, 2), (ushort)dnsQuestionBytes.Length); dnsQuestionBytes.CopyTo(dnsTcpPayload, 2);
+var dnsTcpMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(dnsTcpPayload, 53), 1);
 var httpFrame = BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nhost: Example.com\r\n\r\n"), 80);
 var httpMetadata = PcapApplicationHeaderAnalyzer.Analyze(httpFrame, 1);
 using var tlsBodyStream = new MemoryStream();
@@ -346,6 +348,7 @@ Check(pcapReport is { Format: "Classic PCAP 2.4", LinkType: "Ethernet", PacketCo
       pcapReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 && pcapReport.TopEndpoints.Any(x => x.Endpoint == "192.0.2.10:5353") &&
       pcapReport.TopConnections.Any(x => x is { Protocol: "UDP", Source: "192.0.2.10:5353", Destination: "198.51.100.20:53", Packets: 1 }) &&
       dnsPcapReport.ApplicationMetadata.Any(x => x is { Kind: "DNS question", Value: "www.example.com · A · 1 пак." }) &&
+      dnsTcpMetadata is { Kind: "DNS question", Value: "www.example.com · A" } &&
       httpMetadata is { Kind: "HTTP request", Value: "GET · example.com" } && tlsMetadata is { Kind: "TLS SNI", Value: "secure.example" } &&
       pcapReport.FirstPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).AddMilliseconds(123) &&
       bigEndianPcap is { LinkType: "Raw IP", PacketCount: 1 } && bigEndianPcap.ProtocolCounts.GetValueOrDefault("TCP") == 1 &&

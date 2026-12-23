@@ -52,7 +52,7 @@ public static class PcapApplicationHeaderAnalyzer
         var payload = frame[applicationOffset..];
         if (sourcePort == 53 || destinationPort == 53)
         {
-            var dns = ReadDnsQuestion(payload);
+            var dns = ReadDnsTcpQuestion(payload);
             if (dns is not null) return dns;
         }
         if (sourcePort is 80 or 8080 or 8000 || destinationPort is 80 or 8080 or 8000)
@@ -117,6 +117,14 @@ public static class PcapApplicationHeaderAnalyzer
         var type = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset, 2));
         var typeName = type switch { 1 => "A", 28 => "AAAA", 5 => "CNAME", 15 => "MX", 16 => "TXT", 33 => "SRV", 65 => "HTTPS", _ => $"TYPE{type}" };
         return new("DNS question", $"{string.Join('.', labels)} · {typeName}");
+    }
+
+    private static PcapApplicationMetadata? ReadDnsTcpQuestion(ReadOnlySpan<byte> payload)
+    {
+        if (payload.Length < 2) return null;
+        var messageLength = BinaryPrimitives.ReadUInt16BigEndian(payload[..2]);
+        if (messageLength < 12 || messageLength > payload.Length - 2) return null;
+        return ReadDnsQuestion(payload.Slice(2, messageLength));
     }
 
     private static PcapApplicationMetadata? ReadHttpHost(ReadOnlySpan<byte> data)

@@ -1,5 +1,9 @@
 # AstatRadon public changelog — English
 
+## ASTAT SPECTRE — DNS over TCP · 2026-12-23
+
+DNS length prefixes are now handled when a full DNS message is present in one TCP packet. TCP stream reassembly remains unimplemented.
+
 ## ASTAT BLACK OPS — SPECTRE selected application metadata · 2026-12-23
 
 Local PCAP/PCAP-NG analysis now extracts the first DNS question, HTTP method/Host, and TLS ClientHello SNI from an available packet prefix. Payload and other HTTP headers are not retained; TCP streams are not reassembled. Smoke coverage includes DNS in both formats, HTTP Host, and TLS SNI. Other SPECTRE limitations remain.

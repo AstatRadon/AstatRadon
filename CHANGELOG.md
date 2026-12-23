@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT SPECTRE — DNS over TCP · 2026-12-23
+
+Добавлено чтение DNS length prefix для полного DNS-сообщения в одном TCP-пакете. Повторная сборка TCP-потоков по-прежнему не выполняется.
+
 ## ASTAT BLACK OPS — SPECTRE selected application metadata · 2026-12-23
 
 Локальный анализ PCAP/PCAP-NG дополнен извлечением первого DNS question, HTTP method/Host и TLS ClientHello SNI только из доступного префикса пакета. Payload и другие HTTP-заголовки не сохраняются; TCP-потоки не собираются. Smoke покрывает DNS в обоих форматах, HTTP Host и TLS SNI. Остальные ограничения SPECTRE сохранены.

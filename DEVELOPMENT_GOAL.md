@@ -2120,6 +2120,10 @@ GitHub Quality [#1417](https://github.com/AstatRadon/AstatRadon/actions/runs/513
 
 ## ASTAT BLACK OPS — SPECTRE selected application metadata · 2026-12-23
 
+### DNS поверх TCP · 2026-12-23
+
+Поддержано декодирование DNS length prefix, если полное сообщение присутствует в одном TCP-пакете; сборка TCP-потоков по-прежнему не выполняется. Smoke проверяет DNS-over-TCP synthetic fixture. Release build (0 warnings/errors) and Desktop Smoke passed. Portable x64 r2 `artifacts/AstatRadon-0.5.0-blackops-spectre-fields-20261223-r2-win-x64.zip`: 149762401 bytes; SHA-256 `C7EF92B68C4F5253520F8A75B169F5292400DC6A180693FD48C0448755754FFB`; 821 entries, startup manifest present, one launcher, no PDB; launcher `--inspect` passed.
+
 Локальный анализ classic PCAP и PCAP-NG дополнен ограниченным извлечением первого DNS question, HTTP method/Host и TLS ClientHello SNI, только если нужные байты находятся в доступном префиксе пакета. Payload и остальные HTTP-заголовки не сохраняются; TCP-потоки не собираются. Desktop показывает ограниченную сводку без тела пакета. Smoke проверяет DNS в classic PCAP и PCAP-NG, HTTP Host и TLS SNI. RU/EN описание сайта и публичные каталоги репозитория обновлены, добавлены регрессии на точные формулировки. Release build (0 warnings/errors), Desktop Smoke, ServerChecks, все 66 Website CJS-регрессий, BLACK OPS public-source regression и `git diff --check` прошли. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-spectre-fields-20261223-r1-win-x64.zip`: 149762293 bytes, SHA-256 `2AE7E9F36444FDAFCE6764FBBCCABA5ED2BD334C2506CB37A6964017B15A913A`; 821 entries, one launcher, startup manifest present, no PDB; launcher `--inspect` passed. GitHub Quality #1420 успешно завершился для Windows и PostgreSQL проверок предыдущего SPECTRE increment; CI текущего изменения ожидается после push. Production не развёртывался.
 
 ## ASTAT BLACK OPS — SPECTRE directed connection summary · 2026-12-23
