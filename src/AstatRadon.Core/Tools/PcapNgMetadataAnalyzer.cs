@@ -24,6 +24,7 @@ public static class PcapNgMetadataAnalyzer
         var budget = MaximumCaptureBytes;
         var protocols = new Dictionary<string, int>(StringComparer.Ordinal);
         var endpoints = new Dictionary<string, int>(StringComparer.Ordinal);
+        var connections = new Dictionary<(string Protocol, string Source, string Destination), int>();
         var interfaces = new List<Interface>();
         var packetCount = 0;
         var truncatedCount = 0;
@@ -123,7 +124,7 @@ public static class PcapNgMetadataAnalyzer
                 try { timestamp = DateTimeOffset.FromUnixTimeSeconds((long)seconds).AddTicks((long)((timestampValue % iface.TimestampDenominator) * (ulong)TimeSpan.TicksPerSecond / iface.TimestampDenominator)); }
                 catch (ArgumentOutOfRangeException ex) { throw new InvalidDataException("Временная метка PCAP-NG вне диапазона.", ex); }
                 ProcessPacket(bodyData.Slice(20, (int)Math.Min(capturedLength, PrefixBytes)), capturedLength, originalLength, iface.LinkType,
-                    timestamp, protocols, endpoints, ref packetCount, ref truncatedCount, ref unclassifiedCount, ref first, ref last);
+                    timestamp, protocols, endpoints, connections, ref packetCount, ref truncatedCount, ref unclassifiedCount, ref first, ref last);
             }
             else if (blockType == 3) // Simple Packet Block, section interface 0, timestamp unavailable
             {
@@ -135,7 +136,7 @@ public static class PcapNgMetadataAnalyzer
                 if (capturedLength > 1024 * 1024 || 4 + paddedLength > (ulong)bodyData.Length)
                     throw new InvalidDataException("Simple packet block PCAP-NG обрезан.");
                 ProcessPacket(bodyData.Slice(4, (int)Math.Min(capturedLength, PrefixBytes)), capturedLength, originalLength, interfaces[0].LinkType,
-                    null, protocols, endpoints, ref packetCount, ref truncatedCount, ref unclassifiedCount, ref first, ref last);
+                    null, protocols, endpoints, connections, ref packetCount, ref truncatedCount, ref unclassifiedCount, ref first, ref last);
             }
         }
 
@@ -145,11 +146,15 @@ public static class PcapNgMetadataAnalyzer
             protocols.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).ToDictionary(x => x.Key, x => x.Value),
             endpoints.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapEndpointSummary(x.Key, x.Value)).ToArray(),
+            connections.OrderByDescending(x => x.Value).ThenBy(x => x.Key.Protocol, StringComparer.Ordinal)
+                .ThenBy(x => x.Key.Source, StringComparer.Ordinal).ThenBy(x => x.Key.Destination, StringComparer.Ordinal).Take(20)
+                .Select(x => new PcapConnectionSummary(x.Key.Protocol, x.Key.Source, x.Key.Destination, x.Value)).ToArray(),
             "Локальная сводка заголовков. Содержимое пакетов не сохраняется и не показывается. Анализ ограничен Ethernet, Raw IP и Linux cooked v1; чтение не является захватом трафика или доказательством атрибуции.");
     }
 
     private static void ProcessPacket(ReadOnlySpan<byte> prefix, uint capturedLength, uint originalLength, uint linkType,
         DateTimeOffset? timestamp, Dictionary<string, int> protocols, Dictionary<string, int> endpoints,
+        Dictionary<(string Protocol, string Source, string Destination), int> connections,
         ref int packetCount, ref int truncatedCount, ref int unclassifiedCount, ref DateTimeOffset? first, ref DateTimeOffset? last)
     {
         if (capturedLength < originalLength) truncatedCount++;
@@ -161,6 +166,11 @@ public static class PcapNgMetadataAnalyzer
             foreach (var endpoint in packet.Value.Endpoints)
                 if (endpoints.Count < MaximumUniqueEndpoints || endpoints.ContainsKey(endpoint))
                     endpoints[endpoint] = endpoints.GetValueOrDefault(endpoint) + 1;
+            if (packet.Value.Endpoints.Length == 2)
+            {
+                var connection = (packet.Value.Protocol, packet.Value.Endpoints[0], packet.Value.Endpoints[1]);
+                connections[connection] = connections.GetValueOrDefault(connection) + 1;
+            }
         }
         if (timestamp is not null) { first ??= timestamp; last = timestamp; }
         packetCount++;

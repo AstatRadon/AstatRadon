@@ -4,6 +4,7 @@ using System.Net;
 namespace AstatRadon.Core.Tools;
 
 public sealed record PcapEndpointSummary(string Endpoint, int Packets);
+public sealed record PcapConnectionSummary(string Protocol, string Source, string Destination, int Packets);
 
 public sealed record PcapMetadataReport(
     string Format,
@@ -15,6 +16,7 @@ public sealed record PcapMetadataReport(
     DateTimeOffset? LastPacketUtc,
     IReadOnlyDictionary<string, int> ProtocolCounts,
     IReadOnlyList<PcapEndpointSummary> TopEndpoints,
+    IReadOnlyList<PcapConnectionSummary> TopConnections,
     string Limitations);
 
 /// <summary>Reads classic PCAP record headers and bounded packet prefixes. Packet payloads are never retained.</summary>
@@ -55,6 +57,7 @@ public static class PcapMetadataAnalyzer
 
         var protocols = new Dictionary<string, int>(StringComparer.Ordinal);
         var endpoints = new Dictionary<string, int>(StringComparer.Ordinal);
+        var connections = new Dictionary<(string Protocol, string Source, string Destination), int>();
         var packets = 0;
         var truncated = 0;
         var unclassified = 0;
@@ -102,6 +105,11 @@ public static class PcapMetadataAnalyzer
                     if (endpoints.Count < MaximumUniqueEndpoints || endpoints.ContainsKey(endpoint))
                         endpoints[endpoint] = endpoints.GetValueOrDefault(endpoint) + 1;
                 }
+                if (packet.Value.Endpoints.Length == 2)
+                {
+                    var connection = (packet.Value.Protocol, packet.Value.Endpoints[0], packet.Value.Endpoints[1]);
+                    connections[connection] = connections.GetValueOrDefault(connection) + 1;
+                }
             }
             first ??= timestamp;
             last = timestamp;
@@ -112,6 +120,9 @@ public static class PcapMetadataAnalyzer
             protocols.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).ToDictionary(x => x.Key, x => x.Value),
             endpoints.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapEndpointSummary(x.Key, x.Value)).ToArray(),
+            connections.OrderByDescending(x => x.Value).ThenBy(x => x.Key.Protocol, StringComparer.Ordinal)
+                .ThenBy(x => x.Key.Source, StringComparer.Ordinal).ThenBy(x => x.Key.Destination, StringComparer.Ordinal).Take(20)
+                .Select(x => new PcapConnectionSummary(x.Key.Protocol, x.Key.Source, x.Key.Destination, x.Value)).ToArray(),
             "Локальная сводка заголовков. Содержимое пакетов не сохраняется и не показывается. PCAP-NG и неизвестные link type не поддерживаются; метаданные сами по себе не доказывают атрибуцию или событие.");
     }
 

@@ -3246,7 +3246,8 @@ public sealed class MainWindow : Window
                             : PcapMetadataAnalyzer.Analyze(capture, runToken), runToken);
                         var protocolLines = report.ProtocolCounts.Count == 0 ? "нет распознанных пакетов" : string.Join("\n", report.ProtocolCounts.Select(item => $"  {item.Key}: {item.Value:N0}"));
                         var endpointLines = report.TopEndpoints.Count == 0 ? "нет" : string.Join("\n", report.TopEndpoints.Select(item => $"  {item.Endpoint} · {item.Packets:N0}"));
-                        output.Text = $"Файл: {file.Name}\nФормат: {report.Format}\nКанальный уровень: {report.LinkType}\nПакетов: {report.PacketCount:N0}\nОбрезанных записей: {report.TruncatedPacketCount:N0}\nНераспознанных заголовков: {report.UnclassifiedPacketCount:N0}\nПервый пакет UTC: {report.FirstPacketUtc?.ToString("O") ?? "нет"}\nПоследний пакет UTC: {report.LastPacketUtc?.ToString("O") ?? "нет"}\nПротоколы:\n{protocolLines}\nЧастые адреса/порты:\n{endpointLines}\n\n{report.Limitations}";
+                        var connectionLines = report.TopConnections.Count == 0 ? "нет распознанных соединений" : string.Join("\n", report.TopConnections.Select(item => $"  {item.Protocol}: {item.Source} → {item.Destination} · {item.Packets:N0}"));
+                        output.Text = $"Файл: {file.Name}\nФормат: {report.Format}\nКанальный уровень: {report.LinkType}\nПакетов: {report.PacketCount:N0}\nОбрезанных записей: {report.TruncatedPacketCount:N0}\nНераспознанных заголовков: {report.UnclassifiedPacketCount:N0}\nПервый пакет UTC: {report.FirstPacketUtc?.ToString("O") ?? "нет"}\nПоследний пакет UTC: {report.LastPacketUtc?.ToString("O") ?? "нет"}\nПротоколы:\n{protocolLines}\nЧастые адреса/порты:\n{endpointLines}\nСоединения:\n{connectionLines}\n\n{report.Limitations}";
                     }
                     else if (entry.Item2 == "file.hash")
                     {
