@@ -1693,14 +1693,15 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - [x] Серверная основа доступа: отдельная таблица членства не меняет административную роль аккаунта; доступ требует активного членства, включённой MFA и незаблокированного аккаунта.
 - [x] Owner-only API назначения/отзыва и чтения истории; повторная аутентификация, MFA владельца и участника, обязательная причина, запись аудита и отзыв активных сессий при изменении.
-- [x] Инвентаризация маршрутов и ServerChecks включают новые API; PostgreSQL-позитивные сценарии членства и Desktop/UI ещё не проверены и не реализованы.
-- [ ] Вкладка BLACK OPS остаётся частью нативного Desktop.
+- [x] Инвентаризация маршрутов и ServerChecks включают закрытые API; PostgreSQL проверяет выдачу/отзыв доступа, членство, MFA и разделение полномочий, а Desktop содержит рабочую вкладку BLACK OPS.
+- [x] Вкладка BLACK OPS доступна в нативном Desktop и скрывается без серверного доступа.
 - [x] Создать защищённую функциональную роль `BlackOperationsSpecialist` в отдельном каталоге, русское/английское название, `BOS`, цвет `#C1121F` и эмблему; назначение не меняет административную роль аккаунта.
 - [x] Роль не наследует права администратора, модератора или Owner.
 - [x] Owner-only серверное назначение и отзыв; self-assignment невозможен.
 - [x] Обязательная MFA, повторная авторизация критических изменений членства и отзыв активных сессий при выдаче/отзыве роли.
-- [ ] Каждый закрытый API проверяет `AccessBlackOperations`; отдельные права инструментов и материалов ещё не реализованы.
-- [ ] История назначения и операций реализована; журнал использования инструментов и полный набор тестов IDOR/BOLA/конкурентных изменений ещё открыт.
+- [x] Все 41 `/black-ops/*` endpoint проходят один capability guard; каждый guard в едином SQL snapshot проверяет защищённую роль, `AccessBlackOperations`, MFA, состояние аккаунта и конкретное полномочие. Отдельные полномочия материалов и пассивных lookup-инструментов реализованы.
+- [x] История назначения и операций реализована; успешные scoped lookup-запросы записываются в журнал операции.
+- [ ] Полный набор независимых IDOR/BOLA и конкурентных отзывов доступа ещё открыт.
 - [x] Без роли публичное описание доступно, закрытые API и данные недоступны.
 
 ## Этап 3 — 25 модулей
@@ -1997,3 +1998,6 @@ Black Vault now validates the complete per-material custody chain before every a
 ## BLACK OPS checkpoint · Target Matrix interactive graph · 2026-12-23
 
 Desktop now renders the operation Target Matrix as a selectable graph: directed links are drawn between typed entities, node borders and link strokes follow the user-entered fact/hypothesis/lead classification, and selecting a node reveals its summary, confidence and source reference. The graph caps its rendered node set at 60 while retaining the existing readable entity and link details. Added a Desktop Smoke source guard and updated RU/EN BLACK OPS public descriptions. This is still a partial module: data remains member-entered; the colors are not verification, and automatic source discovery or enrichment is not implemented. Release build passed with 0 warnings/errors; Desktop Smoke, ServerChecks, all 78 Website/site-tool regressions, API route inventory (86 Community / 127 Program), and diff checks passed. Portable x64 package: `artifacts/AstatRadon-0.5.0-blackops-target-matrix-graph-20261223-r2-win-x64.zip` (149716908 bytes; SHA-256 `86519D3FCCDCE8CD4E6B8671F83868AD36617C73CA9BDA0BC3410FFBA33BE4D3`; 821 entries, one launcher, no PDB; archive content inventory verified). GitHub Quality [#1351](https://github.com/AstatRadon/AstatRadon/actions/runs/51232554633) passed the Windows Release/regression and PostgreSQL integration jobs. No production service or live website was changed.
+## BLACK OPS checkpoint · Atomic role and capability checks · 2026-12-23
+
+`BlackOperationsPermissions.HasAsync` now evaluates the protected specialist role, `AccessBlackOperations`, active MFA, confirmed/non-deleted/unblocked account state, and the requested per-account capability in one PostgreSQL statement. This avoids a time-of-check/time-of-use gap between the former role/MFA check and a separate capability query. ServerChecks now audits every one of the 41 `/black-ops/*` operation routes for a capability guard and asserts that the helper performs the combined query. The bilingual public pages and GitHub descriptions now accurately disclose that `UseTools` gates passive, exact-scope DNS/RDAP/Certificate Transparency/RIPEstat/ThreatFox/URLhaus lookups and that successful requests enter operation history; active scanning and arbitrary execution remain unavailable. Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smoke, all 78 Website/site-tool regressions, API route inventory (86 Community / 127 Program), and full PostgreSQL integration passed, including exact-scope/confirmation guards, role/MFA controls, successful lookup auditing, concurrent Black Vault downloads, and tamper rejection. `git diff --check` passed. Fresh portable x64 archive `artifacts/AstatRadon-0.5.0-blackops-atomic-capabilities-20261223-r3-win-x64.zip` is 149,713,388 bytes (SHA-256 `D5DE860E964E6BB037DF51A802BD8733136BCA1E3D59E3F8FC2A573066A4FE16`; 821 entries, one launcher, startup files manifest, no PDB). No production service or live site was changed.

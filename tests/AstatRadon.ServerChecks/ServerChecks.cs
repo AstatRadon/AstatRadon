@@ -353,11 +353,25 @@ internal static class ServerChecks
         var blackOpsPermissionsSource = File.ReadAllText(Path.Combine(serverSource, "Security", "BlackOperationsPermissions.cs"));
         if (!blackOpsPermissionsSource.Contains("\"UseTools\"", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("\"Communicate\"", StringComparison.Ordinal) ||
-            !blackOpsPermissionsSource.Contains("BlackOperationsAuthorization.HasAccessAsync(db, accountId, ct)", StringComparison.Ordinal) ||
+            blackOpsPermissionsSource.Contains("BlackOperationsAuthorization.HasAccessAsync(db, accountId, ct)", StringComparison.Ordinal) ||
+            !blackOpsPermissionsSource.Contains("JOIN astatradon.black_ops_roles role", StringComparison.Ordinal) ||
+            !blackOpsPermissionsSource.Contains("JOIN astatradon.account_mfa mfa ON mfa.account=account.id AND mfa.enabled_at IS NOT NULL", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("permissions @> ARRAY[$2]::text[]", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("public static bool IsValidSet", StringComparison.Ordinal))
-            throw new InvalidOperationException("BLACK OPS capabilities must be catalogued, separately stored, validated, and require specialist membership.");
-        Console.WriteLine("PASS BLACK OPS capabilities are separately catalogued, validated, membership-bound, and enforced at operation/module routes");
+            throw new InvalidOperationException("BLACK OPS capability checks must validate specialist role, MFA, account eligibility, and the requested capability in one SQL snapshot.");
+        Console.WriteLine("PASS BLACK OPS capabilities verify role, MFA, account state, moderation, and the requested capability in one SQL snapshot");
+        var blackOpsRouteMatches = Regex.Matches(programSource, "app\\.Map(?:Get|Post|Put|Delete|Patch)\\(\\\"(/black-ops/[^\\\"]+)\\\"");
+        for (var index = 0; index < blackOpsRouteMatches.Count; index++)
+        {
+            var route = blackOpsRouteMatches[index];
+            var routeEnd = index + 1 < blackOpsRouteMatches.Count ? blackOpsRouteMatches[index + 1].Index : programSource.Length;
+            var routeSource = programSource[route.Index..routeEnd];
+            if (!routeSource.Contains("BlackOperationsPermissions.HasAsync(", StringComparison.Ordinal))
+                throw new InvalidOperationException($"BLACK OPS route lacks a capability check that also validates AccessBlackOperations, MFA, and account eligibility: {route.Groups[1].Value}");
+        }
+        if (blackOpsRouteMatches.Count == 0)
+            throw new InvalidOperationException("No BLACK OPS operation routes were found for the access-control audit.");
+        Console.WriteLine($"PASS all {blackOpsRouteMatches.Count} BLACK OPS operation routes require a capability check bound to AccessBlackOperations, MFA, and current account eligibility");
         if (!AstatRadon.Server.Security.BlackOperationsPermissions.IsValidSet(["ReadMaterials", "SubmitMaterials", "UseTools", "Communicate"]) ||
             AstatRadon.Server.Security.BlackOperationsPermissions.IsValidSet(["ReadMaterials", "RootAdministrator"]))
             throw new InvalidOperationException("BLACK OPS permission validation must accept only known capabilities and reject arbitrary elevated names.");

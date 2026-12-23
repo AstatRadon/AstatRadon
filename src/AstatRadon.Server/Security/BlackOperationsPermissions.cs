@@ -22,8 +22,27 @@ public static class BlackOperationsPermissions
     public static async Task<bool> HasAsync(NpgsqlDataSource db, Guid accountId, string permission, CancellationToken ct)
     {
         if (!Catalog.Contains(permission, StringComparer.Ordinal)) return false;
-        if (!await BlackOperationsAuthorization.HasAccessAsync(db, accountId, ct)) return false;
-        await using var command = db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_access WHERE account=$1 AND enabled AND permissions @> ARRAY[$2]::text[])");
+        // Evaluate role, MFA, account state, moderation, and the requested capability
+        // in one PostgreSQL statement so a concurrent revocation cannot split the check.
+        await using var command = db.CreateCommand("""
+            SELECT EXISTS(
+                SELECT 1
+                FROM astatradon.black_ops_access access
+                JOIN astatradon.black_ops_roles role
+                  ON role.role_key=access.role_key AND role.is_system AND NOT role.assignable
+                  AND role.permissions @> ARRAY['AccessBlackOperations']::text[]
+                JOIN astatradon.accounts account ON account.id=access.account
+                JOIN astatradon.account_mfa mfa ON mfa.account=account.id AND mfa.enabled_at IS NOT NULL
+                WHERE access.account=$1 AND access.enabled
+                  AND access.role_key='BlackOperationsSpecialist'
+                  AND access.permissions @> ARRAY[$2]::text[]
+                  AND account.confirmed AND account.deleted_at IS NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM astatradon.moderation_state state
+                      WHERE state.account=account.id AND (state.blocked OR state.suspended_until>now())
+                  )
+            )
+            """);
         command.Parameters.AddWithValue(accountId);
         command.Parameters.AddWithValue(permission);
         return await command.ExecuteScalarAsync(ct) is true;

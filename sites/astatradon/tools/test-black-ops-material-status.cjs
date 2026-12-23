@@ -29,4 +29,11 @@ for (const [label, html, required] of [
 ]) {
   for (const phrase of required) if (!html.includes(phrase)) throw new Error(`${label} BLACK OPS page is missing accurate Vulnerability Hunter status: ${phrase}`);
 }
+for (const [label, html, required, stale] of [
+  ['Russian', ru, ['UseTools', 'ThreatFox', 'URLhaus', 'точный scope', 'журнал операции', 'Активное сканирование'], ['исполняемых инструментов и аудита запуска пока нет']],
+  ['English', en, ['UseTools', 'ThreatFox', 'URLhaus', 'exact operation scope', 'operation history', 'Active scanning'], ['tool-run audit are implemented']],
+]) {
+  for (const phrase of required) if (!html.includes(phrase)) throw new Error(`${label} BLACK OPS page is missing accurate passive tool access status: ${phrase}`);
+  for (const phrase of stale) if (html.includes(phrase)) throw new Error(`${label} BLACK OPS page contains stale tool status: ${phrase}`);
+}
 console.log('PASS BLACK OPS Intelligence Transfer public status distinguishes encrypted attachment, append-only discussion, evidence custody and remaining limits in RU/EN');

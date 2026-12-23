@@ -1,5 +1,7 @@
 # AstatRadon 0.5.0 — Platform Overhaul
+## ASTAT BLACK OPS — Atomic role and capability checks — 2026-12-23
 
+BLACK OPS role access, MFA, account eligibility, and the requested module permission are now evaluated in one PostgreSQL query. ServerChecks inspect all 41 BLACK OPS operation routes and the combined guard. RU/EN public pages and repository docs now describe the existing passive, exact-scope `UseTools` integrations and their operation-history entries accurately.
 ## ASTAT BLACK OPS — Target Matrix interactive graph — 2026-12-23
 
 Desktop now renders Target Matrix entities and directed relations as a selectable graph. Node and edge colors distinguish user-entered fact, hypothesis and lead classifications; selecting a node shows its summary, confidence and source reference. Rendering is capped at 60 nodes while the complete textual records remain below the graph. The public RU/EN descriptions disclose that the classifications are not automatic verification or enrichment.
