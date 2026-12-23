@@ -3463,17 +3463,11 @@ app.MapPost("/black-ops/operations/{operationId:guid}/ioc/virustotal",async(Guid
         if(response.StatusCode==HttpStatusCode.NotFound)return Results.NotFound(new{source="VirusTotal",state="not_found",query=normalized});
         if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==HttpStatusCode.TooManyRequests?429:503);
         var body=await ReadBoundedResponseAsync(response.Content,1_000_000,ct);if(body is null)return Results.StatusCode(502);
-        using var json=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=20});var root=json.RootElement;
-        if(!root.TryGetProperty("data",out var data)||!data.TryGetProperty("attributes",out var attributes))return Results.StatusCode(502);
-        string? ReadString(string name)=>attributes.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.String?(value.GetString() is{Length:>256} text?text[..256]:value.GetString()):null;
-        int? ReadInt(string name)=>attributes.TryGetProperty(name,out var value)&&value.TryGetInt32(out var result)?result:null;
-        var stats=new Dictionary<string,int>(StringComparer.Ordinal);
-        if(attributes.TryGetProperty("last_analysis_stats",out var analysis)&&analysis.ValueKind==JsonValueKind.Object)
-            foreach(var name in new[]{"malicious","suspicious","undetected","harmless","timeout","failure"})
-                if(analysis.TryGetProperty(name,out var value)&&value.TryGetInt32(out var count)&&count>=0)stats[name]=count;
-        var result=JsonSerializer.SerializeToElement(new{source="VirusTotal",state="ready",query=normalized,observedAt,typeDescription=ReadString("type_description"),reputation=ReadInt("reputation"),lastAnalysisDateUnix=ReadInt("last_analysis_date"),analysisStats=stats,note="Provider-reported observations only; a positive detection is not by itself proof of malware or attribution."});
+        using var json=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=20});
+        var result=VirusTotalFileReport.TryMap(json.RootElement,normalized,observedAt);
+        if(result is null)return Results.StatusCode(502);
         await using(var audit=db.CreateCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'scoped_ioc_lookup',$3)")){Add(audit,operationId,actor.Value,$"VirusTotal SHA-256 · {normalized} · response · {observedAt:O}");await audit.ExecuteNonQueryAsync(ct);}
-        cache.Set(cacheKey,result,TimeSpan.FromMinutes(5));ctx.Response.Headers.CacheControl="no-store";return Results.Ok(result);
+        cache.Set(cacheKey,result.Value,TimeSpan.FromMinutes(5));ctx.Response.Headers.CacheControl="no-store";return Results.Ok(result.Value);
     }catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}catch(InvalidDataException){return Results.StatusCode(502);}
 });
 

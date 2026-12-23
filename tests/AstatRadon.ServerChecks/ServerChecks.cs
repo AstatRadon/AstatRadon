@@ -39,6 +39,31 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        const string virusTotalHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        using (var virusTotalSource = JsonDocument.Parse("""
+            {"data":{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","attributes":{"type_description":"Win32 EXE","reputation":-3,"last_analysis_date":1798000000,"last_analysis_stats":{"malicious":4,"suspicious":1,"harmless":9,"unknown":500,"failure":-1}}}}
+            """))
+        {
+            var report = VirusTotalFileReport.TryMap(virusTotalSource.RootElement, virusTotalHash.ToUpperInvariant(), DateTimeOffset.Parse("2026-12-23T12:00:00Z"));
+            if (report is null ||
+                report.Value.GetProperty("state").GetString() != "ready" ||
+                report.Value.GetProperty("query").GetString() != virusTotalHash ||
+                report.Value.GetProperty("reputation").GetInt32() != -3 ||
+                report.Value.GetProperty("analysisStats").TryGetProperty("unknown", out _) ||
+                report.Value.GetProperty("analysisStats").TryGetProperty("failure", out _))
+                throw new InvalidOperationException("VirusTotal mapping must bind the exact SHA-256, normalize its case, preserve provider counts, and discard unknown or negative counters.");
+        }
+        using (var mismatchedVirusTotalSource = JsonDocument.Parse("""
+            {"data":{"id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","attributes":{}}}
+            """))
+        using (var malformedVirusTotalSource = JsonDocument.Parse("""{"data":[] }"""))
+        {
+            if (VirusTotalFileReport.TryMap(mismatchedVirusTotalSource.RootElement, virusTotalHash, DateTimeOffset.UtcNow) is not null ||
+                VirusTotalFileReport.TryMap(malformedVirusTotalSource.RootElement, virusTotalHash, DateTimeOffset.UtcNow) is not null ||
+                VirusTotalFileReport.TryMap(mismatchedVirusTotalSource.RootElement, "not-a-hash", DateTimeOffset.UtcNow) is not null)
+                throw new InvalidOperationException("VirusTotal mapping must reject mismatched hashes, malformed provider payloads, and malformed queries.");
+        }
+        Console.WriteLine("PASS VirusTotal report mapping binds the exact SHA-256, normalizes hashes, filters unrecognized/negative stats, and rejects malformed or mismatched reports");
         var custodyMaterial = Guid.Parse("11111111-2222-3333-4444-555555555555");
         var custodyActor = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
         const string custodyGenesis = "0000000000000000000000000000000000000000000000000000000000000000";
