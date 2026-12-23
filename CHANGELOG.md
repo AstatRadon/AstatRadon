@@ -4,6 +4,8 @@
 
 Bundled the official YARA 4.6.0 Windows x64 scanner (upstream archive SHA-256 `5E7124F173ED442458429AC0F79A4DB2C024CC183C595737D477A7575D81E6DC`; BSD-3-Clause notice included). Arsenal scans one selected file with a standalone UTF-8 `.yar` or `.yara` source file; compiled rules and `include` are refused, the sample limit is 100 MiB, rule limit 1 MiB, engine timeout 15 seconds, process timeout 20 seconds, and at most 1,000 matched rules. The sample is not executed or sent externally. A match is only a rule result, not a malware verdict. Isolated analysis, curated rule updates, and operation-integrated YARA are still unimplemented.
 
+YARA results also include SHA-256 for the sample and source rules; both files are held open read-only during scanning. The output remains a rule observation rather than a malware verdict.
+
 ## ASTAT BLACK OPS — Safe malware static-triage workflow · 2026-12-23
 
 Added a lead-only five-step operation checklist for authority, sample provenance and SHA-256, passive inspection, cautious recording of detection context, and independent review. It does not execute or externally submit samples. YARA and the isolated analysis lab remain unintegrated.

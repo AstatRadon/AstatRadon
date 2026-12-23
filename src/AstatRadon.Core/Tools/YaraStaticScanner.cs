@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace AstatRadon.Core.Tools;
@@ -10,7 +11,7 @@ public static class YaraStaticScanner
     public const long MaximumRuleBytes = 1024 * 1024;
     public static readonly TimeSpan MaximumRunTime = TimeSpan.FromSeconds(20);
 
-    public sealed record ScanResult(bool Matched, string Output, string EngineVersion, long SampleBytes);
+    public sealed record ScanResult(bool Matched, string Output, string EngineVersion, long SampleBytes, string SampleSha256, string RulesSha256);
 
     public static async Task<ScanResult> ScanAsync(string enginePath, string rulePath, string samplePath, CancellationToken cancellationToken)
     {
@@ -27,13 +28,24 @@ public static class YaraStaticScanner
         if (!string.Equals(rules.Extension, ".yar", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(rules.Extension, ".yara", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Поддерживаются только исходные файлы правил .yar и .yara; скомпилированные правила не принимаются.");
-        if (rules.Length is <= 0 or > MaximumRuleBytes) throw new InvalidDataException("Размер исходного файла правил должен быть от 1 байта до 1 МиБ.");
-        if (sample.Length > MaximumSampleBytes) throw new InvalidDataException("Для YARA поддерживаются образцы до 100 МиБ.");
         if ((sample.Attributes & FileAttributes.Directory) != 0 || (sample.Attributes & FileAttributes.ReparsePoint) != 0)
             throw new InvalidDataException("Можно проверить только один обычный файл без перехода по ссылке.");
 
+        await using var sampleLock = new FileStream(samplePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await using var rulesLock = new FileStream(rulePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        if (rulesLock.Length is <= 0 or > MaximumRuleBytes) throw new InvalidDataException("Размер исходного файла правил должен быть от 1 байта до 1 МиБ.");
+        if (sampleLock.Length > MaximumSampleBytes) throw new InvalidDataException("Для YARA поддерживаются образцы до 100 МиБ.");
+        var sampleBytes = sampleLock.Length;
+        var sampleHash = Convert.ToHexString(await SHA256.HashDataAsync(sampleLock, cancellationToken));
+        var rulesHash = Convert.ToHexString(await SHA256.HashDataAsync(rulesLock, cancellationToken));
+        sampleLock.Position = 0;
+        rulesLock.Position = 0;
         string source;
-        try { source = await File.ReadAllTextAsync(rulePath, new UTF8Encoding(false, true), cancellationToken); }
+        try
+        {
+            using var reader = new StreamReader(rulesLock, new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
+            source = await reader.ReadToEndAsync(cancellationToken);
+        }
         catch (DecoderFallbackException ex) { throw new InvalidDataException("Файл правил должен быть исходным текстом UTF-8.", ex); }
         if (source.Contains("include", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Директива include отключена: используйте один самостоятельный файл исходных правил.");
@@ -81,7 +93,7 @@ public static class YaraStaticScanner
         if (!matched) report = "Совпадений не найдено.";
         report = report.Replace(Path.GetFullPath(samplePath), sample.Name, StringComparison.OrdinalIgnoreCase);
         report = report.Replace(Path.GetFullPath(rulePath), rules.Name, StringComparison.OrdinalIgnoreCase);
-        return new ScanResult(matched, Limit(report, 20_000), EngineVersion, sample.Length);
+        return new ScanResult(matched, Limit(report, 20_000), EngineVersion, sampleBytes, sampleHash, rulesHash);
     }
 
     private static string Limit(string text, int maximum) => text.Length <= maximum ? text : text[..maximum] + "\n… вывод сокращён";

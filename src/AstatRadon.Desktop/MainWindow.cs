@@ -3239,7 +3239,7 @@ public sealed class MainWindow : Window
                     runToken.ThrowIfCancellationRequested();
                     var enginePath = Path.Combine(AppContext.BaseDirectory, "Assets", "Tools", "YARA", "yara64.exe");
                     var scan = await YaraStaticScanner.ScanAsync(enginePath, rulesFile.Path, sampleFile.Path, runToken);
-                    output.Text = $"YARA {scan.EngineVersion} · локальный статический анализ\nПравила: {rulesFile.Name}\nОбразец: {sampleFile.Name}\nРазмер: {scan.SampleBytes:N0} байт\nСовпадение: {(scan.Matched ? "да" : "нет") }\n{scan.Output}\n\nРезультат правила не является окончательным выводом о вредоносности. Образец не запускался и не отправлялся.";
+                    output.Text = $"YARA {scan.EngineVersion} · локальный статический анализ\nПравила: {rulesFile.Name}\nSHA-256 правил: {scan.RulesSha256}\nОбразец: {sampleFile.Name}\nРазмер: {scan.SampleBytes:N0} байт\nSHA-256 образца: {scan.SampleSha256}\nСовпадение: {(scan.Matched ? "да" : "нет") }\n{scan.Output}\n\nРезультат правила не является окончательным выводом о вредоносности. Образец не запускался и не отправлялся.";
                 }
                 else if (entry.Item2 is "file.inspect" or "file.hash" or "file.signature" or "file.exif" or "pcap.analyze")
                 {

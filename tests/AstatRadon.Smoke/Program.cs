@@ -1400,8 +1400,10 @@ try
     var yaraPositive = await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraMatch, CancellationToken.None);
     var yaraNegative = await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraNoMatch, CancellationToken.None);
     Check(yaraPositive.Matched && yaraPositive.Output.Contains("AstatRadonSmoke", StringComparison.Ordinal) &&
-          !yaraNegative.Matched && yaraNegative.Output.Contains("Совпадений не найдено", StringComparison.Ordinal),
-        "YARA correctly reports a synthetic rule match and a no-match without network or execution of the sample");
+          !yaraNegative.Matched && yaraNegative.Output.Contains("Совпадений не найдено", StringComparison.Ordinal) &&
+          yaraPositive.SampleSha256 == Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(yaraMatch))) &&
+          yaraPositive.RulesSha256 == Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(yaraRule))),
+        "YARA reports synthetic match/no-match outcomes with sample and source-rule SHA-256 without network or sample execution");
     await File.WriteAllTextAsync(yaraRule, "include \"external.yar\"\nrule Blocked { condition: true }", new UTF8Encoding(false));
     try { await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraMatch, CancellationToken.None); throw new InvalidOperationException("YARA include was accepted."); }
     catch (InvalidDataException ex) when (ex.Message.Contains("include", StringComparison.OrdinalIgnoreCase)) { }
