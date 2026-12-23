@@ -1803,7 +1803,7 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("Проверить точный CPE через NVD", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранить как гипотезу", StringComparison.Ordinal) &&
       mainWindowSource.Contains("LookupBlackOperationsSurfaceCpeAsync(operation.Id, surfaceAssetId)", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Внешние запросы NVD и FIRST EPSS", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Внешние запросы NVD, FIRST EPSS и CISA", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Причина переупаковки ключа", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetBlackOperationsMaterialCustodyAsync(operation.Id, reportMaterialId)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Обсуждение материала", StringComparison.Ordinal) &&
