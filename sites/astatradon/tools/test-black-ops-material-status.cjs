@@ -29,6 +29,12 @@ for (const [label, html, required] of [
 ]) {
   for (const phrase of required) if (!html.includes(phrase)) throw new Error(`${label} BLACK OPS page is missing accurate Vulnerability Hunter status: ${phrase}`);
 }
+for (const [label, html, required] of [
+  ['Russian', ru, ['Attack Surface Analyzer', 'ревизию с прежними и новыми значениями', 'Автоматическое сканирование']],
+  ['English', en, ['Attack Surface Analyzer', 'auditable revision containing the prior and new values', 'Automated scanning']],
+]) {
+  for (const phrase of required) if (!html.includes(phrase)) throw new Error(`${label} BLACK OPS page is missing accurate Attack Surface revision status: ${phrase}`);
+}
 for (const [label, html, required, stale] of [
   ['Russian', ru, ['UseTools', 'ThreatFox', 'URLhaus', 'точный scope', 'журнал операции', 'Активное сканирование'], ['исполняемых инструментов и аудита запуска пока нет']],
   ['English', en, ['UseTools', 'ThreatFox', 'URLhaus', 'exact operation scope', 'operation history', 'Active scanning'], ['tool-run audit are implemented']],

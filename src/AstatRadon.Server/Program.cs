@@ -630,6 +630,22 @@ if (args.Contains("--migrate"))
             created_at timestamptz NOT NULL DEFAULT now());
         CREATE INDEX IF NOT EXISTS black_ops_surface_assets_list
             ON astatradon.black_ops_surface_assets(operation,created_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.black_ops_surface_asset_revisions (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            asset uuid NOT NULL REFERENCES astatradon.black_ops_surface_assets(id) ON DELETE CASCADE,
+            operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
+            actor uuid NOT NULL REFERENCES astatradon.accounts(id),
+            previous_details text NOT NULL CHECK(length(previous_details) BETWEEN 10 AND 2000),
+            previous_classification text NOT NULL CHECK(previous_classification IN ('fact','hypothesis','lead')),
+            previous_confidence smallint NOT NULL CHECK(previous_confidence BETWEEN 1 AND 5),
+            previous_source_reference text NOT NULL CHECK(length(previous_source_reference)<=500),
+            details text NOT NULL CHECK(length(details) BETWEEN 10 AND 2000),
+            classification text NOT NULL CHECK(classification IN ('fact','hypothesis','lead')),
+            confidence smallint NOT NULL CHECK(confidence BETWEEN 1 AND 5),
+            source_reference text NOT NULL CHECK(length(source_reference)<=500),
+            created_at timestamptz NOT NULL DEFAULT now());
+        CREATE INDEX IF NOT EXISTS black_ops_surface_asset_revisions_list
+            ON astatradon.black_ops_surface_asset_revisions(operation,asset,created_at DESC);
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_audit (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
@@ -3305,6 +3321,28 @@ app.MapPost("/black-ops/operations/{operationId:guid}/surface",async(Guid operat
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,"EditSurface",ct))return Results.StatusCode(403);var id=Guid.NewGuid();await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
     await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.black_ops_surface_assets(id,operation,asset_type,identifier,details,scope_reference,classification,confidence,source_reference,created_by) SELECT $1,o.id,$3,$4,$5,$6,$7,$8,$9,$2 FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$10 AND o.status='active' AND EXISTS(SELECT 1 FROM regexp_split_to_table(o.authorized_scope,E'[,;\\n]+') AS scope_entries(scope_entry) WHERE lower(trim(scope_entry))=lower($6))",connection,transaction)){Add(insert,id,actor.Value,assetType,identifier,details,scope,classification,request.Confidence,source,operationId);if(await insert.ExecuteNonQueryAsync(ct)!=1)return Results.StatusCode(403);}
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'surface_asset_added',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"{id:D} · {assetType} · {classification} · declared scope {scope}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Created($"/black-ops/operations/{operationId:D}/surface",new{id});
+});
+
+app.MapMethods("/black-ops/operations/{operationId:guid}/surface/{assetId:guid}",["PATCH"],async(Guid operationId,Guid assetId,HttpContext ctx,BlackOperationsSurfaceAssetRevisionRequest request,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var details=request.Details?.Trim();var classification=request.Classification?.Trim().ToLowerInvariant();var source=request.SourceReference?.Trim()??"";
+    if(details is null||details.Length is <10 or >2000||classification is not("fact" or "hypothesis" or "lead")||request.Confidence is <1 or >5||source.Length>500)return Results.BadRequest(new{error="invalid_black_ops_surface_revision"});
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"EditSurface",ct))return Results.StatusCode(403);
+    await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+    string previousDetails="",previousClassification="",previousSource="";short previousConfidence=0;
+    await using(var current=new NpgsqlCommand("SELECT a.details,a.classification,a.confidence,a.source_reference FROM astatradon.black_ops_surface_assets a JOIN astatradon.black_ops_operations o ON o.id=a.operation AND o.status='active' JOIN astatradon.black_ops_operation_members m ON m.operation=a.operation AND m.account=$3 WHERE a.id=$1 AND a.operation=$2 AND EXISTS(SELECT 1 FROM regexp_split_to_table(o.authorized_scope,E'[,;\\n]+') AS scope_entries(scope_entry) WHERE lower(trim(scope_entry))=lower(a.scope_reference)) FOR UPDATE OF a,o",connection,transaction)){
+        Add(current,assetId,operationId,actor.Value);await using var reader=await current.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct))return Results.StatusCode(403);previousDetails=reader.GetString(0);previousClassification=reader.GetString(1);previousConfidence=reader.GetInt16(2);previousSource=reader.GetString(3);
+    }
+    await using(var revision=new NpgsqlCommand("INSERT INTO astatradon.black_ops_surface_asset_revisions(asset,operation,actor,previous_details,previous_classification,previous_confidence,previous_source_reference,details,classification,confidence,source_reference) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",connection,transaction)){Add(revision,assetId,operationId,actor.Value,previousDetails,previousClassification,previousConfidence,previousSource,details,classification,request.Confidence,source);await revision.ExecuteNonQueryAsync(ct);}
+    await using(var update=new NpgsqlCommand("UPDATE astatradon.black_ops_surface_assets SET details=$2,classification=$3,confidence=$4,source_reference=$5 WHERE id=$1 AND operation=$6",connection,transaction)){Add(update,assetId,details,classification,request.Confidence,source,operationId);if(await update.ExecuteNonQueryAsync(ct)!=1)return Results.StatusCode(409);}
+    await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'surface_asset_revised',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"{assetId:D} · {previousClassification}/{previousConfidence} → {classification}/{request.Confidence} · revision saved");await audit.ExecuteNonQueryAsync(ct);}
+    await transaction.CommitAsync(ct);return Results.Ok(new{id=assetId,classification,confidence=request.Confidence});
+});
+
+app.MapGet("/black-ops/operations/{operationId:guid}/surface/{assetId:guid}/revisions",async(Guid operationId,Guid assetId,HttpContext ctx,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"ReadSurface",ct))return Results.StatusCode(403);
+    await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_surface_assets a JOIN astatradon.black_ops_operation_members m ON m.operation=a.operation AND m.account=$3 WHERE a.id=$1 AND a.operation=$2)")){Add(member,assetId,operationId,actor.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
+    await using var command=db.CreateCommand("SELECT id,actor,previous_details,previous_classification,previous_confidence,previous_source_reference,details,classification,confidence,source_reference,created_at FROM astatradon.black_ops_surface_asset_revisions WHERE operation=$1 AND asset=$2 ORDER BY created_at,id LIMIT 200");Add(command,operationId,assetId);await using var reader=await command.ExecuteReaderAsync(ct);var revisions=new List<object>();while(await reader.ReadAsync(ct))revisions.Add(new{id=reader.GetInt64(0),actor=reader.GetGuid(1),previousDetails=reader.GetString(2),previousClassification=reader.GetString(3),previousConfidence=reader.GetInt16(4),previousSourceReference=reader.GetString(5),details=reader.GetString(6),classification=reader.GetString(7),confidence=reader.GetInt16(8),sourceReference=reader.GetString(9),createdAt=reader.GetDateTime(10)});ctx.Response.Headers.CacheControl="no-store";return Results.Ok(revisions);
 });
 
 app.MapPost("/black-ops/operations/{operationId:guid}/surface/{assetId:guid}/cpe-vulnerabilities",async(Guid operationId,Guid assetId,HttpContext ctx,BlackOperationsScopedCpeRequest request,IntelResponseCache cache,IHttpClientFactory clients,CancellationToken ct)=>{

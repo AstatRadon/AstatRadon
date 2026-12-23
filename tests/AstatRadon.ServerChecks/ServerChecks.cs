@@ -191,6 +191,11 @@ internal static class ServerChecks
             "black_ops_matrix_link_review_state_check",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/surface\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/surface\"",
+            "app.MapMethods(\"/black-ops/operations/{operationId:guid}/surface/{assetId:guid}\",[\"PATCH\"]",
+            "app.MapGet(\"/black-ops/operations/{operationId:guid}/surface/{assetId:guid}/revisions\"",
+            "CREATE TABLE IF NOT EXISTS astatradon.black_ops_surface_asset_revisions",
+            "'surface_asset_revised'",
+            "previous_details,previous_classification,previous_confidence,previous_source_reference",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/surface/{assetId:guid}/cpe-vulnerabilities\"",
             "BlackOperationsScopedCpeRequest request",
             "external_lookup_confirmation_required",
@@ -1279,6 +1284,13 @@ internal static class ServerChecks
             !accountClientSource.Contains("surface/{assetId:D}/cpe-vulnerabilities", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS CPE lookup must be tied to a surface asset, require visible external-query confirmation, and use the operation-scoped API client.");
         Console.WriteLine("PASS BLACK OPS NVD CPE lookup is asset-scoped, explicitly confirmed, and routed through the authenticated operation API");
+        if (!desktopAchievementUi.Contains("Исправить описание / оценку", StringComparison.Ordinal) ||
+            !desktopAchievementUi.Contains("История ревизий", StringComparison.Ordinal) ||
+            !desktopAchievementUi.Contains("ReviseBlackOperationsSurfaceAssetAsync", StringComparison.Ordinal) ||
+            !accountClientSource.Contains("surface/{assetId:D}", StringComparison.Ordinal) ||
+            !accountClientSource.Contains("surface/{assetId:D}/revisions", StringComparison.Ordinal))
+            throw new InvalidOperationException("Attack Surface Desktop must expose audited asset revision through the operation-scoped API client.");
+        Console.WriteLine("PASS Attack Surface edits create operation-scoped, append-only prior/current assessment revisions");
         var webProfileUi = File.ReadAllText(Path.Combine(repositoryRoot, "sites", "astatradon", "src", "profile", "profile.js"));
         var websiteProfileUi = File.ReadAllText(Path.Combine(repositoryRoot, "website", "profile", "profile.js"));
         foreach (var item in achievementCatalog.Values)

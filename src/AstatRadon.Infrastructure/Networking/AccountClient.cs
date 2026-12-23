@@ -550,6 +550,18 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task<JsonElement> ReviseBlackOperationsSurfaceAssetAsync(Guid operationId, Guid assetId, BlackOperationsSurfaceAssetRevisionRequest request, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Patch, $"black-ops/operations/{operationId:D}/surface/{assetId:D}", JsonContent.Create(request), ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
+	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsSurfaceAssetRevisionsAsync(Guid operationId, Guid assetId, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/surface/{assetId:D}/revisions", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
 	public async Task<JsonElement> LookupBlackOperationsSurfaceCpeAsync(Guid operationId, Guid assetId, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, $"black-ops/operations/{operationId:D}/surface/{assetId:D}/cpe-vulnerabilities", JsonContent.Create(new { confirmedExternalLookup = true }), ct);

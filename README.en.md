@@ -37,7 +37,7 @@ The [BLACK_OPS.md](BLACK_OPS.en.md) catalog describes all 25 modules, their curr
 1. Operation Center — partial operation workflow with prioritized tasks and optional UTC deadlines, lead-managed audited deadline changes, reassignment limited to the operation team, approvals and action history.
 2. Intelligence Transfer — controlled transfer of material.
 3. Target Matrix — artifacts and verifiable relationships.
-4. Attack Surface Analyzer — inventory of explicitly authorized infrastructure.
+4. Attack Surface Analyzer — inventory of explicitly authorized infrastructure with audited assessment revisions.
 5. Vulnerability Hunter — version matching for CVE, CVSS, CISA KEV, and EPSS.
 6. Exploit Laboratory — isolated educational research.
 7. ASTAT Terminal — local labs and authorized servers.

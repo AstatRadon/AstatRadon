@@ -320,6 +320,8 @@ $probe$;
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/ripe/ip';body='{"address":"1.1.1.1"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface';body='{"assetType":"domain","identifier":"fixture.example","details":"Authorization boundary inventory observation","scopeReference":"fixture.example","classification":"fact","confidence":3,"sourceReference":"fixture"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface/00000000-0000-0000-0000-000000000002/cpe-vulnerabilities';body='{"confirmedExternalLookup":true}'},
+        @{method='Patch';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface/00000000-0000-0000-0000-000000000002';body='{"details":"Scoped asset revision fixture description.","classification":"hypothesis","confidence":3,"sourceReference":"fixture:revision"}'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface/00000000-0000-0000-0000-000000000002/revisions'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks';body='{"title":"Probe task","description":"Check access boundaries","priority":2,"assignedTo":null,"dueAt":"2026-12-24T12:00:00Z"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/status';body='{"status":"in_progress","reason":"Authorization boundary probe"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/assignee';body='{"assignedTo":null,"reason":"Authorization boundary probe"}'},
@@ -732,10 +734,22 @@ $probe$;
     $surfaceId=[string]($surfaceCreated.Content|ConvertFrom-Json).id
     $surfaceAssets=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/surface") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($surfaceAssets|Where-Object{$_.id -eq $surfaceId -and $_.assetType -eq 'domain' -and $_.scopeReference -eq 'Loopback test container only' -and $_.classification -eq 'fact' -and $_.confidence -eq 4}).Count -ne 1){throw 'Attack Surface inventory did not preserve the scoped observation and provenance.'}
+    $surfaceRevisionBody=@{details='Revised observation after independent source validation.';classification='hypothesis';confidence=3;sourceReference='fixture:loopback-02'}|ConvertTo-Json -Compress
+    $surfaceRevision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface/$surfaceId") -Method Patch -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $surfaceRevisionBody
+    Assert-Status $surfaceRevision 200 'Assigned operation member can append a new Attack Surface asset revision'
+    $surfaceRevisions=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/surface/$surfaceId/revisions") -SkipCertificateCheck -Headers $outsiderHeaders)
+    if(@($surfaceRevisions|Where-Object{$_.previousDetails -eq 'Loopback test service observed in the isolated API fixture.' -and $_.previousClassification -eq 'fact' -and $_.details -eq 'Revised observation after independent source validation.' -and $_.classification -eq 'hypothesis' -and $_.actor -eq $outsiderFixtureId}).Count -ne 1){throw 'Attack Surface revision history did not expose the prior/current values and authorized actor.'}
+    $crossOperationSurfaceRevisionHistory=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/surface/$surfaceId/revisions") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    Assert-Status $crossOperationSurfaceRevisionHistory 403 'A foreign operation asset revision history cannot be read through another operation URL'
+    $surfaceAssetsAfterRevision=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/surface") -SkipCertificateCheck -Headers $otherHeaders)
+    if(@($surfaceAssetsAfterRevision|Where-Object{$_.id -eq $surfaceId -and $_.details -eq 'Revised observation after independent source validation.' -and $_.classification -eq 'hypothesis' -and $_.confidence -eq 3 -and $_.sourceReference -eq 'fixture:loopback-02'}).Count -ne 1){throw 'Attack Surface revision was not applied to the scoped asset.'}
+    if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_surface_asset_revisions WHERE operation='$operationId' AND asset='$surfaceId' AND previous_classification='fact' AND classification='hypothesis' AND previous_confidence=4 AND confidence=3") -ne '1'){throw 'Attack Surface revision history did not preserve both prior and updated assessment values.'}
+    $crossOperationSurfaceRevision=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/surface/$surfaceId") -Method Patch -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $surfaceRevisionBody
+    Assert-Status $crossOperationSurfaceRevision 403 'A foreign operation asset cannot be revised through another operation URL'
     $nonmemberSurface=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $nonmemberSurface 403 'A nonmember cannot read the operation Attack Surface inventory'
     $surfaceHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
-    if(@($surfaceHistory|Where-Object{$_.action -eq 'surface_asset_added'}).Count -ne 1){throw 'Attack Surface inventory addition was not recorded in operation history.'}
+    if(@($surfaceHistory|Where-Object{$_.action -eq 'surface_asset_added'}).Count -ne 1 -or @($surfaceHistory|Where-Object{$_.action -eq 'surface_asset_revised'}).Count -ne 1){throw 'Attack Surface inventory addition and revision were not recorded in operation history.'}
     $cpeAssetBody=@{assetType='technology';identifier='cpe:2.3:a:apache:tomcat:*:*:*:*:*:*:*:*';details='A disposable fixture with a deliberately wildcarded CPE version.';scopeReference='Loopback test container only';classification='hypothesis';confidence=1;sourceReference='fixture:invalid-cpe'}|ConvertTo-Json -Compress
     $cpeAssetResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $cpeAssetBody
     Assert-Status $cpeAssetResponse 201 'BLACK OPS member can record an in-scope technology observation for exact CPE review'
@@ -746,7 +760,7 @@ $probe$;
     Assert-Status $invalidCpeLookup 400 'Scoped NVD CPE lookup rejects a technology asset with a wildcard version'
     $crossOperationCpeLookup=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/surface/$surfaceId/cpe-vulnerabilities") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"confirmedExternalLookup":true}'
     Assert-Status $crossOperationCpeLookup 403 'A technology asset from another operation cannot be used for a scoped NVD lookup'
-    Write-Output 'PASS Attack Surface inventory is operation-scoped, active-operation-only, restricted to the declared scope, source-labelled, classified and audited; no network scanning is performed'
+    Write-Output 'PASS Attack Surface inventory is operation-scoped, active-operation-only, restricted to the declared scope, source-labelled, classified, revisioned and audited; no network scanning is performed'
     $taskDueAt=[DateTimeOffset]::UtcNow.AddDays(2).ToString('O')
     $taskBody=@{title='Verify isolated artifact';description='Record hash and source for the test fixture';priority=1;assignedTo=$outsiderFixtureId;dueAt=$taskDueAt}|ConvertTo-Json -Compress
     $taskCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $taskBody

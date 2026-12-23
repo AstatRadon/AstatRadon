@@ -1470,6 +1470,11 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("## Материалы и источники", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Проверить цепочку хранения", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Использование ключей Black Vault", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Исправить описание / оценку", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("История ревизий", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetBlackOperationsSurfaceAssetRevisionsAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ReviseBlackOperationsSurfaceAssetAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("предыдущие значения и автор изменения остались в истории", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Переупаковать под активный ключ", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Проверить точный CPE через NVD", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранить как гипотезу", StringComparison.Ordinal) &&

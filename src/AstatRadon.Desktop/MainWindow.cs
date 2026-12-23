@@ -4992,10 +4992,62 @@ try {
                         string AssetText(string key) => asset.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
                         var score = asset.TryGetProperty("confidence", out var scoreValue) && scoreValue.TryGetInt32(out var parsedScore) ? parsedScore : 0;
                         row.Children.Add(new TextBlock { Text = $"{AssetText("assetType")} · {AssetText("identifier")} · {AssetText("classification")} · уверенность {score}/5\n{AssetText("details")}\nОбласть: {AssetText("scopeReference")} · источник: {AssetText("sourceReference")}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        var surfaceAssetId = asset.TryGetProperty("id", out var surfaceAssetIdValue) && surfaceAssetIdValue.TryGetGuid(out var parsedSurfaceAssetId) ? parsedSurfaceAssetId : Guid.Empty;
+                        if (operation.Status == "active" && surfaceAssetId != Guid.Empty)
+                        {
+                            row.Children.Add(Button("Исправить описание / оценку", async () =>
+                            {
+                                var revisedDetails = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Описание (10–2000 символов)", Text = AssetText("details"), MaxLength = 2000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
+                                var revisedSource = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Источник", Text = AssetText("sourceReference"), MaxLength = 500 };
+                                var revisedClass = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Классификация" };
+                                foreach (var item in new[] { ("fact", "Факт"), ("hypothesis", "Гипотеза"), ("lead", "Зацепка") }) revisedClass.Items.Add(new ComboBoxItem { Content = item.Item2, Tag = item.Item1 });
+                                revisedClass.SelectedIndex = AssetText("classification") switch { "fact" => 0, "hypothesis" => 1, _ => 2 };
+                                var revisedConfidence = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Уверенность" };
+                                foreach (var value in Enumerable.Range(1, 5)) revisedConfidence.Items.Add(new ComboBoxItem { Content = $"{value} из 5", Tag = value });
+                                revisedConfidence.SelectedIndex = Math.Clamp(score - 1, 0, 4);
+                                var editor = new StackPanel { Spacing = 10 };
+                                editor.Children.Add(revisedDetails); editor.Children.Add(revisedSource); editor.Children.Add(revisedClass); editor.Children.Add(revisedConfidence);
+                                var editDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Новая ревизия актива", Content = editor, PrimaryButtonText = "Сохранить ревизию", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
+                                if (await editDialog.ShowAsync() != ContentDialogResult.Primary) return;
+                                if (revisedClass.SelectedItem is not ComboBoxItem revisedClassItem || revisedClassItem.Tag is not string classification || revisedConfidence.SelectedItem is not ComboBoxItem revisedScoreItem || revisedScoreItem.Tag is not int revisedScore || revisedDetails.Text.Trim().Length < 10)
+                                { status.Text = "Укажите описание, классификацию и уверенность."; return; }
+                                try
+                                {
+                                    await account.ReviseBlackOperationsSurfaceAssetAsync(operation.Id, surfaceAssetId, new BlackOperationsSurfaceAssetRevisionRequest(revisedDetails.Text.Trim(), classification, revisedScore, revisedSource.Text.Trim()));
+                                    status.Text = "Новая ревизия сохранена; предыдущие значения и автор изменения остались в истории.";
+                                    await LoadOperations();
+                                }
+                                catch (Exception ex) { status.Text = "Не удалось сохранить ревизию актива: " + Explain(ex); }
+                            }));
+                        }
+                        if (surfaceAssetId != Guid.Empty)
+                        {
+                            row.Children.Add(Button("История ревизий", async () =>
+                            {
+                                try
+                                {
+                                    var revisions = await account.GetBlackOperationsSurfaceAssetRevisionsAsync(operation.Id, surfaceAssetId);
+                                    var history = new StringBuilder();
+                                    foreach (var revision in revisions)
+                                    {
+                                        string RevisionText(string key) => revision.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+                                        int RevisionNumber(string key) => revision.TryGetProperty(key, out var value) && value.TryGetInt32(out var number) ? number : 0;
+                                        var timestamp = revision.TryGetProperty("createdAt", out var date) ? date.ToString() : "";
+                                        history.AppendLine($"{timestamp} · автор {RevisionText("actor")}");
+                                        history.AppendLine($"До: {RevisionText("previousClassification")} · {RevisionNumber("previousConfidence")}/5 · {RevisionText("previousDetails")}");
+                                        history.AppendLine($"После: {RevisionText("classification")} · {RevisionNumber("confidence")}/5 · {RevisionText("details")}");
+                                        history.AppendLine($"Источник: {RevisionText("sourceReference")}\n");
+                                    }
+                                    if (revisions.Count == 0) history.AppendLine("Ревизий пока нет.");
+                                    var historyDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "История ревизий актива", Content = new ScrollViewer { Content = new TextBlock { Text = history.ToString(), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) }, MaxHeight = 520 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                                    await historyDialog.ShowAsync();
+                                }
+                                catch (Exception ex) { status.Text = "Не удалось загрузить историю ревизий: " + Explain(ex); }
+                            }));
+                        }
                         var cpe = AssetText("identifier");
                         if (AssetText("assetType") == "technology" && cpe.StartsWith("cpe:2.3:", StringComparison.OrdinalIgnoreCase))
                         {
-                            var surfaceAssetId = asset.TryGetProperty("id", out var assetIdValue) && assetIdValue.TryGetGuid(out var parsedAssetId) ? parsedAssetId : Guid.Empty;
                             if (surfaceAssetId == Guid.Empty) continue;
                             row.Children.Add(Button("Проверить точный CPE через NVD", async () =>
                             {
