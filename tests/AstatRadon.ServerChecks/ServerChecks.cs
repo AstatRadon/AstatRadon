@@ -1331,13 +1331,17 @@ internal static class ServerChecks
             throw new InvalidOperationException("Target Matrix Desktop must expose scoped independent entity and link review, its dedicated capability, and matching API client routes.");
         Console.WriteLine("PASS Target Matrix Desktop displays pending/accepted/rejected entity and link review and calls the separate ReviewMatrix capability routes");
         if (!desktopAchievementUi.Contains("LookupBlackOperationsSurfaceCpeAsync", StringComparison.Ordinal) ||
-            !desktopAchievementUi.Contains("Внешние запросы NVD и FIRST EPSS", StringComparison.Ordinal) ||
+            !desktopAchievementUi.Contains("Внешние запросы NVD, FIRST EPSS и CISA", StringComparison.Ordinal) ||
             !desktopAchievementUi.Contains("EPSS probability", StringComparison.Ordinal) ||
+            !desktopAchievementUi.Contains("CISA KEV listed", StringComparison.Ordinal) ||
             !programSource.Contains("epssStatus", StringComparison.Ordinal) ||
             !programSource.Contains("CreateClient(\"FirstEpss\")", StringComparison.Ordinal) ||
+            !programSource.Contains("CreateClient(\"CisaKev\")", StringComparison.Ordinal) ||
+            !programSource.Contains("cisaKevStatus", StringComparison.Ordinal) ||
+            !programSource.Contains("MatchCveIds(catalog,cveIds)", StringComparison.Ordinal) ||
             !accountClientSource.Contains("surface/{assetId:D}/cpe-vulnerabilities", StringComparison.Ordinal))
-            throw new InvalidOperationException("BLACK OPS CPE/EPSS lookup must be asset-scoped, disclose both external sources, project bounded EPSS context, and use the operation-scoped API client.");
-        Console.WriteLine("PASS BLACK OPS NVD CPE lookup discloses NVD and FIRST EPSS, projects bounded risk context, and remains operation-scoped");
+            throw new InvalidOperationException("BLACK OPS CPE lookup must be asset-scoped, disclose NVD/EPSS/CISA, project bounded risk context, and use the operation-scoped API client.");
+        Console.WriteLine("PASS BLACK OPS CPE lookup discloses NVD, FIRST EPSS, and CISA KEV and remains operation-scoped");
         if (!desktopAchievementUi.Contains("Исправить описание / оценку", StringComparison.Ordinal) ||
             !desktopAchievementUi.Contains("История ревизий", StringComparison.Ordinal) ||
             !desktopAchievementUi.Contains("ReviseBlackOperationsSurfaceAssetAsync", StringComparison.Ordinal) ||
@@ -1637,13 +1641,17 @@ internal static class ServerChecks
             var normalizedKev = KnownExploitedVulnerabilities.NormalizeCatalog(kevCatalog.RootElement);
             var allKev = KnownExploitedVulnerabilities.Filter(normalizedKev, "", DateTimeOffset.UnixEpoch);
             var filteredKev = KnownExploitedVulnerabilities.Filter(normalizedKev, "ACME", DateTimeOffset.UnixEpoch);
+            var matchedKev = KnownExploitedVulnerabilities.MatchCveIds(normalizedKev, ["CVE-2025-0002", "CVE-2025-9999"]);
             if (allKev.GetProperty("results").GetArrayLength() != 2 ||
                 allKev.GetProperty("results")[0].GetProperty("id").GetString() != "CVE-2025-0001" ||
                 filteredKev.GetProperty("results").GetArrayLength() != 1 ||
-                filteredKev.GetProperty("results")[0].GetProperty("source").GetString() != "CISA KEV")
+                filteredKev.GetProperty("results")[0].GetProperty("source").GetString() != "CISA KEV" ||
+                matchedKev.GetArrayLength() != 1 ||
+                matchedKev[0].GetProperty("id").GetString() != "CVE-2025-0002" ||
+                matchedKev[0].GetProperty("ransomwareUse").GetString() != "Known")
                 throw new InvalidOperationException("CISA KEV catalog filtering or ordering failed.");
         }
-        Console.WriteLine("PASS CISA KEV cached-catalog projection and query filtering");
+        Console.WriteLine("PASS CISA KEV cached catalog filters and joins exact CVE IDs without leaking unrelated entries");
 
         using var challengeHttp = new HttpClient(new StaticResponseHandler(
             new HttpResponseMessage(HttpStatusCode.Unauthorized)

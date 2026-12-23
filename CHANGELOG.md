@@ -4,6 +4,10 @@
 
 Локальная сводка теперь требует минимальный UDP-заголовок и допустимую длину датаграммы, а для TCP — полный заголовок с допустимым data offset. Повреждённые или обрезанные транспортные заголовки не учитываются как соединения; сетевой захват и сборка TCP-потоков не добавлялись.
 
+## ASTAT BLACK OPS — scoped CISA KEV enrichment · 2026-12-23
+
+Exact-CPE results now check returned CVE IDs against the cached CISA KEV catalog and show known-exploited status with bounded metadata. User consent names NVD, FIRST EPSS, and CISA; a missing KEV entry is not presented as safety. CISA failures leave NVD/EPSS results available.
+
 ## ASTAT BLACK OPS — scoped NVD and EPSS context · 2026-12-23
 
 BLACK OPS exact-CPE vulnerability lookup now enriches up to 20 returned CVE IDs with FIRST EPSS probability and percentile. Consent names both public sources; EPSS is labeled prioritization context and remains separate from proof that an asset is vulnerable. EPSS failure does not hide the bounded NVD result.
