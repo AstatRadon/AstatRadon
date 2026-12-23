@@ -312,7 +312,7 @@ $probe$;
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/dns';body='{"domain":"example.org","type":"A"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/shadow/history'},
-        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/shadow/dns-snapshots';body='{"domain":"example.org","type":"A","confirmedExternalLookup":false}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/shadow/dns-snapshots';body='{"domain":"example.org","type":"A","confirmedExternalLookup":true}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/ioc/threatfox';body='{"ioc":"198.51.100.10","confirmedExternalLookup":true}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/ioc/urlhaus';body='{"ioc":"https://example.org/sample","confirmedExternalLookup":true}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/ioc/virustotal';body='{"ioc":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","confirmedExternalLookup":true}'},
