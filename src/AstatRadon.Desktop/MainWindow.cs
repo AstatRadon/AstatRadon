@@ -4491,30 +4491,104 @@ try {
         }
 
         Card("ASTAT BLACK OPS · Operation Center", "Создавайте черновики только для разрешённых исследований. Указанная область и основание сохраняются для журнала, но сами по себе не подтверждают разрешение и не запускают сетевые действия.");
-        Card("ASTAT HYDRA · защитная модель tabletop", "Локальный граф связывает этапы одного синтетического сценария MITRE ATT&CK и сортирует ручные пробелы обнаружения для обсуждения. Реальные системы, учётные данные, команды и сеть не используются; это не оценка риска реальной инфраструктуры.");
+        Card("ASTAT HYDRA · редактор защитных tabletop-сценариев", "Сценарии редактируются и сохраняются локально как JSON. Допускаются только текстовые MITRE ID, синтетические события и вопросы для обсуждения; JSON не исполняется, сеть и реальные системы не используются. Это не оценка риска инфраструктуры.");
+        var hydraDefinition = new HydraScenarioDefinition("Synthetic ATT&CK tabletop", RedTeamTabletopSimulator.GetScenario());
+        var hydraScenarioEditor = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Локальный сценарий JSON (2–12 шагов)", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 220, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Consolas") };
+        hydraScenarioEditor.Text = System.Text.Json.JsonSerializer.Serialize(hydraDefinition, new System.Text.Json.JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase });
+        var hydraScenarioStatus = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
+        var tabletopStepsPanel = new StackPanel { Spacing = 5 };
         var tabletopFindings = new List<ComboBox>();
-        foreach (var step in RedTeamTabletopSimulator.GetScenario())
-        {
-            body.Children.Add(new TextBlock { Text = $"{step.TechniqueId} · {step.TechniqueName}", Foreground = Brush(UiTokens.AccentBright), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(5, 12, 5, 2) });
-            body.Children.Add(new TextBlock { Text = step.SyntheticEvent, Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5, 0, 5, 2) });
-            body.Children.Add(new TextBlock { Text = step.ReviewPrompt, Foreground = Brush(UiTokens.TextBody), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5, 0, 5, 2) });
-            body.Children.Add(Button($"Открыть MITRE ATT&CK {step.TechniqueId}", async () => await Windows.System.Launcher.LaunchUriAsync(new Uri($"https://attack.mitre.org/techniques/{step.TechniqueId}/"))));
-            var finding = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ручной результат обсуждения", MinWidth = 260 };
-            finding.Items.Add(new ComboBoxItem { Content = "Не оценено", Tag = RedTeamTabletopFinding.NotReviewed });
-            finding.Items.Add(new ComboBoxItem { Content = "Сценарий обнаружен по имеющимся данным", Tag = RedTeamTabletopFinding.Observed });
-            finding.Items.Add(new ComboBoxItem { Content = "Обнаружение не подтверждено", Tag = RedTeamTabletopFinding.NotObserved });
-            finding.Items.Add(new ComboBoxItem { Content = "Вне области обсуждения", Tag = RedTeamTabletopFinding.OutOfScope });
-            finding.SelectedIndex = 0;
-            tabletopFindings.Add(finding);
-            body.Children.Add(finding);
-        }
         var tabletopResult = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Margin = new Thickness(5, 6, 5, 8) };
         var hydraGraph = new StackPanel { Spacing = 6, Visibility = Visibility.Collapsed, Margin = new Thickness(5, 4, 5, 10) };
+        body.Children.Add(hydraScenarioEditor);
+        var hydraScenarioActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        hydraScenarioActions.Children.Add(Button("Применить сценарий", () =>
+        {
+            try
+            {
+                hydraDefinition = HydraScenarioDefinition.ParseJson(hydraScenarioEditor.Text);
+                RenderHydraSteps();
+                hydraScenarioStatus.Text = $"Применён локальный сценарий «{hydraDefinition.Name}»: {hydraDefinition.Steps.Count} шагов.";
+                hydraScenarioStatus.Foreground = Brush(UiTokens.Success);
+                tabletopResult.Visibility = Visibility.Collapsed;
+                hydraGraph.Visibility = Visibility.Collapsed;
+            }
+            catch (ArgumentException ex)
+            {
+                hydraScenarioStatus.Text = ex.Message;
+                hydraScenarioStatus.Foreground = Brush(UiTokens.Error);
+            }
+        }));
+        hydraScenarioActions.Children.Add(Button("Загрузить JSON", async () =>
+        {
+            var picker = new FileOpenPicker();
+            picker.FileTypeFilter.Add(".json");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var file = await picker.PickSingleFileAsync();
+            if (file is null) return;
+            try
+            {
+                var json = await File.ReadAllTextAsync(file.Path);
+                _ = HydraScenarioDefinition.ParseJson(json);
+                hydraScenarioEditor.Text = json;
+                hydraScenarioStatus.Text = "JSON загружен локально. Нажмите «Применить сценарий» для проверки и построения шагов.";
+                hydraScenarioStatus.Foreground = Brush(UiTokens.TextSecondary);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                hydraScenarioStatus.Text = "Не удалось загрузить сценарий: " + ex.Message;
+                hydraScenarioStatus.Foreground = Brush(UiTokens.Error);
+            }
+        }));
+        hydraScenarioActions.Children.Add(Button("Сохранить JSON", async () =>
+        {
+            try
+            {
+                var validated = HydraScenarioDefinition.ParseJson(hydraScenarioEditor.Text);
+                var picker = new FileSavePicker { SuggestedFileName = "astatradon-hydra-scenario" };
+                picker.FileTypeChoices.Add("JSON", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return;
+                await FileIO.WriteTextAsync(file, System.Text.Json.JsonSerializer.Serialize(validated, new System.Text.Json.JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase }));
+                hydraScenarioStatus.Text = "Сценарий сохранён в выбранный локальный файл.";
+                hydraScenarioStatus.Foreground = Brush(UiTokens.Success);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                hydraScenarioStatus.Text = "Не удалось сохранить сценарий: " + ex.Message;
+                hydraScenarioStatus.Foreground = Brush(UiTokens.Error);
+            }
+        }));
+        body.Children.Add(hydraScenarioActions);
+        body.Children.Add(hydraScenarioStatus);
+        body.Children.Add(tabletopStepsPanel);
+        void RenderHydraSteps()
+        {
+            tabletopStepsPanel.Children.Clear();
+            tabletopFindings.Clear();
+            foreach (var step in hydraDefinition.Steps)
+            {
+                tabletopStepsPanel.Children.Add(new TextBlock { Text = $"{step.TechniqueId} · {step.TechniqueName}", Foreground = Brush(UiTokens.AccentBright), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(5, 12, 5, 2) });
+                tabletopStepsPanel.Children.Add(new TextBlock { Text = step.SyntheticEvent, Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5, 0, 5, 2) });
+                tabletopStepsPanel.Children.Add(new TextBlock { Text = step.ReviewPrompt, Foreground = Brush(UiTokens.TextBody), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5, 0, 5, 2) });
+                tabletopStepsPanel.Children.Add(Button($"Открыть MITRE ATT&CK {step.TechniqueId}", async () => await Windows.System.Launcher.LaunchUriAsync(new Uri($"https://attack.mitre.org/techniques/{step.TechniqueId}/"))));
+                var finding = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ручной результат обсуждения", MinWidth = 260 };
+                finding.Items.Add(new ComboBoxItem { Content = "Не оценено", Tag = RedTeamTabletopFinding.NotReviewed });
+                finding.Items.Add(new ComboBoxItem { Content = "Сценарий обнаружен по имеющимся данным", Tag = RedTeamTabletopFinding.Observed });
+                finding.Items.Add(new ComboBoxItem { Content = "Обнаружение не подтверждено", Tag = RedTeamTabletopFinding.NotObserved });
+                finding.Items.Add(new ComboBoxItem { Content = "Вне области обсуждения", Tag = RedTeamTabletopFinding.OutOfScope });
+                finding.SelectedIndex = 0;
+                tabletopFindings.Add(finding);
+                tabletopStepsPanel.Children.Add(finding);
+            }
+        }
+        RenderHydraSteps();
         body.Children.Add(Button("Сформировать итог tabletop", () =>
         {
             var findings = tabletopFindings.Select(item => item.SelectedItem is ComboBoxItem selected && selected.Tag is RedTeamTabletopFinding value ? value : RedTeamTabletopFinding.NotReviewed).ToArray();
-            var result = RedTeamTabletopSimulator.Assess(findings);
-            var hydra = HydraScenarioPlanner.Assess(findings);
+            var result = RedTeamTabletopSimulator.Assess(hydraDefinition.Steps, findings);
+            var hydra = HydraScenarioPlanner.Assess(hydraDefinition, findings);
             hydraGraph.Children.Clear();
             foreach (var node in hydra.Nodes)
             {
@@ -6121,9 +6195,9 @@ try {
                         try
                         {
                             var findings = tabletopFindings.Select(item => item.SelectedItem is ComboBoxItem selected && selected.Tag is RedTeamTabletopFinding value ? value : RedTeamTabletopFinding.NotReviewed).ToArray();
-                            var assessment = RedTeamTabletopSimulator.Assess(findings);
-                            var detailLines = RedTeamTabletopSimulator.GetScenario().Select((step, index) => $"{step.TechniqueId} · {step.TechniqueName}: {findings[index]}");
-                            var description = "Синтетическое локальное tabletop-обсуждение; реальная телеметрия не проверялась. " +
+                            var assessment = RedTeamTabletopSimulator.Assess(hydraDefinition.Steps, findings);
+                            var detailLines = hydraDefinition.Steps.Select((step, index) => $"{step.TechniqueId} · {step.TechniqueName}: {findings[index]}");
+                            var description = $"Синтетическое локальное tabletop-обсуждение «{hydraDefinition.Name}»; реальная телеметрия не проверялась. " +
                                 $"Отмечено: {assessment.Observed}; не подтверждено: {assessment.NotObserved}; вне области: {assessment.OutOfScope}; не оценено: {assessment.NotReviewed}.\n" +
                                 string.Join("\n", detailLines);
                             await account.CreateBlackOperationsTaskAsync(operation.Id, new BlackOperationsTaskCreateRequest("Разобрать результаты tabletop ATT&CK", description, 2));

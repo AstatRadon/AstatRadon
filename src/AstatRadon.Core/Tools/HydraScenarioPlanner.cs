@@ -18,9 +18,13 @@ public sealed record HydraScenarioAssessment(
 public static class HydraScenarioPlanner
 {
     public static HydraScenarioAssessment Assess(IReadOnlyList<RedTeamTabletopFinding> findings)
+        => Assess(new HydraScenarioDefinition("Synthetic ATT&CK tabletop", RedTeamTabletopSimulator.GetScenario()), findings);
+
+    public static HydraScenarioAssessment Assess(HydraScenarioDefinition definition, IReadOnlyList<RedTeamTabletopFinding> findings)
     {
+        definition = HydraScenarioDefinition.Validate(definition);
         ArgumentNullException.ThrowIfNull(findings);
-        var scenario = RedTeamTabletopSimulator.GetScenario();
+        var scenario = definition.Steps;
         if (findings.Count != scenario.Count)
             throw new ArgumentException("HYDRA requires one manual assessment for each synthetic tabletop step.", nameof(findings));
 

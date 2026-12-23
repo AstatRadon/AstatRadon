@@ -32,10 +32,14 @@ public static class RedTeamTabletopSimulator
     public static IReadOnlyList<RedTeamTabletopStep> GetScenario() => Array.AsReadOnly(ScenarioSteps);
 
     public static RedTeamTabletopAssessment Assess(IReadOnlyList<RedTeamTabletopFinding> findings)
+        => Assess(ScenarioSteps, findings);
+
+    public static RedTeamTabletopAssessment Assess(IReadOnlyList<RedTeamTabletopStep> scenario, IReadOnlyList<RedTeamTabletopFinding> findings)
     {
+        ArgumentNullException.ThrowIfNull(scenario);
         ArgumentNullException.ThrowIfNull(findings);
-        if (findings.Count != ScenarioSteps.Length)
-            throw new ArgumentException("The tabletop assessment must contain one finding for every synthetic scenario step.", nameof(findings));
+        if (findings.Count != scenario.Count)
+            throw new ArgumentException("The tabletop assessment must contain one finding for every scenario step.", nameof(findings));
 
         foreach (var finding in findings)
             if (!Enum.IsDefined(finding))

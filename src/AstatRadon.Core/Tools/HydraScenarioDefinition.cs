@@ -1,0 +1,52 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace AstatRadon.Core.Tools;
+
+/// <summary>A bounded, local-only defensive tabletop scenario; it contains discussion prompts, not executable actions.</summary>
+public sealed record HydraScenarioDefinition(string Name, IReadOnlyList<RedTeamTabletopStep> Steps)
+{
+    private static readonly Regex TechniqueIdPattern = new("^T[0-9]{4}(?:\\.[0-9]{3})?$", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+
+    public static HydraScenarioDefinition ParseJson(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        if (json.Length > 16_384)
+            throw new ArgumentException("HYDRA scenario JSON exceeds 16 KiB.", nameof(json));
+
+        HydraScenarioDefinition? definition;
+        try { definition = JsonSerializer.Deserialize<HydraScenarioDefinition>(json, JsonOptions); }
+        catch (JsonException ex) { throw new ArgumentException("HYDRA scenario JSON is invalid.", nameof(json), ex); }
+        return Validate(definition ?? throw new ArgumentException("HYDRA scenario JSON is empty.", nameof(json)));
+    }
+
+    public static HydraScenarioDefinition Validate(HydraScenarioDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        var name = definition.Name?.Trim() ?? string.Empty;
+        if (name.Length is < 1 or > 100)
+            throw new ArgumentException("HYDRA scenario name must contain 1 to 100 characters.", nameof(definition));
+        if (definition.Steps is null || definition.Steps.Count is < 2 or > 12)
+            throw new ArgumentException("HYDRA scenarios must contain 2 to 12 discussion steps.", nameof(definition));
+
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var steps = new List<RedTeamTabletopStep>(definition.Steps.Count);
+        foreach (var step in definition.Steps)
+        {
+            if (step is null)
+                throw new ArgumentException("HYDRA scenario steps cannot be null.", nameof(definition));
+            var techniqueId = step.TechniqueId?.Trim() ?? string.Empty;
+            if (!TechniqueIdPattern.IsMatch(techniqueId) || !ids.Add(techniqueId))
+                throw new ArgumentException("Each HYDRA step requires a unique MITRE technique ID such as T1566.", nameof(definition));
+            if (string.IsNullOrWhiteSpace(step.TechniqueName) || step.TechniqueName.Trim().Length > 120 ||
+                string.IsNullOrWhiteSpace(step.SyntheticEvent) || step.SyntheticEvent.Trim().Length > 400 ||
+                string.IsNullOrWhiteSpace(step.ReviewPrompt) || step.ReviewPrompt.Trim().Length > 400)
+                throw new ArgumentException("HYDRA step name must be 1–120 characters; synthetic event and review prompt must be 1–400 characters.", nameof(definition));
+
+            steps.Add(new(techniqueId.ToUpperInvariant(), step.TechniqueName.Trim(), step.SyntheticEvent.Trim(), step.ReviewPrompt.Trim()));
+        }
+
+        return new(name, Array.AsReadOnly(steps.ToArray()));
+    }
+}

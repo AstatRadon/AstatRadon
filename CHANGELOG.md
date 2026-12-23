@@ -414,3 +414,7 @@ An exact-version technology CPE owned by operation A is tested through operation
 ## ASTAT SPECTRE — PCAP filter catalog correction · 2026-12-23
 
 Documented the existing local protocol, IP-address, and port filters consistently in both public GitHub catalogs and added regression coverage.
+
+## ASTAT BLACK OPS — ASTAT HYDRA local scenario editor · 2026-12-23
+
+Desktop can edit, import, and save bounded local synthetic tabletop scenarios as JSON. The JSON is never executed; scenarios are not synchronized to operation data.

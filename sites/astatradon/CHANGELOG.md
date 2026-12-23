@@ -401,3 +401,7 @@ An exact-version technology CPE owned by operation A is tested through operation
 ## ASTAT BLACK OPS — Защита custody-журнала Black Vault · 2026-12-23
 
 События цепочки Black Vault нельзя напрямую изменить, удалить или очистить. Проверка целостности продолжается при чтении файла и добавлении нового события; при обнаруженном расхождении доступ к файлу закрывается.
+
+## ASTAT BLACK OPS — ASTAT HYDRA local scenario editor · 2026-12-23
+
+Desktop can edit, import, and save bounded local synthetic tabletop scenarios as JSON. The JSON is never executed; scenarios are not synchronized to operation data.

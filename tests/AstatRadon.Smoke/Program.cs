@@ -1386,7 +1386,7 @@ Check(redTeamTabletopSteps.Count == 3 &&
       redTeamTabletop.Observed == 1 && redTeamTabletop.NotObserved == 1 && redTeamTabletop.NotReviewed == 1 &&
       redTeamTabletopSource.Contains("Синтетическое событие", StringComparison.Ordinal) &&
       redTeamTabletopSource.Contains("команда, скрипт и исполняемые данные отсутствуют", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("RedTeamTabletopSimulator.Assess(findings)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RedTeamTabletopSimulator.Assess(hydraDefinition.Steps, findings)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранить tabletop-результат в операцию", StringComparison.Ordinal) &&
       mainWindowSource.Contains("CreateBlackOperationsTaskAsync(operation.Id", StringComparison.Ordinal) &&
       mainWindowSource.Contains("реальная телеметрия не проверялась", StringComparison.Ordinal),
@@ -1400,9 +1400,37 @@ Check(hydraScenario.Nodes.Count == 3 && hydraScenario.Edges.Count == 2 &&
       hydraScenario.Edges[0].FromTechniqueId == "T1566" && hydraScenario.Edges[1].ToTechniqueId == "T1059" &&
       hydraScenario.Priorities.Select(node => node.TechniqueId).SequenceEqual(["T1078", "T1059"]) &&
       hydraScenario.Priorities[0].PriorityRank < hydraScenario.Priorities[1].PriorityRank &&
-      mainWindowSource.Contains("HydraScenarioPlanner.Assess(findings)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("HydraScenarioPlanner.Assess(hydraDefinition, findings)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Применить сценарий", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Загрузить JSON", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить JSON", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Все связи синтетические", StringComparison.Ordinal),
     "ASTAT HYDRA builds a deterministic synthetic ATT&CK graph and prioritizes manually unconfirmed defensive coverage without real-target claims");
+var customHydraJson = """
+{"name":"Synthetic cloud review","steps":[
+  {"techniqueId":"T1566","techniqueName":"Phishing","syntheticEvent":"Synthetic email alert; no message content.","reviewPrompt":"Can the triage process preserve the alert safely?"},
+  {"techniqueId":"T1078","techniqueName":"Valid Accounts","syntheticEvent":"Synthetic sign-in event; no credentials.","reviewPrompt":"Can the team verify MFA and session response?"},
+  {"techniqueId":"T1059","techniqueName":"Command and Scripting Interpreter","syntheticEvent":"Synthetic telemetry event; no command or script.","reviewPrompt":"Can the event be escalated without executing anything?"},
+  {"techniqueId":"T1041","techniqueName":"Exfiltration Over C2 Channel","syntheticEvent":"Synthetic data-transfer alert; no real data or destination.","reviewPrompt":"Can analysts preserve the alert and validate its source?"}
+]}
+""";
+var customHydraDefinition = HydraScenarioDefinition.ParseJson(customHydraJson);
+var customHydraResult = HydraScenarioPlanner.Assess(customHydraDefinition, [
+    RedTeamTabletopFinding.Observed,
+    RedTeamTabletopFinding.NotObserved,
+    RedTeamTabletopFinding.NotReviewed,
+    RedTeamTabletopFinding.OutOfScope
+]);
+Check(customHydraDefinition.Name == "Synthetic cloud review" && customHydraResult.Nodes.Count == 4 && customHydraResult.Edges.Count == 3 &&
+      customHydraResult.Nodes[3].TechniqueId == "T1041" && customHydraResult.Priorities.Select(node => node.TechniqueId).SequenceEqual(["T1078", "T1059"]),
+    "ASTAT HYDRA validates, edits, and assesses bounded multi-step synthetic scenarios with deterministic graph links");
+try { _ = HydraScenarioDefinition.ParseJson("{\"name\":\"Bad\",\"steps\":[{\"techniqueId\":\"T1566\",\"techniqueName\":\"One\",\"syntheticEvent\":\"Text\",\"reviewPrompt\":\"Question\"},{\"techniqueId\":\"T1566\",\"techniqueName\":\"Duplicate\",\"syntheticEvent\":\"Text\",\"reviewPrompt\":\"Question\"}]}"); throw new InvalidOperationException("HYDRA accepted duplicate technique IDs."); }
+catch (ArgumentException) { }
+try { _ = HydraScenarioDefinition.ParseJson("{\"name\":\"Bad\",\"steps\":[{\"techniqueId\":\"T1566; cmd\",\"techniqueName\":\"One\",\"syntheticEvent\":\"Text\",\"reviewPrompt\":\"Question\"},{\"techniqueId\":\"T1078\",\"techniqueName\":\"Two\",\"syntheticEvent\":\"Text\",\"reviewPrompt\":\"Question\"}]}"); throw new InvalidOperationException("HYDRA accepted a non-MITRE identifier."); }
+catch (ArgumentException) { }
+try { _ = HydraScenarioDefinition.ParseJson(new string('x', 16_385)); throw new InvalidOperationException("HYDRA accepted oversized JSON."); }
+catch (ArgumentException) { }
+Console.WriteLine("PASS ASTAT HYDRA rejects duplicate IDs, malformed identifiers, and oversized scenario JSON");
 try { HydraScenarioPlanner.Assess([RedTeamTabletopFinding.NotReviewed]); throw new InvalidOperationException("HYDRA accepted an incomplete scenario."); }
 catch (ArgumentException) { }
 try { HydraScenarioPlanner.Assess([RedTeamTabletopFinding.Observed, (RedTeamTabletopFinding)99, RedTeamTabletopFinding.NotReviewed]); throw new InvalidOperationException("HYDRA accepted an unknown finding."); }
