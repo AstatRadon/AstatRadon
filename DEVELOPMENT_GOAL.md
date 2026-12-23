@@ -18,7 +18,7 @@ Updated: 2026-12-23
 
 ## BLACK OPS checkpoint · Explicit task-list membership denial · 2026-12-23
 
-GitHub Quality #1362 exposed an inconsistency in `GET /black-ops/operations/{id}/tasks`: nonmembers received HTTP 200 with an empty list, unlike the other operation-scoped collections which return 403. Added an explicit server membership check before querying tasks and a ServerChecks guard to preserve it. This makes the operation membership boundary consistent and prevents a successful response for an unauthorized operation. Local Release build passed with 0 warnings/errors; ServerChecks, Desktop Smoke, all 12 Website/site-tool checks, API route inventory (86/127), and diff checks passed. PostgreSQL CI rerun is pending. Production remains unchanged.
+GitHub Quality #1362/#1363 exposed an inconsistency in `GET /black-ops/operations/{id}/tasks`: nonmembers received HTTP 200 with an empty list, unlike the other operation-scoped collections which return 403. Added an explicit server membership check before querying tasks and a ServerChecks guard to preserve it. This makes the operation membership boundary consistent and prevents a successful response for an unauthorized operation. Local Release build passed with 0 warnings/errors; ServerChecks, Desktop Smoke, all 12 Website/site-tool checks, API route inventory (86/127), and diff checks passed. GitHub Quality [#1364](https://github.com/AstatRadon/AstatRadon/actions/runs/51245351958) passed Windows Release/security/Smoke/legal/Website checks and the complete PostgreSQL integration suite, including all nine collection denial probes and three cross-operation material read probes. Production remains unchanged.
 
 ## BLACK OPS checkpoint · Cross-operation read isolation · 2026-12-23
 

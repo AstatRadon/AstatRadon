@@ -2,7 +2,7 @@
 
 ## ASTAT BLACK OPS — Explicit task-list membership denial — 2026-12-23
 
-GitHub Quality #1362 revealed that an authenticated specialist without membership in an operation could call its task-list route and receive HTTP 200 with an empty collection. Added an explicit membership check returning 403, consistent with the other operation-scoped collections, and a ServerChecks source guard. Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smoke, all 12 Website/site-tool checks, API route inventory (86 Community/127 Program), and diff checks passed. PostgreSQL CI rerun is pending. No production service or data changed.
+GitHub Quality #1362/#1363 revealed that an authenticated specialist without membership in an operation could call its task-list route and receive HTTP 200 with an empty collection. Added an explicit membership check returning 403, consistent with the other operation-scoped collections, and a ServerChecks source guard. Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smoke, all 12 Website/site-tool checks, API route inventory (86 Community/127 Program), and diff checks passed. GitHub Quality [#1364](https://github.com/AstatRadon/AstatRadon/actions/runs/51245351958) passed Windows Release/security/Smoke/legal/Website checks and complete PostgreSQL integration, including the expanded cross-operation read matrix. No production service or data changed.
 
 ## ASTAT BLACK OPS — Cross-operation read isolation checks — 2026-12-23
 
