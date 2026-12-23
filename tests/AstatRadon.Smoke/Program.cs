@@ -1294,6 +1294,7 @@ Check(mainWindowSource.Contains("api.GetCommunityRoleCatalogAsync()", StringComp
       mainWindowSource.Contains("Tag = $\"role:{role.Key}\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("api.GetProfessionalStatusCatalogAsync()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Tag = $\"status:{status.Key}\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Фильтр ролей и профессиональных статусов", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("AdminModerator", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("AdminGroup", StringComparison.Ordinal) &&
       File.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"))

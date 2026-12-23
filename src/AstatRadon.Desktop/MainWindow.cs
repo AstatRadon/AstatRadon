@@ -2214,7 +2214,8 @@ public sealed class MainWindow : Window
 
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var channelBox = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 190, PlaceholderText = "Канал" };
-        var roleBox = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 180, PlaceholderText = "Фильтр ролей" };
+        var roleBox = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 220, PlaceholderText = "Фильтр ролей и статусов" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(roleBox, "Фильтр ролей и профессиональных статусов");
         roleBox.Items.Add(new ComboBoxItem { Content = "Все пользователи", Tag = "all" });
         roleBox.SelectedIndex = 0; roleBox.SelectionChanged += (_, _) => _ = Run(async () => { roleFilter = (roleBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "all"; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); await LoadMessages(false); });
         var search = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 240, PlaceholderText = "Поиск в Nexus (2–100 символов)", MaxLength = 100 };
