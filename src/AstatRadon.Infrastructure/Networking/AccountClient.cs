@@ -622,6 +622,15 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task<JsonElement> CreateBlackOperationsTaskTemplateAsync(Guid operationId, string templateId,
+		CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post,
+			$"black-ops/operations/{operationId:D}/task-templates",
+			JsonContent.Create(new { templateId }), ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
 	public async Task<JsonElement> SetBlackOperationsTaskStatusAsync(Guid operationId, Guid taskId, string nextStatus, string reason,
 		CancellationToken ct = default)
 	{

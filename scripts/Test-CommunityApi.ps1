@@ -289,6 +289,7 @@ $probe$;
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/members'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/members';body=(@{accountIdentifier=$probeMemberId;role='analyst';reason='Authorization boundary probe'}|ConvertTo-Json -Compress)},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/task-templates';body='{"templateId":"evidence_intake_v1"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/dependencies';body='{"dependsOn":"00000000-0000-0000-0000-000000000003","reason":"Authorization boundary probe"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals';body='{"reason":"Authorization boundary probe"}'},
@@ -676,6 +677,32 @@ $probe$;
     if(@($listedTasks|Where-Object{$_.id -eq $taskId -and @($_.dependsOn) -contains $prerequisiteTaskId}).Count -ne 1){throw 'Task listing did not include its prerequisite.'}
     $dependencyAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_dependency_added' AND position('$taskId' in detail)>0")
     if($dependencyAuditCount -ne 1){$dependencyAuditRows=Read-Sql "SELECT COALESCE(string_agg(action || ':' || detail,' | '),'none') FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_dependency_added'";throw "Task prerequisite audit expected one row containing $taskId; matched $dependencyAuditCount. Rows: $dependencyAuditRows"}
+    $templateNonLead=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"templateId":"evidence_intake_v1"}'
+    Assert-Status $templateNonLead 403 'BLACK OPS task templates are lead-only'
+    $templateInvalid=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"unknown"}'
+    Assert-Status $templateInvalid 400 'BLACK OPS task templates reject unknown identifiers'
+    $templateResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"evidence_intake_v1"}'
+    Assert-Status $templateResponse 201 'BLACK OPS lead can create the evidence intake workflow template'
+    $templateTasks=@(($templateResponse.Content|ConvertFrom-Json).tasks)
+    if($templateTasks.Count -ne 4 -or @($templateTasks[0].dependsOn).Count -ne 0){throw 'Evidence intake template must return four tasks beginning with an unblocked task.'}
+    for($templateIndex=1;$templateIndex -lt $templateTasks.Count;$templateIndex++){
+        if(@($templateTasks[$templateIndex].dependsOn).Count -ne 1 -or $templateTasks[$templateIndex].dependsOn[0] -ne $templateTasks[$templateIndex-1].id){throw "Evidence intake template dependency chain is invalid at step $($templateIndex+1)."}
+    }
+    $templateRead=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/tasks") -SkipCertificateCheck -Headers $outsiderHeaders)
+    foreach($templateTask in $templateTasks){
+        $persistedTemplateTask=@($templateRead|Where-Object{$_.id -eq $templateTask.id -and $_.title -eq $templateTask.title})
+        if($persistedTemplateTask.Count -ne 1){throw "Template task was not persisted: $($templateTask.id)."}
+    }
+    $templateExpectedEdges=@(for($templateIndex=1;$templateIndex -lt $templateTasks.Count;$templateIndex++){"('$($templateTasks[$templateIndex].id)','$($templateTasks[$templateIndex-1].id)')"})
+    $templateEdgeCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND (task,depends_on) IN ($($templateExpectedEdges -join ','))")
+    if($templateEdgeCount -ne 3){throw "Evidence intake template should persist its three exact sequential edges; found $templateEdgeCount."}
+    $templateAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND ((action='task_created' AND detail LIKE 'Template evidence_intake_v1%') OR (action='task_dependency_added' AND detail LIKE 'Template evidence_intake_v1%'))")
+    if($templateAuditCount -ne 7){throw "Evidence intake template should produce seven audit events; found $templateAuditCount."}
+    foreach($templateTask in $templateTasks){
+        $templateTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($templateTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated evidence intake template integration fixture'}|ConvertTo-Json -Compress)
+        Assert-Status $templateTaskCancelled 200 'BLACK OPS lead can resolve a template task in the integration fixture'
+    }
+    Write-Output 'PASS BLACK OPS evidence intake template persists four tasks, a three-edge dependency chain, seven audit events and lead-only controls'
     $reportContent="# Operation report fixture`n`nRevision one; report versioning integration probe."
     $reportReason='Save first immutable operation report snapshot'
     $nonLeadReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason}|ConvertTo-Json -Compress)
@@ -730,6 +757,8 @@ $probe$;
     $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
     $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $closedStatusBody
     Assert-Status $closedStatus 200 'BLACK OPS lead can close an active operation'
+    $closedTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"evidence_intake_v1"}'
+    Assert-Status $closedTemplate 409 'Closed operation rejects workflow template creation'
     $closedMessage=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"body":"This message must not be added after closure."}'
     Assert-Status $closedMessage 403 'Closed operation rejects new tactical messages'
     $closedTaskReassignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$null;reason='Closed operation reassignment denial'}|ConvertTo-Json -Compress)
@@ -1089,7 +1118,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 124){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 125){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'

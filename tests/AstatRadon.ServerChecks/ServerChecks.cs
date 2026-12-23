@@ -158,6 +158,7 @@ internal static class ServerChecks
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/members\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/assignee\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/dependencies\"",
+            "app.MapPost(\"/black-ops/operations/{operationId:guid}/task-templates\"",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/approvals\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/approvals\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/approvals/{approvalId:guid}/decision\"",
@@ -295,6 +296,18 @@ internal static class ServerChecks
             !programSource.Contains("'task_dependency_added'", StringComparison.Ordinal) ||
             !programSource.Contains("COALESCE((member.member_role='lead' OR t.assigned_to=$2),false)", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS task sequencing must reject cycles, gate execution on completed prerequisites, return dependencies, and audit changes.");
+        var taskTemplateStart = programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/task-templates\"", StringComparison.Ordinal);
+        var taskTemplateEnd = taskTemplateStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/dependencies\"", taskTemplateStart, StringComparison.Ordinal);
+        var taskTemplateRoute = taskTemplateEnd > taskTemplateStart ? programSource[taskTemplateStart..taskTemplateEnd] : "";
+        if (!taskTemplateRoute.Contains("evidence_intake_v1", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("\"ManageTasks\"", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("member_role='lead'", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("FOR UPDATE OF o", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("black_ops_operation_task_dependencies", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("'task_created'", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("'task_dependency_added'", StringComparison.Ordinal))
+            throw new InvalidOperationException("BLACK OPS evidence intake template must be lead-only, serialized, transactional, and audit each task and prerequisite.");
+        Console.WriteLine("PASS BLACK OPS evidence intake template creates audited, serialized sequential tasks");
         Console.WriteLine("PASS BLACK OPS task sequencing rejects dependency cycles and blocks execution until prerequisites are done");
         var reportReadStart = programSource.IndexOf("app.MapGet(\"/black-ops/operations/{operationId:guid}/report-versions\"", StringComparison.Ordinal);
         var reportReadEnd = reportReadStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/report-versions\"", reportReadStart, StringComparison.Ordinal);

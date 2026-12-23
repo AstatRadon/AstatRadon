@@ -5239,6 +5239,18 @@ try {
                         taskAssignee.Items.Add(new ComboBoxItem { Content = memberName, Tag = memberAccountId });
                     }
                     taskAssignee.SelectedIndex = 0;
+                    row.Children.Add(Button("Добавить последовательность приёма материала", async () =>
+                    {
+                        try
+                        {
+                            var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "evidence_intake_v1");
+                            var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
+                            if (count != 4) throw new InvalidDataException("Сервер вернул неполный список шагов шаблона.");
+                            status.Text = "Добавлена последовательность из четырёх шагов с зависимостями и записью в историю операции.";
+                            await LoadOperations();
+                        }
+                        catch (Exception ex) { status.Text = "Не удалось добавить последовательность: " + Explain(ex); }
+                    }));
                     row.Children.Add(taskTitle);
                     row.Children.Add(taskDescription);
                     row.Children.Add(taskDueAt);

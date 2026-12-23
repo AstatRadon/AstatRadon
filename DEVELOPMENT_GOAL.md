@@ -2,6 +2,10 @@
 
 Updated: 2026-12-22
 
+## BLACK OPS checkpoint · Evidence-intake workflow template · 2026-12-23
+
+Added the first reusable Operation Workflow checklist, `evidence_intake_v1`. A lead can add four server-created tasks in order: verify basis/scope, record provenance, verify copy and SHA-256, then perform an independent review. The API serializes creation under the operation lock and commits tasks, three prerequisite edges, and seven audit entries together; unknown templates, non-leads, and closed operations are rejected. Desktop exposes the action, and RU/EN public pages describe the single available template and remaining limits. Release build (0 warnings/errors), ServerChecks, Desktop Smoke, all 15 website regressions, and API route inventory (86 Community / 125 Program) passed. Full PostgreSQL integration passed, including template persistence, exact dependency edges, audit count, role checks, and closed-operation denial. Portable x64 archive `artifacts/AstatRadon-0.5.0-blackops-operation-template-20261223-r1-win-x64.zip`: 149,714,522 bytes, SHA-256 `24D4075F639585F64D1B1826655461E63EE864052DAB2B7FDF4D043B65F03AD0`, 821 entries, launcher and startup manifest present, no PDB files. GitHub verification is pending. No production service was changed.
+
 ## BLACK OPS checkpoint · Isolated Tactical Communications rooms · 2026-12-22
 
 Extended operation messaging into four server-isolated rooms: `general`, `intelligence`, `coordination`, and `reporting`. Room names are allow-listed and messages are filtered by both operation and room; member/capability checks and the operation-close lock remain in force. Desktop lets the member select a Russian-labelled room. Release build (0 warnings/errors), ServerChecks, Desktop Smoke, all Website regressions, public route inventory (86 Community / 119 Program), and public disclosure checks passed locally. The integration script verifies room separation and rejects unknown rooms. GitHub Quality #1303 passed Windows Release/regressions and PostgreSQL integration, including the room isolation checks. Portable x64 archive `artifacts/AstatRadon-0.5.0-blackops-communications-rooms-20261222-r1-win-x64.zip` (149706823 bytes; SHA-256 `CBD8A2FCCAFB0B66F84E74B420BF844812E6C96A418A883BBE076B4B737D0139`; 821 entries, startup manifest present, no PDB). Production remains untouched.
@@ -1710,7 +1714,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - [ ] 13 Digital Forensics
 - [ ] 14 IOC Hunter
 - [ ] 15 Red Team Simulator (только контролируемая лаборатория)
-- [ ] 16 Operation Workflow — задача/статус, назначение, одобрение черновика и журнал доступны частично; аналитические последовательности, шаблоны проверок и полная проверка workflow открыты.
+- [ ] 16 Operation Workflow — задача/статус, назначение, одобрение черновика и журнал доступны частично; добавлен один шаблон последовательности приёма материала из четырёх шагов, другие шаблоны проверок и полная проверка workflow открыты.
 - [ ] 17 ASTAT Tactical AI (без автономного доступа/действий)
 - [ ] 18 Tactical Communications
 - [ ] 19 Black Vault — operation-scoped material metadata and SHA-256 submission/review/file custody events are API-verifiable; member-scoped upload/download stores one per-material attachment as separately keyed AES-256-GCM ciphertext (filename included), checks SHA-256, enforces 1.5 MiB, and audits transfer. Desktop has upload/download with digest verification, per-key usage counts, and lead-triggered per-file re-encryption with an auditable reason. Active and retained server key IDs are supported; production key provisioning, key recovery, bulk re-encryption/retirement, backup/restore, external anchoring, and immutable audit remain open. Additive startup migrations expand the legacy custody action constraint and add attachment key IDs.
