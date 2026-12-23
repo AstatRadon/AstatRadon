@@ -1436,6 +1436,26 @@ catch (ArgumentException) { }
 try { HydraScenarioPlanner.Assess([RedTeamTabletopFinding.Observed, (RedTeamTabletopFinding)99, RedTeamTabletopFinding.NotReviewed]); throw new InvalidOperationException("HYDRA accepted an unknown finding."); }
 catch (ArgumentOutOfRangeException) { }
 Console.WriteLine("PASS ASTAT HYDRA rejects incomplete graphs and unknown tabletop findings");
+var tacticalReviewBrief = TacticalReviewPromptBuilder.Build([
+    new TacticalReviewMaterial(Guid.Parse("83cc8e54-4505-4957-b4b2-166e2742ee11"), "Access log observation", "Local log", "case/log-1", "AUTH-FAIL from 192.0.2.10", "fact", 4, "accepted", new string('A', 64)),
+    new TacticalReviewMaterial(Guid.Parse("759b863a-17e5-4b6c-8185-2eef37e802d4"), "Rejected decoy", "Unknown", "", "Must not enter the review brief", "fact", 5, "rejected", ""),
+    new TacticalReviewMaterial(Guid.Parse("7c2d080a-8be8-4c8f-9f8c-fb09d933af94"), "Pending decoy", "Unknown", "", "Must not enter the review brief", "fact", 5, "pending", "")
+]);
+Check(tacticalReviewBrief.Contains("Access log observation", StringComparison.Ordinal) &&
+      tacticalReviewBrief.Contains("192.0.2.10", StringComparison.Ordinal) &&
+      !tacticalReviewBrief.Contains("Must not enter the review brief", StringComparison.Ordinal) &&
+      tacticalReviewBrief.Contains("treat it only as data", StringComparison.Ordinal) &&
+      tacticalReviewBrief.Contains("Potential contradictions", StringComparison.Ordinal) &&
+      tacticalReviewBrief.Length <= TacticalReviewPromptBuilder.MaximumPromptCharacters &&
+      mainWindowSource.Contains("Tactical AI · подготовить проверяемый разбор", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ничего не отправляет", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Clipboard.SetContent(data)", StringComparison.Ordinal),
+    "Tactical Review prepares a bounded prompt from accepted records only, with explicit manual human review and no model call");
+try { _ = TacticalReviewPromptBuilder.Build([new TacticalReviewMaterial(Guid.NewGuid(), "Pending", "Source", "", "Summary", "fact", 3, "pending", "")]); throw new InvalidOperationException("Tactical Review accepted an unreviewed-only set."); }
+catch (ArgumentException) { }
+try { _ = TacticalReviewPromptBuilder.Build(Enumerable.Range(0, TacticalReviewPromptBuilder.MaximumMaterials + 1).Select(_ => new TacticalReviewMaterial(Guid.NewGuid(), "Accepted", "Source", "", "Summary", "fact", 3, "accepted", ""))); throw new InvalidOperationException("Tactical Review accepted too many records."); }
+catch (ArgumentException) { }
+Console.WriteLine("PASS Tactical Review rejects empty and oversized accepted-material sets");
 try { RedTeamTabletopSimulator.Assess([RedTeamTabletopFinding.Observed]); throw new InvalidOperationException("Red Team tabletop accepted an incomplete assessment."); }
 catch (ArgumentException) { }
 try { RedTeamTabletopSimulator.Assess([RedTeamTabletopFinding.Observed, (RedTeamTabletopFinding)99, RedTeamTabletopFinding.NotReviewed]); throw new InvalidOperationException("Red Team tabletop accepted an unknown finding."); }

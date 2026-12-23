@@ -5270,6 +5270,40 @@ try {
                             }
                         }
                     }
+                    var reviewBriefButton = Button("Tactical AI · подготовить проверяемый разбор…", async () =>
+                    {
+                        try
+                        {
+                            var acceptedMaterials = materials.Select(material => new TacticalReviewMaterial(
+                                material.TryGetProperty("id", out var idValue) && idValue.TryGetGuid(out var id) ? id : Guid.Empty,
+                                ReadMaterialText(material, "title"),
+                                ReadMaterialText(material, "sourceLabel"),
+                                ReadMaterialText(material, "sourceReference"),
+                                ReadMaterialText(material, "summary"),
+                                ReadMaterialText(material, "classification"),
+                                material.TryGetProperty("confidence", out var confidenceValue) && confidenceValue.TryGetInt32(out var confidence) ? confidence : 0,
+                                ReadMaterialText(material, "reviewStatus"),
+                                ReadMaterialText(material, "sha256")));
+                            var brief = TacticalReviewPromptBuilder.Build(acceptedMaterials);
+                            var preview = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Подготовленный запрос для просмотра", Text = brief, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 340, MaxLength = TacticalReviewPromptBuilder.MaximumPromptCharacters };
+                            var content = new StackPanel { Spacing = 10 };
+                            content.Children.Add(new TextBlock { Text = "Включены только независимо принятые текстовые записи (до 25). Вложения и отклонённые/ожидающие материалы не включаются. Приложение не вызывает модель и ничего не отправляет. Если вы вручную скопируете текст во внешний AI-сервис, выбранные вами сведения покинут устройство; сначала проверьте и при необходимости удалите чувствительные данные.", Foreground = Brush(UiTokens.WarningBright), TextWrapping = TextWrapping.Wrap });
+                            content.Children.Add(preview);
+                            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Tactical AI · подготовленный запрос", Content = content, PrimaryButtonText = "Скопировать запрос", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+                            {
+                                var data = new DataPackage();
+                                data.SetText(brief);
+                                Clipboard.SetContent(data);
+                                status.Text = "Запрос скопирован. Анализ не выполнялся; проверьте текст перед ручной передачей AI-сервису.";
+                            }
+                        }
+                        catch (ArgumentException ex) { status.Text = ex.Message; }
+                        catch (Exception ex) { status.Text = "Не удалось подготовить разбор: " + Explain(ex); }
+                    });
+                    materialRows.Children.Add(reviewBriefButton);
+
+                    static string ReadMaterialText(JsonElement material, string key) => material.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : string.Empty;
                 }
                 catch (Exception ex) { materialRows.Children.Add(new TextBlock { Text = "Записи недоступны: " + Explain(ex), Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap }); }
                 row.Children.Add(new TextBlock { Text = "Материалы и источники операции", Foreground = Brush(UiTokens.Accent), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });

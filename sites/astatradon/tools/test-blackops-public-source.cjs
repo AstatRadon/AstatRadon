@@ -23,6 +23,10 @@ for (const [label, html, lang, modules] of [
   for (const phrase of modules) if (!html.includes(phrase)) throw new Error(`${label} page is missing ${phrase}`);
   console.log(`PASS ${label} BLACK OPS page: metadata and 25 module cards`);
 }
+if (!ru.includes('<small>17</small><span class="bo-status bo-partial">Частично</span></header><h3>ASTAT Tactical AI</h3>') ||
+    !ru.includes('Модель не вызывается и данные автоматически не отправляются') ||
+    !en.includes('<small>17</small><span class="bo-status bo-partial">Partial</span></header><h3>ASTAT Tactical AI</h3>') ||
+    !en.includes('does not call a model or send data automatically')) throw new Error('Tactical AI public status must disclose the prompt-only local increment and no automatic model call or transmission');
 if (!ru.includes('<small>24</small><span class="bo-status bo-partial">Частично</span></header><h3>ASTAT HYDRA</h3><p>Desktop позволяет редактировать, импортировать и сохранять локальные JSON-сценарии из 2–12 шагов') || !ru.includes('JSON не исполняется. Сценарии не синхронизируются с операциями')) throw new Error('Russian page does not disclose the local ASTAT HYDRA JSON editor and its limits');
 if (!en.includes('<small>24</small><span class="bo-status bo-partial">Partial</span></header><h3>ASTAT HYDRA</h3><p>Desktop can edit, import, and save local JSON scenarios with 2–12 steps') || !en.includes('JSON is never executed. Scenarios are not synchronized with operations')) throw new Error('English page does not disclose the local ASTAT HYDRA JSON editor and its limits');
 const blackOpsRuDoc = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', 'BLACK_OPS.md'), 'utf8');
