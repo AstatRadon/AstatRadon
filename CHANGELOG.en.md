@@ -47,3 +47,7 @@ Added separate Russian and English experiment announcement pages with NewsArticl
 ## ASTAT BLACK OPS — preview and stylesheet fix · 2026-12-22
 
 Visual review of the local RU/EN source found a wrong relative BLACK OPS CSS link on the English announcement page. Fixed the path and added regression assertions for both stylesheet links. Both language pages and announcement pages were rechecked in an isolated preview.
+
+## ASTAT BLACK OPS — local Black Vault custody export · 2026-12-23
+
+Desktop can now export a material's custody events as JSON, preserving event order and the server-reported verification result alongside operation and material IDs. The UI and file clearly state that the export is not server-signed and is not an independent forensic attestation. Smoke and website regression checks passed; the Release build completed with zero warnings and errors. Portable x64: `artifacts/AstatRadon-0.5.0-blackops-vault-custody-export-20261223-r1-win-x64.zip` (149,725,628 bytes; SHA-256 `58A6569D8BB04E64C2840CFF380CD0366F2611590389D756A460799B086AD0C1`; 821 entries, manifest present, no PDB). No production deployment was performed.

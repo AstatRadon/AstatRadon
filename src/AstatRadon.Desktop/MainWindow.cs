@@ -4763,6 +4763,37 @@ try {
                                 }
                                 catch (Exception ex) { status.Text = "Не удалось проверить цепочку хранения: " + Explain(ex); }
                             }));
+                            materialRows.Children.Add(Button("Экспортировать цепочку хранения JSON", async () =>
+                            {
+                                try
+                                {
+                                    var custody = await account.GetBlackOperationsMaterialCustodyAsync(operation.Id, materialId);
+                                    var verified = custody.TryGetProperty("verified", out var verifiedValue) && verifiedValue.ValueKind == JsonValueKind.True;
+                                    var events = custody.TryGetProperty("events", out var eventsValue) && eventsValue.ValueKind == JsonValueKind.Array
+                                        ? eventsValue.Clone()
+                                        : JsonSerializer.SerializeToElement(Array.Empty<object>());
+                                    var report = JsonSerializer.Serialize(new
+                                    {
+                                        format = "astatradon-black-vault-custody-v1",
+                                        exportedAtUtc = DateTimeOffset.UtcNow,
+                                        operationId = operation.Id,
+                                        materialId,
+                                        serverReportedVerified = verified,
+                                        events,
+                                        limitation = "This export is not digitally signed by the server and is not an independent forensic attestation. Validate its source and context separately."
+                                    }, new JsonSerializerOptions { WriteIndented = true });
+                                    var picker = new FileSavePicker { SuggestedFileName = $"black-vault-custody-{materialId:N}" };
+                                    picker.FileTypeChoices.Add("JSON файл", new List<string> { ".json" });
+                                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                    var destination = await picker.PickSaveFileAsync();
+                                    if (destination is null) return;
+                                    await FileIO.WriteTextAsync(destination, report);
+                                    status.Text = verified
+                                        ? "Экспорт сохранён локально. Он не подписан сервером и не является независимым форензик-заключением."
+                                        : "Экспорт сохранён локально с отметкой, что проверка цепочки не пройдена.";
+                                }
+                                catch (Exception ex) { status.Text = "Не удалось экспортировать цепочку хранения: " + Explain(ex); }
+                            }));
                         }
                         if (reviewStatus == "pending" && materialId != Guid.Empty && material.TryGetProperty("canReview", out var canReviewValue) && canReviewValue.ValueKind == JsonValueKind.True)
                         {

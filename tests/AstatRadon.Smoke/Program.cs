@@ -1469,6 +1469,9 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("не является сертифицированным хранением доказательств", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Материалы и источники", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Проверить цепочку хранения", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Экспортировать цепочку хранения JSON", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("serverReportedVerified = verified", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("This export is not digitally signed by the server", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Использование ключей Black Vault", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Исправить описание / оценку", StringComparison.Ordinal) &&
       mainWindowSource.Contains("История ревизий", StringComparison.Ordinal) &&
