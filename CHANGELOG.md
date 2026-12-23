@@ -1,8 +1,12 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Capability revocation serialization — 2026-12-23
+
+Closed a TOCTOU race between BLACK OPS authorization and Owner capability revocation. A protected request now holds shared locks on access, account, and MFA records until its response completes. Revocation waits for already-authorized work; requests waiting on revocation re-evaluate permission and are denied after the revocation commits. Added a deterministic PostgreSQL integration test for the race and hardened transaction/connection cleanup. Bilingual BLACK OPS repository and website source descriptions now state the ordering guarantee. Full PostgreSQL integration, Release build, ServerChecks, Desktop Smoke, and all 78 Website/site-tool regressions passed. Full independent IDOR/BOLA route matrix remains open.
+
 ## ASTAT BLACK OPS — Cross-operation IDOR checks — 2026-12-23
 
-PostgreSQL integration now verifies that an operation A member cannot rebind task or material UUIDs created in operation B; the task mutation returns 403 and material discussion lookup returns 404. Full IDOR/BOLA route-matrix and concurrent access-revocation tests remain open. GitHub Quality [#1356](https://github.com/AstatRadon/AstatRadon/actions/runs/51236893947) passed Windows Release/security/Smoke/legal/Website checks and PostgreSQL integration, including the new cross-operation ID tests.
+PostgreSQL integration now verifies that an operation A member cannot rebind task or material UUIDs created in operation B; the task mutation returns 403 and material discussion lookup returns 404. Full IDOR/BOLA route-matrix coverage remains open. A deterministic capability-revocation race regression now confirms a waiting task mutation receives 403 after revocation commits and leaves the task unchanged. GitHub Quality [#1356](https://github.com/AstatRadon/AstatRadon/actions/runs/51236893947) passed Windows Release/security/Smoke/legal/Website checks and PostgreSQL integration, including the cross-operation ID tests.
 
 ## ASTAT BLACK OPS — Atomic role and capability checks — 2026-12-23
 

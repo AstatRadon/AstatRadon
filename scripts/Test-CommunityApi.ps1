@@ -759,6 +759,62 @@ $probe$;
     $reportAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='report_version_created' AND detail LIKE 'Version %'")
     if($reportAuditCount -ne 2){throw "Each report version must be audited once; found $reportAuditCount."}
     Write-Output 'PASS BLACK OPS server report versions are lead-created, member-readable, append-only snapshots with monotonic versions, server hashes, and audit entries'
+    $raceTaskResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Concurrent access revocation probe';description='Disposable task for a deterministic authorization race test';priority=1;assignedTo=$outsiderFixtureId}|ConvertTo-Json -Compress)
+    Assert-Status $raceTaskResponse 201 'BLACK OPS lead can create a task for access-revocation race isolation'
+    $raceTaskId=[string]($raceTaskResponse.Content|ConvertFrom-Json).id
+    $operationLockProcess=$null;$permissionRevokeProcess=$null;$raceRequestJob=$null
+    $operationLockSqlPath=Join-Path $tempDirectory ('astatradon-black-ops-operation-lock-'+$suffix+'.sql')
+    $permissionRevokeSqlPath=Join-Path $tempDirectory ('astatradon-black-ops-permission-revoke-'+$suffix+'.sql')
+    try {
+        Set-Content -LiteralPath $operationLockSqlPath -Value "BEGIN; SELECT id FROM astatradon.black_ops_operations WHERE id='$operationId' FOR UPDATE; SELECT pg_sleep(8); COMMIT;" -Encoding ascii
+        Set-Content -LiteralPath $permissionRevokeSqlPath -Value "BEGIN; UPDATE astatradon.black_ops_access SET permissions=array_remove(permissions,'UpdateAssignedTasks'),changed_at=now(),reason='concurrent access revocation integration probe' WHERE account='$outsiderFixtureId'; SELECT pg_sleep(3); COMMIT;" -Encoding ascii
+        $operationLockParameters=@{FilePath=$psql;ArgumentList=@('-X','-w','-h','127.0.0.1','-p',"$PgPort",'-U','astat_dev','-d','postgres','-v','ON_ERROR_STOP=1','-f',$operationLockSqlPath);PassThru=$true}
+        if($IsWindows){$operationLockParameters.WindowStyle='Hidden'}
+        $operationLockProcess=Start-Process @operationLockParameters
+        $operationLockReady=$false
+        for($attempt=0;$attempt -lt 80;$attempt++){
+            if($operationLockProcess.HasExited){throw 'BLACK OPS operation lock transaction ended before its lock could be verified.'}
+            if((Read-Sql "SELECT count(*) FROM pg_stat_activity WHERE datname='postgres' AND state='active' AND left(query,18)='SELECT pg_sleep(8)'") -gt 0){$operationLockReady=$true;break}
+            Start-Sleep -Milliseconds 100
+        }
+        if(!$operationLockReady){throw 'Could not confirm the BLACK OPS operation row lock.'}
+        $permissionRevokeParameters=@{FilePath=$psql;ArgumentList=@('-X','-w','-h','127.0.0.1','-p',"$PgPort",'-U','astat_dev','-d','postgres','-v','ON_ERROR_STOP=1','-f',$permissionRevokeSqlPath);PassThru=$true}
+        if($IsWindows){$permissionRevokeParameters.WindowStyle='Hidden'}
+        $permissionRevokeProcess=Start-Process @permissionRevokeParameters
+        $permissionRevokeReady=$false
+        for($attempt=0;$attempt -lt 80;$attempt++){
+            if($permissionRevokeProcess.HasExited){throw 'BLACK OPS permission revocation transaction ended before its lock could be verified.'}
+            if((Read-Sql "SELECT count(*) FROM pg_stat_activity WHERE datname='postgres' AND state='active' AND left(query,18)='SELECT pg_sleep(3)'") -gt 0){$permissionRevokeReady=$true;break}
+            Start-Sleep -Milliseconds 100
+        }
+        if(!$permissionRevokeReady){throw 'Could not confirm the BLACK OPS permission revocation transaction.'}
+        $raceBody=@{status='in_progress';reason='Concurrent permission revocation regression probe'}|ConvertTo-Json -Compress
+        $raceRequestJob=Start-Job -ScriptBlock {param($uri,$requestHeaders,$requestBody);$response=Invoke-WebRequest $uri -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $requestHeaders -ContentType 'application/json' -Body $requestBody;[int]$response.StatusCode} -ArgumentList ($base+"black-ops/operations/$operationId/tasks/$raceTaskId/status"),$outsiderHeaders,$raceBody
+        $requestAtAuthorizationLock=$false
+        for($attempt=0;$attempt -lt 80;$attempt++){
+            if($raceRequestJob.State -in @('Failed','Completed','Stopped')){break}
+            if((Read-Sql "SELECT count(*) FROM pg_stat_activity WHERE datname='postgres' AND wait_event_type='Lock' AND query LIKE '%FROM astatradon.black_ops_access access%' AND query LIKE '%FOR SHARE OF access, account, mfa%'") -gt 0){$requestAtAuthorizationLock=$true;break}
+            Start-Sleep -Milliseconds 100
+        }
+        if(!$requestAtAuthorizationLock){throw 'The protected task request did not wait on the active capability revocation.'}
+        Wait-Process -Id $permissionRevokeProcess.Id -Timeout 10 -ErrorAction Stop
+        Wait-Process -Id $operationLockProcess.Id -Timeout 10 -ErrorAction Stop
+        Wait-Job -Job $raceRequestJob -Timeout 10 | Out-Null
+        if($raceRequestJob.State -ne 'Completed'){throw "BLACK OPS race request did not complete: $($raceRequestJob.State)."}
+        $raceRequestStatus=[int](Receive-Job -Job $raceRequestJob -ErrorAction Stop | Select-Object -Last 1)
+        if($raceRequestStatus -ne 403){throw "Concurrent BLACK OPS capability revocation must deny a request waiting on the in-flight revocation; got HTTP $raceRequestStatus."}
+        if((Read-Sql "SELECT status FROM astatradon.black_ops_operation_tasks WHERE operation='$operationId' AND id='$raceTaskId'") -ne 'open'){throw 'Denied BLACK OPS task mutation changed the task after capability revocation.'}
+    }
+    finally {
+        if($permissionRevokeProcess -and !$permissionRevokeProcess.HasExited){Wait-Process -Id $permissionRevokeProcess.Id -Timeout 15 -ErrorAction SilentlyContinue}
+        if($operationLockProcess -and !$operationLockProcess.HasExited){Wait-Process -Id $operationLockProcess.Id -Timeout 15 -ErrorAction SilentlyContinue}
+        if($raceRequestJob){Remove-Job -Job $raceRequestJob -Force -ErrorAction SilentlyContinue}
+        Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=$blackOpsPermissionsSql,changed_at=now(),reason='restored after isolated race probe' WHERE account='$outsiderFixtureId'"
+        Remove-Item -LiteralPath $operationLockSqlPath,$permissionRevokeSqlPath -Force -ErrorAction SilentlyContinue
+    }
+    $raceTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$raceTaskId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Resolve isolated authorization race fixture'}|ConvertTo-Json -Compress)
+    Assert-Status $raceTaskCancelled 200 'BLACK OPS lead can resolve the isolated access-revocation race task'
+    Write-Output 'PASS BLACK OPS capability revocation serializes with an in-flight task mutation and denies after commit'
     $nonmemberTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers -ContentType 'application/json' -Body (@{status='in_progress';reason='Nonmember status probe'}|ConvertTo-Json -Compress)
     Assert-Status $nonmemberTaskStatus 403 'A nonmember cannot change operation task status'
     $assigneeTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status='in_progress';reason='Begin the assigned verification'}|ConvertTo-Json -Compress)

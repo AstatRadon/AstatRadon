@@ -179,7 +179,7 @@ internal static class ServerChecks
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/review\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/file/rekey\"",
             "BlackOperationsMaterialFileRekeyRequest request",
-            "BlackOperationsPermissions.HasAsync(db,actor.Value,\"ReviewMaterials\",ct)",
+            "BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,\"ReviewMaterials\",ct)",
             "material_file_rekeyed",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/matrix\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/matrix/entities\"",
@@ -194,7 +194,7 @@ internal static class ServerChecks
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/recon/rdap/domain\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/recon/certificates\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/recon/ripe/ip\"",
-            "BlackOperationsPermissions.HasAsync(db,actor.Value,\"UseTools\",ct)",
+            "BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,\"UseTools\",ct)",
             "authorizedScope.Split([',',';','\\n','\\r']",
             "authorizedScope.Split([',',';',(char)10,(char)13]",
             "Contains(domain,StringComparer.OrdinalIgnoreCase)",
@@ -247,16 +247,16 @@ internal static class ServerChecks
             "AdminReauthentication.VerifyAsync(connection, transaction, actor.Value.Id",
             "permissions_before,permissions_after",
             "black_ops_permissions_changed",
-            "BlackOperationsPermissions.HasAsync(db, accountId.Value, \"ViewOperations\", ct)",
-            "BlackOperationsPermissions.HasAsync(db, accountId.Value, \"ManageOperations\", ct)",
+            "BlackOperationsPermissions.HasAsync(db, ctx, accountId.Value, \"ViewOperations\", ct)",
+            "BlackOperationsPermissions.HasAsync(db, ctx, accountId.Value, \"ManageOperations\", ct)",
             "black_ops_operation_report_versions",
             "report_version_created",
-            "BlackOperationsPermissions.HasAsync(db,actorId.Value,\"ReadMaterials\",ct)",
-            "BlackOperationsPermissions.HasAsync(db,actorId.Value,\"SubmitMaterials\",ct)",
-            "BlackOperationsPermissions.HasAsync(db,actor.Value,\"EditMatrix\",ct)",
-            "BlackOperationsPermissions.HasAsync(db,actor.Value,\"EditSurface\",ct)",
-            "BlackOperationsPermissions.HasAsync(db, accountId.Value, \"ManageTasks\", ct)",
-            "BlackOperationsPermissions.HasAsync(db,actorId.Value,\"ManageApprovals\",ct)",
+            "BlackOperationsPermissions.HasAsync(db, ctx,actorId.Value,\"ReadMaterials\",ct)",
+            "BlackOperationsPermissions.HasAsync(db, ctx,actorId.Value,\"SubmitMaterials\",ct)",
+            "BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,\"EditMatrix\",ct)",
+            "BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,\"EditSurface\",ct)",
+            "BlackOperationsPermissions.HasAsync(db, ctx, accountId.Value, \"ManageTasks\", ct)",
+            "BlackOperationsPermissions.HasAsync(db, ctx,actorId.Value,\"ManageApprovals\",ct)",
             "owner_cannot_self_assign_black_ops_permissions",
             "black_ops_permissions_unchanged",
             "black_ops_member_not_eligible",
@@ -356,10 +356,12 @@ internal static class ServerChecks
             blackOpsPermissionsSource.Contains("BlackOperationsAuthorization.HasAccessAsync(db, accountId, ct)", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("JOIN astatradon.black_ops_roles role", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("JOIN astatradon.account_mfa mfa ON mfa.account=account.id AND mfa.enabled_at IS NOT NULL", StringComparison.Ordinal) ||
+            !blackOpsPermissionsSource.Contains("FOR SHARE OF access, account, mfa", StringComparison.Ordinal) ||
+            !blackOpsPermissionsSource.Contains("context.Response.OnCompleted", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("permissions @> ARRAY[$2]::text[]", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("public static bool IsValidSet", StringComparison.Ordinal))
-            throw new InvalidOperationException("BLACK OPS capability checks must validate specialist role, MFA, account eligibility, and the requested capability in one SQL snapshot.");
-        Console.WriteLine("PASS BLACK OPS capabilities verify role, MFA, account state, moderation, and the requested capability in one SQL snapshot");
+            throw new InvalidOperationException("BLACK OPS capability checks must validate specialist role, MFA, account eligibility, and the requested capability in one SQL snapshot and retain a shared lock through request completion.");
+        Console.WriteLine("PASS BLACK OPS capabilities verify role, MFA, account state, moderation, and the requested capability in one locked SQL snapshot through request completion");
         var blackOpsRouteMatches = Regex.Matches(programSource, "app\\.Map(?:Get|Post|Put|Delete|Patch)\\(\\\"(/black-ops/[^\\\"]+)\\\"");
         for (var index = 0; index < blackOpsRouteMatches.Count; index++)
         {

@@ -65,6 +65,10 @@ assert.match(ruPage, /одновременно может ожидать тол�
 assert.match(enPage, /latest independent review must approve activation/i, 'English module catalog must state that activation requires the latest independent review');
 assert.match(enPage, /newer rejection supersedes an older approval/i, 'English module catalog must disclose that a newer rejection supersedes an older approval');
 assert.match(enPage, /only one review can be pending/i, 'English module catalog must disclose the single-pending-review rule');
+assert.match(ruPage, /отзыв полномочия ждёт уже авторизованный запрос; ожидающий отзыва запрос проверяется повторно и получает отказ/i, 'Russian page must describe serialization and denial after capability revocation');
+assert.match(enPage, /Revocation waits for an already-authorized request; a request waiting on revocation is rechecked and denied after it commits/i, 'English page must describe serialization and denial after capability revocation');
+assert.match(moduleCatalog, /ожидающий завершения отзыва, проверяется повторно и получает отказ/i, 'Russian GitHub description must disclose revocation ordering');
+assert.match(read('BLACK_OPS.en.md'), /waiting on revocation is rechecked and denied after it commits/i, 'English GitHub description must disclose revocation ordering');
 assert.match(ruPage, /задачи могут зависеть от других задач/i, 'Russian module catalog must disclose task sequencing');
 assert.match(ruPage, /начать работу можно только после завершения всех предпосылок/i, 'Russian module catalog must disclose the prerequisite execution gate');
 assert.match(enPage, /tasks can depend on other tasks/i, 'English module catalog must disclose task sequencing');
