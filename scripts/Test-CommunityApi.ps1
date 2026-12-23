@@ -906,6 +906,23 @@ $probe$;
         Assert-Status $responseTaskCancelled 200 'BLACK OPS lead can resolve a response planning task in the integration fixture'
     }
     Write-Output 'PASS incident response planning template creates four bounded tasks, three dependency edges and seven audit events without performing containment'
+    $nemesisTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"nemesis_response_coordination_v1"}'
+    Assert-Status $nemesisTemplate 201 'BLACK OPS lead can create the NEMESIS response coordination template'
+    $nemesisTasks=@(($nemesisTemplate.Content|ConvertFrom-Json).tasks)
+    if($nemesisTasks.Count -ne 5 -or @($nemesisTasks[0].dependsOn).Count -ne 0){throw 'NEMESIS coordination must return five tasks beginning with an unblocked task.'}
+    for($nemesisIndex=1;$nemesisIndex -lt $nemesisTasks.Count;$nemesisIndex++){
+        if(@($nemesisTasks[$nemesisIndex].dependsOn).Count -ne 1 -or $nemesisTasks[$nemesisIndex].dependsOn[0] -ne $nemesisTasks[$nemesisIndex-1].id){throw "NEMESIS dependency chain is invalid at step $($nemesisIndex+1)."}
+    }
+    $nemesisExpectedEdges=@(for($nemesisIndex=1;$nemesisIndex -lt $nemesisTasks.Count;$nemesisIndex++){"('$($nemesisTasks[$nemesisIndex].id)','$($nemesisTasks[$nemesisIndex-1].id)')"})
+    $nemesisEdgeCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND (task,depends_on) IN ($($nemesisExpectedEdges -join ','))")
+    $nemesisAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND ((action='task_created' AND detail LIKE 'Template nemesis_response_coordination_v1%') OR (action='task_dependency_added' AND detail LIKE 'Template nemesis_response_coordination_v1%'))")
+    if($nemesisEdgeCount -ne 4 -or $nemesisAuditCount -ne 9){throw "NEMESIS template expected four sequential edges and nine audit events; found $nemesisEdgeCount edges and $nemesisAuditCount events."}
+    if(@($nemesisTasks|Where-Object{$_.description -match 'не изолировать|не блокировать автоматически|not isolate|not block automatically|не отправлять данные автоматически|not send data automatically'}).Count -lt 2){throw 'NEMESIS template must require scoped human approval and explicitly prohibit automatic containment or external sending.'}
+    foreach($nemesisTask in $nemesisTasks){
+        $nemesisTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated NEMESIS coordination integration fixture'}|ConvertTo-Json -Compress)
+        Assert-Status $nemesisTaskCancelled 200 'BLACK OPS lead can resolve a NEMESIS task in the integration fixture'
+    }
+    Write-Output 'PASS NEMESIS response template creates five scoped sequential tasks, four dependency edges, nine audit events, and requires human decisions'
     $forensicTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"forensic_acquisition_v1"}'
     Assert-Status $forensicTemplate 201 'BLACK OPS lead can create the forensic acquisition template'
     $forensicTemplateTasks=@(($forensicTemplate.Content|ConvertFrom-Json).tasks)

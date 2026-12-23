@@ -355,3 +355,8 @@ CERBERUS locally prepares a SHA-256-verified sample copy and a Windows Sandbox p
 
 The local tabletop now shows a directed graph of three synthetic MITRE ATT&CK discussion steps and ranks manually marked detection gaps. It does not assess real systems or telemetry. Multi-scenario authoring and real-environment impact analysis are not implemented.
  Release solution build completed with 0 warnings/errors; Desktop Smoke, ServerChecks, all 78 Website/site-tool regressions, and `git diff --check` passed. No PostgreSQL integration test applies to this local-only change.
+
+## 2026-12-23 · ASTAT NEMESIS: координация реагирования
+
+Добавлен lead-only серверный шаблон из пяти аудируемых задач для подготовки и независимого согласования реагирования. Он не изолирует системы, не блокирует индикаторы, не собирает endpoint-данные и не отправляет материалы автоматически; интеграции с управляемой инфраструктурой пока нет.
+ Локальные Release, Desktop Smoke, ServerChecks и все 78 сайт-регрессий прошли; серверная PostgreSQL-интеграция проверяется в GitHub CI.

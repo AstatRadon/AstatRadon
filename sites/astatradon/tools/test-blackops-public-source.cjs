@@ -25,6 +25,8 @@ for (const [label, html, lang, modules] of [
 }
 if (!ru.includes('<small>24</small><span class="bo-status bo-partial">Частично</span></header><h3>ASTAT HYDRA</h3><p>Локальный направленный граф синтетического tabletop')) throw new Error('Russian page does not disclose the partial ASTAT HYDRA implementation');
 if (!en.includes('<small>24</small><span class="bo-status bo-partial">Partial</span></header><h3>ASTAT HYDRA</h3><p>A local directed graph for a synthetic three-technique')) throw new Error('English page does not disclose the partial ASTAT HYDRA implementation');
+if (!ru.includes('<small>25</small><span class="bo-status bo-partial">Частично</span></header><h3>ASTAT NEMESIS</h3><p>Lead-only последовательность из пяти аудируемых задач')) throw new Error('Russian page does not disclose the partial ASTAT NEMESIS workflow');
+if (!en.includes('<small>25</small><span class="bo-status bo-partial">Partial</span></header><h3>ASTAT NEMESIS</h3><p>A lead-only five-task audited workflow')) throw new Error('English page does not disclose the partial ASTAT NEMESIS workflow');
 
 for (const route of ['/black-ops/', '/black-ops/en/', '/black-ops/announcement/', '/black-ops/en/announcement/']) {
   if (!sitemap.includes(`https://astatradon.online${route}</loc>`)) throw new Error(`Sitemap is missing ${route}`);

@@ -41,6 +41,9 @@ assert.match(moduleCatalog, /\| 22 \| ASTAT SPECTRE[\s\S]*classic PCAP 2\.4 и P
 assert.match(ruPage, /<small>24<\/small><span class="bo-status bo-partial">Частично<\/span><\/header><h3>ASTAT HYDRA<\/h3><p>Локальный направленный граф синтетического tabletop[\s\S]*Реальные системы и телеметрия не оцениваются/);
 assert.match(enPage, /<small>24<\/small><span class="bo-status bo-partial">Partial<\/span><\/header><h3>ASTAT HYDRA<\/h3><p>A local directed graph for a synthetic three-technique MITRE ATT&amp;CK tabletop[\s\S]*Real systems and telemetry are not assessed/);
 assert.match(moduleCatalog, /\| 24 \| ASTAT HYDRA[\s\S]*Частично: локально строит направленный граф[\s\S]*реальные системы/);
+assert.match(ruPage, /<small>25<\/small><span class="bo-status bo-partial">Частично<\/span><\/header><h3>ASTAT NEMESIS<\/h3><p>Lead-only последовательность из пяти аудируемых задач[\s\S]*Автоизоляции, блокировки или отправки данных нет/);
+assert.match(enPage, /<small>25<\/small><span class="bo-status bo-partial">Partial<\/span><\/header><h3>ASTAT NEMESIS<\/h3><p>A lead-only five-task audited workflow[\s\S]*No automatic isolation, blocking, or data sending/);
+assert.match(moduleCatalog, /\| 25 \| ASTAT NEMESIS[\s\S]*Частично: отдельный lead-only серверный шаблон[\s\S]*Автоизоляции, блокировки/);
 assert.match(read('BLACK_OPS.en.md'), /\| 22 \| ASTAT SPECTRE[\s\S]*classic PCAP 2\.4 and PCAP-NG 1\.x files up to 100 MiB/);
 assert.match(ruPage, /ASTAT SPECTRE[\s\S]*до 20 направленных пар адресов\/портов/);
 assert.match(enPage, /ASTAT SPECTRE[\s\S]*up to 20 directed address\/port pairs/);

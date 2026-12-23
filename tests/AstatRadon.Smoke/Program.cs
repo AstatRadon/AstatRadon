@@ -1415,6 +1415,8 @@ catch (ArgumentOutOfRangeException) { }
 Console.WriteLine("PASS Red Team tabletop rejects incomplete assessments and unknown finding values");
 Check(mainWindowSource.Contains("Подготовить план реагирования", StringComparison.Ordinal) &&
       mainWindowSource.Contains("incident_response_planning_v1", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("nemesis_response_coordination_v1", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Подготовить NEMESIS · координация реагирования", StringComparison.Ordinal) &&
       mainWindowSource.Contains("forensic_acquisition_v1", StringComparison.Ordinal) &&
       mainWindowSource.Contains("malware_static_triage_v1", StringComparison.Ordinal) &&
       mainWindowSource.Contains("responsible_handoff_v1", StringComparison.Ordinal) &&

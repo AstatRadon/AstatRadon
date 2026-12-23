@@ -6058,6 +6058,18 @@ try {
                         }
                         catch (Exception ex) { status.Text = "Не удалось подготовить план реагирования: " + Explain(ex); }
                     }));
+                    row.Children.Add(Button("Подготовить NEMESIS · координация реагирования", async () =>
+                    {
+                        try
+                        {
+                            var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "nemesis_response_coordination_v1");
+                            var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
+                            if (count != 5) throw new InvalidDataException("Сервер вернул неполную последовательность NEMESIS.");
+                            status.Text = "Добавлена аудируемая последовательность NEMESIS из пяти задач. Решения выполняет уполномоченный человек; автоматическая изоляция, блокировка и отправка не выполняются.";
+                            await LoadOperations();
+                        }
+                        catch (Exception ex) { status.Text = "Не удалось подготовить NEMESIS: " + Explain(ex); }
+                    }));
                     row.Children.Add(Button("Подготовить форензик-сбор", async () =>
                     {
                         try

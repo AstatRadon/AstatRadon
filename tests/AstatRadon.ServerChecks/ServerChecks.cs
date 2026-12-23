@@ -371,6 +371,9 @@ internal static class ServerChecks
             !taskTemplateRoute.Contains("vulnerability_triage_v1", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("dns_observation_triage_v1", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("incident_response_planning_v1", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("nemesis_response_coordination_v1", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("Ничего не изолировать и не блокировать автоматически", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("не отправлять данные автоматически", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("forensic_acquisition_v1", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("malware_static_triage_v1", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("responsible_handoff_v1", StringComparison.Ordinal) ||
@@ -393,7 +396,7 @@ internal static class ServerChecks
             !taskTemplateRoute.Contains("black_ops_operation_task_dependencies", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("'task_created'", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("'task_dependency_added'", StringComparison.Ordinal))
-            throw new InvalidOperationException("BLACK OPS task templates must include evidence intake, exact-CPE vulnerability triage, passive DNS-observation triage, response planning, forensic acquisition, and responsible handoff; remain lead-only and serialized; and audit each task and prerequisite.");
+            throw new InvalidOperationException("BLACK OPS task templates must include evidence intake, exact-CPE vulnerability triage, passive DNS-observation triage, response planning, NEMESIS response coordination, forensic acquisition, and responsible handoff; remain lead-only and serialized; and audit each task and prerequisite.");
         Console.WriteLine("PASS BLACK OPS workflow templates remain lead-only, serialized, audited, and include forensic acquisition limits");
         Console.WriteLine("PASS BLACK OPS task sequencing rejects dependency cycles and blocks execution until prerequisites are done");
         var reportReadStart = programSource.IndexOf("app.MapGet(\"/black-ops/operations/{operationId:guid}/report-versions\"", StringComparison.Ordinal);
