@@ -5226,13 +5226,37 @@ try {
                             }
                             catch (Exception ex) { reconOutput.Text = "Проверка отклонена или недоступна: " + Explain(ex); }
                         }));
+                        var ctImportSelector = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Выбрать публичную CT запись для ручного инвентаря", PlaceholderText = "Сначала выполните поиск", MinWidth = 340, IsEnabled = false };
+                        var ctImportSources = new Dictionary<ComboBoxItem, (string Name, string CertificateId, string ObservedAt, string ScopeDomain)>();
                         row.Children.Add(Button("Проверить записи Certificate Transparency в scope", async () =>
                         {
                             var scopedDomain = reconDomainInput.Text.Trim();
                             if (string.IsNullOrWhiteSpace(scopedDomain)) { status.Text = "Введите домен из точной разрешённой области операции."; return; }
+                            ctImportSelector.Items.Clear();
+                            ctImportSources.Clear();
+                            ctImportSelector.IsEnabled = false;
                             try
                             {
                                 var lookup = await account.LookupBlackOperationsScopedCertificatesAsync(operation.Id, scopedDomain);
+                                var seenCtNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                                if (lookup.TryGetProperty("results", out var importResultNodes) && importResultNodes.ValueKind == JsonValueKind.Array)
+                                {
+                                    foreach (var item in importResultNodes.EnumerateArray())
+                                    {
+                                        var certificateId = item.TryGetProperty("id", out var certificateIdNode) ? certificateIdNode.GetString() ?? "" : "";
+                                        var loggedAt = item.TryGetProperty("loggedAt", out var loggedAtNode) ? loggedAtNode.GetString() ?? "" : "";
+                                        if (!item.TryGetProperty("names", out var importNameNodes) || importNameNodes.ValueKind != JsonValueKind.Array) continue;
+                                        foreach (var importNameNode in importNameNodes.EnumerateArray())
+                                        {
+                                            var name = importNameNode.GetString()?.Trim().TrimEnd('.').ToLowerInvariant();
+                                            if (string.IsNullOrWhiteSpace(name) || !seenCtNames.Add(name) || ctImportSources.Count >= 100) continue;
+                                            var option = new ComboBoxItem { Content = $"{name} · {loggedAt}", RequestedTheme = ElementTheme.Dark };
+                                            ctImportSources[option] = (name, certificateId, loggedAt, scopedDomain);
+                                            ctImportSelector.Items.Add(option);
+                                        }
+                                    }
+                                }
+                                ctImportSelector.IsEnabled = ctImportSelector.Items.Count > 0;
                                 var records = lookup.TryGetProperty("results", out var resultNodes) && resultNodes.ValueKind == JsonValueKind.Array
                                     ? string.Join("\n", resultNodes.EnumerateArray().Take(20).Select(item =>
                                     {
@@ -5246,6 +5270,26 @@ try {
                                 status.Text = "Пассивная проверка Certificate Transparency выполнена и записана в аудит операции.";
                             }
                             catch (Exception ex) { reconOutput.Text = "Проверка отклонена или недоступна: " + Explain(ex); }
+                        }));
+                        row.Children.Add(ctImportSelector);
+                        row.Children.Add(Button("Сохранить выбранное имя в инвентарь", async () =>
+                        {
+                            if (ctImportSelector.SelectedItem is not ComboBoxItem selected || !ctImportSources.TryGetValue(selected, out var selectedCt))
+                            {
+                                status.Text = "Выберите имя из результата Certificate Transparency.";
+                                return;
+                            }
+                            var sourceReference = selectedCt.CertificateId.Length is > 0 and <= 32 && selectedCt.CertificateId.All(char.IsAsciiDigit)
+                                ? $"https://crt.sh/?id={selectedCt.CertificateId}"
+                                : "https://crt.sh/";
+                            var details = $"Имя опубликовано в записи Certificate Transparency от {selectedCt.ObservedAt}. Это подтверждает только наличие имени в публичной записи CT и не подтверждает текущую доступность, владение или личность оператора.";
+                            try
+                            {
+                                await account.AddBlackOperationsSurfaceAssetAsync(operation.Id, new BlackOperationsSurfaceAssetCreateRequest("domain", selectedCt.Name, details, selectedCt.ScopeDomain, "lead", 2, sourceReference));
+                                status.Text = "Выбранное имя сохранено как lead с источником CT; владельцем или работающим хостом оно не считается.";
+                                await LoadOperations();
+                            }
+                            catch (Exception ex) { status.Text = "Не удалось сохранить имя: " + Explain(ex); }
                         }));
                         var reconIpInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Точный публичный IP из разрешённой области", PlaceholderText = "IP, точно указанный в scope", MaxLength = 64, MinWidth = 280 };
                         row.Children.Add(reconIpInput);

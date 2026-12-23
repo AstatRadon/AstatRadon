@@ -1474,6 +1474,9 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("История ревизий", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetBlackOperationsSurfaceAssetRevisionsAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ReviseBlackOperationsSurfaceAssetAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить выбранное имя в инвентарь", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("selectedCt.ScopeDomain", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"lead\", 2, sourceReference", StringComparison.Ordinal) &&
       mainWindowSource.Contains("предыдущие значения и автор изменения остались в истории", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Переупаковать под активный ключ", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Проверить точный CPE через NVD", StringComparison.Ordinal) &&

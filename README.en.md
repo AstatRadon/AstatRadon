@@ -30,7 +30,7 @@ AstatRadon is a native Windows x64 WinUI 3 application and public website backed
 
 BLACK OPS is under active development; part of its server foundation and Operation Center is implemented. The `BlackOperationsSpecialist` role is checked server-side with MFA and separate capabilities. The Owner assigns access, which does not grant administrator privileges. Members can work with assigned operations, materials, the target matrix, manual inventory, tasks, and approvals. Network Recon provides passive DNS and domain RDAP for an exact domain in an active operation's scope, plus RIPEstat route context for a public IP exactly listed in scope. Requests are audited. This does not mean all 25 modules or a complete operational system are ready. Existing accounts and backend remain in use.
 
-The [BLACK_OPS.md](BLACK_OPS.en.md) catalog describes all 25 modules, their current status, authorization boundaries, and delivery stages. Architecture, safety, ethics, and contribution documents are linked there in Russian and English.
+In Attack Surface Analyzer, a selected name from a passive Certificate Transparency result can be saved to the operation's manual inventory as a low-confidence lead with observation time and a crt.sh link; it is not treated as a confirmed host or owner. The [BLACK_OPS.md](BLACK_OPS.en.md) catalog describes all 25 modules, their current status, authorization boundaries, and delivery stages. Architecture, safety, ethics, and contribution documents are linked there in Russian and English.
 
 ## The 25 modules
 
