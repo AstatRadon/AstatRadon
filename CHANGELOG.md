@@ -255,3 +255,4 @@ Added a scope-bound VirusTotal v3 hash lookup requiring active operation members
 
 - Added a protected Desktop-only local assessment for a user's own password using length and limited obvious-pattern checks.
 - The password field is cleared after the assessment. No breach-corpus lookup, entropy estimate, or remote request is performed. A six-control policy self-assessment is manual and not technically verified; training hashes remain unimplemented.
+- Added a bounded, local metadata-only password-storage review. The schema rejects password/hash/digest fields and reports short/reused salts, plaintext labels and missing/non-positive cost parameters without exposing salt values.

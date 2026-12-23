@@ -1094,6 +1094,34 @@ Check(shortCredential.CharacterCount == 5 && combiningCredential.CharacterCount 
       mainWindowSource.Contains("policyChecks)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("https://pages.nist.gov/800-63-4/sp800-63b.html", StringComparison.Ordinal),
     "Credential Security Lab checks local password patterns, provides a non-verified storage-policy checklist, clears input, and discloses limitations");
+var cleanHashMetadata = CredentialHashMetadataAssessment.Analyze("""
+    [{"id":"training-a","scheme":"PBKDF2-SHA256","saltHex":"0011223344556677","workFactor":1000},{"id":"training-b","scheme":"Argon2id","saltHex":"8899aabbccddeeff","workFactor":1}]
+    """);
+var unsafeHashMetadata = CredentialHashMetadataAssessment.Analyze("""
+    [{"id":"training-a","scheme":"PBKDF2-SHA256","saltHex":"0011","workFactor":0},{"id":"training-b","scheme":"PBKDF2-SHA256","saltHex":"0011","workFactor":1},{"id":"training-c","scheme":"plaintext","saltHex":"1122334455667788","workFactor":1}]
+    """);
+string? secretHashFailure = null;
+try { CredentialHashMetadataAssessment.Analyze("""[{"id":"lab","scheme":"PBKDF2-SHA256","saltHex":"0011223344556677","workFactor":1,"hash":"secret-looking-value"}]"""); }
+catch (FormatException exception) { secretHashFailure = exception.Message; }
+var oversizedHashMetadataRejected = false;
+try { CredentialHashMetadataAssessment.Analyze("[]" + new string(' ', 64 * 1024)); }
+catch (FormatException) { oversizedHashMetadataRejected = true; }
+var duplicateHashMetadataIdRejected = false;
+try { CredentialHashMetadataAssessment.Analyze("""[{"id":"same","scheme":"bcrypt","saltHex":"0011223344556677","workFactor":1},{"id":"same","scheme":"bcrypt","saltHex":"8899aabbccddeeff","workFactor":1}]"""); }
+catch (FormatException) { duplicateHashMetadataIdRejected = true; }
+var credentialMetadataSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "CredentialHashMetadataAssessment.cs"));
+Check(cleanHashMetadata.EntryCount == 2 && !cleanHashMetadata.HasFindings &&
+      unsafeHashMetadata.EntryCount == 3 && unsafeHashMetadata.Findings.Count >= 3 &&
+      unsafeHashMetadata.Findings.All(finding => !finding.Contains("0011", StringComparison.OrdinalIgnoreCase)) &&
+      secretHashFailure is not null && !secretHashFailure.Contains("secret-looking-value", StringComparison.Ordinal) &&
+      oversizedHashMetadataRejected && duplicateHashMetadataIdRejected &&
+      mainWindowSource.Contains("CredentialHashMetadataAssessment.Analyze(trainingHashMetadata.Text)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("trainingHashMetadata.Text = string.Empty", StringComparison.Ordinal) &&
+      credentialMetadataSource.Contains("hash-значения запрещены", StringComparison.Ordinal) &&
+      credentialMetadataSource.Contains("MaximumInputBytes = 64 * 1024", StringComparison.Ordinal) &&
+      credentialMetadataSource.Contains("MaximumEntries = 500", StringComparison.Ordinal) &&
+      credentialMetadataSource.Contains("MinimumSaltBytes = 4", StringComparison.Ordinal),
+    "Credential hash lab accepts bounded metadata only, flags unsafe salt/work-factor/plaintext patterns, refuses hash fields, and clears input");
 Check(mainWindowSource.Contains("Согласие с условиями использования", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Согласие с политикой конфиденциальности", StringComparison.Ordinal) &&
       mainWindowSource.Contains("privacy.IsChecked == true", StringComparison.Ordinal) &&

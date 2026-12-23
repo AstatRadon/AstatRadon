@@ -4386,6 +4386,41 @@ try {
         }));
         body.Children.Add(policyResult);
         body.Children.Add(Button("Открыть рекомендации NIST SP 800-63B", async () => await Windows.System.Launcher.LaunchUriAsync(new Uri("https://pages.nist.gov/800-63-4/sp800-63b.html"))));
+        Card("Учебная лаборатория метаданных хеш-хранилища", "Вставляйте только синтетические метаданные или сведения о собственной системе. Формат не принимает пароль, hash или digest. Проверка выполняется локально и оценивает только структуру, наличие соли и записи параметра стоимости; она не проверяет KDF и не доказывает безопасность.");
+        var trainingHashMetadata = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "JSON метаданных · максимум 64 КиБ и 500 записей", PlaceholderText = "[{\"id\":\"lab-a\",\"scheme\":\"PBKDF2-SHA256\",\"saltHex\":\"0011223344556677\",\"workFactor\":1000}]", MaxLength = 65536, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 120 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(trainingHashMetadata, "JSON синтетических или собственных метаданных password storage");
+        var trainingHashConsent = new CheckBox { Content = "Подтверждаю, что данные синтетические или относятся только к моей системе", Foreground = Brush(UiTokens.TextBody) };
+        var trainingHashResult = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        body.Children.Add(trainingHashMetadata);
+        body.Children.Add(trainingHashConsent);
+        body.Children.Add(Button("Загрузить небезопасный учебный пример", () =>
+        {
+            trainingHashMetadata.Text = "[{\"id\":\"training-a\",\"scheme\":\"PBKDF2-SHA256\",\"saltHex\":\"0011\",\"workFactor\":0},{\"id\":\"training-b\",\"scheme\":\"PBKDF2-SHA256\",\"saltHex\":\"0011\",\"workFactor\":1}]";
+            trainingHashResult.Visibility = Visibility.Collapsed;
+        }));
+        body.Children.Add(Button("Проверить метаданные локально и очистить", () =>
+        {
+            if (trainingHashConsent.IsChecked != true)
+            {
+                status.Text = "Подтвердите, что метаданные учебные или относятся к вашей системе.";
+                return;
+            }
+            try
+            {
+                var report = CredentialHashMetadataAssessment.Analyze(trainingHashMetadata.Text);
+                trainingHashResult.Text = $"Записей: {report.EntryCount}.\n" + (report.HasFindings
+                    ? "• " + string.Join("\n• ", report.Findings)
+                    : "Структурных замечаний не найдено. Это не подтверждает корректность KDF, параметров стоимости или безопасность хранения.");
+            }
+            catch (FormatException exception) { trainingHashResult.Text = exception.Message; }
+            finally
+            {
+                trainingHashMetadata.Text = string.Empty;
+                trainingHashConsent.IsChecked = false;
+                trainingHashResult.Visibility = Visibility.Visible;
+            }
+        }));
+        body.Children.Add(trainingHashResult);
         body.Children.Add(Button("Использование ключей Black Vault", async () =>
         {
             try
