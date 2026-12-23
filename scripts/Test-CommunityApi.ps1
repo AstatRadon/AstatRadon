@@ -598,6 +598,42 @@ $probe$;
     Assert-Status $terminalMissingCapability 403 'ASTAT Terminal requires the server-side UseTools capability'
     Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=$blackOpsPermissionsSql WHERE account='$outsiderFixtureId'"
     Write-Output 'PASS ASTAT Terminal command authorization validates allowlist, digest, active operation membership and UseTools before an append-only operation audit entry'
+    $terminalRevocationProcess=$null;$terminalRaceJob=$null
+    $terminalRevocationSqlPath=Join-Path $tempDirectory ('astatradon-terminal-permission-revoke-'+$suffix+'.sql')
+    try {
+        Set-Content -LiteralPath $terminalRevocationSqlPath -Value "BEGIN; UPDATE astatradon.black_ops_access SET permissions=array_remove(permissions,'UseTools'),changed_at=now(),reason='ASTAT Terminal in-flight permission revocation probe' WHERE account='$outsiderFixtureId'; SELECT pg_sleep(3); COMMIT;" -Encoding ascii
+        $terminalRevokeParameters=@{FilePath=$psql;ArgumentList=@('-X','-w','-h','127.0.0.1','-p',"$PgPort",'-U','astat_dev','-d','postgres','-v','ON_ERROR_STOP=1','-f',$terminalRevocationSqlPath);PassThru=$true}
+        if($IsWindows){$terminalRevokeParameters.WindowStyle='Hidden'}
+        $terminalRevocationProcess=Start-Process @terminalRevokeParameters
+        $terminalRevocationReady=$false
+        for($attempt=0;$attempt -lt 80;$attempt++){
+            if($terminalRevocationProcess.HasExited){throw 'ASTAT Terminal permission revocation ended before its row lock could be verified.'}
+            if((Read-Sql "SELECT count(*) FROM pg_stat_activity WHERE datname='postgres' AND state='active' AND left(query,18)='SELECT pg_sleep(3)'") -gt 0){$terminalRevocationReady=$true;break}
+            Start-Sleep -Milliseconds 100
+        }
+        if(!$terminalRevocationReady){throw 'Could not confirm the ASTAT Terminal UseTools revocation transaction.'}
+        $terminalRaceJob=Start-Job -ScriptBlock {param($uri,$requestHeaders,$requestBody);$response=Invoke-WebRequest $uri -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $requestHeaders -ContentType 'application/json' -Body $requestBody;[int]$response.StatusCode} -ArgumentList ($base+"black-ops/operations/$operationId/terminal-authorizations"),$outsiderHeaders,$terminalAuthorizationBody
+        $terminalRequestAtLock=$false
+        for($attempt=0;$attempt -lt 80;$attempt++){
+            if($terminalRaceJob.State -in @('Failed','Completed','Stopped')){break}
+            if((Read-Sql "SELECT count(*) FROM pg_stat_activity WHERE datname='postgres' AND wait_event_type='Lock' AND query LIKE '%FROM astatradon.black_ops_access access%' AND query LIKE '%FOR SHARE OF access, account, mfa%'") -gt 0){$terminalRequestAtLock=$true;break}
+            Start-Sleep -Milliseconds 100
+        }
+        if(!$terminalRequestAtLock){throw 'ASTAT Terminal did not wait for the in-flight UseTools revocation lock.'}
+        Wait-Process -Id $terminalRevocationProcess.Id -Timeout 10 -ErrorAction Stop
+        Wait-Job -Job $terminalRaceJob -Timeout 10 | Out-Null
+        if($terminalRaceJob.State -ne 'Completed'){throw "ASTAT Terminal revocation-race request did not complete: $($terminalRaceJob.State)."}
+        $terminalRaceStatus=[int](Receive-Job -Job $terminalRaceJob -ErrorAction Stop | Select-Object -Last 1)
+        if($terminalRaceStatus -ne 403){throw "ASTAT Terminal must deny a command waiting for UseTools revocation to commit; received HTTP $terminalRaceStatus."}
+        if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND actor='$outsiderFixtureId' AND action='terminal_command_authorized'") -ne '1'){throw 'ASTAT Terminal recorded a command authorization after UseTools was revoked.'}
+    }
+    finally {
+        if($terminalRevocationProcess -and !$terminalRevocationProcess.HasExited){Wait-Process -Id $terminalRevocationProcess.Id -Timeout 15 -ErrorAction SilentlyContinue}
+        if($terminalRaceJob){Remove-Job -Job $terminalRaceJob -Force -ErrorAction SilentlyContinue}
+        Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=$blackOpsPermissionsSql,changed_at=now(),reason='restored after ASTAT Terminal race probe' WHERE account='$outsiderFixtureId'"
+        Remove-Item -LiteralPath $terminalRevocationSqlPath -Force -ErrorAction SilentlyContinue
+    }
+    Write-Output 'PASS ASTAT Terminal waits for an in-flight UseTools revocation and denies execution after the revocation commits'
     $messageBody=@{body='The approved operation begins with a passive review of the declared scope.'}|ConvertTo-Json -Compress
     Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=array_remove(permissions,'Communicate') WHERE account='$outsiderFixtureId'"
     $missingCommunicate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders

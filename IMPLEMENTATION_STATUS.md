@@ -1238,3 +1238,7 @@ Desktop checks for `WindowsSandbox.exe` and warns when the current computer cann
 ## ASTAT BLACK OPS — ASTAT Terminal PostgreSQL integration · 2026-12-23
 
 Расширена полная `scripts/Test-CommunityApi.ps1`: новый маршрут включён в классификацию API и в фактические проверки на выделенной локальной PostgreSQL-базе. Пройдены успешная авторизация активного участника с `UseTools`, exact audit detail с fingerprint, отказ malformed fingerprint и `powershell`, отказ пользователя вне операции и отказ при снятом `UseTools`. Полный сквозной набор завершился с кодом 0. Production не затрагивался.
+
+## ASTAT BLACK OPS — ASTAT Terminal: гонка отзыва UseTools · 2026-12-23
+
+Полный PostgreSQL-интеграционный набор завершился с кодом 0. Отдельная конкурентная проверка удерживает отзыв `UseTools` в открытой транзакции, подтверждает ожидание запроса ASTAT Terminal на блокировке прав и проверяет, что после commit команда получает 403, а успешное событие аудита не добавляется. Fixture восстанавливается после проверки. Это тестовое и документационное изменение; portable-сборка приложения не менялась, production и live-сайт не затрагивались.

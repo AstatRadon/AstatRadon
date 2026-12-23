@@ -107,3 +107,7 @@ BLACK OPS now includes a local console scoped to one selected lab folder. Its fi
 ## ASTAT BLACK OPS — ASTAT Terminal server authorization before commands · 2026-12-23
 
 Each supported command now requires a fresh server check for `UseTools`, active operation membership, and active status. The authorization holds shared row locks on the operation and membership through audit insertion, preventing a close or access change from racing between the check and audit. The server stores only the command key and selected-folder SHA-256 fingerprint; local paths, arguments, files, and output stay on the device. Public documentation states that the server does not yet verify the local folder against the operation's declared text scope. Release build, ServerChecks, Desktop Smoke, and website regressions passed; production was unchanged.
+
+## 2026-12-23 · ASTAT Terminal: конкурентный отзыв UseTools
+
+PostgreSQL integration now verifies that an ASTAT Terminal authorization request waits for an in-flight permission revocation, returns 403 after commit, and creates no additional successful audit entry. The full API integration suite passed. No live site was published.
