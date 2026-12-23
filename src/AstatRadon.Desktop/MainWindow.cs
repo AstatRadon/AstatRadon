@@ -1412,6 +1412,37 @@ public sealed class MainWindow : Window
             var parts = note.Title.Split(" · ", 3, StringSplitOptions.TrimEntries);
             if (parts.Length == 3 && DateTimeOffset.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at)) events.Add((at, note));
         }
+        body.Children.Add(Button("Экспортировать временную шкалу JSON", async () =>
+        {
+            try
+            {
+                var report = JsonSerializer.Serialize(new
+                {
+                    format = "astatradon-local-forensic-timeline-v1",
+                    exportedAtUtc = DateTimeOffset.UtcNow,
+                    events = events.OrderBy(x => x.Time).Select(x =>
+                    {
+                        var parts = x.Note.Title.Split(" · ", 3, StringSplitOptions.TrimEntries);
+                        return new
+                        {
+                            eventTimeAsEntered = x.Time,
+                            summary = parts.Length == 3 ? parts[2] : x.Note.Title,
+                            detailsAndSourceReference = x.Note.Content,
+                            noteSavedAtUtc = x.Note.UpdatedAt
+                        };
+                    }).ToArray(),
+                    limitation = "Event times and source references are researcher-entered and are not independently verified. Note save times are device-recorded and do not establish when the described events occurred. This local export is not digitally signed."
+                }, new JsonSerializerOptions { WriteIndented = true });
+                var picker = new FileSavePicker { SuggestedFileName = "astatradon-forensic-timeline" };
+                picker.FileTypeChoices.Add("JSON файл", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var destination = await picker.PickSaveFileAsync();
+                if (destination is null) return;
+                await FileIO.WriteTextAsync(destination, report);
+                status.Text = "Временная шкала сохранена локально. Время событий и источники введены исследователем и не подтверждены независимо.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось экспортировать временную шкалу: " + Explain(ex); }
+        }));
         if (events.Count == 0) Card("Событий пока нет", "Добавьте событие с датой, полученной из вашего источника.");
         foreach (var (at, note) in events.OrderByDescending(x => x.Time))
         {

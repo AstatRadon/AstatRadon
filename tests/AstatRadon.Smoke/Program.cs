@@ -1470,6 +1470,10 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("## Материалы и источники", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Проверить цепочку хранения", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Экспортировать цепочку хранения JSON", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Экспортировать временную шкалу JSON", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("eventTimeAsEntered = x.Time", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("noteSavedAtUtc = x.Note.UpdatedAt", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Event times and source references are researcher-entered and are not independently verified.", StringComparison.Ordinal) &&
       mainWindowSource.Contains("serverReportedVerified = verified", StringComparison.Ordinal) &&
       mainWindowSource.Contains("This export is not digitally signed by the server", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Использование ключей Black Vault", StringComparison.Ordinal) &&

@@ -115,3 +115,7 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 ## ASTAT BLACK OPS — local Black Vault custody export · 2026-12-23
 
 Desktop can now export a material's custody events as JSON, preserving event order and the server-reported verification result alongside operation and material IDs. The UI and file clearly state that the export is not server-signed and is not an independent forensic attestation. Smoke and website regression checks passed; the Release build completed with zero warnings and errors. Portable x64: `artifacts/AstatRadon-0.5.0-blackops-vault-custody-export-20261223-r1-win-x64.zip` (149,725,628 bytes; SHA-256 `58A6569D8BB04E64C2840CFF380CD0366F2611590389D756A460799B086AD0C1`; 821 entries, manifest present, no PDB). No production deployment was performed.
+
+## ASTAT BLACK OPS — Digital Forensics local timeline export · 2026-12-23
+
+Investigations now exports researcher-entered timeline events as JSON. The report keeps the entered event timestamp and the local note-save timestamp separate, sorts events chronologically, and includes the description/source reference. It warns that event times and sources are not independently verified and that the export is unsigned. Release build passed with zero warnings/errors; Smoke and all Website/site-tool regressions passed. Portable x64: `AstatRadon-0.5.0-blackops-forensic-timeline-export-win-x64.zip`, 149,727,253 bytes, SHA-256 `4CE44029BD1040DE0B574B11F64817AA9404EF867ACDDF1098A902DEB879E2B0`, 821 entries, manifest present, no PDB. Production was unchanged.

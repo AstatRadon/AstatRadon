@@ -2055,3 +2055,8 @@ Release build passed (0 warnings/errors), ServerChecks, Desktop Smoke, all 12 We
 ### Black Vault custody JSON export · 2026-12-23
 
 Implemented an unsigned local JSON export of server-reported custody events, preserving event order, operation/material IDs, and verification state. The exported file explicitly disclaims server signature and independent forensic attestation. Smoke, Website regressions, and Release build passed. Portable archive: 149,725,628 bytes, SHA-256 58A6569D8BB04E64C2840CFF380CD0366F2611590389D756A460799B086AD0C1, 821 entries, manifest present, no PDB. Production remains unchanged.
+
+
+### Digital Forensics local timeline export · 2026-12-23
+
+Added a local JSON export for manually entered timeline items. Export keeps researcher-entered event timestamps separate from device-recorded note-save timestamps, includes source references, and disclaims independent verification and signature. Release build (0 warnings/errors), Smoke, all Website/site-tool regressions, and diff checks passed. Portable x64 archive: 149,727,253 bytes; SHA-256 4CE44029BD1040DE0B574B11F64817AA9404EF867ACDDF1098A902DEB879E2B0; 821 entries, manifest present, no PDB. Production unchanged.
