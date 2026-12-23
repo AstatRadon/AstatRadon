@@ -939,3 +939,7 @@ GitHub Quality [#1332](https://github.com/AstatRadon/AstatRadon/actions/runs/512
 ### BLACK OPS public site publication · 2026-12-23
 
 Published the current official Russian and English BLACK OPS pages, announcement pages, styles, homepage entry, sitemap and robots.txt through a static-only immutable-site switch. Added a full root-only snapshot and rollback symlink. Candidate manifest, live route checks, key live-content hashes, and `nginx -t` passed; `/control/` and ready API health remain available. Legal terms/privacy routes remain unpublished and return 404. API, PostgreSQL, account data and desktop release were not changed. BLACK OPS implementation and the global goal remain in progress.
+### BLACK OPS public keyboard navigation · 2026-12-23
+
+Added RU/EN skip links, focusable main landmarks, and a high-contrast visible focus outline on all four public BLACK OPS pages. The dedicated source regression and all 12 available Website tool checks passed. Published through a static-only immutable release with full snapshot and rollback link; live bytes for the four pages and stylesheet match the candidate, routes return 200, `/control/` remains 200, API health is `ready`, and legal terms/privacy routes remain 404. Device/browser keyboard traversal and screen-reader validation are still open.
+

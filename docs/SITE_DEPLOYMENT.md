@@ -887,3 +887,10 @@ API можно остановить командой `systemctl disable --now as
 - The site-only package `artifacts/site-20261223-blackops-cpe-r1.zip` SHA-256 is `454A038D1C249ED770F13034D5F8EB4C70AC592507032E9461855621E14C2141`. All nine payload files passed the embedded SHA-256 manifest before publication.
 - `/`, `/black-ops/`, `/black-ops/en/`, both announcement routes, both BLACK OPS stylesheets, `/sitemap.xml`, `/robots.txt`, `/control/`, and `/api/health` returned 200 after the switch. Live bytes for the homepage, RU/EN landing pages, CSS, and sitemap matched the candidate. `/terms/` and `/privacy/` remain 404 because legal pages are not approved for publication.
 - `nginx -t` passed before and after the atomic symlink switch. Nginx and API services are active and API health is `ready`. No API, PostgreSQL, account data, Nginx configuration, or desktop-release files were changed; no service restart was performed. BLACK OPS application work and overall release acceptance remain open.
+## BLACK OPS keyboard navigation · 2026-12-23
+
+- Published immutable root `/srv/astatradon/releases/site-20261223-blackops-a11y-r1/root`; rollback `/srv/astatradon/current.rollback-blackops-a11y-20261223r1` points to `/srv/astatradon/releases/site-20261223-blackops-cpe-r1/root`. Full root-only snapshot: `/srv/astatradon/backups/site-blackops-a11y-20261223r1/root`, backup parent mode 700.
+- Site-only package SHA-256: `E23E52AAC698938B9BFD7AEB44189FA966E519396F51DDBB7CF29ECBAE673FCC`. All five payload entries passed their manifest checks before publication.
+- RU/EN landing and announcement pages and shared BLACK OPS stylesheet return 200 and match the candidate hashes. Live content includes localized skip links and the focusable main landmark. `/control/` is 200; `/api/health` is `ready`; Nginx/API remain active. `/terms/` and `/privacy/` remain 404. No API, database, or account data changed.
+- All 12 available Website tool regressions passed before publication. This does not claim device/browser keyboard traversal or screen-reader acceptance; those checks remain open.
+

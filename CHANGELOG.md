@@ -1,4 +1,8 @@
 # AstatRadon 0.5.0 — Platform Overhaul
+## ASTAT BLACK OPS — keyboard navigation · 2026-12-23
+
+Added localized skip-to-content links and a visible focus treatment to the Russian and English BLACK OPS landing and announcement pages. The main landmark is programmatically focusable so keyboard users can bypass repeated navigation. Website regressions cover all four pages. Full device, keyboard traversal, and screen-reader acceptance remain open.
+
 ## ASTAT BLACK OPS — Black Vault Desktop key controls · 2026-12-23
 
 Added a Desktop key-usage view with active/configured key IDs and per-key attachment counts. Operation leads can request per-file re-encryption under the active key after entering an auditable reason; the server continues to enforce permissions and verifies the stored digest. Updated the bilingual BLACK OPS module description.

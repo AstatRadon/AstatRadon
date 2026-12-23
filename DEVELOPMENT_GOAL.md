@@ -1956,3 +1956,7 @@ GitHub Quality [#1332](https://github.com/AstatRadon/AstatRadon/actions/runs/512
 ### Public site sync · 2026-12-23
 
 The tested BLACK OPS public description is now published on the main website in Russian and English, including the homepage link, announcement pages, sitemap and robots.txt. This was a reversible static-only release with a verified full backup and rollback target. API and PostgreSQL were not modified. Legal publication gates remain open, so terms/privacy routes still return 404. Continue the global implementation; this site sync does not complete the goal.
+### Public keyboard access · 2026-12-23
+
+All four public BLACK OPS pages now provide localized skip links, a focusable main landmark, and visible keyboard focus styling. The regression and all 12 available Website tool checks pass. The update is live via a reversible static-only site release; API and database were not changed. Device-level mobile/keyboard and screen-reader review remains open, as do the global BLACK OPS development and release acceptance goals.
+

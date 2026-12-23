@@ -4,6 +4,9 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..', 'src');
 const ru = fs.readFileSync(path.join(root, 'black-ops', 'index.html'), 'utf8');
 const en = fs.readFileSync(path.join(root, 'black-ops', 'en', 'index.html'), 'utf8');
+const ruAnnouncement = fs.readFileSync(path.join(root, 'black-ops', 'announcement', 'index.html'), 'utf8');
+const enAnnouncement = fs.readFileSync(path.join(root, 'black-ops', 'en', 'announcement', 'index.html'), 'utf8');
+const css = fs.readFileSync(path.join(root, 'black-ops', 'black-ops.css'), 'utf8');
 const sitemap = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
 const robots = fs.readFileSync(path.join(root, 'robots.txt'), 'utf8');
 
@@ -26,3 +29,15 @@ for (const route of ['/black-ops/', '/black-ops/en/', '/black-ops/announcement/'
 }
 if (!robots.includes('Sitemap: https://astatradon.online/sitemap.xml')) throw new Error('robots.txt is missing the canonical sitemap URL');
 console.log('PASS sitemap and robots.txt include BLACK OPS routes');
+
+for (const [label, html, skipText] of [
+  ['Russian landing', ru, 'Перейти к содержимому'],
+  ['English landing', en, 'Skip to content'],
+  ['Russian announcement', ruAnnouncement, 'Перейти к содержимому'],
+  ['English announcement', enAnnouncement, 'Skip to content'],
+]) {
+  if (!html.includes(`class="bo-skipLink" href="#main">${skipText}</a>`)) throw new Error(`${label} is missing its localized keyboard skip link`);
+  if (!html.includes('<main id="main" tabindex="-1">')) throw new Error(`${label} does not provide a focusable main landmark`);
+}
+if (!css.includes('.bo-skipLink:focus{left:8px}') || !css.includes('.blackOpsPage :focus-visible{outline:3px solid #ffb36b')) throw new Error('BLACK OPS pages are missing visible keyboard focus styling');
+console.log('PASS localized skip links, main landmarks, and visible keyboard focus on all four public pages');
