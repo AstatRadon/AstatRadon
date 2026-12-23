@@ -1370,6 +1370,7 @@ Console.WriteLine("PASS Red Team tabletop rejects incomplete assessments and unk
 Check(mainWindowSource.Contains("Подготовить план реагирования", StringComparison.Ordinal) &&
       mainWindowSource.Contains("incident_response_planning_v1", StringComparison.Ordinal) &&
       mainWindowSource.Contains("forensic_acquisition_v1", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("malware_static_triage_v1", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сбор с устройств не выполняется", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Автоматические действия не выполняются", StringComparison.Ordinal),
     "Operation Center exposes audited incident-response and forensic-acquisition sequences with explicit execution limits");

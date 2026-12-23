@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Safe malware static-triage workflow · 2026-12-23
+
+Added a lead-only five-step operation checklist for authority, sample provenance and SHA-256, passive inspection, cautious recording of detection context, and independent review. It does not execute or externally submit samples. YARA and the isolated analysis lab remain unintegrated.
+
 ## ASTAT BLACK OPS — SPECTRE transport-header validation · 2026-12-23
 
 Локальная сводка теперь требует минимальный UDP-заголовок и допустимую длину датаграммы, а для TCP — полный заголовок с допустимым data offset. Повреждённые или обрезанные транспортные заголовки не учитываются как соединения; сетевой захват и сборка TCP-потоков не добавлялись.

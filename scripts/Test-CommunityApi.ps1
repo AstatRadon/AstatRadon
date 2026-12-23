@@ -910,6 +910,23 @@ $probe$;
         Assert-Status $forensicTaskCancelled 200 'BLACK OPS lead can resolve a forensic acquisition task in the integration fixture'
     }
     Write-Output 'PASS forensic acquisition template creates five bounded tasks, four dependency edges and nine audit events with provenance limits'
+    $malwareTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"malware_static_triage_v1"}'
+    Assert-Status $malwareTemplate 201 'BLACK OPS lead can create the malware static triage template'
+    $malwareTemplateTasks=@(($malwareTemplate.Content|ConvertFrom-Json).tasks)
+    if($malwareTemplateTasks.Count -ne 5 -or @($malwareTemplateTasks[0].dependsOn).Count -ne 0){throw 'Malware static triage template must return five tasks beginning with an unblocked task.'}
+    for($malwareIndex=1;$malwareIndex -lt $malwareTemplateTasks.Count;$malwareIndex++){
+        if(@($malwareTemplateTasks[$malwareIndex].dependsOn).Count -ne 1 -or $malwareTemplateTasks[$malwareIndex].dependsOn[0] -ne $malwareTemplateTasks[$malwareIndex-1].id){throw "Malware static triage dependency chain is invalid at step $($malwareIndex+1)."}
+    }
+    $malwareEdges=@(for($malwareIndex=1;$malwareIndex -lt $malwareTemplateTasks.Count;$malwareIndex++){"('$($malwareTemplateTasks[$malwareIndex].id)','$($malwareTemplateTasks[$malwareIndex-1].id)')"})
+    $malwareEdgeCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND (task,depends_on) IN ($($malwareEdges -join ','))")
+    $malwareAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND ((action='task_created' AND detail LIKE 'Template malware_static_triage_v1%') OR (action='task_dependency_added' AND detail LIKE 'Template malware_static_triage_v1%'))")
+    if($malwareEdgeCount -ne 4 -or $malwareAuditCount -ne 9){throw "Malware static triage expected four sequential edges and nine audit events; found $malwareEdgeCount edges and $malwareAuditCount events."}
+    if(@($malwareTemplateTasks|Where-Object{$_.description -match 'не запускать файл|does not execute|не отправлять его внешним сервисам|external services|не подтверждает вредоносность|does not confirm maliciousness'}).Count -lt 3){throw 'Malware static triage must preserve non-execution, external-sharing, and detection-limit disclosures.'}
+    foreach($malwareTask in $malwareTemplateTasks){
+        $malwareTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($malwareTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated malware static triage template integration fixture'}|ConvertTo-Json -Compress)
+        Assert-Status $malwareTaskCancelled 200 'BLACK OPS lead can resolve a malware static triage task in the integration fixture'
+    }
+    Write-Output 'PASS malware static triage template creates five bounded tasks, four dependency edges and nine audit events without sample execution'
     $reportContent="# Operation report fixture`n`nRevision one; report versioning integration probe."
     $reportReason='Save first immutable operation report snapshot'
     $nonLeadReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason}|ConvertTo-Json -Compress)

@@ -360,6 +360,10 @@ internal static class ServerChecks
             !taskTemplateRoute.Contains("dns_observation_triage_v1", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("incident_response_planning_v1", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("forensic_acquisition_v1", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("malware_static_triage_v1", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("Не запускать файл", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("не передавать его внешним сервисам", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("не подтверждает вредоносность", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("SHA-256 оригинала и копии", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("не выполняет сбор с устройств", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("не изолирует и не блокирует автоматически", StringComparison.Ordinal) ||

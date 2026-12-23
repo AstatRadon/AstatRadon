@@ -5866,6 +5866,18 @@ try {
                         }
                         catch (Exception ex) { status.Text = "Не удалось подготовить форензик-сбор: " + Explain(ex); }
                     }));
+                    row.Children.Add(Button("Подготовить статический разбор образца", async () =>
+                    {
+                        try
+                        {
+                            var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "malware_static_triage_v1");
+                            var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
+                            if (count != 5) throw new InvalidDataException("Сервер вернул неполную последовательность статического анализа.");
+                            status.Text = "Добавлена последовательность из пяти задач для безопасного статического разбора. Образец не запускается и не отправляется внешним сервисам.";
+                            await LoadOperations();
+                        }
+                        catch (Exception ex) { status.Text = "Не удалось подготовить статический разбор: " + Explain(ex); }
+                    }));
                     row.Children.Add(Button("Сохранить tabletop-результат в операцию", async () =>
                     {
                         try
