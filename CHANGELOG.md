@@ -191,3 +191,8 @@ The four RU/EN BLACK OPS landing and announcement pages now load the updated sty
 ## BLACK OPS Black Vault download cleanup · 2026-12-23
 
 Black Vault downloads now clear decrypted name and content byte buffers in a inally block. Release build (0 warnings/errors), ServerChecks, Desktop Smoke, API integration script syntax and diff check passed. Portable x64 ZIP: 149,713,606 bytes, SHA-256 2F8F661147DC2363A4E41616CF22D6E92C0D129E49A75F3718BDDD8AB0419F4A; 821 entries, one launcher, manifest present and no PDB files. Production unchanged; PostgreSQL CI pending.
+
+
+## BLACK OPS attachment key inventory · 2026-12-23
+
+Operation material lists now show each attached file's non-secret encryption-key ID in the API and Desktop. The bilingual module 19 status was updated on GitHub and the main site; only static website content was published. Release build (0 warnings/errors), ServerChecks, Desktop Smoke, API test syntax, all 12 Website regressions, and diff checks passed. Portable x64 ZIP: 149,713,648 bytes; SHA-256 6C25D12CFFE2276930AC08AF22A1609FF18D21CA5C924CAE60B185C2CC0B4BED; 821 entries, one launcher, startup manifest, no PDB files. API/database unchanged; CI pending.

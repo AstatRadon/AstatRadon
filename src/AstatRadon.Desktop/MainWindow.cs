@@ -4651,9 +4651,10 @@ try {
                         var confidence = material.TryGetProperty("confidence", out var confidenceValue) && confidenceValue.TryGetInt32(out var confidenceNumber) ? confidenceNumber : 0;
                         var sha256 = ReadText("sha256");
                         var reviewReason = ReadText("reviewReason");
+                        var fileEncryptionKeyId = ReadText("fileEncryptionKeyId");
                         var materialId = material.TryGetProperty("id", out var idValue) && idValue.TryGetGuid(out var parsedId) ? parsedId : Guid.Empty;
                         var hasFile = material.TryGetProperty("hasFile", out var fileValue) && fileValue.ValueKind == JsonValueKind.True;
-                        materialRows.Children.Add(new TextBlock { Text = $"{materialTitle} · {classification} · уверенность {confidence}/5 · проверка: {reviewStatus}\nИсточник: {sourceLabel}{(string.IsNullOrWhiteSpace(sourceReference) ? "" : " · " + sourceReference)}\n{summary}{(string.IsNullOrWhiteSpace(sha256) ? "" : "\nSHA-256: " + sha256)}{(string.IsNullOrWhiteSpace(reviewReason) ? "" : "\nРешение: " + reviewReason)}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        materialRows.Children.Add(new TextBlock { Text = $"{materialTitle} · {classification} · уверенность {confidence}/5 · проверка: {reviewStatus}\nИсточник: {sourceLabel}{(string.IsNullOrWhiteSpace(sourceReference) ? "" : " · " + sourceReference)}\n{summary}{(string.IsNullOrWhiteSpace(sha256) ? "" : "\nSHA-256: " + sha256)}{(hasFile && !string.IsNullOrWhiteSpace(fileEncryptionKeyId) ? "\nКлюч шифрования вложения: " + fileEncryptionKeyId : "")}{(string.IsNullOrWhiteSpace(reviewReason) ? "" : "\nРешение: " + reviewReason)}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
                         if (materialId != Guid.Empty)
                         {
                             if (hasFile)

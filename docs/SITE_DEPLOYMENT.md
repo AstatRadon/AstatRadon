@@ -901,3 +901,9 @@ API можно остановить командой `systemctl disable --now as
 - Site-only package SHA-256: `17962D8802D955AEF499EE4EBC17E211874FBB82C32487193EDA62768B955E4E`; embedded file manifest passed before publication. `nginx -t` passed before and after the atomic switch.
 - Browser checks of the live CSS at 320×720 and 375×812 CSS pixels measured document widths of 305 and 360 pixels; neither viewport had horizontal overflow. Tab then Enter moved focus from the localized skip link to `main#main`.
 - All 12 Website regression scripts passed. Screen-reader validation remains open. API, PostgreSQL, account data and services were not changed.
+
+## BLACK OPS Black Vault key inventory · 2026-12-23
+
+- Published immutable root `/srv/astatradon/releases/site-20261223-blackops-vault-key-ids-r1/root`; rollback `/srv/astatradon/current.rollback-blackops-vault-key-ids-20261223r1` targets `/srv/astatradon/releases/site-20261223-blackops-mobile-overflow-r1/root`. Full root-only snapshot: `/srv/astatradon/backups/site-blackops-vault-key-ids-20261223r1/root`; recursive comparison confirms it matches the previous root.
+- Static payload archive SHA-256: `E11BA1218D33484CCF3FAECB82C0002F6CC8F6D1EF4A09FA6D242C3A1FA79400`. Live RU/EN Black Vault descriptions match the candidate hashes `464478723f684294917c5b60cc8d138e6b2eba71079b7b0541072865819afcd7` and `ffdee1def35937560ca6d739df6eddaad36ac729da01325fbd9e31ae975fb56d`.
+- Both BLACK OPS routes and `/control/` return 200; API health is `ready`; `nginx -t` passed. No API or PostgreSQL changes or service restarts occurred.

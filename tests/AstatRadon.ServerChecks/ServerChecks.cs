@@ -161,6 +161,8 @@ internal static class ServerChecks
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/approvals\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/approvals/{approvalId:guid}/decision\"",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/materials\"",
+            "attached.key_id",
+            "fileEncryptionKeyId=reader.IsDBNull(16)?null:reader.GetString(16)",
             "finally{CryptographicOperations.ZeroMemory(plainName);CryptographicOperations.ZeroMemory(plainContent);}",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/file\"",
             "app.MapGet(\"/black-ops/vault/key-usage\"",

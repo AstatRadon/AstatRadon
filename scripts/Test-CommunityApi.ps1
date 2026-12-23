@@ -542,6 +542,8 @@ $probe$;
     $fileUpload=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $fileUploadBody
     $fileUploadResult=$fileUpload.Content|ConvertFrom-Json
     if([int]$fileUpload.StatusCode -ne 201 -or $fileUploadResult.encryptedAtRest -ne $true -or $fileUploadResult.sha256 -ne $evidenceHash -or $fileUploadResult.encryptionKeyId -ne 'key-b'){throw 'Black Vault file upload did not report encrypted storage, the active key ID, and the server-computed digest.'}
+    $materialsWithFile=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials") -SkipCertificateCheck -Headers $outsiderHeaders)
+    if(@($materialsWithFile|Where-Object{$_.id -eq $materialId -and $_.hasFile -eq $true -and $_.fileEncryptionKeyId -eq 'key-b'}).Count -ne 1){throw 'Operation material inventory did not show the encrypted attachment key ID to its authorized member.'}
     $keyUsage=Invoke-RestMethod ($base+'black-ops/vault/key-usage') -SkipCertificateCheck -Headers $otherHeaders
     if($keyUsage.activeKeyId -ne 'key-b' -or @($keyUsage.keys|Where-Object{$_.keyId -eq 'key-b' -and $_.configured -eq $true -and $_.active -eq $true -and $_.fileCount -eq 1}).Count -ne 1 -or @($keyUsage.keys|Where-Object{$_.keyId -eq 'key-a' -and $_.configured -eq $true -and $_.active -eq $false -and $_.fileCount -eq 0}).Count -ne 1 -or ($keyUsage|ConvertTo-Json -Depth 5) -match 'base64|ciphertext|materialId'){throw 'Black Vault key usage did not expose safe counts and configured/active IDs without key material or evidence details.'}
     Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=ARRAY['ReadMaterials'] WHERE account='$fixtureId'"

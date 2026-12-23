@@ -42,4 +42,5 @@ for (const [label, html, skipText] of [
 }
 if (!css.includes('.bo-skipLink:focus{left:8px}') || !css.includes('.blackOpsPage :focus-visible{outline:3px solid #ffb36b')) throw new Error('BLACK OPS pages are missing visible keyboard focus styling');
 if (!css.includes('.bo-section h2{overflow-wrap:anywhere}')) throw new Error('BLACK OPS section headings can overflow narrow mobile viewports');
+if (!ru.includes('ID ключа шифрования каждого вложения') || !en.includes('encryption-key ID for each attachment')) throw new Error('BLACK OPS public status does not describe per-attachment encryption-key IDs');
 console.log('PASS localized skip links, main landmarks, visible keyboard focus, and narrow-screen heading wrapping on all four public pages');
