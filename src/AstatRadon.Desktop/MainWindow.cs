@@ -5323,6 +5323,50 @@ try {
                     });
                     materialRows.Children.Add(reviewBriefButton);
 
+                    materialRows.Children.Add(Button("Tactical AI · проверить структуру ответа…", async () =>
+                    {
+                        try
+                        {
+                            var acceptedMaterials = materials.Where(material => string.Equals(ReadMaterialText(material, "reviewStatus"), "accepted", StringComparison.OrdinalIgnoreCase)).Select(material => new TacticalReviewMaterial(
+                                material.TryGetProperty("id", out var idValue) && idValue.TryGetGuid(out var id) ? id : Guid.Empty,
+                                ReadMaterialText(material, "title"), ReadMaterialText(material, "sourceLabel"), ReadMaterialText(material, "sourceReference"), ReadMaterialText(material, "summary"), ReadMaterialText(material, "classification"),
+                                material.TryGetProperty("confidence", out var confidenceValue) && confidenceValue.TryGetInt32(out var confidence) ? confidence : 0,
+                                ReadMaterialText(material, "reviewStatus"), ReadMaterialText(material, "sha256"))).Where(material => material.Id != Guid.Empty).ToArray();
+                            if (acceptedMaterials.Length == 0) { status.Text = "Нет принятых материалов для проверки ссылок."; return; }
+                            var selectionCount = new TextBlock { Text = $"Выбрано: 0 / {TacticalReviewPromptBuilder.MaximumMaterials}", Foreground = Brush(UiTokens.TextSecondary) };
+                            var selected = new List<(CheckBox Check, TacticalReviewMaterial Material)>();
+                            var list = new StackPanel { Spacing = 4 };
+                            foreach (var material in acceptedMaterials)
+                            {
+                                var check = new CheckBox { Content = $"{material.Title} · {material.Id:D}", Foreground = Brush(UiTokens.TextBody) };
+                                check.Checked += (_, _) => { if (selected.Count(item => item.Check.IsChecked == true) > TacticalReviewPromptBuilder.MaximumMaterials) check.IsChecked = false; selectionCount.Text = $"Выбрано: {selected.Count(item => item.Check.IsChecked == true)} / {TacticalReviewPromptBuilder.MaximumMaterials}"; };
+                                check.Unchecked += (_, _) => selectionCount.Text = $"Выбрано: {selected.Count(item => item.Check.IsChecked == true)} / {TacticalReviewPromptBuilder.MaximumMaterials}";
+                                selected.Add((check, material));
+                                list.Children.Add(check);
+                            }
+                            var answer = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Вставьте ответ внешнего аналитического сервиса", PlaceholderText = "Ответ не отправляется и не сохраняется сервером", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 220, MaxLength = TacticalReviewResponseValidator.MaximumResponseCharacters };
+                            var content = new StackPanel { Spacing = 8 };
+                            content.Children.Add(new TextBlock { Text = "Выберите те же записи, которые были включены в запрос, и вставьте ответ. Проверяются только пять обязательных разделов и неизвестные GUID. Истинность, источники и выводы приложение не подтверждает.", Foreground = Brush(UiTokens.WarningBright), TextWrapping = TextWrapping.Wrap });
+                            content.Children.Add(selectionCount);
+                            content.Children.Add(new ScrollViewer { Content = list, MaxHeight = 240, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+                            content.Children.Add(answer);
+                            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Tactical AI · локальная проверка структуры", Content = content, PrimaryButtonText = "Проверить", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                            var selectedIds = selected.Where(item => item.Check.IsChecked == true).Select(item => item.Material.Id).ToArray();
+                            if (selectedIds.Length == 0) { status.Text = "Выберите записи, включённые в исходный запрос."; return; }
+                            var result = TacticalReviewResponseValidator.Validate(answer.Text, selectedIds);
+                            var details = new List<string>();
+                            details.Add(result.IsStructurallyComplete ? "Структура и ссылки на выбранные ID прошли формальную проверку." : "Ответ требует ручной проверки структуры и ссылок.");
+                            if (result.MissingSections.Length > 0) details.Add("Нет разделов: " + string.Join(", ", result.MissingSections));
+                            if (result.UnknownRecordIds.Length > 0) details.Add("Неизвестные ID: " + string.Join(", ", result.UnknownRecordIds.Select(id => id.ToString("D"))));
+                            details.Add("Эта проверка не подтверждает истинность ответа. Проверьте каждое утверждение по исходным материалам.");
+                            var resultDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка структуры", Content = new TextBlock { Text = string.Join("\n\n", details), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextBody) }, CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                            await resultDialog.ShowAsync();
+                        }
+                        catch (ArgumentException ex) { status.Text = ex.Message; }
+                        catch (Exception ex) { status.Text = "Не удалось проверить структуру: " + Explain(ex); }
+                    }));
+
                     static string ReadMaterialText(JsonElement material, string key) => material.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : string.Empty;
                 }
                 catch (Exception ex) { materialRows.Children.Add(new TextBlock { Text = "Записи недоступны: " + Explain(ex), Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap }); }

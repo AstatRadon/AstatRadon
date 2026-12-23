@@ -1459,6 +1459,34 @@ catch (ArgumentException) { }
 try { _ = TacticalReviewPromptBuilder.Build(Enumerable.Range(0, TacticalReviewPromptBuilder.MaximumMaterials + 1).Select(_ => new TacticalReviewMaterial(Guid.NewGuid(), "Accepted", "Source", "", "Summary", "fact", 3, "accepted", ""))); throw new InvalidOperationException("Tactical Review accepted too many records."); }
 catch (ArgumentException) { }
 Console.WriteLine("PASS Tactical Review rejects empty and oversized accepted-material sets");
+var tacticalReviewAllowedId = Guid.Parse("83cc8e54-4505-4957-b4b2-166e2742ee11");
+var tacticalReviewResponse = """
+    ## Record review
+    Reviewed the cited material.
+    ## Potential contradictions
+    None identified.
+    ## Evidence limitations
+    Source remains unverified.
+    ## Reviewable hypotheses
+    Check with an independent record.
+    ## Human checks
+    Verify each claim against the original.
+    """ + tacticalReviewAllowedId.ToString("D");
+var tacticalReviewResponseCheck = TacticalReviewResponseValidator.Validate(tacticalReviewResponse, [tacticalReviewAllowedId]);
+var tacticalReviewUnknownId = Guid.Parse("11111111-1111-4111-8111-111111111111");
+var tacticalReviewUnknownCitation = TacticalReviewResponseValidator.Validate(tacticalReviewResponse + "\n" + tacticalReviewUnknownId.ToString("D"), [tacticalReviewAllowedId]);
+var tacticalReviewMissingSection = TacticalReviewResponseValidator.Validate("## Record review\n" + tacticalReviewAllowedId.ToString("D"), [tacticalReviewAllowedId]);
+Check(tacticalReviewResponseCheck.IsStructurallyComplete && tacticalReviewResponseCheck.CitedRecordIds.SequenceEqual([tacticalReviewAllowedId]) &&
+      !tacticalReviewUnknownCitation.IsStructurallyComplete && tacticalReviewUnknownCitation.UnknownRecordIds.SequenceEqual([tacticalReviewUnknownId]) &&
+      !tacticalReviewMissingSection.IsStructurallyComplete && tacticalReviewMissingSection.MissingSections.Length == 4 &&
+      mainWindowSource.Contains("Tactical AI · проверить структуру ответа", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("не подтверждает истинность ответа", StringComparison.Ordinal),
+    "Tactical Review response validation checks only required headings and references to explicitly selected records");
+try { _ = TacticalReviewResponseValidator.Validate(new string('x', TacticalReviewResponseValidator.MaximumResponseCharacters + 1), [tacticalReviewAllowedId]); throw new InvalidOperationException("Tactical Review accepted an oversized response."); }
+catch (ArgumentOutOfRangeException) { }
+try { _ = TacticalReviewResponseValidator.Validate("answer", [Guid.Empty]); throw new InvalidOperationException("Tactical Review accepted an empty record ID."); }
+catch (ArgumentException) { }
+Console.WriteLine("PASS Tactical Review response validation is bounded and rejects unknown references");
 try { RedTeamTabletopSimulator.Assess([RedTeamTabletopFinding.Observed]); throw new InvalidOperationException("Red Team tabletop accepted an incomplete assessment."); }
 catch (ArgumentException) { }
 try { RedTeamTabletopSimulator.Assess([RedTeamTabletopFinding.Observed, (RedTeamTabletopFinding)99, RedTeamTabletopFinding.NotReviewed]); throw new InvalidOperationException("Red Team tabletop accepted an unknown finding."); }

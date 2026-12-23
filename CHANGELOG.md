@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Tactical Review response structure check · 2026-12-23
+
+Added a bounded local check for a manually pasted Tactical Review response. Users select the allowed record IDs; the check reports missing required sections and cited IDs outside that set. It does not assess factual accuracy, evidence quality, or send/store the response.
+
 ## ASTAT BLACK OPS — Tactical Review explicit material selection · 2026-12-23
 
 Desktop now lets analysts choose up to 25 accepted records from the operation's bounded material list, shows the chosen count, and opens prompt preview only after selection. Copy remains a separate explicit action. Updated bilingual README and public site source to describe the actual flow. This does not add a model connector, network transmission, or answer import.
