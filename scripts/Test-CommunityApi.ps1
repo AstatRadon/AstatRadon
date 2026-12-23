@@ -1514,7 +1514,13 @@ $probe$;
     if(@($customStatusMessages|Where-Object {$_.id -eq $customStatusMessage.id}).Count -ne 1){throw 'Nexus professional-status filter did not return the matching author message.'}
     $unknownStatusFilter=Invoke-WebRequest ($base+'community/channels/general/messages?roleFilter=status%3Ano_such_status') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
     Assert-Status $unknownStatusFilter 400 'Nexus filter rejects a status key absent from the live catalog'
-    Write-Output 'PASS Nexus status filter matches current professional-status assignments and rejects unknown catalog keys'
+    $customStatusKey='custom_filter_'+$suffix
+    Invoke-Sql "INSERT INTO astatradon.professional_statuses(status_key,title,description,color,icon,display_priority,is_system) VALUES('$customStatusKey','Filter fixture','Disposable integration status','#22AA77','badge',10,false); UPDATE astatradon.accounts SET professional_status='$customStatusKey' WHERE id='$otherFixtureId'"
+    $customStatusMessage=Invoke-RestMethod ($base+'community/channels/general/messages') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body="custom-status-filter-$suffix"}|ConvertTo-Json -Compress)
+    $customStatusFilter=Invoke-RestMethod ($base+"community/channels/general/messages?roleFilter=status%3A$customStatusKey") -SkipCertificateCheck -Headers $headers
+    if(@($customStatusFilter|Where-Object {$_.id -eq $customStatusMessage.id}).Count -ne 1){throw 'Nexus professional-status filter did not resolve a custom status from the live catalog.'}
+    Invoke-Sql "UPDATE astatradon.accounts SET professional_status='Member' WHERE id='$otherFixtureId'; DELETE FROM astatradon.professional_statuses WHERE status_key='$customStatusKey'"
+    Write-Output 'PASS Nexus status filter matches built-in and custom professional-status assignments and rejects unknown catalog keys'
     $customRoleSearch=Invoke-RestMethod ($base+"community/search?q=custom-role-filter-$suffix&roleFilter=role%3A$roleKey") -SkipCertificateCheck -Headers $headers
     if(@($customRoleSearch|Where-Object {$_.id -eq $customMessage.id}).Count -ne 1){throw 'Nexus search custom-role filter did not return the matching author message.'}
     Write-Output 'PASS community role catalog and Nexus history/search filters include assigned custom roles'

@@ -22,6 +22,7 @@ assert.match(website, /option\.value=`role:\$\{role\.key\}`/);
 assert.match(website, /option\.value=`status:\$\{status\.key\}`/);
 assert.doesNotMatch(website, /AdminModerator|AdminGroup|\['Аналитики \(профильный статус\)'/);
 assert.match(apiIntegration, /roleFilter=status%3AAnalyst/);
+assert.match(apiIntegration, /status%3A\$customStatusKey/);
 assert.match(apiIntegration, /status%3Ano_such_status/);
 assert.match(websiteHtml, /id="role-filter"/);
 assert.doesNotMatch(websiteHtml, /<option value="(?:Owner|Admin|Moderator|Member)">/);
