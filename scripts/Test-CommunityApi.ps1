@@ -319,6 +319,7 @@ $probe$;
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/certificates';body='{"domain":"example.org"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/ripe/ip';body='{"address":"1.1.1.1"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface';body='{"assetType":"domain","identifier":"fixture.example","details":"Authorization boundary inventory observation","scopeReference":"fixture.example","classification":"fact","confidence":3,"sourceReference":"fixture"}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface/00000000-0000-0000-0000-000000000002/cpe-vulnerabilities';body='{"confirmedExternalLookup":true}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks';body='{"title":"Probe task","description":"Check access boundaries","priority":2,"assignedTo":null,"dueAt":"2026-12-24T12:00:00Z"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/status';body='{"status":"in_progress","reason":"Authorization boundary probe"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/assignee';body='{"assignedTo":null,"reason":"Authorization boundary probe"}'},
@@ -735,6 +736,16 @@ $probe$;
     Assert-Status $nonmemberSurface 403 'A nonmember cannot read the operation Attack Surface inventory'
     $surfaceHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($surfaceHistory|Where-Object{$_.action -eq 'surface_asset_added'}).Count -ne 1){throw 'Attack Surface inventory addition was not recorded in operation history.'}
+    $cpeAssetBody=@{assetType='technology';identifier='cpe:2.3:a:apache:tomcat:*:*:*:*:*:*:*:*';details='A disposable fixture with a deliberately wildcarded CPE version.';scopeReference='Loopback test container only';classification='hypothesis';confidence=1;sourceReference='fixture:invalid-cpe'}|ConvertTo-Json -Compress
+    $cpeAssetResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $cpeAssetBody
+    Assert-Status $cpeAssetResponse 201 'BLACK OPS member can record an in-scope technology observation for exact CPE review'
+    $cpeAssetId=[string]($cpeAssetResponse.Content|ConvertFrom-Json).id
+    $cpeWithoutConsent=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface/$cpeAssetId/cpe-vulnerabilities") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"confirmedExternalLookup":false}'
+    Assert-Status $cpeWithoutConsent 400 'Scoped NVD CPE lookup requires explicit external-query confirmation'
+    $invalidCpeLookup=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface/$cpeAssetId/cpe-vulnerabilities") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"confirmedExternalLookup":true}'
+    Assert-Status $invalidCpeLookup 400 'Scoped NVD CPE lookup rejects a technology asset with a wildcard version'
+    $crossOperationCpeLookup=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/surface/$surfaceId/cpe-vulnerabilities") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"confirmedExternalLookup":true}'
+    Assert-Status $crossOperationCpeLookup 403 'A technology asset from another operation cannot be used for a scoped NVD lookup'
     Write-Output 'PASS Attack Surface inventory is operation-scoped, active-operation-only, restricted to the declared scope, source-labelled, classified and audited; no network scanning is performed'
     $taskDueAt=[DateTimeOffset]::UtcNow.AddDays(2).ToString('O')
     $taskBody=@{title='Verify isolated artifact';description='Record hash and source for the test fixture';priority=1;assignedTo=$outsiderFixtureId;dueAt=$taskDueAt}|ConvertTo-Json -Compress
@@ -1307,7 +1318,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 129){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 130){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'

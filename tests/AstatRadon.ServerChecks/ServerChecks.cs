@@ -191,6 +191,12 @@ internal static class ServerChecks
             "black_ops_matrix_link_review_state_check",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/surface\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/surface\"",
+            "app.MapPost(\"/black-ops/operations/{operationId:guid}/surface/{assetId:guid}/cpe-vulnerabilities\"",
+            "BlackOperationsScopedCpeRequest request",
+            "external_lookup_confirmation_required",
+            "surface_asset_requires_exact_cpe",
+            "'scoped_nvd_cpe_lookup'",
+            "a.asset_type='technology'",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/recon/dns\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/ioc/threatfox\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/ioc/urlhaus\"",
@@ -1268,6 +1274,11 @@ internal static class ServerChecks
             !accountClientSource.Contains("matrix/links/{linkId:D}/review", StringComparison.Ordinal))
             throw new InvalidOperationException("Target Matrix Desktop must expose scoped independent entity and link review, its dedicated capability, and matching API client routes.");
         Console.WriteLine("PASS Target Matrix Desktop displays pending/accepted/rejected entity and link review and calls the separate ReviewMatrix capability routes");
+        if (!desktopAchievementUi.Contains("LookupBlackOperationsSurfaceCpeAsync", StringComparison.Ordinal) ||
+            !desktopAchievementUi.Contains("Внешний запрос в NIST NVD", StringComparison.Ordinal) ||
+            !accountClientSource.Contains("surface/{assetId:D}/cpe-vulnerabilities", StringComparison.Ordinal))
+            throw new InvalidOperationException("BLACK OPS CPE lookup must be tied to a surface asset, require visible external-query confirmation, and use the operation-scoped API client.");
+        Console.WriteLine("PASS BLACK OPS NVD CPE lookup is asset-scoped, explicitly confirmed, and routed through the authenticated operation API");
         var webProfileUi = File.ReadAllText(Path.Combine(repositoryRoot, "sites", "astatradon", "src", "profile", "profile.js"));
         var websiteProfileUi = File.ReadAllText(Path.Combine(repositoryRoot, "website", "profile", "profile.js"));
         foreach (var item in achievementCatalog.Values)

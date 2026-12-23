@@ -3307,6 +3307,34 @@ app.MapPost("/black-ops/operations/{operationId:guid}/surface",async(Guid operat
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'surface_asset_added',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"{id:D} · {assetType} · {classification} · declared scope {scope}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Created($"/black-ops/operations/{operationId:D}/surface",new{id});
 });
 
+app.MapPost("/black-ops/operations/{operationId:guid}/surface/{assetId:guid}/cpe-vulnerabilities",async(Guid operationId,Guid assetId,HttpContext ctx,BlackOperationsScopedCpeRequest request,IntelResponseCache cache,IHttpClientFactory clients,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"UseTools",ct))return Results.StatusCode(403);if(!request.ConfirmedExternalLookup)return Results.BadRequest(new{error="external_lookup_confirmation_required"});
+    string? cpe=null;await using(var asset=db.CreateCommand("SELECT a.identifier FROM astatradon.black_ops_surface_assets a JOIN astatradon.black_ops_operations o ON o.id=a.operation AND o.status='active' JOIN astatradon.black_ops_operation_members m ON m.operation=a.operation AND m.account=$3 WHERE a.id=$1 AND a.operation=$2 AND a.asset_type='technology' AND EXISTS(SELECT 1 FROM regexp_split_to_table(o.authorized_scope,E'[,;\\n]+') AS scope_entries(scope_entry) WHERE lower(trim(scope_entry))=lower(a.scope_reference))")){Add(asset,assetId,operationId,actor.Value);var value=await asset.ExecuteScalarAsync(ct);if(value is string storedCpe)cpe=storedCpe;}
+    if(cpe is null)return Results.StatusCode(403);if(!NvdCpeName.TryNormalize(cpe,out var normalizedCpe))return Results.BadRequest(new{error="surface_asset_requires_exact_cpe"});
+    try{
+        JsonElement payload;var cacheKey="nvd-cpe:"+normalizedCpe;
+        if(!cache.TryGetValue<JsonElement>(cacheKey,out payload)){
+            const int pageSize=20;var parameter="cpeName="+Uri.EscapeDataString(normalizedCpe)+"&isVulnerable&resultsPerPage="+pageSize;
+            using var response=await clients.CreateClient("NvdIntel").GetAsync("https://services.nvd.nist.gov/rest/json/cves/2.0?"+parameter,HttpCompletionOption.ResponseHeadersRead,ct);
+            if((int)response.StatusCode==429)return Results.StatusCode(429);if(!response.IsSuccessStatusCode)return Results.StatusCode(503);
+            var body=await ReadBoundedResponseAsync(response.Content,2_000_000,ct);if(body is null)return Results.StatusCode(502);using var firstDocument=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=48});if(!NvdResultWindow.TryReadTotalResults(firstDocument.RootElement,out var totalResults))return Results.StatusCode(502);
+            var latestPageStart=NvdResultWindow.StartIndex(totalResults,pageSize);JsonDocument page=firstDocument;
+            if(latestPageStart>0){using var latestResponse=await clients.CreateClient("NvdIntel").GetAsync("https://services.nvd.nist.gov/rest/json/cves/2.0?"+parameter+"&startIndex="+latestPageStart,HttpCompletionOption.ResponseHeadersRead,ct);if((int)latestResponse.StatusCode==429)return Results.StatusCode(429);if(!latestResponse.IsSuccessStatusCode)return Results.StatusCode(503);var latestBody=await ReadBoundedResponseAsync(latestResponse.Content,2_000_000,ct);if(latestBody is null)return Results.StatusCode(502);page=JsonDocument.Parse(latestBody,new JsonDocumentOptions{MaxDepth=48});}
+            var results=new List<object>();if(page.RootElement.TryGetProperty("vulnerabilities",out var vulnerabilities))foreach(var item in vulnerabilities.EnumerateArray().Reverse().Take(pageSize)){
+                if(!item.TryGetProperty("cve",out var cve))continue;var id=cve.TryGetProperty("id",out var idNode)?idNode.GetString():null;string? description=null;
+                if(cve.TryGetProperty("descriptions",out var descriptions)&&descriptions.ValueKind==JsonValueKind.Array){var values=descriptions.EnumerateArray().ToArray();var selected=values.FirstOrDefault(x=>x.TryGetProperty("lang",out var lang)&&lang.GetString()=="en");if(selected.ValueKind!=JsonValueKind.Object)selected=values.FirstOrDefault(x=>x.ValueKind==JsonValueKind.Object);if(selected.ValueKind==JsonValueKind.Object&&selected.TryGetProperty("value",out var value))description=value.GetString();}
+                string? severity=null;double? score=null;if(cve.TryGetProperty("metrics",out var metrics))foreach(var metricName in new[]{"cvssMetricV40","cvssMetricV31","cvssMetricV30","cvssMetricV2"})if(metrics.TryGetProperty(metricName,out var metricRows)&&metricRows.ValueKind==JsonValueKind.Array&&metricRows.GetArrayLength()>0&&metricRows[0].TryGetProperty("cvssData",out var cvss)){if(cvss.TryGetProperty("baseScore",out var scoreNode)&&scoreNode.TryGetDouble(out var scoreValue))score=scoreValue;if(cvss.TryGetProperty("baseSeverity",out var severityNode))severity=severityNode.GetString();break;}
+                results.Add(new{id,published=cve.TryGetProperty("published",out var published)?published.GetString():null,description,score,severity,url=id is null?null:"https://nvd.nist.gov/vuln/detail/"+id});
+            }
+            if(!ReferenceEquals(page,firstDocument))page.Dispose();
+            payload=JsonSerializer.SerializeToElement(new{source="NIST NVD",cpe=normalizedCpe,matchBasis="NVD CPE applicability statement with isVulnerable=true",totalResults,updatedAt=DateTimeOffset.UtcNow,results});cache.Set(cacheKey,payload,TimeSpan.FromMinutes(10));
+        }
+        await using(var audit=db.CreateCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'scoped_nvd_cpe_lookup',$3)")){Add(audit,operationId,actor.Value,$"surface asset {assetId:D} · {normalizedCpe} · NIST NVD");await audit.ExecuteNonQueryAsync(ct);}
+        ctx.Response.Headers.CacheControl="no-store";return Results.Ok(payload);
+    }catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}catch(InvalidDataException){return Results.StatusCode(502);}
+});
+
 app.MapPost("/black-ops/operations/{operationId:guid}/recon/dns",async(Guid operationId,HttpContext ctx,BlackOperationsReconDnsRequest request,IHttpClientFactory clients,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
     var domain=request.Domain?.Trim().TrimEnd('.').ToLowerInvariant()??"";
@@ -5108,6 +5136,7 @@ record BlackOperationsEntityRequest(string? Label,string? Kind,string? Summary,s
 record BlackOperationsEntityReviewRequest(string? Decision,string? Reason);
 record BlackOperationsEntityLinkRequest(Guid FromEntity,Guid ToEntity,string? Relation,string? Explanation,string? Classification,int Confidence);
 record BlackOperationsSurfaceAssetRequest(string? AssetType,string? Identifier,string? Details,string? ScopeReference,string? Classification,int Confidence,string? SourceReference);
+record BlackOperationsScopedCpeRequest(bool ConfirmedExternalLookup);
 record BlackOperationsReconDnsRequest(string? Domain,string? Type);
 record BlackOperationsScopedIocRequest(string? Ioc,bool ConfirmedExternalLookup);
 record BlackOperationsReconDomainRequest(string? Domain);

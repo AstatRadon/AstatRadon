@@ -1473,7 +1473,8 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("Переупаковать под активный ключ", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Проверить точный CPE через NVD", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранить как гипотезу", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("LookupCpeVulnerabilitiesAsync(cpe)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LookupBlackOperationsSurfaceCpeAsync(operation.Id, surfaceAssetId)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Внешний запрос в NIST NVD", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Причина переупаковки ключа", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetBlackOperationsMaterialCustodyAsync(operation.Id, reportMaterialId)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Обсуждение материала", StringComparison.Ordinal) &&

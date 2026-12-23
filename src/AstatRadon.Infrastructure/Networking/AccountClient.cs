@@ -550,6 +550,12 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task<JsonElement> LookupBlackOperationsSurfaceCpeAsync(Guid operationId, Guid assetId, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, $"black-ops/operations/{operationId:D}/surface/{assetId:D}/cpe-vulnerabilities", JsonContent.Create(new { confirmedExternalLookup = true }), ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
 	public async Task<JsonElement> LookupBlackOperationsScopedDnsAsync(Guid operationId, string domain, string type, CancellationToken ct = default)
 	{
 		var path = $"black-ops/operations/{operationId:D}/recon/dns";

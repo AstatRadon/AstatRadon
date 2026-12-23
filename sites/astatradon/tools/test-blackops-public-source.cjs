@@ -11,8 +11,8 @@ const sitemap = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
 const robots = fs.readFileSync(path.join(root, 'robots.txt'), 'utf8');
 
 for (const [label, html, lang, modules] of [
-  ['Russian', ru, 'ru', ['ASTAT BLACK OPS', 'bo-module', 'A/AAAA/CNAME/MX/NS/TXT', 'ThreatFox', 'URLhaus', 'точно совпадает', 'отдельное право Communicate', 'четыре изолированные комнаты']],
-  ['English', en, 'en', ['ASTAT BLACK OPS', 'bo-module', 'A/AAAA/CNAME/MX/NS/TXT', 'ThreatFox', 'URLhaus', 'exactly matches', 'separate Communicate capability', 'four isolated rooms']],
+  ['Russian', ru, 'ru', ['ASTAT BLACK OPS', 'bo-module', 'A/AAAA/CNAME/MX/NS/TXT', 'ThreatFox', 'URLhaus', 'точно совпадает', 'отдельное право Communicate', 'четыре изолированные комнаты', 'отдельного подтверждения', 'аудит операции']],
+  ['English', en, 'en', ['ASTAT BLACK OPS', 'bo-module', 'A/AAAA/CNAME/MX/NS/TXT', 'ThreatFox', 'URLhaus', 'exactly matches', 'separate Communicate capability', 'four isolated rooms', 'separate consent', 'operation audit history']],
 ]) {
   if (!html.includes(`<html lang="${lang}">`)) throw new Error(`${label} BLACK OPS language metadata is incorrect`);
   if (!html.includes('EXPERIMENT') || !html.includes('closed functions')) {

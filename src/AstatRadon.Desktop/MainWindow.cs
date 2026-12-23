@@ -4995,11 +4995,15 @@ try {
                         var cpe = AssetText("identifier");
                         if (AssetText("assetType") == "technology" && cpe.StartsWith("cpe:2.3:", StringComparison.OrdinalIgnoreCase))
                         {
+                            var surfaceAssetId = asset.TryGetProperty("id", out var assetIdValue) && assetIdValue.TryGetGuid(out var parsedAssetId) ? parsedAssetId : Guid.Empty;
+                            if (surfaceAssetId == Guid.Empty) continue;
                             row.Children.Add(Button("Проверить точный CPE через NVD", async () =>
                             {
                                 try
                                 {
-                                    var lookup = await account.LookupCpeVulnerabilitiesAsync(cpe);
+                                    var consent = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Внешний запрос в NIST NVD", Content = $"Точный CPE {cpe} будет передан в публичную базу NIST NVD для поиска известных уязвимостей. Запрос будет записан в аудит этой операции. Продолжить?", PrimaryButtonText = "Отправить запрос", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
+                                    if (await consent.ShowAsync() != ContentDialogResult.Primary) return;
+                                    var lookup = await account.LookupBlackOperationsSurfaceCpeAsync(operation.Id, surfaceAssetId);
                                     var rows = lookup.TryGetProperty("results", out var resultRows) && resultRows.ValueKind == JsonValueKind.Array ? resultRows.EnumerateArray().ToArray() : Array.Empty<JsonElement>();
                                     var total = lookup.TryGetProperty("totalResults", out var totalValue) && totalValue.TryGetInt32(out var parsedTotal) ? parsedTotal : rows.Length;
                                     var report = new StringBuilder();
