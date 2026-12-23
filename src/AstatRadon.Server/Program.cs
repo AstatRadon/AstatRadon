@@ -3390,6 +3390,36 @@ app.MapGet("/black-ops/operations/{operationId:guid}/surface/{assetId:guid}/revi
     await using var command=db.CreateCommand("SELECT id,actor,previous_details,previous_classification,previous_confidence,previous_source_reference,details,classification,confidence,source_reference,created_at FROM astatradon.black_ops_surface_asset_revisions WHERE operation=$1 AND asset=$2 ORDER BY created_at,id LIMIT 200");Add(command,operationId,assetId);await using var reader=await command.ExecuteReaderAsync(ct);var revisions=new List<object>();while(await reader.ReadAsync(ct))revisions.Add(new{id=reader.GetInt64(0),actor=reader.GetGuid(1),previousDetails=reader.GetString(2),previousClassification=reader.GetString(3),previousConfidence=reader.GetInt16(4),previousSourceReference=reader.GetString(5),details=reader.GetString(6),classification=reader.GetString(7),confidence=reader.GetInt16(8),sourceReference=reader.GetString(9),createdAt=reader.GetDateTime(10)});ctx.Response.Headers.CacheControl="no-store";return Results.Ok(revisions);
 });
 
+app.MapPost("/black-ops/operations/{operationId:guid}/terminal-authorizations", async (Guid operationId, HttpContext ctx, BlackOperationsTerminalAuthorizationRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    var requestedFingerprint = request.ScopeFingerprint;
+    if (request.CommandKey is not ("help" or "pwd" or "ls" or "cat" or "sha256") || requestedFingerprint is null ||
+        !Regex.IsMatch(requestedFingerprint, "^[A-Fa-f0-9]{64}$", RegexOptions.CultureInvariant))
+        return Results.BadRequest(new { error = "invalid_local_terminal_authorization" });
+    var actor = await SignedInAccountId(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (!await BlackOperationsPermissions.HasAsync(db, ctx, actor.Value, "UseTools", ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    await using (var membership = new NpgsqlCommand("SELECT o.id FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$1 AND o.status='active' FOR SHARE OF o,m", connection, transaction))
+    {
+        Add(membership, operationId, actor.Value);
+        if (await membership.ExecuteScalarAsync(ct) is not Guid)
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+    var commandKey = request.CommandKey;
+    var fingerprint = requestedFingerprint.ToUpperInvariant();
+    await using (var audit = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'terminal_command_authorized',$3)", connection, transaction))
+    {
+        Add(audit, operationId, actor.Value, $"Local read-only command {commandKey}; scope SHA-256 {fingerprint}. Server authorized the attempt; execution and results remain local.");
+        await audit.ExecuteNonQueryAsync(ct);
+    }
+    await transaction.CommitAsync(ct);
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Created($"/black-ops/operations/{operationId:D}/terminal-authorizations", new { authorized = true, commandKey, scopeFingerprint = fingerprint });
+});
+
 app.MapPost("/black-ops/operations/{operationId:guid}/surface/{assetId:guid}/cpe-vulnerabilities",async(Guid operationId,Guid assetId,HttpContext ctx,BlackOperationsScopedCpeRequest request,IntelResponseCache cache,IHttpClientFactory clients,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"UseTools",ct))return Results.StatusCode(403);if(!request.ConfirmedExternalLookup)return Results.BadRequest(new{error="external_lookup_confirmation_required"});

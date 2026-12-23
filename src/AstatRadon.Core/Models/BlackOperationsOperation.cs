@@ -21,6 +21,8 @@ public sealed record BlackOperationsCreateRequest(
     string AuthorizationBasis,
     int Priority);
 
+public sealed record BlackOperationsTerminalAuthorizationRequest(string CommandKey, string ScopeFingerprint);
+
 public sealed record BlackOperationsTaskCreateRequest(string Title, string Description, int Priority, Guid? AssignedTo = null, DateTimeOffset? DueAt = null);
 public sealed record BlackOperationsMaterialCreateRequest(string Title, string SourceLabel, string SourceReference, string Summary, int Confidence, string Classification, string? Sha256 = null);
 public sealed record BlackOperationsEntityCreateRequest(string Label, string Kind, string Summary, string Classification, int Confidence, string SourceReference = "");

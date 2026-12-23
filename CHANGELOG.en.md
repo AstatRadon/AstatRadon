@@ -99,3 +99,7 @@ Desktop checks for `WindowsSandbox.exe` and warns when the current computer cann
 ## ASTAT BLACK OPS — ASTAT Terminal local read-only console · 2026-12-23
 
 BLACK OPS now includes a local console scoped to one selected lab folder. Its fixed command set is `help`, `pwd`, `ls`, UTF-8 text viewing up to 64 KiB, and file SHA-256 up to 100 MiB. Shell, process execution, writes, network, and remote servers are unavailable; folder traversal and reparse points are rejected. The in-memory current-page journal stores up to 100 commands and output lengths, not file contents. Release build completed with 0 warnings/errors; Desktop Smoke verified the commands, hashing, traversal/shell rejection, journal bounds, and UI wiring. Production and live Website were unchanged.
+
+## ASTAT BLACK OPS — ASTAT Terminal server authorization before commands · 2026-12-23
+
+Each supported command now requires a fresh server check for `UseTools`, active operation membership, and active status. The authorization holds shared row locks on the operation and membership through audit insertion, preventing a close or access change from racing between the check and audit. The server stores only the command key and selected-folder SHA-256 fingerprint; local paths, arguments, files, and output stay on the device. Public documentation states that the server does not yet verify the local folder against the operation's declared text scope. Release build, ServerChecks, Desktop Smoke, and website regressions passed; production was unchanged.

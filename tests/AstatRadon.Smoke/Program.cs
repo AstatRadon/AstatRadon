@@ -1477,7 +1477,9 @@ try
           terminal.History.All(item => item.OutputCharacters <= 8192) &&
           mainWindowSource.Contains("ASTAT Terminal · локальная лаборатория", StringComparison.Ordinal) &&
           mainWindowSource.Contains("new RestrictedLabTerminal(folder.Path)", StringComparison.Ordinal) &&
-          mainWindowSource.Contains("Shell, запуск процессов, изменение файлов, сетевые команды и удалённые серверы не поддерживаются", StringComparison.Ordinal),
+          mainWindowSource.Contains("AuthorizeBlackOperationsTerminalCommandAsync", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("Сервер не авторизовал команду; локальное выполнение не запускалось", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("SHA256.HashData(Encoding.UTF8.GetBytes(terminal.RootDirectory))", StringComparison.Ordinal),
         "ASTAT Terminal stays within the selected lab folder, provides only bounded read/hash commands, rejects traversal and shell execution, and records a bounded local session journal");
     var yaraRule = Path.Combine(yaraSmokeRoot, "smoke.yar");
     var yaraMatch = Path.Combine(yaraSmokeRoot, "match.bin");

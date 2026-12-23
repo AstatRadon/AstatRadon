@@ -463,6 +463,18 @@ internal static class ServerChecks
         if (blackOpsRouteMatches.Count == 0)
             throw new InvalidOperationException("No BLACK OPS operation routes were found for the access-control audit.");
         Console.WriteLine($"PASS all {blackOpsRouteMatches.Count} BLACK OPS operation routes require a capability check bound to AccessBlackOperations, MFA, and current account eligibility");
+        var terminalAuthorizationStart = programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/terminal-authorizations\"", StringComparison.Ordinal);
+        var terminalAuthorizationEnd = terminalAuthorizationStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/surface/{assetId:guid}/cpe-vulnerabilities\"", terminalAuthorizationStart, StringComparison.Ordinal);
+        var terminalAuthorizationSource = terminalAuthorizationStart < 0 || terminalAuthorizationEnd < 0 ? string.Empty : programSource[terminalAuthorizationStart..terminalAuthorizationEnd];
+        if (!terminalAuthorizationSource.Contains("BlackOperationsPermissions.HasAsync(db, ctx, actor.Value, \"UseTools\", ct)", StringComparison.Ordinal) ||
+            !terminalAuthorizationSource.Contains("o.status='active'", StringComparison.Ordinal) ||
+            !terminalAuthorizationSource.Contains("JOIN astatradon.black_ops_operation_members", StringComparison.Ordinal) ||
+            !terminalAuthorizationSource.Contains("'terminal_command_authorized'", StringComparison.Ordinal) ||
+            !terminalAuthorizationSource.Contains("FOR SHARE OF o,m", StringComparison.Ordinal) ||
+            !terminalAuthorizationSource.Contains("^[A-Fa-f0-9]{64}$", StringComparison.Ordinal) ||
+            !terminalAuthorizationSource.Contains("request.CommandKey is not (\"help\" or \"pwd\" or \"ls\" or \"cat\" or \"sha256\")", StringComparison.Ordinal))
+            throw new InvalidOperationException("ASTAT Terminal must require UseTools, current active-operation membership, a bounded command key and folder fingerprint, then append an operation audit event.");
+        Console.WriteLine("PASS ASTAT Terminal authorizes each command against UseTools and active operation membership and audits only the command key and folder fingerprint");
         var taskListStart = programSource.IndexOf("app.MapGet(\"/black-ops/operations/{operationId:guid}/tasks\"", StringComparison.Ordinal);
         var taskListEnd = taskListStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/tasks\"", taskListStart, StringComparison.Ordinal);
         var taskListSource = taskListStart < 0 || taskListEnd < 0 ? string.Empty : programSource[taskListStart..taskListEnd];
