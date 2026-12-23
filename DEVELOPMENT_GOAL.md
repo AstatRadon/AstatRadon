@@ -1,3 +1,7 @@
+## ASTAT BLACK OPS — YARA static-scan increment · 2026-12-23
+
+Добавлен локальный YARA 4.6.0 в Arsenal из официального Windows x64 архива, проверенного SHA-256 `5E7124F173ED442458429AC0F79A4DB2C024CC183C595737D477A7575D81E6DC`; уведомление BSD-3-Clause включено в поставку. Инструмент принимает один образец до 100 МиБ и один самостоятельный исходный UTF-8 `.yar/.yara` файл до 1 МиБ, ограничивает движок 15 секундами, весь процесс — 20 секундами, вывод — 1000 совпавшими правилами; запрещены `include` и compiled rules. Образец не запускается и не отправляется. Match отображается как результат правила, а не как verdict. Полный Desktop Smoke прошёл: 219 проверок, включая синтетический positive/no-match и отказ от include; Website 66 и site-tool 12 регрессий прошли. Portable x64 архив `artifacts/AstatRadon-0.5.0-blackops-yara-20261223-r5-win-x64.zip`: 150961053 байта, SHA-256 `B0B2092A20437DB2B59A0B1677E9D3F23973C9C8A3279B8FFD001C31258A5BE2`, 825 элементов, YARA и лицензия включены, launcher/manifest на месте, PDB нет. GitHub CI для этого изменения ещё ожидается. YARA внутри Black Operations с записью в audit, обновляемый ruleset и изолированная динамическая лаборатория остаются отдельными этапами.
+
 ## ASTAT BLACK OPS — Vulnerability Hunter CISA KEV enrichment · 2026-12-23
 
 Продолжается развитие модуля 05: scoped NVD CPE lookup проверяет найденные CVE по CISA KEV наряду с FIRST EPSS. Согласие называет NVD, FIRST и CISA; отсутствие CVE в каталоге не означает безопасность. Результат ограничен 20 CVE и использует общий 15-минутный кеш каталога. При недоступности CISA сохраняются NVD и EPSS результаты с отдельным статусом KEV. Полная Release-сборка, ServerChecks, Desktop Smoke, Website/site-tool regressions, portable x64 package и GitHub Quality #1448 прошли; production не развёртывался.
@@ -1808,7 +1812,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 ## Этап 5 — профессиональные инструменты
 
-- [ ] Исследовать Nmap, Wireshark/TShark, ExifTool, YARA, Ghidra, Volatility, Autopsy, CyberChef, OWASP ZAP, ClamAV и Binwalk.
+- [x] Интегрировать локальный YARA 4.6.0 static scan из проверенного официального Windows x64 релиза, с license notice и ограничениями на sample/rules/timeout/output.
+- [ ] Исследовать Nmap, Wireshark/TShark, ExifTool, Ghidra, Volatility, Autopsy, CyberChef, OWASP ZAP, ClamAV и Binwalk.
 - [ ] Проверить официальное происхождение, версии, лицензии и условия распространения до упаковки.
 - [ ] ASTAT Tool Engine: параметры, проверка области, прогресс, отмена, структурированные результаты и экспорт.
 - [ ] Не устанавливать неизвестные бинарные файлы или скрипты автоматически.

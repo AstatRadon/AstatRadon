@@ -2928,8 +2928,8 @@ public sealed class MainWindow : Window
             ["Domain Analysis"] = [("Анализ DNS", "dns.lookup", "Установлено · системный DNS"), ("Поиск домена RDAP", "rdap.lookup", "Установлено · RDAP"), ("Поиск сертификатов", "cert.search", "Установлено · Certificate Transparency"), ("Проверка HTTPS/TLS", "source.verify", "Установлено · публичный хост")],
             ["IP and ASN Analysis"] = [("Маршруты публичного IP", "ripe.ip", "Установлено · RIPEstat"), ("Обзор ASN", "ripe.asn", "Установлено · RIPEstat")],
             ["Web Security"] = [("Анализ HTTP · разрешённый домен", "http.inspect", "Установлено · с разрешением"), ("Заголовки безопасности", "headers.inspect", "Установлено · ручной ввод"), ("Анализ TLS · разрешённый домен", "tls.inspect", "Установлено · с разрешением"), ("Анализ Cookie", "cookies.inspect", "Установлено · ручной ввод"), ("Анализ URL", "url.inspect", "Установлено"), ("Проверка конфигурации сайта", "web.audit", "Установлено · с разрешением")],
-            ["Digital Forensics"] = [("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("Анализ EXIF · JPEG", "file.exif", "Установлено"), ("Анализ PCAP · локально", "pcap.analyze", "Частично · PCAP и PCAP-NG"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
-            ["File Analysis"] = [("Метаданные файла", "file.inspect", "Установлено · локально"), ("SHA-256 файла", "file.hash", "Установлено · локально"), ("Сигнатура файла", "file.signature", "Установлено · локально"), ("EXIF JPEG", "file.exif", "Установлено · локально")],
+            ["Digital Forensics"] = [("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("Анализ EXIF · JPEG", "file.exif", "Установлено"), ("Анализ PCAP · локально", "pcap.analyze", "Частично · PCAP и PCAP-NG"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
+            ["File Analysis"] = [("Метаданные файла", "file.inspect", "Установлено · локально"), ("SHA-256 файла", "file.hash", "Установлено · локально"), ("Сигнатура файла", "file.signature", "Установлено · локально"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("EXIF JPEG", "file.exif", "Установлено · локально")],
             ["Log Analysis"] = [("Локальный анализ журнала", "logs.file", "Установлено · только локально")],
             ["Text Analysis"] = [("Анализ текста", "analyze", "Установлено · локально"), ("Проверка регулярного выражения", "regex.test", "Установлено · локально"), ("Кодировка UTF-8", "utf8", "Установлено · локально")],
             ["Threat Intelligence"] = [("Поиск IOC · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация IP · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация домена · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация URL · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Репутация хеша · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Обзор CVE · NVD", "cve.search", "Установлено · NVD"), ("CVE по точному CPE · NVD", "cpe.lookup", "Установлено · NVD CPE"), ("EPSS · вероятность эксплуатации", "epss.lookup", "Установлено · FIRST EPSS"), ("Лента угроз · CISA KEV", "kev.feed", "Установлено · CISA")],
@@ -2945,7 +2945,7 @@ public sealed class MainWindow : Window
             ["Менеджер кейсов · локально"] = "Case Manager · локально", ["Хранилище доказательств · локально"] = "Evidence Vault · локально", ["Граф связей · локальные заметки"] = "Link Graph · локальные заметки", ["Хронология событий · локально"] = "Timeline Builder · локально", ["Менеджер сущностей · локально"] = "Entity Manager · локально", ["Исследовательские заметки · локально"] = "Research Notes · локально", ["Целостность доказательств · SHA-256"] = "Evidence Integrity · SHA-256",
             ["Сетевые интерфейсы"] = "Network Interfaces", ["Поиск DNS"] = "DNS Lookup", ["Проверка разрешённых портов"] = "Authorized Port Audit · explicit ports", ["Анализ служб · только баннер"] = "Service Inspector · banner read only", ["Мониторинг Ping · 4 пробы"] = "Ping Monitor · 4 пробы", ["Маршрут сети · до 20 переходов"] = "Traceroute · до 20 переходов",
             ["Анализ HTTP · разрешённый домен"] = "HTTP Inspector · разрешённый домен", ["Заголовки безопасности"] = "Security Headers", ["Анализ TLS · разрешённый домен"] = "TLS Inspector · разрешённый домен", ["Анализ Cookie"] = "Cookie Analyzer", ["Анализ URL"] = "URL Analyzer", ["Проверка конфигурации сайта"] = "Web Configuration Audit",
-            ["Анализ файла · локально"] = "File Inspector · локально", ["Хеш файла · SHA-256"] = "File Hash Analyzer · SHA-256", ["Проверка сигнатуры файла"] = "File Signature Inspector", ["Анализ EXIF · JPEG"] = "EXIF Inspector · JPEG", ["Анализ журналов"] = "Log Analyzer", ["Проверка доказательств · хранилище"] = "Evidence Verification · Vault",
+            ["Анализ файла · локально"] = "File Inspector · локально", ["Хеш файла · SHA-256"] = "File Hash Analyzer · SHA-256", ["Проверка сигнатуры файла"] = "File Signature Inspector", ["YARA · статический анализ"] = "YARA · static analysis", ["Анализ EXIF · JPEG"] = "EXIF Inspector · JPEG", ["Анализ журналов"] = "Log Analyzer", ["Проверка доказательств · хранилище"] = "Evidence Verification · Vault",
             ["Поиск IOC · ThreatFox"] = "IOC Lookup · ThreatFox", ["Репутация IP · ThreatFox"] = "IP Reputation · ThreatFox", ["Репутация домена · ThreatFox"] = "Domain Reputation · ThreatFox", ["Репутация URL · URLhaus"] = "URL Reputation · URLhaus", ["Репутация хеша · URLhaus"] = "Hash Reputation · URLhaus", ["Обзор CVE · NVD"] = "CVE Explorer · NVD", ["Лента угроз · CISA KEV"] = "Threat Feed Viewer · CISA KEV",
             ["Генератор паролей · CSPRNG"] = "Password Generator · CSPRNG", ["Кодирование Base64"] = "Base64 Encode", ["Декодирование Base64"] = "Base64 Decode", ["Генератор UUID"] = "UUID Generator", ["Проверка кодировки текста"] = "Encoding Inspector",
             ["Сведения о системе"] = "System Information", ["Обзор процессов"] = "Process Inspector", ["Локальная проверка защиты · Defender и Firewall"] = "Local Security Audit · Defender + Firewall", ["Настройки сети"] = "Network Configuration", ["Журналы системы · локальный файл"] = "System Logs · выбранный локальный файл",
@@ -2961,6 +2961,7 @@ public sealed class MainWindow : Window
             ["profile.lookup"] = "Проверяет только публичный профиль по точному имени пользователя AstatRadon.",
             ["source.verify"] = "Проверяет разрешённый публичный HTTPS-хост, TLS и выбранные заголовки; тело ответа не читается.",
             ["file.inspect"] = "Читает выбранный файл локально и показывает ограниченные метаданные; файл не загружается.",
+            ["yara.scan"] = "Локальный YARA 4.6.0 проверяет один выбранный файл по отдельным исходным правилам .yar/.yara. Лимиты: образец 100 МиБ, правила 1 МиБ, 20 секунд. Скомпилированные правила и include запрещены; файл не запускается и не отправляется.",
             ["pcap.analyze"] = "Локально анализирует classic PCAP и PCAP-NG в пределах 100 МиБ; извлекает только DNS question, HTTP method/Host и TLS ClientHello SNI из доступного префикса, не сохраняет payload или прочие HTTP-заголовки. TCP-потоки не собираются; перехват трафика не выполняется.",
             ["case.manager"] = "Открывает локальные дела и заметки в существующем хранилище приложения.",
             ["evidence.vault"] = "Сохраняет локальную копию материала, зашифрованную Windows DPAPI для текущей учётной записи, и SHA-256.",
@@ -3221,6 +3222,24 @@ public sealed class MainWindow : Window
                     var lengthText = await Prompt("Длина пароля (8–128)", string.IsNullOrWhiteSpace(input.Text) ? "24" : input.Text.Trim());
                     if (!int.TryParse(lengthText, out var length) || length is < 8 or > 128) throw new ArgumentException("Введите целую длину от 8 до 128 символов.");
                     output.Text = PasswordGenerator.Generate(new PasswordOptions(length, Count: 1))[0];
+                }
+                else if (entry.Item2 == "yara.scan")
+                {
+                    var rulesPicker = new FileOpenPicker();
+                    rulesPicker.FileTypeFilter.Add(".yar");
+                    rulesPicker.FileTypeFilter.Add(".yara");
+                    InitializeWithWindow.Initialize(rulesPicker, WindowNative.GetWindowHandle(this));
+                    var rulesFile = await rulesPicker.PickSingleFileAsync();
+                    if (rulesFile is null) return;
+                    var samplePicker = new FileOpenPicker();
+                    samplePicker.FileTypeFilter.Add("*");
+                    InitializeWithWindow.Initialize(samplePicker, WindowNative.GetWindowHandle(this));
+                    var sampleFile = await samplePicker.PickSingleFileAsync();
+                    if (sampleFile is null) return;
+                    runToken.ThrowIfCancellationRequested();
+                    var enginePath = Path.Combine(AppContext.BaseDirectory, "Assets", "Tools", "YARA", "yara64.exe");
+                    var scan = await YaraStaticScanner.ScanAsync(enginePath, rulesFile.Path, sampleFile.Path, runToken);
+                    output.Text = $"YARA {scan.EngineVersion} · локальный статический анализ\nПравила: {rulesFile.Name}\nОбразец: {sampleFile.Name}\nРазмер: {scan.SampleBytes:N0} байт\nСовпадение: {(scan.Matched ? "да" : "нет") }\n{scan.Output}\n\nРезультат правила не является окончательным выводом о вредоносности. Образец не запускался и не отправлялся.";
                 }
                 else if (entry.Item2 is "file.inspect" or "file.hash" or "file.signature" or "file.exif" or "pcap.analyze")
                 {

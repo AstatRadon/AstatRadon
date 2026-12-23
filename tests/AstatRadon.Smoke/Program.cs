@@ -1374,6 +1374,40 @@ Check(mainWindowSource.Contains("Подготовить план реагиро�
       mainWindowSource.Contains("Сбор с устройств не выполняется", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Автоматические действия не выполняются", StringComparison.Ordinal),
     "Operation Center exposes audited incident-response and forensic-acquisition sequences with explicit execution limits");
+var yaraScannerSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "YaraStaticScanner.cs"));
+var yaraEnginePath = Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "Assets", "Tools", "YARA", "yara64.exe");
+Check(yaraScannerSource.Contains("MaximumSampleBytes = 100L * 1024 * 1024", StringComparison.Ordinal) &&
+      yaraScannerSource.Contains("MaximumRuleBytes = 1024 * 1024", StringComparison.Ordinal) &&
+      yaraScannerSource.Contains("MaximumRunTime = TimeSpan.FromSeconds(20)", StringComparison.Ordinal) &&
+      yaraScannerSource.Contains("--max-rules=1000", StringComparison.Ordinal) &&
+      yaraScannerSource.Contains("--timeout=15", StringComparison.Ordinal) &&
+      yaraScannerSource.Contains("include", StringComparison.OrdinalIgnoreCase) &&
+      yaraScannerSource.Contains("process.Kill(entireProcessTree: true)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("YARA · статический анализ", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("не является окончательным выводом о вредоносности", StringComparison.Ordinal) &&
+      File.Exists(yaraEnginePath),
+    "YARA static triage is bundled from pinned upstream, source-only, local, and bounded by size and time");
+var yaraSmokeRoot = Path.Combine(Path.GetTempPath(), "astatradon-yara-smoke-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(yaraSmokeRoot);
+try
+{
+    var yaraRule = Path.Combine(yaraSmokeRoot, "smoke.yar");
+    var yaraMatch = Path.Combine(yaraSmokeRoot, "match.bin");
+    var yaraNoMatch = Path.Combine(yaraSmokeRoot, "no-match.bin");
+    await File.WriteAllTextAsync(yaraRule, "rule AstatRadonSmoke { strings: $marker = \"ASTATRADON_YARA_SMOKE_MARKER\" condition: $marker }", new UTF8Encoding(false));
+    await File.WriteAllTextAsync(yaraMatch, "synthetic ASTATRADON_YARA_SMOKE_MARKER", new UTF8Encoding(false));
+    await File.WriteAllTextAsync(yaraNoMatch, "synthetic benign fixture", new UTF8Encoding(false));
+    var yaraPositive = await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraMatch, CancellationToken.None);
+    var yaraNegative = await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraNoMatch, CancellationToken.None);
+    Check(yaraPositive.Matched && yaraPositive.Output.Contains("AstatRadonSmoke", StringComparison.Ordinal) &&
+          !yaraNegative.Matched && yaraNegative.Output.Contains("Совпадений не найдено", StringComparison.Ordinal),
+        "YARA correctly reports a synthetic rule match and a no-match without network or execution of the sample");
+    await File.WriteAllTextAsync(yaraRule, "include \"external.yar\"\nrule Blocked { condition: true }", new UTF8Encoding(false));
+    try { await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraMatch, CancellationToken.None); throw new InvalidOperationException("YARA include was accepted."); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("include", StringComparison.OrdinalIgnoreCase)) { }
+    Console.WriteLine("PASS YARA scanner rejects rule includes before starting the engine");
+}
+finally { Directory.Delete(yaraSmokeRoot, recursive: true); }
 Check(mainWindowSource.Contains("Согласие с условиями использования", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Согласие с политикой конфиденциальности", StringComparison.Ordinal) &&
       mainWindowSource.Contains("privacy.IsChecked == true", StringComparison.Ordinal) &&

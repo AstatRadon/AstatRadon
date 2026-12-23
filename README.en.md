@@ -23,6 +23,7 @@ AstatRadon is a native Windows x64 WinUI 3 application and public website backed
 - DNS, RDAP, and public IP/ASN context through shared API routes with source attribution and availability reporting.
 - Local investigation notes, IOCs, relationships, and events stored on the device.
 - Selected-file inspection, SHA-256 hashing, and a local encrypted Evidence Vault with integrity verification.
+- Local YARA 4.6.0 static scanning for one selected file with standalone source rules; the sample is not executed or submitted.
 - Public NVD/CISA KEV information and configured IOC sources; unavailable integrations are labelled as unavailable.
 - Learning content and isolated exercises using supplied demonstration data.
 
@@ -43,7 +44,7 @@ In Attack Surface Analyzer, a selected name from a passive Certificate Transpare
 7. ASTAT Terminal — local labs and authorized servers.
 8. Network Recon — DNS, RDAP, ASN, and authorized-resource diagnostics.
 9. Reverse Engineering Lab — static file analysis.
-10. Malware Analysis — safe static analysis and signatures.
+10. Malware Analysis — local static inspection, SHA-256, and bounded YARA scanning; no isolated lab or automated verdict.
 11. Credential Security Lab — local checks for a user's own password, a manual policy self-assessment, storage-metadata review, and one bounded exercise against a fixed synthetic PBKDF2-SHA256 sample; real hashes are not accepted and results do not prove security.
 12. Web Attack Simulator — local synthetic models for SQL Injection, XSS, SSRF, IDOR, and CSRF; no network or attack-code execution.
 13. Digital Forensics — lawfully obtained digital artifacts.
