@@ -133,7 +133,7 @@ public static class PcapMetadataAnalyzer
             applicationMetadata.OrderByDescending(x => x.Value).ThenBy(x => x.Key.Kind, StringComparer.Ordinal)
                 .ThenBy(x => x.Key.Value, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapApplicationMetadata(x.Key.Kind, $"{x.Key.Value} · {x.Value:N0} пак.")).ToArray(),
-            "Локальная сводка заголовков. Из пакета извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI при наличии в доступном префиксе; payload и другие HTTP-заголовки не сохраняются и не показываются. PCAP-NG и неизвестные link type не поддерживаются; потоки TCP не собираются; метаданные не доказывают атрибуцию или событие.");
+            "Локальная сводка заголовков. Из пакета извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI при наличии в доступном префиксе; ограниченно обрабатываются IPv6 extension headers, без сборки TCP-потоков. Payload и другие HTTP-заголовки не сохраняются и не показываются. PCAP-NG и неизвестные link type не поддерживаются; метаданные не доказывают атрибуцию или событие.");
     }
 
     internal static (string Protocol, string[] Endpoints)? ClassifyPacket(ReadOnlySpan<byte> frame, uint linkType)
@@ -178,9 +178,37 @@ public static class PcapMetadataAnalyzer
             if (frame.Length < offset + 40 || frame[offset] >> 4 != 6) return null;
             var source = new IPAddress(frame.Slice(offset + 8, 16)).ToString();
             var destination = new IPAddress(frame.Slice(offset + 24, 16)).ToString();
-            return Transport(frame, offset + 40, frame[offset + 6], source, destination);
+            var nextHeader = frame[offset + 6];
+            offset += 40;
+            if (!TrySkipIpv6Extensions(frame, ref offset, ref nextHeader)) return null;
+            return Transport(frame, offset, nextHeader, source, destination);
         }
         return null;
+    }
+
+    internal static bool TrySkipIpv6Extensions(ReadOnlySpan<byte> frame, ref int offset, ref byte nextHeader)
+    {
+        var extensionCount = 0;
+        var extensionBytes = 0;
+        while (nextHeader is 0 or 43 or 44 or 51 or 60)
+        {
+            if (++extensionCount > 8 || frame.Length < offset + 2) return false;
+            var current = nextHeader;
+            var following = frame[offset];
+            var length = current switch
+            {
+                44 => 8,
+                51 => (frame[offset + 1] + 2) * 4,
+                _ => (frame[offset + 1] + 1) * 8
+            };
+            if (length < 8 || frame.Length < offset + length || extensionBytes + length > 256) return false;
+            if (current == 44 && (BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset + 2, 2)) & 0xFFF8) != 0)
+                return false; // Non-initial fragments do not contain the transport header.
+            offset += length;
+            extensionBytes += length;
+            nextHeader = following;
+        }
+        return true;
     }
 
     private static (string Protocol, string[] Endpoints)? Transport(ReadOnlySpan<byte> frame, int offset, byte protocol, string source, string destination)

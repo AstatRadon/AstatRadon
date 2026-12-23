@@ -29,6 +29,7 @@ public static class PcapApplicationHeaderAnalyzer
             if (frame.Length < networkOffset + 40) return null;
             protocol = frame[networkOffset + 6];
             transportOffset = networkOffset + 40;
+            if (!PcapMetadataAnalyzer.TrySkipIpv6Extensions(frame, ref transportOffset, ref protocol)) return null;
         }
 
         int applicationOffset;

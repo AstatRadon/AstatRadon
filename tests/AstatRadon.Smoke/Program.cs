@@ -309,6 +309,24 @@ var dnsFrame = new byte[14 + 20 + 8 + dnsQuestionBytes.Length]; System.Buffers.B
 dnsFrame[14] = 0x45; dnsFrame[23] = 17; new byte[] { 192, 0, 2, 10 }.CopyTo(dnsFrame, 26); new byte[] { 198, 51, 100, 20 }.CopyTo(dnsFrame, 30);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsFrame.AsSpan(34, 2), 51_000); System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsFrame.AsSpan(36, 2), 53); dnsQuestionBytes.CopyTo(dnsFrame, 42);
 var dnsPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, dnsFrame, (uint)dnsFrame.Length)));
+var ipv6ExtensionDnsFrame = new byte[14 + 40 + 16 + 8 + dnsQuestionBytes.Length];
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ipv6ExtensionDnsFrame.AsSpan(12, 2), 0x86DD);
+ipv6ExtensionDnsFrame[14] = 0x60; ipv6ExtensionDnsFrame[20] = 0; ipv6ExtensionDnsFrame[21] = 64;
+System.Net.IPAddress.Parse("2001:db8::10").GetAddressBytes().CopyTo(ipv6ExtensionDnsFrame, 22);
+System.Net.IPAddress.Parse("2001:db8::53").GetAddressBytes().CopyTo(ipv6ExtensionDnsFrame, 38);
+ipv6ExtensionDnsFrame[54] = 60; ipv6ExtensionDnsFrame[55] = 0;
+ipv6ExtensionDnsFrame[62] = 17; ipv6ExtensionDnsFrame[63] = 0;
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ipv6ExtensionDnsFrame.AsSpan(70, 2), 51_000);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ipv6ExtensionDnsFrame.AsSpan(72, 2), 53);
+dnsQuestionBytes.CopyTo(ipv6ExtensionDnsFrame, 78);
+var ipv6ExtensionDnsReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ipv6ExtensionDnsFrame, (uint)ipv6ExtensionDnsFrame.Length)));
+var ipv6ExtensionDnsMetadata = PcapApplicationHeaderAnalyzer.Analyze(ipv6ExtensionDnsFrame, 1);
+var nonInitialIpv6Fragment = new byte[14 + 40 + 8 + 8];
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(nonInitialIpv6Fragment.AsSpan(12, 2), 0x86DD);
+nonInitialIpv6Fragment[14] = 0x60; nonInitialIpv6Fragment[20] = 44;
+nonInitialIpv6Fragment[54] = 17;
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(nonInitialIpv6Fragment.AsSpan(56, 2), 8);
+var nonInitialFragmentReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, nonInitialIpv6Fragment, (uint)nonInitialIpv6Fragment.Length)));
 var dnsTcpPayload = new byte[2 + dnsQuestionBytes.Length]; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsTcpPayload.AsSpan(0, 2), (ushort)dnsQuestionBytes.Length); dnsQuestionBytes.CopyTo(dnsTcpPayload, 2);
 var dnsTcpMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(dnsTcpPayload, 53), 1);
 var httpFrame = BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nhost: Example.com\r\n\r\n"), 80);
@@ -348,6 +366,9 @@ Check(pcapReport is { Format: "Classic PCAP 2.4", LinkType: "Ethernet", PacketCo
       pcapReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 && pcapReport.TopEndpoints.Any(x => x.Endpoint == "192.0.2.10:5353") &&
       pcapReport.TopConnections.Any(x => x is { Protocol: "UDP", Source: "192.0.2.10:5353", Destination: "198.51.100.20:53", Packets: 1 }) &&
       dnsPcapReport.ApplicationMetadata.Any(x => x is { Kind: "DNS question", Value: "www.example.com · A · 1 пак." }) &&
+      ipv6ExtensionDnsReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 &&
+      ipv6ExtensionDnsReport.TopEndpoints.Any(x => x.Endpoint == "2001:db8::10:51000") &&
+      ipv6ExtensionDnsMetadata is { Kind: "DNS question", Value: "www.example.com · A" } && nonInitialFragmentReport.UnclassifiedPacketCount == 1 &&
       dnsTcpMetadata is { Kind: "DNS question", Value: "www.example.com · A" } &&
       httpMetadata is { Kind: "HTTP request", Value: "GET · example.com" } && tlsMetadata is { Kind: "TLS SNI", Value: "secure.example" } &&
       pcapReport.FirstPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).AddMilliseconds(123) &&
@@ -362,7 +383,7 @@ Check(pcapReport is { Format: "Classic PCAP 2.4", LinkType: "Ethernet", PacketCo
       pcapMainWindowSource.Contains("PcapMetadataAnalyzer.Analyze(capture, runToken)", StringComparison.Ordinal) &&
       pcapMainWindowSource.Contains("PcapNgMetadataAnalyzer.Analyze(capture, runToken)", StringComparison.Ordinal) &&
       pcapMainWindowSource.Contains("\"pcap.analyze\"", StringComparison.Ordinal),
-    "SPECTRE local PCAP/PCAP-NG summaries handle byte order, bounded UDP/TCP headers, truncation, and malformed captures without packet payloads");
+    "SPECTRE local PCAP/PCAP-NG summaries handle byte order, bounded UDP/TCP and IPv6 extension headers, fragment offsets, truncation, and malformed captures without packet payloads");
 Check(!signatureProbe.Trusted && signatureProbe.StatusCode == unchecked((int)0x800B0003) &&
       signatureProbe.Summary.Contains("не распознала выбранный файл", StringComparison.Ordinal),
     "Windows Authenticode verification rejects unsupported local content without user interface or network certificate retrieval");

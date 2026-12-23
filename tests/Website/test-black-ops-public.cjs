@@ -43,6 +43,8 @@ assert.match(ruPage, /ASTAT SPECTRE[\s\S]*до 20 направленных па�
 assert.match(enPage, /ASTAT SPECTRE[\s\S]*up to 20 directed address\/port pairs/);
 assert.match(ruPage, /первый DNS question, HTTP method\/Host и TLS ClientHello SNI/);
 assert.match(enPage, /first DNS question, HTTP method\/Host, and TLS ClientHello SNI/);
+assert.match(ruPage, /IPv6 extension headers и non-initial fragments пропускаются/);
+assert.match(enPage, /IPv6 extension headers receive bounded parsing; non-initial fragments are skipped/);
 assert.match(ruPage, /После независимого одобрения и активации операции[\s\S]*точное совпадение scope-reference[\s\S]*DNS-наблюдения[\s\S]*Автоматическое сканирование ещё не реализовано/);
 assert.match(enPage, /independent approval and activation[\s\S]*exact match[\s\S]*Passive DNS observations[\s\S]*Automated scanning remains unimplemented/);
 assert.match(moduleCatalog, /после независимого одобрения и активации операции[\s\S]*точное совпадение scope-reference[\s\S]*Сетевые сканеры и автоматическая проверка активов не реализованы/);
