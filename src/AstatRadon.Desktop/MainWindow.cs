@@ -5770,6 +5770,18 @@ try {
                         }
                         catch (Exception ex) { status.Text = "Не удалось добавить последовательность проверки CVE: " + Explain(ex); }
                     }));
+                    row.Children.Add(Button("Добавить разбор DNS-наблюдения", async () =>
+                    {
+                        try
+                        {
+                            var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "dns_observation_triage_v1");
+                            var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
+                            if (count != 4) throw new InvalidDataException("Сервер вернул неполную последовательность разбора DNS-наблюдения.");
+                            status.Text = "Добавлена последовательность из четырёх задач: область, фиксация ответа, пассивная сверка и независимое решение.";
+                            await LoadOperations();
+                        }
+                        catch (Exception ex) { status.Text = "Не удалось добавить разбор DNS-наблюдения: " + Explain(ex); }
+                    }));
                     row.Children.Add(taskTitle);
                     row.Children.Add(taskDescription);
                     row.Children.Add(taskDueAt);
