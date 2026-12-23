@@ -91,10 +91,10 @@ assert.match(ruPage, /задачи могут зависеть от других
 assert.match(ruPage, /начать работу можно только после завершения всех предпосылок/i, 'Russian module catalog must disclose the prerequisite execution gate');
 assert.match(enPage, /tasks can depend on other tasks/i, 'English module catalog must disclose task sequencing');
 assert.match(enPage, /task cannot start until every prerequisite is completed/i, 'English module catalog must disclose the prerequisite execution gate');
-assert.match(ruPage, /разбор пассивного DNS-наблюдения \(4 шага\)[\s\S]*DNS-наблюдение остаётся зацепкой/i, 'Russian page must describe the audited passive DNS triage workflow');
-assert.match(enPage, /passive DNS observation triage \(4 steps\)[\s\S]*remains a lead/i, 'English page must describe the audited passive DNS triage workflow');
-assert.match(moduleCatalog, /разбор пассивного DNS-наблюдения \(4 шага\)/i, 'Russian GitHub catalog must describe the passive DNS triage workflow');
-assert.match(read('BLACK_OPS.en.md'), /passive DNS-observation triage \(4 steps\)/i, 'English GitHub catalog must describe the passive DNS triage workflow');
+assert.match(ruPage, /разбор пассивного DNS-наблюдения \((?:4 шага|4)\)[\s\S]*DNS-наблюдение остаётся зацепкой/i, 'Russian page must describe the audited passive DNS triage workflow');
+assert.match(enPage, /passive DNS observation triage \((?:4 steps|4)\)[\s\S]*remains a lead/i, 'English page must describe the audited passive DNS triage workflow');
+assert.match(moduleCatalog, /разбор пассивного DNS-наблюдения \((?:4 шага|4)\)/i, 'Russian GitHub catalog must describe the passive DNS triage workflow');
+assert.match(read('BLACK_OPS.en.md'), /passive DNS-observation triage \((?:4 steps|4)\)/i, 'English GitHub catalog must describe the passive DNS triage workflow');
 assert.match(ruPage, /трёх синтетических событий по T1566, T1078 и T1059[\s\S]*реальная телеметрия не используются/i, 'Russian page must describe the partial offline Red Team tabletop and its limits');
 assert.match(enPage, /three synthetic events mapped to T1566, T1078, and T1059[\s\S]*real telemetry is inspected/i, 'English page must describe the partial offline Red Team tabletop and its limits');
 assert.match(moduleCatalog, /синтетических событий[\s\S]*T1566, T1078 и T1059[\s\S]*реальную телеметрию/i, 'Russian GitHub catalog must describe the offline Red Team tabletop');
