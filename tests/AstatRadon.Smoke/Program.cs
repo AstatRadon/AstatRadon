@@ -406,6 +406,8 @@ var splitTcpPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(Build
 var retransmittedTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, splitFrame1, splitFrame2)));
 var gapFrame = BuildEthernetTcpFrame(splitPart2, 80, 90_001u + (uint)splitPart1.Length);
 var gappedTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, gapFrame)));
+var unrelatedTcpFrames = Enumerable.Range(1000, 257).Select(port => BuildEthernetTcpFrame([0x78], (ushort)port, (uint)port * 100)).ToArray();
+var unrelatedTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, [.. unrelatedTcpFrames, splitFrame1, splitFrame2])));
 var pcapMainWindowSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
 var pcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(pcapFixture));
 var udpFilteredReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length)), filter: new PcapPacketFilter("UDP"));
@@ -470,6 +472,7 @@ Check(pcapReport is { Format: "Classic PCAP 2.4", LinkType: "Ethernet", PacketCo
       splitTcpPcapNgReport.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }) &&
       retransmittedTcpPcapReport.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }) &&
       gappedTcpPcapReport.ApplicationMetadata.All(x => x.Kind != "HTTP request") &&
+      unrelatedTcpPcapReport.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }) &&
       dnsPcapNgReport.ApplicationMetadata.Any(x => x is { Kind: "DNS question", Value: "www.example.com · A · 1 пак." }) &&
       bigEndianPcapNgReport is { Format: "PCAP-NG 1.x", LinkType: "Raw IP", PacketCount: 1 } &&
       bigEndianPcapNgReport.ProtocolCounts.GetValueOrDefault("TCP") == 1 && bigEndianPcapNgReport.TopEndpoints.Any(x => x.Endpoint == "203.0.113.7:443") &&

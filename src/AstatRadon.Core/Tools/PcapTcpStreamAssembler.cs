@@ -18,6 +18,7 @@ internal sealed class PcapTcpStreamAssembler
         metadata = null;
         if (!TryReadTcp(frame, linkType, out var flow, out var sequence, out var syn, out var fin, out var rst, out var sourcePort, out var destinationPort, out var payload))
             return false;
+        if (!IsAnalyzedPort(sourcePort) && !IsAnalyzedPort(destinationPort)) return true;
 
         if (syn)
         {
@@ -69,6 +70,8 @@ internal sealed class PcapTcpStreamAssembler
         if (_blocked.Count < MaximumBlockedStreams) _blocked.Add(flow);
         else _saturated = true;
     }
+
+    private static bool IsAnalyzedPort(ushort port) => port is 53 or 80 or 443 or 8000 or 8080;
 
     private static bool TryReadTcp(ReadOnlySpan<byte> frame, uint linkType, out Flow flow, out uint sequence,
         out bool syn, out bool fin, out bool rst, out ushort sourcePort, out ushort destinationPort, out ReadOnlySpan<byte> payload)
