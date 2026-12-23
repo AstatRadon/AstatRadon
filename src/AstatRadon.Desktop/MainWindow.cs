@@ -5808,6 +5808,22 @@ try {
                         }
                         catch (Exception ex) { status.Text = "Не удалось добавить разбор DNS-наблюдения: " + Explain(ex); }
                     }));
+                    row.Children.Add(Button("Сохранить tabletop-результат в операцию", async () =>
+                    {
+                        try
+                        {
+                            var findings = tabletopFindings.Select(item => item.SelectedItem is ComboBoxItem selected && selected.Tag is RedTeamTabletopFinding value ? value : RedTeamTabletopFinding.NotReviewed).ToArray();
+                            var assessment = RedTeamTabletopSimulator.Assess(findings);
+                            var detailLines = RedTeamTabletopSimulator.GetScenario().Select((step, index) => $"{step.TechniqueId} · {step.TechniqueName}: {findings[index]}");
+                            var description = "Синтетическое локальное tabletop-обсуждение; реальная телеметрия не проверялась. " +
+                                $"Отмечено: {assessment.Observed}; не подтверждено: {assessment.NotObserved}; вне области: {assessment.OutOfScope}; не оценено: {assessment.NotReviewed}.\n" +
+                                string.Join("\n", detailLines);
+                            await account.CreateBlackOperationsTaskAsync(operation.Id, new BlackOperationsTaskCreateRequest("Разобрать результаты tabletop ATT&CK", description, 2));
+                            status.Text = "Сводка сохранена как задача операции и добавлена в аудит. Это ручные отметки, не результат технической проверки.";
+                            await LoadOperations();
+                        }
+                        catch (Exception ex) { status.Text = "Не удалось сохранить tabletop-результат в операцию: " + Explain(ex); }
+                    }));
                     row.Children.Add(taskTitle);
                     row.Children.Add(taskDescription);
                     row.Children.Add(taskDueAt);

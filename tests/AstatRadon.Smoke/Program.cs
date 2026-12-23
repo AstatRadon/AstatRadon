@@ -1168,6 +1168,8 @@ Check(redTeamTabletopSteps.Count == 3 &&
       redTeamTabletopSource.Contains("Синтетическое событие", StringComparison.Ordinal) &&
       redTeamTabletopSource.Contains("команда, скрипт и исполняемые данные отсутствуют", StringComparison.Ordinal) &&
       mainWindowSource.Contains("RedTeamTabletopSimulator.Assess(findings)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить tabletop-результат в операцию", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CreateBlackOperationsTaskAsync(operation.Id", StringComparison.Ordinal) &&
       mainWindowSource.Contains("реальная телеметрия не проверялась", StringComparison.Ordinal),
     "Red Team Simulator remains a bounded local tabletop with synthetic ATT&CK events and explicit manual-evidence limits");
 try { RedTeamTabletopSimulator.Assess([RedTeamTabletopFinding.Observed]); throw new InvalidOperationException("Red Team tabletop accepted an incomplete assessment."); }
