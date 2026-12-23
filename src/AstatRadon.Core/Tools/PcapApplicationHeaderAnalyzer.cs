@@ -21,6 +21,7 @@ public static class PcapApplicationHeaderAnalyzer
             if (frame.Length < networkOffset + 20) return null;
             var headerLength = (frame[networkOffset] & 15) * 4;
             if (headerLength < 20 || frame.Length < networkOffset + headerLength) return null;
+            if ((BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(networkOffset + 6, 2)) & 0x1FFF) != 0) return null;
             protocol = frame[networkOffset + 9];
             transportOffset = networkOffset + headerLength;
         }

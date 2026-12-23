@@ -169,6 +169,8 @@ public static class PcapMetadataAnalyzer
             if (frame.Length < offset + 20 || frame[offset] >> 4 != 4) return null;
             var headerLength = (frame[offset] & 0x0F) * 4;
             if (headerLength < 20 || frame.Length < offset + headerLength) return null;
+            if ((BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset + 6, 2)) & 0x1FFF) != 0)
+                return null; // Non-initial fragments do not contain the transport header.
             var source = new IPAddress(frame.Slice(offset + 12, 4)).ToString();
             var destination = new IPAddress(frame.Slice(offset + 16, 4)).ToString();
             return Transport(frame, offset + headerLength, frame[offset + 9], source, destination);

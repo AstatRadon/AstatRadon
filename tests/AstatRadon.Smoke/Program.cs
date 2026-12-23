@@ -327,6 +327,9 @@ nonInitialIpv6Fragment[14] = 0x60; nonInitialIpv6Fragment[20] = 44;
 nonInitialIpv6Fragment[54] = 17;
 System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(nonInitialIpv6Fragment.AsSpan(56, 2), 8);
 var nonInitialFragmentReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, nonInitialIpv6Fragment, (uint)nonInitialIpv6Fragment.Length)));
+var nonInitialIpv4Fragment = ethernetUdpFrame.ToArray();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(nonInitialIpv4Fragment.AsSpan(20, 2), 1);
+var nonInitialIpv4FragmentReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, nonInitialIpv4Fragment, (uint)nonInitialIpv4Fragment.Length)));
 var dnsTcpPayload = new byte[2 + dnsQuestionBytes.Length]; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsTcpPayload.AsSpan(0, 2), (ushort)dnsQuestionBytes.Length); dnsQuestionBytes.CopyTo(dnsTcpPayload, 2);
 var dnsTcpMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(dnsTcpPayload, 53), 1);
 var httpFrame = BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nhost: Example.com\r\n\r\n"), 80);
@@ -369,6 +372,7 @@ Check(pcapReport is { Format: "Classic PCAP 2.4", LinkType: "Ethernet", PacketCo
       ipv6ExtensionDnsReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 &&
       ipv6ExtensionDnsReport.TopEndpoints.Any(x => x.Endpoint == "2001:db8::10:51000") &&
       ipv6ExtensionDnsMetadata is { Kind: "DNS question", Value: "www.example.com · A" } && nonInitialFragmentReport.UnclassifiedPacketCount == 1 &&
+      nonInitialIpv4FragmentReport.UnclassifiedPacketCount == 1 && PcapApplicationHeaderAnalyzer.Analyze(nonInitialIpv4Fragment, 1) is null &&
       dnsTcpMetadata is { Kind: "DNS question", Value: "www.example.com · A" } &&
       httpMetadata is { Kind: "HTTP request", Value: "GET · example.com" } && tlsMetadata is { Kind: "TLS SNI", Value: "secure.example" } &&
       pcapReport.FirstPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).AddMilliseconds(123) &&
