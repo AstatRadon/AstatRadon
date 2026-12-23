@@ -2,7 +2,7 @@
 
 ## ASTAT BLACK OPS — Operation-linked YARA report · 2026-12-23
 
-After a local YARA scan, users can explicitly choose an active operation and confirm submission of a bounded report as a hypothesis. The server enforces `SubmitMaterials` and records the material in operation audit; the sample and local filesystem path are not sent. The report includes sample/rules SHA-256, rules filename, result, and bounded rule output. Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smoke (220 checks), all 78 Website/site-tool regressions, public legal-gate verification, and diff checks passed. Portable x64 package verification passed. GitHub CI is pending. The hosted site is unchanged.
+After a local YARA scan, users can explicitly choose an active operation and confirm submission of a bounded report as a hypothesis. The server enforces `SubmitMaterials` and records the material in operation audit; the sample and local filesystem path are not sent. The report includes sample/rules SHA-256, rules filename, result, and bounded rule output. Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smoke (220 checks), all 78 Website/site-tool regressions, public legal-gate verification, and diff checks passed. Portable x64 package verification passed. GitHub Quality #1456 passed Windows and PostgreSQL integration. The hosted site is unchanged.
 
 ## ASTAT BLACK OPS — Local YARA static scanning · 2026-12-23
 

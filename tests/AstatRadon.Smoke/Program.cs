@@ -1388,6 +1388,8 @@ Check(yaraScannerSource.Contains("MaximumSampleBytes = 100L * 1024 * 1024", Stri
       File.Exists(yaraEnginePath),
     "YARA static triage is bundled from pinned upstream, source-only, local, and bounded by size and time");
 Check(mainWindowSource.Contains("В материал BLACK OPS…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("shareYaraButton.Visibility = Visibility.Collapsed", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("shareYaraButton.Visibility = Visibility.Visible", StringComparison.Ordinal) &&
       mainWindowSource.Contains("if (latestYaraScan is not { } scan)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("activeOperations", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Отправить отчёт", StringComparison.Ordinal) &&

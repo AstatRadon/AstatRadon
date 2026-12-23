@@ -2919,7 +2919,7 @@ public sealed class MainWindow : Window
             await store.SaveNoteAsync(new Note(Guid.NewGuid().ToString("N"), title.Trim(), $"Инструмент: {selectedLabel}\nСоздано: {DateTimeOffset.UtcNow:O}\nИсточник данных и ограничения указаны в результате.\n\n{output.Text}", false, false, DateTimeOffset.UtcNow, "Note", "Open", "Normal", "Arsenal"));
             status.Text = "Результат добавлен в локальные расследования.";
         }));
-        resultActions.Children.Add(Button("В материал BLACK OPS…", async () =>
+        var shareYaraButton = Button("В материал BLACK OPS…", async () =>
         {
             if (latestYaraScan is not { } scan)
             {
@@ -2958,7 +2958,9 @@ public sealed class MainWindow : Window
                 status.Text = "YARA-отчёт добавлен в материалы операции как гипотеза; образец не передавался.";
             }
             catch (Exception ex) { status.Text = "Сервер не принял материал или проверка доступа не пройдена: " + Explain(ex); }
-        }));
+        });
+        shareYaraButton.Visibility = Visibility.Collapsed;
+        resultActions.Children.Add(shareYaraButton);
         body.Children.Add(resultActions);
         Card("Публичные источники", "Запрошенный IOC передаётся выбранному URLhaus/ThreatFox; введённый публичный IP — RIPEstat для сведений о маршрутизации. Не отправляйте секреты или частные данные. RIPEstat не используется для геолокации или атрибуции.");
         var urlhausReady = HasCredential(CredentialResource("URLhaus"));
@@ -3256,6 +3258,7 @@ public sealed class MainWindow : Window
             output.Text = "";
             latestYaraScan = null;
             latestYaraRulesName = null;
+            shareYaraButton.Visibility = Visibility.Collapsed;
             runIndicator.Visibility = Visibility.Visible;
             cancelRun.Visibility = Visibility.Visible;
             status.Text = "Выполняется… Максимальное время — 2 минуты.";
@@ -3285,6 +3288,7 @@ public sealed class MainWindow : Window
                     var scan = await YaraStaticScanner.ScanAsync(enginePath, rulesFile.Path, sampleFile.Path, runToken);
                     latestYaraScan = scan;
                     latestYaraRulesName = rulesFile.Name;
+                    shareYaraButton.Visibility = Visibility.Visible;
                     output.Text = $"YARA {scan.EngineVersion} · локальный статический анализ\nПравила: {rulesFile.Name}\nSHA-256 правил: {scan.RulesSha256}\nОбразец: {sampleFile.Name}\nРазмер: {scan.SampleBytes:N0} байт\nSHA-256 образца: {scan.SampleSha256}\nСовпадение: {(scan.Matched ? "да" : "нет") }\n{scan.Output}\n\nРезультат правила не является окончательным выводом о вредоносности. Образец не запускался и не отправлялся.";
                 }
                 else if (entry.Item2 is "file.inspect" or "file.hash" or "file.signature" or "file.exif" or "pcap.analyze")
