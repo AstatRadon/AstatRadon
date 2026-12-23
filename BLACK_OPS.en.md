@@ -69,9 +69,9 @@ Owner-only assignment/revocation, history, Owner and target MFA requirements, Ow
 
 ## Tool integration and boundaries
 
-Compatibility research may cover Nmap, Wireshark/TShark, ExifTool, YARA, Ghidra, Volatility, Autopsy, CyberChef, OWASP ZAP, ClamAV, and Binwalk. Listing a tool does not mean it is installed or supported. Before distribution, verify official provenance, versions, licences, redistribution terms, and secure update paths. Unknown executables must not be installed automatically.
+The bounded local YARA 4.6.0 scanner is already partially implemented in Arsenal; its scope and limits are described in module 10. Compatibility research for the remaining tools—Nmap, Wireshark/TShark, ExifTool, Ghidra, Volatility, Autopsy, CyberChef, OWASP ZAP, ClamAV, and Binwalk—remains planned. Listing a tool does not mean it is installed or supported. Before distribution, verify official provenance, versions, licences, redistribution terms, and secure update paths. Unknown executables must not be installed automatically.
 
-ASTAT Tool Engine is planned to provide local parameter validation, clear scope confirmation, cancellation, observable progress, structured results, and export. A terminal for escalation, covert data collection, or managing third-party systems is out of scope.
+A unified ASTAT Tool Engine with shared parameter validation, scope confirmation, cancellation, observable progress, structured results, and export is not yet implemented; these requirements remain planned. A terminal for privilege escalation, covert data collection, or managing third-party systems is out of scope.
 
 ## Public and private information
 

@@ -1267,3 +1267,7 @@ Desktop now edits, imports, and saves local synthetic tabletop scenarios as JSON
 Release solution build: 0 warnings, 0 errors. Desktop Smoke passed, including custom four-step scenario graph, deterministic priorities, duplicate/invalid MITRE IDs, and the 16 KiB JSON ceiling. ServerChecks, all 66 Website regression scripts, focused public-catalog regression, and git diff --check passed. Portable x64 archive: `artifacts/AstatRadon-0.5.0-blackops-hydra-json-editor-20261223-r1-win-x64.zip`, 150,987,914 bytes, SHA-256 `64165ED2E1BF832712FEDA9725C7ACD1A7059155544754BF9B8E236EF6A53F03`; 825 entries, one launcher, one Desktop executable, one startup manifest, no PDB; launcher `--inspect` passed.
 
 No production state changed.
+
+## ASTAT BLACK OPS — Clarified local YARA and Tool Engine status · 2026-12-23
+
+Updated the Russian and English GitHub BLACK OPS documents to distinguish the already integrated bounded local YARA 4.6.0 scanner from compatibility research for the remaining listed tools. The documents now explicitly state that the unified ASTAT Tool Engine is not implemented. This is a documentation accuracy fix; no product source, live website, or production service changed. Public-source regression and route-inventory checks passed.
