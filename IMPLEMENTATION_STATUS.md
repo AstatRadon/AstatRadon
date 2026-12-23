@@ -935,3 +935,7 @@ Release build passed with 0 warnings/errors; Desktop Smoke, ServerChecks (databa
 Portable x64 archive `artifacts/AstatRadon-0.5.0-blackops-vulnerability-cpe-material-20261223-r1-win-x64.zip`: 149,713,610 bytes; SHA-256 `831A85148E660AD9E22D4FBBD4C3FF72BB2B31EBDB0CBDCB255EF6EDDC79D4AF`; 821 entries, 543 Desktop payload files, launcher and startup manifest present, no PDB files. Production remains unchanged.
 
 GitHub Quality [#1332](https://github.com/AstatRadon/AstatRadon/actions/runs/51208549209) passed Windows Release/security/Smoke/legal/Website regressions and full PostgreSQL integration for this increment. Production remains unchanged.
+
+### BLACK OPS public site publication · 2026-12-23
+
+Published the current official Russian and English BLACK OPS pages, announcement pages, styles, homepage entry, sitemap and robots.txt through a static-only immutable-site switch. Added a full root-only snapshot and rollback symlink. Candidate manifest, live route checks, key live-content hashes, and `nginx -t` passed; `/control/` and ready API health remain available. Legal terms/privacy routes remain unpublished and return 404. API, PostgreSQL, account data and desktop release were not changed. BLACK OPS implementation and the global goal remain in progress.
