@@ -21,6 +21,8 @@ public sealed record PcapMetadataReport(
     string Limitations)
 {
     public string? AppliedProtocolFilter { get; init; }
+    public string? AppliedAddressFilter { get; init; }
+    public ushort? AppliedPortFilter { get; init; }
     public int SummaryPacketCount { get; init; }
 }
 
@@ -105,7 +107,7 @@ public static class PcapMetadataAnalyzer
 
             var packet = ClassifyPacket(prefix, linkType);
             if (packet is null) unclassified++;
-            else if (filter is null || filter.Matches(packet.Value.Protocol))
+            else if (filter is null || filter.Matches(packet.Value.Protocol, packet.Value.Endpoints))
             {
                 summaryPackets++;
                 protocols[packet.Value.Protocol] = protocols.GetValueOrDefault(packet.Value.Protocol) + 1;
@@ -120,7 +122,7 @@ public static class PcapMetadataAnalyzer
                     connections[connection] = connections.GetValueOrDefault(connection) + 1;
                 }
             }
-            if ((filter is null || packet is not null && filter.Matches(packet.Value.Protocol)) && PcapApplicationHeaderAnalyzer.Analyze(prefix, linkType) is { } metadata)
+            if ((filter is null || packet is not null && filter.Matches(packet.Value.Protocol, packet.Value.Endpoints)) && PcapApplicationHeaderAnalyzer.Analyze(prefix, linkType) is { } metadata)
             {
                 var key = (metadata.Kind, metadata.Value);
                 applicationMetadata[key] = applicationMetadata.GetValueOrDefault(key) + 1;
@@ -141,7 +143,7 @@ public static class PcapMetadataAnalyzer
                 .ThenBy(x => x.Key.Value, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapApplicationMetadata(x.Key.Kind, $"{x.Key.Value} · {x.Value:N0} пак.")).ToArray(),
             "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов, из доступного префикса извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI; IPv6 extension headers обрабатываются с ограничением, непервые фрагменты пропускаются. Фильтр протокола применяется при обходе файла. TCP-потоки не собираются. Payload и другие HTTP-заголовки не сохраняются и не показываются. Метаданные не доказывают атрибуцию или событие.")
-        { AppliedProtocolFilter = filter?.Protocol, SummaryPacketCount = summaryPackets };
+        { AppliedProtocolFilter = filter?.Protocol, AppliedAddressFilter = filter?.Address, AppliedPortFilter = filter?.Port, SummaryPacketCount = summaryPackets };
     }
 
     internal static (string Protocol, string[] Endpoints)? ClassifyPacket(ReadOnlySpan<byte> frame, uint linkType)

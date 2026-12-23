@@ -360,6 +360,10 @@ var pcapMainWindowSource = await File.ReadAllTextAsync(Path.Combine(Directory.Ge
 var pcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(pcapFixture));
 var udpFilteredReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length)), filter: new PcapPacketFilter("UDP"));
 var emptyTcpFilteredReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length)), filter: new PcapPacketFilter("TCP"));
+var addressFilteredReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length)), filter: new PcapPacketFilter(Address: "192.0.2.10"));
+var ipv6AddressFilteredReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ipv6ExtensionDnsFrame, (uint)ipv6ExtensionDnsFrame.Length)), filter: new PcapPacketFilter(Address: "2001:db8::10"));
+var portFilteredReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length)), filter: new PcapPacketFilter(Port: 53));
+var combinedFilterMiss = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length)), filter: new PcapPacketFilter("UDP", "192.0.2.10", 443));
 var rawTcpPacket = new byte[40]; rawTcpPacket[0] = 0x45; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(rawTcpPacket.AsSpan(2, 2), 40); rawTcpPacket[9] = 6;
 new byte[] { 203, 0, 113, 7 }.CopyTo(rawTcpPacket, 12);
 new byte[] { 192, 0, 2, 9 }.CopyTo(rawTcpPacket, 16);
@@ -389,6 +393,10 @@ catch (ArgumentException) { invalidPcapFilterRejected = true; }
 Check(pcapReport is { Format: "Classic PCAP 2.4", LinkType: "Ethernet", PacketCount: 1, TruncatedPacketCount: 1 } &&
       udpFilteredReport is { PacketCount: 1, SummaryPacketCount: 1, AppliedProtocolFilter: "UDP" } && udpFilteredReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 &&
       emptyTcpFilteredReport is { PacketCount: 1, SummaryPacketCount: 0, AppliedProtocolFilter: "TCP" } && emptyTcpFilteredReport.ProtocolCounts.Count == 0 && emptyTcpFilteredReport.TopConnections.Count == 0 &&
+      addressFilteredReport is { SummaryPacketCount: 1, AppliedAddressFilter: "192.0.2.10" } &&
+      ipv6AddressFilteredReport is { SummaryPacketCount: 1, AppliedAddressFilter: "2001:db8::10" } &&
+      portFilteredReport is { SummaryPacketCount: 1, AppliedPortFilter: 53 } &&
+      combinedFilterMiss is { SummaryPacketCount: 0 } &&
       udpFilteredPcapNgReport is { PacketCount: 1, SummaryPacketCount: 1, AppliedProtocolFilter: "UDP" } && udpFilteredPcapNgReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 && invalidPcapFilterRejected &&
       pcapReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 && pcapReport.TopEndpoints.Any(x => x.Endpoint == "192.0.2.10:5353") &&
       pcapReport.TopConnections.Any(x => x is { Protocol: "UDP", Source: "192.0.2.10:5353", Destination: "198.51.100.20:53", Packets: 1 }) &&
@@ -413,7 +421,7 @@ Check(pcapReport is { Format: "Classic PCAP 2.4", LinkType: "Ethernet", PacketCo
       bigEndianPcapNgReport.ProtocolCounts.GetValueOrDefault("TCP") == 1 && bigEndianPcapNgReport.TopEndpoints.Any(x => x.Endpoint == "203.0.113.7:443") &&
       pcapMainWindowSource.Contains("PcapMetadataAnalyzer.Analyze(capture, runToken, packetFilter)", StringComparison.Ordinal) &&
       pcapMainWindowSource.Contains("PcapNgMetadataAnalyzer.Analyze(capture, runToken, packetFilter)", StringComparison.Ordinal) &&
-      pcapMainWindowSource.Contains("Фильтр сводки:", StringComparison.Ordinal) &&
+      pcapMainWindowSource.Contains("Фильтр адреса:", StringComparison.Ordinal) && pcapMainWindowSource.Contains("Фильтр порта:", StringComparison.Ordinal) &&
       pcapMainWindowSource.Contains("\"pcap.analyze\"", StringComparison.Ordinal),
     "SPECTRE local PCAP/PCAP-NG summaries handle byte order, validated UDP/TCP headers, IPv6 extensions, IP-declared lengths, fragments, truncation, and malformed captures without packet payloads");
 Check(!signatureProbe.Trusted && signatureProbe.StatusCode == unchecked((int)0x800B0003) &&

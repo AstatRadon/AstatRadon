@@ -3304,12 +3304,25 @@ public sealed class MainWindow : Window
                     if (entry.Item2 == "file.exif" && fileInfo.Length > 20L * 1024 * 1024) throw new InvalidDataException("Для анализа EXIF поддерживаются JPEG размером до 20 МиБ.");
                     if (entry.Item2 == "pcap.analyze")
                     {
-                        var protocolSelector = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.TextPrimary), BorderBrush = Brush(UiTokens.CardBorder), ItemsSource = new[] { "Все распознанные протоколы", "TCP", "UDP", "ICMPv4", "ICMPv6" }, SelectedIndex = 0, MinWidth = 280 };
+                        var protocolSelector = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.TextPrimary), BorderBrush = Brush(UiTokens.CardBorder), ItemsSource = new[] { "Все протоколы", "TCP", "UDP", "ICMPv4", "ICMPv6" }, SelectedIndex = 0, MinWidth = 280 };
                         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(protocolSelector, "Фильтр протокола PCAP");
-                        var filterChoice = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Фильтр сводки SPECTRE", Content = protocolSelector, PrimaryButtonText = "Анализировать", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot }.ShowAsync();
+                        var addressSelector = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.TextPrimary), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "IPv4 или IPv6 адрес (необязательно)" };
+                        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(addressSelector, "Фильтр IP адреса PCAP");
+                        var portSelector = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.TextPrimary), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Порт 0–65535 (необязательно)" };
+                        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(portSelector, "Фильтр порта PCAP");
+                        var filterPanel = new StackPanel { Spacing = 8, Children = { protocolSelector, addressSelector, portSelector } };
+                        var filterChoice = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Фильтр сводки SPECTRE", Content = filterPanel, PrimaryButtonText = "Анализировать", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot }.ShowAsync();
                         if (filterChoice != ContentDialogResult.Primary) return;
                         var selectedProtocol = protocolSelector.SelectedItem as string;
-                        var packetFilter = selectedProtocol is null or "Все распознанные протоколы" ? null : new PcapPacketFilter(selectedProtocol);
+                        var address = string.IsNullOrWhiteSpace(addressSelector.Text) ? null : addressSelector.Text.Trim();
+                        ushort? port = null;
+                        if (!string.IsNullOrWhiteSpace(portSelector.Text))
+                        {
+                            if (!ushort.TryParse(portSelector.Text.Trim(), out var parsedPort)) throw new ArgumentException("Порт должен быть числом от 0 до 65535.");
+                            port = parsedPort;
+                        }
+                        var protocol = selectedProtocol is null or "Все протоколы" ? null : selectedProtocol;
+                        var packetFilter = protocol is null && address is null && port is null ? null : new PcapPacketFilter(protocol, address, port);
                         await using var capture = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan);
                         var captureMagic = new byte[4];
                         var magicRead = capture.Read(captureMagic);
@@ -3323,7 +3336,7 @@ public sealed class MainWindow : Window
                         var endpointLines = report.TopEndpoints.Count == 0 ? "нет" : string.Join("\n", report.TopEndpoints.Select(item => $"  {item.Endpoint} · {item.Packets:N0}"));
                         var connectionLines = report.TopConnections.Count == 0 ? "нет распознанных соединений" : string.Join("\n", report.TopConnections.Select(item => $"  {item.Protocol}: {item.Source} → {item.Destination} · {item.Packets:N0}"));
                         var applicationLines = report.ApplicationMetadata.Count == 0 ? "не распознаны" : string.Join("\n", report.ApplicationMetadata.Select(item => $"  {item.Kind}: {item.Value}"));
-                        output.Text = $"Файл: {file.Name}\nФормат: {report.Format}\nКанальный уровень: {report.LinkType}\nПакетов в файле: {report.PacketCount:N0}\nФильтр сводки: {report.AppliedProtocolFilter ?? "все распознанные протоколы"}\nПакетов в сводке: {report.SummaryPacketCount:N0}\nОбрезанных записей: {report.TruncatedPacketCount:N0}\nНераспознанных заголовков: {report.UnclassifiedPacketCount:N0}\nПервый пакет UTC: {report.FirstPacketUtc?.ToString("O") ?? "нет"}\nПоследний пакет UTC: {report.LastPacketUtc?.ToString("O") ?? "нет"}\nПротоколы:\n{protocolLines}\nЧастые адреса/порты:\n{endpointLines}\nСоединения:\n{connectionLines}\nВыбранные поля DNS/HTTP/TLS:\n{applicationLines}\n\n{report.Limitations}";
+                        output.Text = $"Файл: {file.Name}\nФормат: {report.Format}\nКанальный уровень: {report.LinkType}\nПакетов в файле: {report.PacketCount:N0}\nФильтр протокола: {report.AppliedProtocolFilter ?? "все протоколы"}\nФильтр адреса: {report.AppliedAddressFilter ?? "любой"}\nФильтр порта: {report.AppliedPortFilter?.ToString() ?? "любой"}\nПакетов в сводке: {report.SummaryPacketCount:N0}\nОбрезанных записей: {report.TruncatedPacketCount:N0}\nНераспознанных заголовков: {report.UnclassifiedPacketCount:N0}\nПервый пакет UTC: {report.FirstPacketUtc?.ToString("O") ?? "нет"}\nПоследний пакет UTC: {report.LastPacketUtc?.ToString("O") ?? "нет"}\nПротоколы:\n{protocolLines}\nЧастые адреса/порты:\n{endpointLines}\nСоединения:\n{connectionLines}\nВыбранные поля DNS/HTTP/TLS:\n{applicationLines}\n\n{report.Limitations}";
                     }
                     else if (entry.Item2 == "file.hash")
                     {

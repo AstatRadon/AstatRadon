@@ -340,4 +340,9 @@ IPv4/IPv6 transport and selected application-header parsing is now bounded to ea
 Added explicitly confirmed, on-demand crt.sh snapshots for an exact domain in an active operation scope. Results are bounded and stored with observation time and SHA-256 in the shared DNS/CT history. Changes are audited and notify eligible MFA-enabled members. Background monitoring is not implemented.
 ## 2026-12-23 · ASTAT SPECTRE: фильтр протокола PCAP
 
-Фильтр TCP, UDP, ICMPv4 или ICMPv6 применяется во время локального сканирования PCAP/PCAP-NG и ограничивает все сводки; число пакетов в исходном файле показывается отдельно. Фильтры адресов и портов, графики и сборка TCP-потоков остаются вне реализации.
+Фильтры TCP, UDP, ICMPv4 или ICMPv6, точного IP-адреса и/или порта применяются во время локального сканирования PCAP/PCAP-NG и ограничивают все сводки; число пакетов в исходном файле показывается отдельно. Графики и сборка TCP-потоков остаются вне реализации.
+
+
+## 2026-12-23 · ASTAT SPECTRE: уточнение фильтра адреса и порта
+
+Desktop позволяет сочетать выбор протокола с точным IPv4/IPv6 адресом и портом. Адрес и порт должны совпадать у одной стороны пакета; активные критерии отображаются в отчёте.

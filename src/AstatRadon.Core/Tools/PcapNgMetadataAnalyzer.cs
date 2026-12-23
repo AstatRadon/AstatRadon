@@ -156,7 +156,7 @@ public static class PcapNgMetadataAnalyzer
                 .ThenBy(x => x.Key.Value, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapApplicationMetadata(x.Key.Kind, $"{x.Key.Value} · {x.Value:N0} пак.")).ToArray(),
             "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов, из доступного префикса извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI; IPv6 extension headers обрабатываются с ограничением, непервые фрагменты пропускаются. Фильтр протокола применяется при обходе файла. TCP-потоки не собираются. Payload и другие HTTP-заголовки не сохраняются и не показываются; чтение не является захватом трафика или доказательством атрибуции.")
-        { AppliedProtocolFilter = filter?.Protocol, SummaryPacketCount = summaryPacketCount };
+        { AppliedProtocolFilter = filter?.Protocol, AppliedAddressFilter = filter?.Address, AppliedPortFilter = filter?.Port, SummaryPacketCount = summaryPacketCount };
     }
 
     private static void ProcessPacket(ReadOnlySpan<byte> prefix, uint capturedLength, uint originalLength, uint linkType,
@@ -168,8 +168,8 @@ public static class PcapNgMetadataAnalyzer
     {
         if (capturedLength < originalLength) truncatedCount++;
         var packet = PcapMetadataAnalyzer.ClassifyPacket(prefix, linkType);
-        var matchesFilter = packet is not null && (filter is null || filter.Matches(packet.Value.Protocol));
-        if (filter is null || matchesFilter)
+        var matchesFilter = packet is not null && (filter is null || filter.Matches(packet.Value.Protocol, packet.Value.Endpoints));
+        if (matchesFilter || filter is null)
         if (PcapApplicationHeaderAnalyzer.Analyze(prefix, linkType) is { } metadata)
         {
             var key = (metadata.Kind, metadata.Value);
