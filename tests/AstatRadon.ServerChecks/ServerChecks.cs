@@ -358,6 +358,9 @@ internal static class ServerChecks
         if (!taskTemplateRoute.Contains("evidence_intake_v1", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("vulnerability_triage_v1", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("dns_observation_triage_v1", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("incident_response_planning_v1", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("не изолирует и не блокирует автоматически", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("Не выполнять ответные атаки", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("не подтверждает владение доменом", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("не выполнять активное разрешение", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("CPE 2.3", StringComparison.Ordinal) ||

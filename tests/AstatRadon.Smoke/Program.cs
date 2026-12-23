@@ -1177,6 +1177,10 @@ catch (ArgumentException) { }
 try { RedTeamTabletopSimulator.Assess([RedTeamTabletopFinding.Observed, (RedTeamTabletopFinding)99, RedTeamTabletopFinding.NotReviewed]); throw new InvalidOperationException("Red Team tabletop accepted an unknown finding."); }
 catch (ArgumentOutOfRangeException) { }
 Console.WriteLine("PASS Red Team tabletop rejects incomplete assessments and unknown finding values");
+Check(mainWindowSource.Contains("Подготовить план реагирования", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("incident_response_planning_v1", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Автоматические действия не выполняются", StringComparison.Ordinal),
+    "Operation Center exposes audited incident-response planning without automatic containment");
 Check(mainWindowSource.Contains("Согласие с условиями использования", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Согласие с политикой конфиденциальности", StringComparison.Ordinal) &&
       mainWindowSource.Contains("privacy.IsChecked == true", StringComparison.Ordinal) &&

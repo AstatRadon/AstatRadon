@@ -1,5 +1,9 @@
 # AstatRadon public changelog — English
 
+## ASTAT BLACK OPS — Incident response planning in Operation Workflow · 2026-12-23
+
+Operation leads can add four dependent, audited tasks: confirm authority and boundaries, preserve the provenance of available information, prepare containment/recovery options, and obtain independent approval. This template organizes planning only; it does not isolate systems, block indicators, or perform retaliatory actions.
+
 ## ASTAT BLACK OPS — Red Team Simulator tabletop · 2026-12-23
 
 Desktop now provides a local tabletop scenario with three synthetic MITRE ATT&CK events (T1566, T1078, and T1059), manual discussion findings, and explicit limits. It runs no commands, sends no network traffic, and does not inspect real telemetry. The isolated dynamic lab remains unimplemented.

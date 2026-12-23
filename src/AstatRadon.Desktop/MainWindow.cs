@@ -5811,6 +5811,18 @@ try {
                         }
                         catch (Exception ex) { status.Text = "Не удалось добавить разбор DNS-наблюдения: " + Explain(ex); }
                     }));
+                    row.Children.Add(Button("Подготовить план реагирования", async () =>
+                    {
+                        try
+                        {
+                            var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "incident_response_planning_v1");
+                            var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
+                            if (count != 4) throw new InvalidDataException("Сервер вернул неполную последовательность плана реагирования.");
+                            status.Text = "Добавлена последовательность из четырёх задач: полномочия, фиксация сведений, план сдерживания и восстановления, независимое одобрение. Автоматические действия не выполняются.";
+                            await LoadOperations();
+                        }
+                        catch (Exception ex) { status.Text = "Не удалось подготовить план реагирования: " + Explain(ex); }
+                    }));
                     row.Children.Add(Button("Сохранить tabletop-результат в операцию", async () =>
                     {
                         try

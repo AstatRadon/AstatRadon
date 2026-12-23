@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Планирование реагирования в Operation Workflow · 2026-12-23
+
+Руководитель операции может добавить четыре зависимые и аудируемые задачи: подтвердить полномочия и границы, сохранить происхождение доступных сведений, подготовить варианты сдерживания/восстановления и получить независимое одобрение. Шаблон только организует планирование: он не изолирует системы, не блокирует индикаторы и не выполняет ответные действия.
+
 ## ASTAT BLACK OPS — Red Team Simulator tabletop · 2026-12-23
 
 Desktop now provides a local tabletop scenario with three synthetic MITRE ATT&CK events (T1566, T1078, and T1059), manual discussion findings, and explicit limits. It runs no commands, sends no network traffic, and does not inspect real telemetry. The isolated dynamic lab remains unimplemented.

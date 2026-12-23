@@ -169,3 +169,6 @@ The public Operation Workflow description now includes a four-step server-side p
 ## BLACK OPS · Red Team Simulator tabletop · 2026-12-23
 
 Module 15 now has a bounded local tabletop scenario with synthetic ATT&CK events and manually recorded discussion findings. It runs no commands and does not inspect real systems or telemetry. The isolated dynamic lab remains unimplemented. Source and regressions are updated; no live-site deployment occurred.
+# BLACK OPS · Incident response planning template · 2026-12-23
+
+Operation Workflow has a fourth lead-only server template with four sequential tasks for authority/scope, information provenance, containment/recovery planning, and independent approval. Tasks, dependencies, and audit entries use the existing transactional route and checks. The public page describes planning only; no system isolation or blocking is performed. All 16 local site regression scripts and the public BLACK OPS source regression passed. The full PostgreSQL integration requires GitHub CI because the local service profile is unavailable; production was not changed.

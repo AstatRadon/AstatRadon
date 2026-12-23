@@ -34,7 +34,7 @@ In Attack Surface Analyzer, a selected name from a passive Certificate Transpare
 
 ## The 25 modules
 
-1. Operation Center — partial operation workflow with prioritized tasks and optional UTC deadlines, lead-managed audited deadline changes, reassignment limited to the operation team, approvals and action history.
+1. Operation Center — partial operation workflow with prioritized tasks and optional UTC deadlines, lead-managed audited deadline changes, reassignment limited to the operation team, approvals, action history, and four task sequences, including response planning that performs no automatic system isolation or blocking.
 2. Intelligence Transfer — controlled transfer of material.
 3. Target Matrix — artifacts and verifiable relationships.
 4. Attack Surface Analyzer — explicitly authorized infrastructure inventory, audited assessment revisions, and manual saving of sourced and timed DNS observations as leads.

@@ -876,6 +876,23 @@ $probe$;
         Assert-Status $vulnerabilityTaskCancelled 200 'BLACK OPS lead can resolve a vulnerability triage task in the integration fixture'
     }
     Write-Output 'PASS exact-CPE vulnerability triage template creates five bounded sequential tasks, four dependency edges, nine audit events, and a manual applicability review'
+    $responseTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"incident_response_planning_v1"}'
+    Assert-Status $responseTemplate 201 'BLACK OPS lead can create the incident response planning template'
+    $responseTemplateTasks=@(($responseTemplate.Content|ConvertFrom-Json).tasks)
+    if($responseTemplateTasks.Count -ne 4 -or @($responseTemplateTasks[0].dependsOn).Count -ne 0){throw 'Incident response planning template must return four tasks beginning with an unblocked task.'}
+    for($responseIndex=1;$responseIndex -lt $responseTemplateTasks.Count;$responseIndex++){
+        if(@($responseTemplateTasks[$responseIndex].dependsOn).Count -ne 1 -or $responseTemplateTasks[$responseIndex].dependsOn[0] -ne $responseTemplateTasks[$responseIndex-1].id){throw "Incident response planning dependency chain is invalid at step $($responseIndex+1)."}
+    }
+    $responseExpectedEdges=@(for($responseIndex=1;$responseIndex -lt $responseTemplateTasks.Count;$responseIndex++){"('$($responseTemplateTasks[$responseIndex].id)','$($responseTemplateTasks[$responseIndex-1].id)')"})
+    $responseEdgeCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND (task,depends_on) IN ($($responseExpectedEdges -join ','))")
+    $responseAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND ((action='task_created' AND detail LIKE 'Template incident_response_planning_v1%') OR (action='task_dependency_added' AND detail LIKE 'Template incident_response_planning_v1%'))")
+    if($responseEdgeCount -ne 3 -or $responseAuditCount -ne 7){throw "Response planning template expected three sequential edges and seven audit events; found $responseEdgeCount edges and $responseAuditCount events."}
+    if(@($responseTemplateTasks|Where-Object{$_.description -match 'ничего не изолирует|does not isolate|не даёт разрешения|does not authorize'}).Count -lt 1){throw 'Incident response planning must disclose that it does not execute containment or grant authority.'}
+    foreach($responseTask in $responseTemplateTasks){
+        $responseTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($responseTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated response planning template integration fixture'}|ConvertTo-Json -Compress)
+        Assert-Status $responseTaskCancelled 200 'BLACK OPS lead can resolve a response planning task in the integration fixture'
+    }
+    Write-Output 'PASS incident response planning template creates four bounded tasks, three dependency edges and seven audit events without performing containment'
     $reportContent="# Operation report fixture`n`nRevision one; report versioning integration probe."
     $reportReason='Save first immutable operation report snapshot'
     $nonLeadReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason}|ConvertTo-Json -Compress)
