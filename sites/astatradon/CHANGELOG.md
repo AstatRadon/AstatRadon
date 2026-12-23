@@ -346,3 +346,7 @@ Added explicitly confirmed, on-demand crt.sh snapshots for an exact domain in an
 ## 2026-12-23 · ASTAT SPECTRE: уточнение фильтра адреса и порта
 
 Desktop позволяет сочетать выбор протокола с точным IPv4/IPv6 адресом и портом. Адрес и порт должны совпадать у одной стороны пакета; активные критерии отображаются в отчёте.
+
+## 2026-12-23 · ASTAT CERBERUS: Windows Sandbox profile
+
+CERBERUS locally prepares a SHA-256-verified sample copy and a Windows Sandbox profile with network and host redirections disabled and a read-only mount. The application does not launch the sample or Sandbox. Dynamic monitoring and VM snapshots are not implemented.

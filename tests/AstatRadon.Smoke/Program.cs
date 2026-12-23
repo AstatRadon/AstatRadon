@@ -1415,6 +1415,7 @@ Check(yaraScannerSource.Contains("MaximumSampleBytes = 100L * 1024 * 1024", Stri
       yaraScannerSource.Contains("include", StringComparison.OrdinalIgnoreCase) &&
       yaraScannerSource.Contains("process.Kill(entireProcessTree: true)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("YARA · статический анализ", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CERBERUS · профиль изолированной лаборатории", StringComparison.Ordinal) &&
       mainWindowSource.Contains("не является окончательным выводом о вредоносности", StringComparison.Ordinal) &&
       File.Exists(yaraEnginePath),
     "YARA static triage is bundled from pinned upstream, source-only, local, and bounded by size and time");
@@ -1449,6 +1450,30 @@ try
     try { await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraMatch, CancellationToken.None); throw new InvalidOperationException("YARA include was accepted."); }
     catch (InvalidDataException ex) when (ex.Message.Contains("include", StringComparison.OrdinalIgnoreCase)) { }
     Console.WriteLine("PASS YARA scanner rejects rule includes before starting the engine");
+    var cerberusProfilePath = Path.Combine(yaraSmokeRoot, "offline-lab.wsb");
+    var cerberus = await CerberusSandboxProfileBuilder.PrepareAsync(
+        yaraMatch, cerberusProfilePath, Path.Combine(yaraSmokeRoot, "cerberus-stage"), CancellationToken.None);
+    var sandboxConfig = System.Xml.Linq.XDocument.Load(cerberus.ProfilePath);
+    Check(File.Exists(cerberus.StagedSamplePath) &&
+          cerberus.SampleSha256 == Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(cerberus.StagedSamplePath))) &&
+          sandboxConfig.Root?.Element("ProtectedClient")?.Value == "Enable" &&
+          sandboxConfig.Root?.Element("Networking")?.Value == "Disable" &&
+          sandboxConfig.Root?.Element("ClipboardRedirection")?.Value == "Disable" &&
+          sandboxConfig.Descendants("ReadOnly").Single().Value == "true" &&
+          sandboxConfig.Descendants("SandboxFolder").Single().Value == @"C:\Samples",
+        "CERBERUS prepares a hash-verified sample copy in a read-only, network-disabled Windows Sandbox profile without launching the sample");
+    var rejectedCerberusProfile = false;
+    try { await CerberusSandboxProfileBuilder.PrepareAsync(yaraMatch, Path.Combine(yaraSmokeRoot, "unsafe.txt"), Path.Combine(yaraSmokeRoot, "cerberus-stage"), CancellationToken.None); }
+    catch (ArgumentException) { rejectedCerberusProfile = true; }
+    Check(rejectedCerberusProfile && !File.Exists(Path.Combine(yaraSmokeRoot, "unsafe.txt")),
+        "CERBERUS rejects non-WSB output paths before creating a profile");
+    var samePathSample = Path.Combine(yaraSmokeRoot, "source.wsb");
+    await File.WriteAllTextAsync(samePathSample, "sample bytes must not be overwritten");
+    var samePathRejected = false;
+    try { await CerberusSandboxProfileBuilder.PrepareAsync(samePathSample, samePathSample, Path.Combine(yaraSmokeRoot, "cerberus-stage"), CancellationToken.None); }
+    catch (ArgumentException) { samePathRejected = true; }
+    Check(samePathRejected && await File.ReadAllTextAsync(samePathSample) == "sample bytes must not be overwritten",
+        "CERBERUS prevents a selected profile path from overwriting the source sample");
 }
 finally { Directory.Delete(yaraSmokeRoot, recursive: true); }
 Check(mainWindowSource.Contains("Согласие с условиями использования", StringComparison.Ordinal) &&

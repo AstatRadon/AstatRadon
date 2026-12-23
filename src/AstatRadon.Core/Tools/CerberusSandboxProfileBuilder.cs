@@ -1,0 +1,109 @@
+using System.Security.Cryptography;
+using System.Xml.Linq;
+
+namespace AstatRadon.Core.Tools;
+
+public sealed record CerberusSandboxProfile(string ProfilePath, string StagedSamplePath, long SampleBytes, string SampleSha256);
+
+/// <summary>Prepares a network-disabled Windows Sandbox profile and a read-only staged sample; never launches either.</summary>
+public static class CerberusSandboxProfileBuilder
+{
+    public const long MaximumSampleBytes = 100L * 1024 * 1024;
+
+    public static async Task<CerberusSandboxProfile> PrepareAsync(
+        string samplePath,
+        string profilePath,
+        string stagingRoot,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(samplePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(profilePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(stagingRoot);
+        var sourcePath = Path.GetFullPath(samplePath);
+        var outputPath = Path.GetFullPath(profilePath);
+        var stagingPath = Path.GetFullPath(stagingRoot);
+        if (sourcePath.StartsWith(@"\\", StringComparison.Ordinal) || stagingPath.StartsWith(@"\\", StringComparison.Ordinal))
+            throw new ArgumentException("CERBERUS допускает только локальные пути, не сетевые папки.");
+        if (!string.Equals(Path.GetExtension(outputPath), ".wsb", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Профиль Windows Sandbox должен иметь расширение .wsb.", nameof(profilePath));
+        if (string.Equals(sourcePath, outputPath, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Путь профиля не должен совпадать с исходным образцом.", nameof(profilePath));
+        var stagingPrefix = stagingPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (outputPath.StartsWith(stagingPrefix, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Профиль нельзя сохранять внутрь staging-папки образца.", nameof(profilePath));
+
+        var sourceInfo = new FileInfo(sourcePath);
+        if (!sourceInfo.Exists || (sourceInfo.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+            throw new InvalidDataException("Выберите существующий обычный файл без символической ссылки.");
+        if (sourceInfo.Length > MaximumSampleBytes)
+            throw new InvalidDataException("Для подготовки профиля поддерживаются образцы до 100 МиБ.");
+
+        await using var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        if (source.Length > MaximumSampleBytes) throw new InvalidDataException("Файл превысил лимит 100 МиБ.");
+        var hashBytes = await SHA256.HashDataAsync(source, cancellationToken).ConfigureAwait(false);
+        var digest = Convert.ToHexString(hashBytes);
+        var sampleBytes = source.Length;
+        if (Directory.Exists(stagingPath) && (File.GetAttributes(stagingPath) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("Папка CERBERUS staging не должна быть символической ссылкой.");
+        Directory.CreateDirectory(stagingPath);
+        var sampleDirectory = Path.Combine(stagingPath, digest);
+        Directory.CreateDirectory(sampleDirectory);
+        if ((File.GetAttributes(sampleDirectory) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("Подпапка CERBERUS staging не должна быть символической ссылкой.");
+        var stagedSample = Path.Combine(sampleDirectory, "sample.bin");
+
+        if (File.Exists(stagedSample))
+        {
+            var stagedInfo = new FileInfo(stagedSample);
+            if ((stagedInfo.Attributes & FileAttributes.ReparsePoint) != 0 || stagedInfo.Length != sampleBytes)
+                throw new InvalidDataException("CERBERUS обнаружил конфликт staging-копии; исходный образец не запускался.");
+            await using var existing = new FileStream(stagedSample, FileMode.Open, FileAccess.Read, FileShare.Read, 81920,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
+            var existingHash = await SHA256.HashDataAsync(existing, cancellationToken).ConfigureAwait(false);
+            if (!CryptographicOperations.FixedTimeEquals(hashBytes, existingHash))
+                throw new InvalidDataException("SHA-256 staging-копии не совпал; существующая копия сохранена без изменений.");
+        }
+        else
+        {
+            source.Position = 0;
+            await using (var destination = new FileStream(stagedSample, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920,
+                             FileOptions.Asynchronous | FileOptions.WriteThrough))
+                await source.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
+            await using var verification = new FileStream(stagedSample, FileMode.Open, FileAccess.Read, FileShare.Read, 81920,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
+            var stagedHash = await SHA256.HashDataAsync(verification, cancellationToken).ConfigureAwait(false);
+            if (verification.Length != sampleBytes || !CryptographicOperations.FixedTimeEquals(hashBytes, stagedHash))
+                throw new InvalidDataException("SHA-256 staging-копии не совпал; профиль не создан.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var profile = new XDocument(new XElement("Configuration",
+            new XElement("ProtectedClient", "Enable"),
+            new XElement("VGpu", "Disable"),
+            new XElement("Networking", "Disable"),
+            new XElement("ClipboardRedirection", "Disable"),
+            new XElement("PrinterRedirection", "Disable"),
+            new XElement("AudioInput", "Disable"),
+            new XElement("VideoInput", "Disable"),
+            new XElement("MappedFolders",
+                new XElement("MappedFolder",
+                    new XElement("HostFolder", sampleDirectory),
+                    new XElement("SandboxFolder", @"C:\Samples"),
+                    new XElement("ReadOnly", "true")))));
+        var outputDirectory = Path.GetDirectoryName(outputPath) ?? throw new ArgumentException("Укажите папку для профиля.", nameof(profilePath));
+        Directory.CreateDirectory(outputDirectory);
+        var temporaryProfile = outputPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await File.WriteAllTextAsync(temporaryProfile, profile.ToString(SaveOptions.DisableFormatting), cancellationToken).ConfigureAwait(false);
+            File.Move(temporaryProfile, outputPath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryProfile)) File.Delete(temporaryProfile);
+        }
+
+        return new CerberusSandboxProfile(outputPath, stagedSample, sampleBytes, digest);
+    }
+}

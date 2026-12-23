@@ -57,7 +57,7 @@ In Attack Surface Analyzer, a selected name from a passive Certificate Transpare
 20. Operation Report — confidential draft and numbered server versions with SHA-256 and read-time content verification; mismatches fail the history response. Hash verification does not prove completeness, and certified external preservation is not implemented.
 21. ASTAT SHADOW — public indicator and owned infrastructure monitoring; on-demand DNS and Certificate Transparency snapshots are partially implemented for exact operation scope.
 22. ASTAT SPECTRE — partial local classic PCAP 2.4 and PCAP-NG 1.x analysis with protocol, address, and directed connection summaries; TCP/UDP/ICMPv4/ICMPv6, exact IP address, and/or port filters run during the file scan; declared IP packet lengths and minimum UDP/TCP header lengths are validated, IPv6 extension-header parsing is bounded, and DNS question, HTTP Host, and TLS SNI are extracted from available packet prefixes without storing payload; non-initial IPv4/IPv6 fragments are not interpreted as transport headers, TCP streams are not reassembled, and full protocol decoding and traffic capture are not implemented.
-23. ASTAT CERBERUS — planned isolated dynamic-analysis lab.
+23. ASTAT CERBERUS — partial: locally prepares a Windows Sandbox profile with networking and host redirections disabled, a read-only sample copy, and its SHA-256; it never launches the sample. Dynamic monitoring and VM snapshots are not implemented.
 24. ASTAT HYDRA — defensive scenario modelling and prioritization.
 25. ASTAT NEMESIS — response coordination in managed infrastructure.
 

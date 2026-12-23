@@ -2972,8 +2972,8 @@ public sealed class MainWindow : Window
             ["Domain Analysis"] = [("Анализ DNS", "dns.lookup", "Установлено · системный DNS"), ("Поиск домена RDAP", "rdap.lookup", "Установлено · RDAP"), ("Поиск сертификатов", "cert.search", "Установлено · Certificate Transparency"), ("Проверка HTTPS/TLS", "source.verify", "Установлено · публичный хост")],
             ["IP and ASN Analysis"] = [("Маршруты публичного IP", "ripe.ip", "Установлено · RIPEstat"), ("Обзор ASN", "ripe.asn", "Установлено · RIPEstat")],
             ["Web Security"] = [("Анализ HTTP · разрешённый домен", "http.inspect", "Установлено · с разрешением"), ("Заголовки безопасности", "headers.inspect", "Установлено · ручной ввод"), ("Анализ TLS · разрешённый домен", "tls.inspect", "Установлено · с разрешением"), ("Анализ Cookie", "cookies.inspect", "Установлено · ручной ввод"), ("Анализ URL", "url.inspect", "Установлено"), ("Проверка конфигурации сайта", "web.audit", "Установлено · с разрешением")],
-            ["Digital Forensics"] = [("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("Анализ EXIF · JPEG", "file.exif", "Установлено"), ("Анализ PCAP · локально", "pcap.analyze", "Частично · PCAP и PCAP-NG"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
-            ["File Analysis"] = [("Метаданные файла", "file.inspect", "Установлено · локально"), ("SHA-256 файла", "file.hash", "Установлено · локально"), ("Сигнатура файла", "file.signature", "Установлено · локально"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("EXIF JPEG", "file.exif", "Установлено · локально")],
+            ["Digital Forensics"] = [("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("CERBERUS · профиль изолированной лаборатории", "cerberus.prepare", "Экспериментально · Windows Sandbox"), ("Анализ EXIF · JPEG", "file.exif", "Установлено"), ("Анализ PCAP · локально", "pcap.analyze", "Частично · PCAP и PCAP-NG"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
+            ["File Analysis"] = [("Метаданные файла", "file.inspect", "Установлено · локально"), ("SHA-256 файла", "file.hash", "Установлено · локально"), ("Сигнатура файла", "file.signature", "Установлено · локально"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("CERBERUS · изолированная лаборатория", "cerberus.prepare", "Экспериментально · Windows Sandbox"), ("EXIF JPEG", "file.exif", "Установлено · локально")],
             ["Log Analysis"] = [("Локальный анализ журнала", "logs.file", "Установлено · только локально")],
             ["Text Analysis"] = [("Анализ текста", "analyze", "Установлено · локально"), ("Проверка регулярного выражения", "regex.test", "Установлено · локально"), ("Кодировка UTF-8", "utf8", "Установлено · локально")],
             ["Threat Intelligence"] = [("Поиск IOC · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация IP · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация домена · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация URL · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Репутация хеша · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Обзор CVE · NVD", "cve.search", "Установлено · NVD"), ("CVE по точному CPE · NVD", "cpe.lookup", "Установлено · NVD CPE"), ("EPSS · вероятность эксплуатации", "epss.lookup", "Установлено · FIRST EPSS"), ("Лента угроз · CISA KEV", "kev.feed", "Установлено · CISA")],
@@ -2989,7 +2989,7 @@ public sealed class MainWindow : Window
             ["Менеджер кейсов · локально"] = "Case Manager · локально", ["Хранилище доказательств · локально"] = "Evidence Vault · локально", ["Граф связей · локальные заметки"] = "Link Graph · локальные заметки", ["Хронология событий · локально"] = "Timeline Builder · локально", ["Менеджер сущностей · локально"] = "Entity Manager · локально", ["Исследовательские заметки · локально"] = "Research Notes · локально", ["Целостность доказательств · SHA-256"] = "Evidence Integrity · SHA-256",
             ["Сетевые интерфейсы"] = "Network Interfaces", ["Поиск DNS"] = "DNS Lookup", ["Проверка разрешённых портов"] = "Authorized Port Audit · explicit ports", ["Анализ служб · только баннер"] = "Service Inspector · banner read only", ["Мониторинг Ping · 4 пробы"] = "Ping Monitor · 4 пробы", ["Маршрут сети · до 20 переходов"] = "Traceroute · до 20 переходов",
             ["Анализ HTTP · разрешённый домен"] = "HTTP Inspector · разрешённый домен", ["Заголовки безопасности"] = "Security Headers", ["Анализ TLS · разрешённый домен"] = "TLS Inspector · разрешённый домен", ["Анализ Cookie"] = "Cookie Analyzer", ["Анализ URL"] = "URL Analyzer", ["Проверка конфигурации сайта"] = "Web Configuration Audit",
-            ["Анализ файла · локально"] = "File Inspector · локально", ["Хеш файла · SHA-256"] = "File Hash Analyzer · SHA-256", ["Проверка сигнатуры файла"] = "File Signature Inspector", ["YARA · статический анализ"] = "YARA · static analysis", ["Анализ EXIF · JPEG"] = "EXIF Inspector · JPEG", ["Анализ журналов"] = "Log Analyzer", ["Проверка доказательств · хранилище"] = "Evidence Verification · Vault",
+            ["Анализ файла · локально"] = "File Inspector · локально", ["Хеш файла · SHA-256"] = "File Hash Analyzer · SHA-256", ["Проверка сигнатуры файла"] = "File Signature Inspector", ["YARA · статический анализ"] = "YARA · static analysis", ["CERBERUS · профиль изолированной лаборатории"] = "CERBERUS · isolated lab profile", ["CERBERUS · изолированная лаборатория"] = "CERBERUS · isolated lab", ["Анализ EXIF · JPEG"] = "EXIF Inspector · JPEG", ["Анализ журналов"] = "Log Analyzer", ["Проверка доказательств · хранилище"] = "Evidence Verification · Vault",
             ["Поиск IOC · ThreatFox"] = "IOC Lookup · ThreatFox", ["Репутация IP · ThreatFox"] = "IP Reputation · ThreatFox", ["Репутация домена · ThreatFox"] = "Domain Reputation · ThreatFox", ["Репутация URL · URLhaus"] = "URL Reputation · URLhaus", ["Репутация хеша · URLhaus"] = "Hash Reputation · URLhaus", ["Обзор CVE · NVD"] = "CVE Explorer · NVD", ["Лента угроз · CISA KEV"] = "Threat Feed Viewer · CISA KEV",
             ["Генератор паролей · CSPRNG"] = "Password Generator · CSPRNG", ["Кодирование Base64"] = "Base64 Encode", ["Декодирование Base64"] = "Base64 Decode", ["Генератор UUID"] = "UUID Generator", ["Проверка кодировки текста"] = "Encoding Inspector",
             ["Сведения о системе"] = "System Information", ["Обзор процессов"] = "Process Inspector", ["Локальная проверка защиты · Defender и Firewall"] = "Local Security Audit · Defender + Firewall", ["Настройки сети"] = "Network Configuration", ["Журналы системы · локальный файл"] = "System Logs · выбранный локальный файл",
@@ -3006,6 +3006,7 @@ public sealed class MainWindow : Window
             ["source.verify"] = "Проверяет разрешённый публичный HTTPS-хост, TLS и выбранные заголовки; тело ответа не читается.",
             ["file.inspect"] = "Читает выбранный файл локально и показывает ограниченные метаданные; файл не загружается.",
             ["yara.scan"] = "Локальный YARA 4.6.0 проверяет один выбранный файл по отдельным исходным правилам .yar/.yara. Лимиты: образец 100 МиБ, правила 1 МиБ, 20 секунд. Скомпилированные правила и include запрещены; файл не запускается и не отправляется.",
+            ["cerberus.prepare"] = "Подготавливает локальную копию образца и Windows Sandbox профиль с отключёнными сетью, буфером обмена, принтером, аудио/видео и GPU. Образец не запускается приложением; в гостевой системе он смонтирован только для чтения. Требуется установленный Windows Sandbox. Мониторинг процессов/реестра и снимки ВМ пока не поддерживаются.",
             ["pcap.analyze"] = "Локально анализирует classic PCAP и PCAP-NG в пределах 100 МиБ; извлекает только DNS question, HTTP method/Host и TLS ClientHello SNI из доступного префикса, не сохраняет payload или прочие HTTP-заголовки. TCP-потоки не собираются; перехват трафика не выполняется.",
             ["case.manager"] = "Открывает локальные дела и заметки в существующем хранилище приложения.",
             ["evidence.vault"] = "Сохраняет локальную копию материала, зашифрованную Windows DPAPI для текущей учётной записи, и SHA-256.",
@@ -3269,6 +3270,35 @@ public sealed class MainWindow : Window
                     var lengthText = await Prompt("Длина пароля (8–128)", string.IsNullOrWhiteSpace(input.Text) ? "24" : input.Text.Trim());
                     if (!int.TryParse(lengthText, out var length) || length is < 8 or > 128) throw new ArgumentException("Введите целую длину от 8 до 128 символов.");
                     output.Text = PasswordGenerator.Generate(new PasswordOptions(length, Count: 1))[0];
+                }
+                else if (entry.Item2 == "cerberus.prepare")
+                {
+                    var samplePicker = new FileOpenPicker();
+                    samplePicker.FileTypeFilter.Add("*");
+                    InitializeWithWindow.Initialize(samplePicker, WindowNative.GetWindowHandle(this));
+                    var sampleFile = await samplePicker.PickSingleFileAsync();
+                    if (sampleFile is null) return;
+                    var consent = await new ContentDialog
+                    {
+                        RequestedTheme = ElementTheme.Dark,
+                        Title = "CERBERUS · подготовка Windows Sandbox",
+                        Content = new TextBlock { Text = "Будет создана локальная копия выбранного файла и профиль Windows Sandbox. Приложение образец не запускает. В профиль попадёт только отдельная копия, смонтированная для чтения; сеть, буфер обмена, принтер, аудио, видео и GPU будут отключены. Копия останется в локальной папке CERBERUS, пока вы её не удалите. Мониторинг процессов/реестра и снимки виртуальной машины пока не реализованы.", TextWrapping = TextWrapping.Wrap, MaxWidth = 520 },
+                        PrimaryButtonText = "Выбрать место профиля",
+                        CloseButtonText = "Отмена",
+                        DefaultButton = ContentDialogButton.Primary,
+                        XamlRoot = Content.XamlRoot
+                    }.ShowAsync();
+                    if (consent != ContentDialogResult.Primary) return;
+                    var profilePicker = new FileSavePicker();
+                    profilePicker.FileTypeChoices.Add("Профиль Windows Sandbox", new List<string> { ".wsb" });
+                    profilePicker.SuggestedFileName = "AstatRadon-CERBERUS-Offline-Lab";
+                    InitializeWithWindow.Initialize(profilePicker, WindowNative.GetWindowHandle(this));
+                    var profileFile = await profilePicker.PickSaveFileAsync();
+                    if (profileFile is null) return;
+                    runToken.ThrowIfCancellationRequested();
+                    var stageRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "CERBERUS", "Samples");
+                    var prepared = await CerberusSandboxProfileBuilder.PrepareAsync(sampleFile.Path, profileFile.Path, stageRoot, runToken);
+                    output.Text = $"CERBERUS · профиль подготовлен\nОбразец не запускался приложением.\nSHA-256: {prepared.SampleSha256}\nРазмер: {prepared.SampleBytes:N0} байт\nКопия для read-only mount: {prepared.StagedSamplePath}\nПрофиль Windows Sandbox: {prepared.ProfilePath}\n\nОткройте .wsb вручную только на компьютере с Windows Sandbox. Сеть и host clipboard отключены. После завершения закройте Windows Sandbox, чтобы уничтожить состояние гостевой сессии. Не используйте для реальных инцидентов без отдельной проверенной лабораторной политики. CERBERUS пока не выполняет динамический мониторинг и не создаёт VM snapshots.";
                 }
                 else if (entry.Item2 == "yara.scan")
                 {
