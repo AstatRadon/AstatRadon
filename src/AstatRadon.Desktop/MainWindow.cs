@@ -1504,6 +1504,43 @@ public sealed class MainWindow : Window
         body.Children.Add(new TextBlock { Text = "Проверка целостности Evidence Vault", FontSize = 28, Foreground = Brush(UiTokens.TextPrimary) });
         Card("Локальная проверка", "Новые копии расшифровываются потоково через Windows DPAPI только для пересчёта SHA-256. Старые незашифрованные копии тоже поддерживаются. Файлы за пределами каталога Evidence Vault не открываются.");
         var records = (await store.SearchNotesAsync("Evidence · ")).Where(n => n.Title.StartsWith("Evidence · ", StringComparison.OrdinalIgnoreCase)).ToArray();
+        body.Children.Add(Button("Экспортировать манифест JSON…", async () =>
+        {
+            try
+            {
+                var manifest = new
+                {
+                    format = "astatradon-local-evidence-manifest-v1",
+                    exportedAtUtc = DateTimeOffset.UtcNow,
+                    entries = records.Select(record =>
+                    {
+                        var hash = Regex.Match(record.Content, "(?m)^SHA-256: ([A-Fa-f0-9]{64})$");
+                        var size = Regex.Match(record.Content, "(?m)^Размер: ([0-9]+) байт$");
+                        var added = Regex.Match(record.Content, "(?m)^Добавлено \\(UTC\\): (.+)$");
+                        return new
+                        {
+                            recordId = record.Id,
+                            name = record.Title["Evidence · ".Length..],
+                            expectedSha256 = hash.Success ? hash.Groups[1].Value.ToUpperInvariant() : null,
+                            recordedSizeBytes = size.Success && long.TryParse(size.Groups[1].Value, out var bytes) ? bytes : (long?)null,
+                            recordedAtUtc = added.Success ? added.Groups[1].Value : null,
+                            protection = record.Content.Contains("Windows DPAPI", StringComparison.Ordinal) ? "Windows DPAPI · current user" : "legacy or unspecified",
+                            hasVaultCopyReference = Regex.IsMatch(record.Content, "(?m)^Локальная копия: ")
+                        };
+                    }).ToArray(),
+                    limitation = "Это перечень метаданных, записанных при добавлении доказательств. Текущие файлы хранилища не открывались и не проверялись; происхождение и цепочка хранения не удостоверены цифровой подписью. Запустите отдельную проверку SHA-256."
+                };
+                var json = JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true });
+                var picker = new FileSavePicker { SuggestedFileName = "astatradon-evidence-manifest" };
+                picker.FileTypeChoices.Add("JSON файл", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var destination = await picker.PickSaveFileAsync();
+                if (destination is null) return;
+                await FileIO.WriteTextAsync(destination, json);
+                status.Text = $"Манифест сохранён · записей {records.Length}. Текущая целостность файлов в этом экспорте не проверялась.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось экспортировать манифест: " + Explain(ex); }
+        }));
         if (records.Length == 0) Card("Хранилище пусто", "Добавьте файл через Investigations → Добавить доказательство.");
         foreach (var record in records)
         {

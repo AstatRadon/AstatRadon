@@ -1767,6 +1767,12 @@ Check(launcherSource.Contains("ВАША БЕЗОПАСНОСТЬ. ВАШ КОН�
     "Visible Gateway brand and status captions are Russian");
 var desktopMainWindowSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+Check(desktopMainWindowSource.Contains("astatradon-local-evidence-manifest-v1", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("expectedSha256", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("Текущие файлы хранилища не открывались и не проверялись", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("hasVaultCopyReference", StringComparison.Ordinal) &&
+      !desktopMainWindowSource.Contains("path = pathMatch.Groups[1].Value", StringComparison.Ordinal),
+    "Local Evidence Vault manifest exports recorded metadata and hash without current verification or source path");
 Check(desktopMainWindowSource.Contains("Prompt(\"Официальный email поддержки\"", StringComparison.Ordinal) &&
       desktopMainWindowSource.Contains("Prompt(\"Официальный URL GitHub\"", StringComparison.Ordinal) &&
       desktopMainWindowSource.Contains("Prompt(\"URL официального сайта\"", StringComparison.Ordinal) &&
