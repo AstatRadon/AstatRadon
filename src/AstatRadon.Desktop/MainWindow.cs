@@ -4345,6 +4345,32 @@ try {
         }
 
         Card("ASTAT BLACK OPS · Operation Center", "Создавайте черновики только для разрешённых исследований. Указанная область и основание сохраняются для журнала, но сами по себе не подтверждают разрешение и не запускают сетевые действия.");
+        Card("Red Team Simulator · локальный tabletop", "Синтетический сценарий сопоставляет отдельные техники MITRE ATT&CK с вопросами по обнаружению, защите и реагированию. Это ручное учебное обсуждение: реальные системы, учётные данные, команды и сеть не используются. Отметки не являются технической проверкой или оценкой эффективности контроля.");
+        var tabletopFindings = new List<ComboBox>();
+        foreach (var step in RedTeamTabletopSimulator.GetScenario())
+        {
+            body.Children.Add(new TextBlock { Text = $"{step.TechniqueId} · {step.TechniqueName}", Foreground = Brush(UiTokens.AccentBright), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(5, 12, 5, 2) });
+            body.Children.Add(new TextBlock { Text = step.SyntheticEvent, Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5, 0, 5, 2) });
+            body.Children.Add(new TextBlock { Text = step.ReviewPrompt, Foreground = Brush(UiTokens.TextBody), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5, 0, 5, 2) });
+            body.Children.Add(Button($"Открыть MITRE ATT&CK {step.TechniqueId}", async () => await Windows.System.Launcher.LaunchUriAsync(new Uri($"https://attack.mitre.org/techniques/{step.TechniqueId}/"))));
+            var finding = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ручной результат обсуждения", MinWidth = 260 };
+            finding.Items.Add(new ComboBoxItem { Content = "Не оценено", Tag = RedTeamTabletopFinding.NotReviewed });
+            finding.Items.Add(new ComboBoxItem { Content = "Сценарий обнаружен по имеющимся данным", Tag = RedTeamTabletopFinding.Observed });
+            finding.Items.Add(new ComboBoxItem { Content = "Обнаружение не подтверждено", Tag = RedTeamTabletopFinding.NotObserved });
+            finding.Items.Add(new ComboBoxItem { Content = "Вне области обсуждения", Tag = RedTeamTabletopFinding.OutOfScope });
+            finding.SelectedIndex = 0;
+            tabletopFindings.Add(finding);
+            body.Children.Add(finding);
+        }
+        var tabletopResult = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Margin = new Thickness(5, 6, 5, 8) };
+        body.Children.Add(Button("Сформировать итог tabletop", () =>
+        {
+            var findings = tabletopFindings.Select(item => item.SelectedItem is ComboBoxItem selected && selected.Tag is RedTeamTabletopFinding value ? value : RedTeamTabletopFinding.NotReviewed).ToArray();
+            var result = RedTeamTabletopSimulator.Assess(findings);
+            tabletopResult.Text = $"Наблюдалось: {result.Observed} · не подтверждено: {result.NotObserved} · вне области: {result.OutOfScope} · не оценено: {result.NotReviewed}. Это ручные отметки только по синтетическому сценарию; реальная телеметрия не проверялась.";
+            tabletopResult.Visibility = Visibility.Visible;
+        }));
+        body.Children.Add(tabletopResult);
         Card("Credential Security Lab · локальная проверка", "Проверяйте только собственный пароль. Анализ выполняется на этом устройстве: значение не отправляется по сети, не записывается в файл и очищается из поля после проверки. Это ограниченная проверка шаблонов, а не поиск по утёкшим базам и не гарантия стойкости.");
         var credentialInput = new PasswordBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Собственный пароль для локальной проверки", PlaceholderText = "Не вводите чужой или повторно используемый пароль", MaxLength = 256 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(credentialInput, "Собственный пароль для локальной проверки Credential Security Lab");

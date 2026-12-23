@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Red Team Simulator tabletop · 2026-12-23
+
+Desktop now provides a local tabletop scenario with three synthetic MITRE ATT&CK events (T1566, T1078, and T1059), manual discussion findings, and explicit limits. It runs no commands, sends no network traffic, and does not inspect real telemetry. The isolated dynamic lab remains unimplemented.
+
 ## ASTAT BLACK OPS — Credential Security Lab training sample · 2026-12-23
 
 Added one local PBKDF2-SHA256 phrase-verification exercise using a fixed synthetic fixture. The input accepts no arbitrary hash and is cleared after use. Bilingual BLACK OPS and project descriptions now state the exercise's exact limits.

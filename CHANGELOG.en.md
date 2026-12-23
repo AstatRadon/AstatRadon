@@ -1,5 +1,9 @@
 # AstatRadon public changelog — English
 
+## ASTAT BLACK OPS — Red Team Simulator tabletop · 2026-12-23
+
+Desktop now provides a local tabletop scenario with three synthetic MITRE ATT&CK events (T1566, T1078, and T1059), manual discussion findings, and explicit limits. It runs no commands, sends no network traffic, and does not inspect real telemetry. The isolated dynamic lab remains unimplemented.
+
 ## ASTAT BLACK OPS — CT observation to surface inventory · 2026-12-23
 
 Attack Surface Analyzer can now promote a selected name from a passive, exact-scope Certificate Transparency result into the operation's manual inventory. The entry retains the searched scope, observation time, and crt.sh record link, and is labelled a low-confidence lead; it does not claim that a host is current, reachable, or owned by the operation. Existing server checks for operation membership, active status, exact scope, permission, and audit remain authoritative.

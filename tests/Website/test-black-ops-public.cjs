@@ -77,6 +77,10 @@ assert.match(ruPage, /разбор пассивного DNS-наблюдения
 assert.match(enPage, /passive DNS observation triage \(4 steps\)[\s\S]*remains a lead/i, 'English page must describe the audited passive DNS triage workflow');
 assert.match(moduleCatalog, /разбор пассивного DNS-наблюдения \(4 шага\)/i, 'Russian GitHub catalog must describe the passive DNS triage workflow');
 assert.match(read('BLACK_OPS.en.md'), /passive DNS-observation triage \(4 steps\)/i, 'English GitHub catalog must describe the passive DNS triage workflow');
+assert.match(ruPage, /трёх синтетических событий по T1566, T1078 и T1059[\s\S]*реальная телеметрия не используются/i, 'Russian page must describe the partial offline Red Team tabletop and its limits');
+assert.match(enPage, /three synthetic events mapped to T1566, T1078, and T1059[\s\S]*real telemetry is inspected/i, 'English page must describe the partial offline Red Team tabletop and its limits');
+assert.match(moduleCatalog, /синтетических событий[\s\S]*T1566, T1078 и T1059[\s\S]*реальную телеметрию/i, 'Russian GitHub catalog must describe the offline Red Team tabletop');
+assert.match(read('BLACK_OPS.en.md'), /three synthetic events mapped to T1566, T1078, and T1059[\s\S]*real telemetry/i, 'English GitHub catalog must describe the offline Red Team tabletop');
 assert.match(ruPage, /сохранять серверные версии с порядковым номером, временем, причиной и SHA-256/i, 'Russian page must describe server-versioned reports and their integrity metadata');
 assert.match(enPage, /numbered server versions with time, reason, and SHA-256/i, 'English page must describe server-versioned reports and their integrity metadata');
 assert.match(ruPage, /участникам доступны последние 20 версий/i, 'Russian page must disclose the server report history limit');

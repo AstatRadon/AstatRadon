@@ -1155,6 +1155,26 @@ Check(webSimulatorMatrixValid && webSimulatorInvalidProbeRejected &&
       mainWindowSource.Contains("WebAttackSimulator.Run(scenario, protectedMode, probeKey)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Никакое реальное действие не выполнялось.", StringComparison.Ordinal),
     "Web Attack Simulator provides five bounded in-memory vulnerability models with protected/vulnerable outcomes and no real execution");
+var redTeamTabletopSteps = RedTeamTabletopSimulator.GetScenario();
+var redTeamTabletop = RedTeamTabletopSimulator.Assess([
+    RedTeamTabletopFinding.Observed,
+    RedTeamTabletopFinding.NotObserved,
+    RedTeamTabletopFinding.NotReviewed
+]);
+var redTeamTabletopSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "RedTeamTabletopSimulator.cs"));
+Check(redTeamTabletopSteps.Count == 3 &&
+      redTeamTabletopSteps.Select(x => x.TechniqueId).SequenceEqual(["T1566", "T1078", "T1059"]) &&
+      redTeamTabletop.Observed == 1 && redTeamTabletop.NotObserved == 1 && redTeamTabletop.NotReviewed == 1 &&
+      redTeamTabletopSource.Contains("Синтетическое событие", StringComparison.Ordinal) &&
+      redTeamTabletopSource.Contains("команда, скрипт и исполняемые данные отсутствуют", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RedTeamTabletopSimulator.Assess(findings)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("реальная телеметрия не проверялась", StringComparison.Ordinal),
+    "Red Team Simulator remains a bounded local tabletop with synthetic ATT&CK events and explicit manual-evidence limits");
+try { RedTeamTabletopSimulator.Assess([RedTeamTabletopFinding.Observed]); throw new InvalidOperationException("Red Team tabletop accepted an incomplete assessment."); }
+catch (ArgumentException) { }
+try { RedTeamTabletopSimulator.Assess([RedTeamTabletopFinding.Observed, (RedTeamTabletopFinding)99, RedTeamTabletopFinding.NotReviewed]); throw new InvalidOperationException("Red Team tabletop accepted an unknown finding."); }
+catch (ArgumentOutOfRangeException) { }
+Console.WriteLine("PASS Red Team tabletop rejects incomplete assessments and unknown finding values");
 Check(mainWindowSource.Contains("Согласие с условиями использования", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Согласие с политикой конфиденциальности", StringComparison.Ordinal) &&
       mainWindowSource.Contains("privacy.IsChecked == true", StringComparison.Ordinal) &&

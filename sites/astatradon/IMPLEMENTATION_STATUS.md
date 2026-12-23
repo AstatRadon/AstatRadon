@@ -166,3 +166,6 @@ GitHub Quality #1306 passed Windows Release, ServerChecks, Desktop Smoke, legal/
 ## BLACK OPS · Passive DNS observation triage · 2026-12-23
 
 The public Operation Workflow description now includes a four-step server-side passive DNS-observation triage sequence. DNS remains a lead and does not authorize active checks. Release build, ServerChecks, Desktop Smoke, and all 66 website regressions passed. The source change is not deployed; the live website was not changed.
+## BLACK OPS · Red Team Simulator tabletop · 2026-12-23
+
+Module 15 now has a bounded local tabletop scenario with synthetic ATT&CK events and manually recorded discussion findings. It runs no commands and does not inspect real systems or telemetry. The isolated dynamic lab remains unimplemented. Source and regressions are updated; no live-site deployment occurred.
