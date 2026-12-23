@@ -5500,7 +5500,7 @@ try {
                         row.Children.Add(saveScopedDnsButton);
                         row.Children.Add(reconDomainInput);
                         row.Children.Add(reconTypeInput);
-                        var shadowOutput = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, MaxWidth = 900, Text = "ASTAT SHADOW: снимки DNS создаются только по запросу. Автоматический мониторинг и мониторинг сертификатов пока не реализованы." };
+                        var shadowOutput = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, MaxWidth = 900, Text = "ASTAT SHADOW: снимки DNS и Certificate Transparency создаются только по запросу. Автоматический мониторинг не выполняется." };
                         row.Children.Add(shadowOutput);
                         row.Children.Add(Button("Снять и сохранить DNS-снимок (ASTAT SHADOW)", async () =>
                         {
@@ -5519,6 +5519,24 @@ try {
                                 status.Text = change == "changed" ? notificationCreated ? "DNS-изменение сохранено и зарегистрировано; уведомления созданы для подходящих участников операции." : "DNS-изменение сохранено и зарегистрировано; подходящих получателей уведомления не было." : "DNS-снимок сохранён в историю операции.";
                             }
                             catch (Exception ex) { shadowOutput.Text = "Снимок не создан: " + Explain(ex); }
+                        }));
+                        row.Children.Add(Button("Снять и сохранить CT-снимок (ASTAT SHADOW)", async () =>
+                        {
+                            var domain = reconDomainInput.Text.Trim();
+                            if (string.IsNullOrWhiteSpace(domain)) { status.Text = "Введите точный домен из области операции."; return; }
+                            var consent = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Отправить запрос к Certificate Transparency?", Content = $"ASTAT SHADOW отправит запрос crt.sh для {domain}. Сервер сохранит ограниченный список публичных сертификатных записей, время и SHA-256 для сравнения со следующим снимком. Продолжая, вы подтверждаете внешний запрос в рамках разрешённой области операции. CT не подтверждает доступность или владение доменом. Автоматический мониторинг не выполняется.", PrimaryButtonText = "Отправить и сохранить CT-снимок", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot }.ShowAsync();
+                            if (consent != ContentDialogResult.Primary) return;
+                            try
+                            {
+                                var result = await account.RecordBlackOperationsShadowCertificateAsync(operation.Id, new BlackOperationsShadowCertificateRequest(domain, true));
+                                var change = result.TryGetProperty("changeKind", out var kind) ? kind.GetString() : "unknown";
+                                var hash = result.TryGetProperty("contentHash", out var hashNode) ? hashNode.GetString() : "";
+                                var total = result.TryGetProperty("total", out var totalNode) && totalNode.TryGetInt32(out var count) ? count : 0;
+                                var notificationCreated = result.TryGetProperty("notificationCreated", out var notificationNode) && notificationNode.ValueKind == JsonValueKind.True;
+                                shadowOutput.Text = $"{domain} · Certificate Transparency · {change switch { "baseline" => "первичный снимок", "unchanged" => "без изменений", "changed" => "обнаружено изменение", _ => change }}\nПубличных записей: {total}\nSHA-256: {hash}\nИсточник: crt.sh. CT не подтверждает доступность или владение доменом; только снимок по запросу.";
+                                status.Text = change == "changed" ? notificationCreated ? "Изменение CT сохранено; уведомления созданы для подходящих участников операции." : "Изменение CT сохранено; подходящих получателей уведомления не было." : "CT-снимок сохранён в историю операции.";
+                            }
+                            catch (Exception ex) { shadowOutput.Text = "CT-снимок не создан: " + Explain(ex); }
                         }));
                         row.Children.Add(Button("История ASTAT SHADOW", async () =>
                         {

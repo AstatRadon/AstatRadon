@@ -313,6 +313,7 @@ $probe$;
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/dns';body='{"domain":"example.org","type":"A"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/shadow/history'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/shadow/dns-snapshots';body='{"domain":"example.org","type":"A","confirmedExternalLookup":true}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/shadow/certificate-snapshots';body='{"domain":"example.org","confirmedExternalLookup":true}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/ioc/threatfox';body='{"ioc":"198.51.100.10","confirmedExternalLookup":true}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/ioc/urlhaus';body='{"ioc":"https://example.org/sample","confirmedExternalLookup":true}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/ioc/virustotal';body='{"ioc":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","confirmedExternalLookup":true}'},
@@ -618,6 +619,10 @@ $probe$;
     Assert-Status $unconfirmedShadowDns 400 'ASTAT SHADOW requires explicit confirmation before a public DNS request'
     $outOfScopeShadowDns=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/dns-snapshots") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org","type":"A","confirmedExternalLookup":true}'
     Assert-Status $outOfScopeShadowDns 403 'ASTAT SHADOW denies DNS targets outside the active operation scope before a provider request'
+    $unconfirmedShadowCertificate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/certificate-snapshots") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org","confirmedExternalLookup":false}'
+    Assert-Status $unconfirmedShadowCertificate 400 'ASTAT SHADOW requires explicit confirmation before a public CT request'
+    $outOfScopeShadowCertificate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/certificate-snapshots") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org","confirmedExternalLookup":true}'
+    Assert-Status $outOfScopeShadowCertificate 403 'ASTAT SHADOW denies CT targets outside the active operation scope before a provider request'
     $nonmemberShadowHistory=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $nonmemberShadowHistory 403 'ASTAT SHADOW history is limited to assigned operation members'
     $outOfScopeThreatFox=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/threatfox") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"198.51.100.10","confirmedExternalLookup":true}'
@@ -1438,7 +1443,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 136){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 137){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'

@@ -1183,10 +1183,13 @@ Check(mainWindowSource.Contains("Снять и сохранить DNS-снимо
       mainWindowSource.Contains("Отправить DNS-запрос внешнему источнику?", StringComparison.Ordinal) &&
       mainWindowSource.Contains("BlackOperationsShadowDnsRequest(domain, dnsType, true)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("История ASTAT SHADOW", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Автоматический мониторинг и мониторинг сертификатов пока не реализованы", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Снять и сохранить CT-снимок (ASTAT SHADOW)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Отправить запрос к Certificate Transparency?", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BlackOperationsShadowCertificateRequest(domain, true)", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsShadowHistoryAsync", StringComparison.Ordinal) &&
-      accountClientSource.Contains("RecordBlackOperationsShadowDnsAsync", StringComparison.Ordinal),
-    "ASTAT SHADOW exposes on-demand scoped DNS snapshots only after explicit disclosure and provides operation history");
+      accountClientSource.Contains("RecordBlackOperationsShadowDnsAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("RecordBlackOperationsShadowCertificateAsync", StringComparison.Ordinal),
+    "ASTAT SHADOW exposes on-demand scoped DNS and Certificate Transparency snapshots only after explicit disclosure and provides operation history");
 Check(mainWindowSource.Contains("case \"Dispatch\": _ = Run(() => BuildDispatchAsync(currentGeneration)); break;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("private bool IsCurrentDispatchRender(int generation) =>", StringComparison.Ordinal) &&
       mainWindowSource.Contains("renderGeneration.IsCurrent(generation) && page == \"Dispatch\";", StringComparison.Ordinal) &&

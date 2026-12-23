@@ -670,6 +670,26 @@ if (args.Contains("--migrate"))
             observed_at timestamptz NOT NULL DEFAULT now());
         CREATE INDEX IF NOT EXISTS black_ops_shadow_dns_observations_history
             ON astatradon.black_ops_shadow_dns_observations(operation,observed_at DESC,id DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.black_ops_shadow_ct_targets (
+            id uuid PRIMARY KEY,
+            operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
+            domain text NOT NULL CHECK(length(domain) BETWEEN 3 AND 253),
+            current_hash char(64),
+            current_records jsonb NOT NULL DEFAULT '[]'::jsonb,
+            last_observed_at timestamptz,
+            UNIQUE(operation,domain));
+        CREATE TABLE IF NOT EXISTS astatradon.black_ops_shadow_ct_observations (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            target uuid NOT NULL REFERENCES astatradon.black_ops_shadow_ct_targets(id) ON DELETE CASCADE,
+            operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
+            actor uuid NOT NULL REFERENCES astatradon.accounts(id),
+            previous_hash char(64),
+            content_hash char(64) NOT NULL CHECK(content_hash ~ '^[0-9A-F]{64}$'),
+            records jsonb NOT NULL,
+            change_kind text NOT NULL CHECK(change_kind IN ('baseline','unchanged','changed')),
+            observed_at timestamptz NOT NULL DEFAULT now());
+        CREATE INDEX IF NOT EXISTS black_ops_shadow_ct_observations_history
+            ON astatradon.black_ops_shadow_ct_observations(operation,observed_at DESC,id DESC);
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_audit (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
@@ -3426,7 +3446,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/shadow/history",async(Guid 
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
     if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"ReadSurface",ct))return Results.StatusCode(403);
     await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(member,operationId,actor.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
-    await using var command=db.CreateCommand("SELECT observation.id,target.domain,target.record_type,observation.previous_hash,observation.content_hash,observation.records,observation.change_kind,observation.observed_at FROM astatradon.black_ops_shadow_dns_observations observation JOIN astatradon.black_ops_shadow_dns_targets target ON target.id=observation.target WHERE observation.operation=$1 ORDER BY observation.observed_at DESC,observation.id DESC LIMIT 100");
+    await using var command=db.CreateCommand("SELECT observation.id,target.domain,target.record_type,observation.previous_hash,observation.content_hash,observation.records,observation.change_kind,observation.observed_at FROM astatradon.black_ops_shadow_dns_observations observation JOIN astatradon.black_ops_shadow_dns_targets target ON target.id=observation.target WHERE observation.operation=$1 UNION ALL SELECT observation.id,target.domain,'CT',observation.previous_hash,observation.content_hash,ARRAY(SELECT COALESCE(item->>'id','certificate')||' · '||COALESCE(item->>'notAfter','') FROM jsonb_array_elements(observation.records) item),observation.change_kind,observation.observed_at FROM astatradon.black_ops_shadow_ct_observations observation JOIN astatradon.black_ops_shadow_ct_targets target ON target.id=observation.target WHERE observation.operation=$1 ORDER BY observed_at DESC,id DESC LIMIT 100");
     Add(command,operationId);await using var reader=await command.ExecuteReaderAsync(ct);var history=new List<object>();while(await reader.ReadAsync(ct))history.Add(new{id=reader.GetInt64(0),domain=reader.GetString(1),type=reader.GetString(2),previousHash=reader.IsDBNull(3)?null:reader.GetString(3).Trim(),contentHash=reader.GetString(4).Trim(),records=reader.GetFieldValue<string[]>(5),changeKind=reader.GetString(6),observedAt=reader.GetDateTime(7)});
     ctx.Response.Headers.CacheControl="no-store";return Results.Ok(history);
 });
@@ -3461,6 +3481,35 @@ app.MapPost("/black-ops/operations/{operationId:guid}/shadow/dns-snapshots",asyn
             await using(var changeAudit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'shadow_dns_change_detected',$3)",connection,transaction)){Add(changeAudit,operationId,actor.Value,$"{domain} · {type} · prior SHA-256 {previousHash} · current SHA-256 {contentHash}");await changeAudit.ExecuteNonQueryAsync(ct);}
         }
         await transaction.CommitAsync(ct);ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{domain,type,source="Cloudflare 1.1.1.1 DNS-over-HTTPS",observedAt,records,previousHash,contentHash,changeKind,notificationCreated=notificationsCreated});
+    }catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}catch(InvalidDataException){return Results.StatusCode(502);}
+});
+
+app.MapPost("/black-ops/operations/{operationId:guid}/shadow/certificate-snapshots",async(Guid operationId,HttpContext ctx,BlackOperationsShadowCertificateRequest request,IHttpClientFactory clients,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var domain=request.Domain?.Trim().TrimEnd('.').ToLowerInvariant()??"";var labels=domain.Split('.');
+    if(domain.Length>253||labels.Length<2||labels.Last().Length<2||Regex.IsMatch(domain,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant)||labels.Any(label=>label.Length is 0 or >63||!Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant)))return Results.BadRequest(new{error="invalid_shadow_certificate_target"});
+    if(!request.ConfirmedExternalLookup)return Results.BadRequest(new{error="external_lookup_confirmation_required"});
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"UseTools",ct))return Results.StatusCode(403);
+    string? authorizedScope=null;await using(var allowed=db.CreateCommand("SELECT o.authorized_scope FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$1 AND o.status='active'")){Add(allowed,operationId,actor.Value);var value=await allowed.ExecuteScalarAsync(ct);if(value is string scope)authorizedScope=scope;}
+    if(authorizedScope is null||!authorizedScope.Split([',',';',(char)10,(char)13],StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Contains(domain,StringComparer.OrdinalIgnoreCase))return Results.StatusCode(403);
+    try{
+        using var response=await clients.CreateClient("CertTransparency").GetAsync("https://crt.sh/?q="+Uri.EscapeDataString("%."+domain)+"&output=json",HttpCompletionOption.ResponseHeadersRead,ct);if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==HttpStatusCode.TooManyRequests?429:503);
+        var body=await ReadBoundedResponseAsync(response.Content,2_000_000,ct);if(body is null)return Results.StatusCode(502);using var json=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=24});if(json.RootElement.ValueKind!=JsonValueKind.Array)return Results.StatusCode(502);
+        string? Read(JsonElement row,string name)=>row.TryGetProperty(name,out var node)&&node.ValueKind==JsonValueKind.String?node.GetString():null;
+        var records=json.RootElement.EnumerateArray().Select(item=>{var names=(Read(item,"name_value")??"").Split("\n",StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(x=>x.TrimStart('*','.').TrimEnd('.').ToLowerInvariant()).Where(name=>name.Length<=253&&(name==domain||name.EndsWith("."+domain,StringComparison.Ordinal))&&name.Split('.').All(label=>label.Length is >0 and <=63&&Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant))).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Take(20).ToArray();return new{id=Read(item,"id"),issuer=Read(item,"issuer_name") is {Length:>240} issuer?issuer[..240]:Read(item,"issuer_name"),loggedAt=Read(item,"entry_timestamp"),notBefore=Read(item,"not_before"),notAfter=Read(item,"not_after"),names};}).Where(x=>x.names.Length>0).OrderBy(x=>x.id,StringComparer.Ordinal).ThenBy(x=>x.loggedAt,StringComparer.Ordinal).Take(50).ToArray();
+        var recordsJson=JsonSerializer.Serialize(records);var canonical=Encoding.UTF8.GetBytes(recordsJson);var contentHash=Convert.ToHexString(SHA256.HashData(canonical));var observedAt=DateTimeOffset.UtcNow;
+        await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);var targetId=Guid.NewGuid();
+        await using(var ensure=new NpgsqlCommand("INSERT INTO astatradon.black_ops_shadow_ct_targets(id,operation,domain) VALUES($1,$2,$3) ON CONFLICT(operation,domain) DO NOTHING",connection,transaction)){Add(ensure,targetId,operationId,domain);await ensure.ExecuteNonQueryAsync(ct);}
+        string? previousHash=null;long observationId;await using(var target=new NpgsqlCommand("SELECT id,current_hash FROM astatradon.black_ops_shadow_ct_targets WHERE operation=$1 AND domain=$2 FOR UPDATE",connection,transaction)){Add(target,operationId,domain);await using var targetReader=await target.ExecuteReaderAsync(ct);if(!await targetReader.ReadAsync(ct))return Results.StatusCode(500);targetId=targetReader.GetGuid(0);previousHash=targetReader.IsDBNull(1)?null:targetReader.GetString(1).Trim();}
+        var changeKind=previousHash is null?"baseline":string.Equals(previousHash,contentHash,StringComparison.Ordinal)?"unchanged":"changed";
+        await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.black_ops_shadow_ct_observations(target,operation,actor,previous_hash,content_hash,records,change_kind,observed_at) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8) RETURNING id",connection,transaction)){Add(insert,targetId,operationId,actor.Value,previousHash is null?DBNull.Value:previousHash,contentHash,recordsJson,changeKind,observedAt);observationId=(long)(await insert.ExecuteScalarAsync(ct)??0L);}
+        await using(var update=new NpgsqlCommand("UPDATE astatradon.black_ops_shadow_ct_targets SET current_hash=$2,current_records=$3::jsonb,last_observed_at=$4 WHERE id=$1",connection,transaction)){Add(update,targetId,contentHash,recordsJson,observedAt);await update.ExecuteNonQueryAsync(ct);}
+        await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'shadow_certificate_snapshot',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"{domain} · crt.sh · {changeKind} · SHA-256 {contentHash}");await audit.ExecuteNonQueryAsync(ct);}
+        var notificationCreated=false;if(changeKind=="changed"){
+            await using(var notify=new NpgsqlCommand("INSERT INTO astatradon.support_notifications(account,ticket,operation,event_key,summary) SELECT member.account,NULL,$1,'blackops:shadow:ct:'||$1::text||':'||$2::text,'ASTAT SHADOW обнаружил изменение публичных записей Certificate Transparency для '||$3||'. Проверьте первоисточник и время наблюдения.' FROM astatradon.black_ops_operation_members member JOIN astatradon.accounts account ON account.id=member.account AND account.confirmed AND account.deleted_at IS NULL JOIN astatradon.black_ops_access access ON access.account=member.account AND access.enabled AND access.permissions @> ARRAY['UseTools']::text[] JOIN astatradon.black_ops_roles role ON role.role_key=access.role_key AND role.is_system AND NOT role.assignable AND role.permissions @> ARRAY['AccessBlackOperations']::text[] JOIN astatradon.account_mfa mfa ON mfa.account=member.account AND mfa.enabled_at IS NOT NULL WHERE member.operation=$1 AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state moderation WHERE moderation.account=member.account AND (moderation.blocked OR moderation.suspended_until>now())) ON CONFLICT(account,event_key) DO NOTHING",connection,transaction)){Add(notify,operationId,observationId,domain);notificationCreated=await notify.ExecuteNonQueryAsync(ct)>0;}
+            await using(var changeAudit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'shadow_certificate_change_detected',$3)",connection,transaction)){Add(changeAudit,operationId,actor.Value,$"{domain} · prior SHA-256 {previousHash} · current SHA-256 {contentHash}");await changeAudit.ExecuteNonQueryAsync(ct);}
+        }
+        await transaction.CommitAsync(ct);ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{domain,source="Certificate Transparency · crt.sh",observedAt,results=records,total=records.Length,previousHash,contentHash,changeKind,notificationCreated,note="Публичная запись CT не подтверждает текущую доступность, владение доменом или личность оператора. Снимок выполняется только по запросу; фонового мониторинга нет."});
     }catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}catch(InvalidDataException){return Results.StatusCode(502);}
 });
 
@@ -5358,6 +5407,7 @@ record BlackOperationsEntityReviewRequest(string? Decision,string? Reason);
 record BlackOperationsEntityLinkRequest(Guid FromEntity,Guid ToEntity,string? Relation,string? Explanation,string? Classification,int Confidence);
 record BlackOperationsSurfaceAssetRequest(string? AssetType,string? Identifier,string? Details,string? ScopeReference,string? Classification,int Confidence,string? SourceReference);
 record BlackOperationsShadowDnsRequest(string? Domain,string? Type,bool ConfirmedExternalLookup);
+record BlackOperationsShadowCertificateRequest(string? Domain,bool ConfirmedExternalLookup);
 record BlackOperationsScopedCpeRequest(bool ConfirmedExternalLookup);
 record BlackOperationsReconDnsRequest(string? Domain,string? Type);
 record BlackOperationsScopedIocRequest(string? Ioc,bool ConfirmedExternalLookup);

@@ -330,3 +330,11 @@ IPv4/IPv6 transport and selected application-header parsing is now bounded to ea
 ## 2026-12-23 · BLACK OPS Vulnerability Hunter: EPSS-контекст
 
 Точный CPE-запрос дополнен вероятностями FIRST EPSS для ограниченного списка CVE из NVD. Согласие называет оба внешних источника; EPSS явно обозначен контекстом приоритизации, а результат сохраняется только как гипотеза.
+
+## 2026-12-23 · ASTAT SHADOW: снимки Certificate Transparency
+
+Добавлены снимки публичных записей crt.sh только по запросу и после отдельного подтверждения. Допускается только точный домен из области активной операции. Записи ограничены, хранятся с временем и SHA-256; снимки DNS и CT видны в общей истории операции. Изменения попадают в аудит и создают уведомления подходящим участникам с MFA. Фоновый мониторинг не реализован.
+
+## 2026-12-23 · ASTAT SHADOW: Certificate Transparency snapshots
+
+Added explicitly confirmed, on-demand crt.sh snapshots for an exact domain in an active operation scope. Results are bounded and stored with observation time and SHA-256 in the shared DNS/CT history. Changes are audited and notify eligible MFA-enabled members. Background monitoring is not implemented.
