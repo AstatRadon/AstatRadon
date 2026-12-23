@@ -254,4 +254,4 @@ Added a scope-bound VirusTotal v3 hash lookup requiring active operation members
 ## 0.5.0 — BLACK OPS Credential Security Lab (partial)
 
 - Added a protected Desktop-only local assessment for a user's own password using length and limited obvious-pattern checks.
-- The password field is cleared after the assessment. No breach-corpus lookup, entropy estimate, or remote request is performed; training hashes and storage-policy review remain unimplemented.
+- The password field is cleared after the assessment. No breach-corpus lookup, entropy estimate, or remote request is performed. A six-control policy self-assessment is manual and not technically verified; training hashes remain unimplemented.

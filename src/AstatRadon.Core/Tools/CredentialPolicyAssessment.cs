@@ -1,4 +1,4 @@
-using System.Globalization;
+using System.Text;
 
 namespace AstatRadon.Core.Tools;
 
@@ -9,13 +9,23 @@ public sealed record CredentialPolicyResult(
     string Summary,
     IReadOnlyList<string> Recommendations);
 
+public sealed record CredentialStoragePolicyResult(
+    bool UsesSaltedPasswordHash,
+    bool RateLimitsAuthentication,
+    bool BlocksWeakPasswords,
+    bool SupportsPasswordManagers,
+    bool ReviewsHashingCost,
+    bool SupportsMfa,
+    bool MeetsCoreGuidance,
+    IReadOnlyList<string> UnverifiedControls);
+
 /// <summary>
 /// Performs a deliberately limited, offline check of a user-supplied password.
 /// It does not estimate entropy, check breach corpora, or retain the input.
 /// </summary>
 public static class CredentialPolicyAssessment
 {
-    private const int RecommendedMinimumCharacters = 14;
+    private const int RecommendedMinimumCharacters = 15;
 
     private static readonly HashSet<string> CommonPasswords = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -25,7 +35,7 @@ public static class CredentialPolicyAssessment
     public static CredentialPolicyResult Assess(string? password)
     {
         password ??= string.Empty;
-        var characterCount = new StringInfo(password).LengthInTextElements;
+        var characterCount = password.EnumerateRunes().Count();
         var meetsLengthGuidance = characterCount >= RecommendedMinimumCharacters;
         var hasObviousPattern = IsCommonPassword(password) || HasRepeatedRun(password) || HasSimpleSequence(password);
         var recommendations = new List<string>();
@@ -43,6 +53,24 @@ public static class CredentialPolicyAssessment
                 : "Длина ниже локальной рекомендации.";
 
         return new CredentialPolicyResult(meetsLengthGuidance, hasObviousPattern, characterCount, summary, recommendations);
+    }
+
+    public static CredentialStoragePolicyResult AssessStoragePolicy(
+        bool usesSaltedPasswordHash,
+        bool rateLimitsAuthentication,
+        bool blocksWeakPasswords,
+        bool supportsPasswordManagers,
+        bool reviewsHashingCost,
+        bool supportsMfa)
+    {
+        var unverified = new List<string>();
+        if (!usesSaltedPasswordHash) unverified.Add("Хранение паролей с солью и подходящей схемой хеширования");
+        if (!rateLimitsAuthentication) unverified.Add("Ограничение повторных неудачных попыток входа");
+        if (!blocksWeakPasswords) unverified.Add("Блок-лист распространённых, ожидаемых или скомпрометированных паролей");
+        if (!supportsPasswordManagers) unverified.Add("Совместимость с менеджерами паролей и вставкой");
+        if (!reviewsHashingCost) unverified.Add("Периодический пересмотр вычислительной стоимости хеширования");
+        if (!supportsMfa) unverified.Add("Поддержка MFA");
+        return new CredentialStoragePolicyResult(usesSaltedPasswordHash, rateLimitsAuthentication, blocksWeakPasswords, supportsPasswordManagers, reviewsHashingCost, supportsMfa, unverified.Count == 0, unverified);
     }
 
     private static bool IsCommonPassword(string value) => CommonPasswords.Contains(value.Trim());

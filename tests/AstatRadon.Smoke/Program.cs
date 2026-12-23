@@ -1073,15 +1073,27 @@ Check(initialPasswordHint >= 0 && initialPasswordHint < passwordChangedHandler &
       mainWindowSource.Contains("passwordStrength.Visibility = register ? Visibility.Visible : Visibility.Collapsed", StringComparison.Ordinal),
     "Registration shows its initial local password-strength guidance before password entry");
 var shortCredential = CredentialPolicyAssessment.Assess("short");
+var fourteenCharacterCredential = CredentialPolicyAssessment.Assess("Az!qy7#Bc@rT3$");
+var fifteenCharacterCredential = CredentialPolicyAssessment.Assess("Az!qy7#Bc@rT3$u");
 var longCredential = CredentialPolicyAssessment.Assess("correct horse battery");
+var combiningCredential = CredentialPolicyAssessment.Assess("e\u0301");
 var commonCredential = CredentialPolicyAssessment.Assess("password123");
 var repeatedCredential = CredentialPolicyAssessment.Assess("aaaaaa-not-real");
-Check(shortCredential.CharacterCount == 5 && !shortCredential.MeetsLengthGuidance &&
+var incompleteCredentialPolicy = CredentialPolicyAssessment.AssessStoragePolicy(false, false, false, false, false, false);
+var completeCredentialPolicy = CredentialPolicyAssessment.AssessStoragePolicy(true, true, true, true, true, true);
+Check(shortCredential.CharacterCount == 5 && combiningCredential.CharacterCount == 2 && !shortCredential.MeetsLengthGuidance &&
+      !fourteenCharacterCredential.MeetsLengthGuidance && fifteenCharacterCredential.MeetsLengthGuidance &&
       longCredential.MeetsLengthGuidance && !longCredential.HasObviousPattern &&
       commonCredential.HasObviousPattern && repeatedCredential.HasObviousPattern &&
+      incompleteCredentialPolicy.UnverifiedControls.Count == 6 && !incompleteCredentialPolicy.MeetsCoreGuidance &&
+      completeCredentialPolicy.MeetsCoreGuidance && completeCredentialPolicy.UnverifiedControls.Count == 0 &&
       mainWindowSource.Contains("credentialInput.Password = string.Empty", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("не оценивает утечки, повторное использование, энтропию", StringComparison.Ordinal),
-    "Credential Security Lab checks only local length and obvious patterns, clears the input, and keeps scope limitations explicit");
+      mainWindowSource.Contains("не оценивает утечки, повторное использование, энтропию", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("а не технический аудит сервиса", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var policyChecks = new[]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("policyChecks)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("https://pages.nist.gov/800-63-4/sp800-63b.html", StringComparison.Ordinal),
+    "Credential Security Lab checks local password patterns, provides a non-verified storage-policy checklist, clears input, and discloses limitations");
 Check(mainWindowSource.Contains("Согласие с условиями использования", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Согласие с политикой конфиденциальности", StringComparison.Ordinal) &&
       mainWindowSource.Contains("privacy.IsChecked == true", StringComparison.Ordinal) &&

@@ -44,7 +44,7 @@ In Attack Surface Analyzer, a selected name from a passive Certificate Transpare
 8. Network Recon — DNS, RDAP, ASN, and authorized-resource diagnostics.
 9. Reverse Engineering Lab — static file analysis.
 10. Malware Analysis — safe static analysis and signatures.
-11. Credential Security Lab — a partial local length and obvious-pattern check for a user's own password; training hashes are not implemented.
+11. Credential Security Lab — a partial local check for a user's own password and a manual service-policy self-assessment; answers are not technically verified and training hashes are not implemented.
 12. Web Attack Simulator — isolated educational scenarios only.
 13. Digital Forensics — lawfully obtained digital artifacts.
 14. IOC Hunter — indicator matching against lawful sources.

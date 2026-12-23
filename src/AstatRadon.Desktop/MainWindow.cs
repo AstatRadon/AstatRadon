@@ -4360,12 +4360,32 @@ try {
                 return;
             }
             var result = CredentialPolicyAssessment.Assess(credentialInput.Password);
-            credentialResult.Text = $"{result.Summary}\nДлина: {result.CharacterCount} символов · локальная рекомендация от 14.\n" + string.Join("\n", result.Recommendations) + "\nПроверка не оценивает утечки, повторное использование, энтропию или политику конкретного сервиса.";
+            credentialResult.Text = $"{result.Summary}\nДлина: {result.CharacterCount} символов · локальная рекомендация от 15; порог зависит от MFA и конкретного сервиса.\n" + string.Join("\n", result.Recommendations) + "\nПроверка не оценивает утечки, повторное использование, энтропию или политику конкретного сервиса.";
             credentialResult.Visibility = Visibility.Visible;
             credentialInput.Password = string.Empty;
             credentialConsent.IsChecked = false;
         }));
         body.Children.Add(credentialResult);
+        body.Children.Add(new TextBlock { Text = "Самооценка политики сервиса · отметьте только то, что проверили", Foreground = Brush(UiTokens.AccentBright), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
+        var policySaltedHash = new CheckBox { Content = "Пароли хранятся как хеш с солью по подходящей схеме", Foreground = Brush(UiTokens.TextBody) };
+        var policyRateLimit = new CheckBox { Content = "Повторные неудачные попытки входа ограничиваются", Foreground = Brush(UiTokens.TextBody) };
+        var policyBlocklist = new CheckBox { Content = "Проверяется блок-лист распространённых или скомпрометированных паролей", Foreground = Brush(UiTokens.TextBody) };
+        var policyManagers = new CheckBox { Content = "Разрешены менеджеры паролей и вставка", Foreground = Brush(UiTokens.TextBody) };
+        var policyCost = new CheckBox { Content = "Стоимость хеширования периодически пересматривается", Foreground = Brush(UiTokens.TextBody) };
+        var policyMfa = new CheckBox { Content = "Доступна многофакторная аутентификация", Foreground = Brush(UiTokens.TextBody) };
+        var policyChecks = new[] { policySaltedHash, policyRateLimit, policyBlocklist, policyManagers, policyCost, policyMfa };
+        foreach (var check in policyChecks) body.Children.Add(check);
+        var policyResult = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        body.Children.Add(Button("Сформировать локальную самооценку", () =>
+        {
+            var review = CredentialPolicyAssessment.AssessStoragePolicy(policySaltedHash.IsChecked == true, policyRateLimit.IsChecked == true, policyBlocklist.IsChecked == true, policyManagers.IsChecked == true, policyCost.IsChecked == true, policyMfa.IsChecked == true);
+            policyResult.Text = review.MeetsCoreGuidance
+                ? "Все пункты самооценки отмечены. Реальное состояние не проверялось независимо."
+                : "Не подтверждены пункты:\n• " + string.Join("\n• ", review.UnverifiedControls) + "\nЭто самооценка, а не технический аудит сервиса.";
+            policyResult.Visibility = Visibility.Visible;
+        }));
+        body.Children.Add(policyResult);
+        body.Children.Add(Button("Открыть рекомендации NIST SP 800-63B", async () => await Windows.System.Launcher.LaunchUriAsync(new Uri("https://pages.nist.gov/800-63-4/sp800-63b.html"))));
         body.Children.Add(Button("Использование ключей Black Vault", async () =>
         {
             try
