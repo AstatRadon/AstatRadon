@@ -1448,6 +1448,9 @@ Check(tacticalReviewBrief.Contains("Access log observation", StringComparison.Or
       tacticalReviewBrief.Contains("Potential contradictions", StringComparison.Ordinal) &&
       tacticalReviewBrief.Length <= TacticalReviewPromptBuilder.MaximumPromptCharacters &&
       mainWindowSource.Contains("Tactical AI · подготовить проверяемый разбор", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Выберите до 25 независимо принятых записей", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Подготовить предпросмотр", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("reviewStatus\"), \"accepted\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ничего не отправляет", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Clipboard.SetContent(data)", StringComparison.Ordinal),
     "Tactical Review prepares a bounded prompt from accepted records only, with explicit manual human review and no model call");

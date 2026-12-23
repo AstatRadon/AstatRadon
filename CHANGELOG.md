@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Tactical Review explicit material selection · 2026-12-23
+
+Desktop now lets analysts choose up to 25 accepted records from the operation's bounded material list, shows the chosen count, and opens prompt preview only after selection. Copy remains a separate explicit action. Updated bilingual README and public site source to describe the actual flow. This does not add a model connector, network transmission, answer import, or production deployment.
+
 ## ASTAT BLACK OPS — Tactical Review prompt foundation · 2026-12-23
 
 Added a local prompt-preparation step for material review. Only independently accepted text records are included (maximum 25); attached files and unreviewed/rejected entries are excluded. The full prompt is shown before a user chooses to copy it. No model or network call occurs, and any external model response requires human verification. Automated analysis and answer import remain unimplemented. Release build, Desktop Smoke, ServerChecks, all 78 Website/site-tool regressions, and the legal-gate regression passed.

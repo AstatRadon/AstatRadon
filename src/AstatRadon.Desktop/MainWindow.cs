@@ -5274,7 +5274,7 @@ try {
                     {
                         try
                         {
-                            var acceptedMaterials = materials.Select(material => new TacticalReviewMaterial(
+                            var acceptedMaterials = materials.Where(material => string.Equals(ReadMaterialText(material, "reviewStatus"), "accepted", StringComparison.OrdinalIgnoreCase)).Select(material => new TacticalReviewMaterial(
                                 material.TryGetProperty("id", out var idValue) && idValue.TryGetGuid(out var id) ? id : Guid.Empty,
                                 ReadMaterialText(material, "title"),
                                 ReadMaterialText(material, "sourceLabel"),
@@ -5283,11 +5283,31 @@ try {
                                 ReadMaterialText(material, "classification"),
                                 material.TryGetProperty("confidence", out var confidenceValue) && confidenceValue.TryGetInt32(out var confidence) ? confidence : 0,
                                 ReadMaterialText(material, "reviewStatus"),
-                                ReadMaterialText(material, "sha256")));
-                            var brief = TacticalReviewPromptBuilder.Build(acceptedMaterials);
+                                ReadMaterialText(material, "sha256"))).Where(material => material.Id != Guid.Empty).ToArray();
+                            if (acceptedMaterials.Length == 0) { status.Text = "Нет принятых материалов для разбора."; return; }
+                            var selectionCount = new TextBlock { Text = $"Выбрано: 0 / {TacticalReviewPromptBuilder.MaximumMaterials}", Foreground = Brush(UiTokens.TextSecondary) };
+                            var selectionList = new StackPanel { Spacing = 6 };
+                            var selections = new List<(CheckBox Check, TacticalReviewMaterial Material)>();
+                            foreach (var material in acceptedMaterials)
+                            {
+                                var check = new CheckBox { Content = $"{material.Title} · {material.SourceLabel} · {material.Id:D}", Foreground = Brush(UiTokens.TextBody), Tag = material.Id };
+                                check.Checked += (_, _) => { if (selections.Count(item => item.Check.IsChecked == true) > TacticalReviewPromptBuilder.MaximumMaterials) check.IsChecked = false; selectionCount.Text = $"Выбрано: {selections.Count(item => item.Check.IsChecked == true)} / {TacticalReviewPromptBuilder.MaximumMaterials}"; };
+                                check.Unchecked += (_, _) => selectionCount.Text = $"Выбрано: {selections.Count(item => item.Check.IsChecked == true)} / {TacticalReviewPromptBuilder.MaximumMaterials}";
+                                selections.Add((check, material));
+                                selectionList.Children.Add(check);
+                            }
+                            var selectionContent = new StackPanel { Spacing = 10 };
+                            selectionContent.Children.Add(new TextBlock { Text = "Выберите до 25 независимо принятых записей. Вложения не включаются; выберите только сведения, которые допустимо передать на внешний анализ.", Foreground = Brush(UiTokens.WarningBright), TextWrapping = TextWrapping.Wrap });
+                            selectionContent.Children.Add(selectionCount);
+                            selectionContent.Children.Add(new ScrollViewer { Content = selectionList, MaxHeight = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+                            var selectionDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Tactical AI · выбрать материалы", Content = selectionContent, PrimaryButtonText = "Подготовить предпросмотр", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                            if (await selectionDialog.ShowAsync() != ContentDialogResult.Primary) return;
+                            var chosenMaterials = selections.Where(item => item.Check.IsChecked == true).Select(item => item.Material).ToArray();
+                            if (chosenMaterials.Length == 0) { status.Text = "Выберите хотя бы одну принятую запись."; return; }
+                            var brief = TacticalReviewPromptBuilder.Build(chosenMaterials);
                             var preview = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Подготовленный запрос для просмотра", Text = brief, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 340, MaxLength = TacticalReviewPromptBuilder.MaximumPromptCharacters };
                             var content = new StackPanel { Spacing = 10 };
-                            content.Children.Add(new TextBlock { Text = "Включены только независимо принятые текстовые записи (до 25). Вложения и отклонённые/ожидающие материалы не включаются. Приложение не вызывает модель и ничего не отправляет. Если вы вручную скопируете текст во внешний AI-сервис, выбранные вами сведения покинут устройство; сначала проверьте и при необходимости удалите чувствительные данные.", Foreground = Brush(UiTokens.WarningBright), TextWrapping = TextWrapping.Wrap });
+                            content.Children.Add(new TextBlock { Text = $"Включены выбранные вами записи: {chosenMaterials.Length}. Вложения и отклонённые/ожидающие материалы не включаются. Приложение не вызывает модель и ничего не отправляет. Если вы вручную скопируете текст во внешний AI-сервис, выбранные сведения покинут устройство; сначала проверьте и при необходимости удалите чувствительные данные.", Foreground = Brush(UiTokens.WarningBright), TextWrapping = TextWrapping.Wrap });
                             content.Children.Add(preview);
                             var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Tactical AI · подготовленный запрос", Content = content, PrimaryButtonText = "Скопировать запрос", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
                             if (await dialog.ShowAsync() == ContentDialogResult.Primary)
