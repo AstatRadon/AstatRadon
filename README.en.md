@@ -37,7 +37,7 @@ In Attack Surface Analyzer, a selected name from a passive Certificate Transpare
 1. Operation Center — partial operation workflow with prioritized tasks and optional UTC deadlines, lead-managed audited deadline changes, reassignment limited to the operation team, approvals and action history.
 2. Intelligence Transfer — controlled transfer of material.
 3. Target Matrix — artifacts and verifiable relationships.
-4. Attack Surface Analyzer — inventory of explicitly authorized infrastructure with audited assessment revisions.
+4. Attack Surface Analyzer — explicitly authorized infrastructure inventory, audited assessment revisions, and manual saving of sourced and timed DNS observations as leads.
 5. Vulnerability Hunter — version matching for CVE, CVSS, CISA KEV, and EPSS.
 6. Exploit Laboratory — isolated educational research.
 7. ASTAT Terminal — local labs and authorized servers.

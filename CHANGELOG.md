@@ -264,3 +264,7 @@ Added a scope-bound VirusTotal v3 hash lookup requiring active operation members
 - Added a protected Desktop-only local assessment for a user's own password using length and limited obvious-pattern checks.
 - The password field is cleared after the assessment. No breach-corpus lookup, entropy estimate, or remote request is performed. A six-control policy self-assessment is manual and not technically verified; training hashes remain unimplemented.
 - Added a bounded, local metadata-only password-storage review. The schema rejects password/hash/digest fields and reports short/reused salts, plaintext labels and missing/non-positive cost parameters without exposing salt values.
+
+## ASTAT BLACK OPS — Scoped DNS observations in Attack Surface Analyzer · 2026-12-23
+
+Passive DNS responses for exact in-scope domains can now be explicitly saved to the operation inventory as low-confidence leads, retaining bounded answers, observation time, and source. Import remains a separate user action and does not authorize active testing.

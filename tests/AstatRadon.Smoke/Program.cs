@@ -1567,6 +1567,10 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("История ревизий", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetBlackOperationsSurfaceAssetRevisionsAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ReviseBlackOperationsSurfaceAssetAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Добавить DNS-наблюдение в инвентарь как зацепку", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("lastScopedDnsLookup = (lookup, scopedDomain, dnsType)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BlackOperationsSurfaceAssetCreateRequest(\"domain\", observation.Domain, details, observation.Domain, \"lead\", 2", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Зацепка о записи DNS; не подтверждает владельца", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранить выбранное имя в инвентарь", StringComparison.Ordinal) &&
       mainWindowSource.Contains("selectedCt.ScopeDomain", StringComparison.Ordinal) &&
       mainWindowSource.Contains("\"lead\", 2, sourceReference", StringComparison.Ordinal) &&

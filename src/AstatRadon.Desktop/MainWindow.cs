@@ -5332,6 +5332,43 @@ try {
                         foreach (var dnsType in new[] { "A", "AAAA", "CNAME", "MX", "NS", "TXT" }) reconTypeInput.Items.Add(new ComboBoxItem { Content = dnsType, Tag = dnsType });
                         reconTypeInput.SelectedIndex = 0;
                         var reconOutput = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
+                        (JsonElement Result, string Domain, string Type)? lastScopedDnsLookup = null;
+                        Button saveScopedDnsButton = null!;
+                        saveScopedDnsButton = Button("Добавить DNS-наблюдение в инвентарь как зацепку", async () =>
+                        {
+                            if (lastScopedDnsLookup is not { } observation)
+                            {
+                                status.Text = "Сначала выполните DNS-запрос для точного домена из scope.";
+                                return;
+                            }
+                            var answers = observation.Result.TryGetProperty("answers", out var answerNodes) && answerNodes.ValueKind == JsonValueKind.Array
+                                ? answerNodes.EnumerateArray()
+                                    .Select(answer => answer.TryGetProperty("data", out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null)
+                                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                                    .Take(5)
+                                    .Select(value => new string((value ?? string.Empty).Where(character => !char.IsControl(character)).Take(240).ToArray()))
+                                    .ToArray()
+                                : Array.Empty<string>();
+                            if (answers.Length == 0)
+                            {
+                                status.Text = "У DNS-ответа нет значений для добавления.";
+                                return;
+                            }
+                            var source = observation.Result.TryGetProperty("source", out var sourceNode) ? sourceNode.GetString() ?? "публичный DNS" : "публичный DNS";
+                            var time = observation.Result.TryGetProperty("updatedAt", out var timeNode) && timeNode.TryGetDateTimeOffset(out var observedAt) ? observedAt.ToString("O") : DateTimeOffset.UtcNow.ToString("O");
+                            var details = $"Пассивный DNS-ответ {observation.Type} для {observation.Domain}: {string.Join(", ", answers)}. Наблюдение источника {source} в {time}. Зацепка о записи DNS; не подтверждает владельца, текущую доступность или разрешение на активную проверку.";
+                            try
+                            {
+                                await account.AddBlackOperationsSurfaceAssetAsync(operation.Id, new BlackOperationsSurfaceAssetCreateRequest("domain", observation.Domain, details, observation.Domain, "lead", 2, $"{source} · {time}"));
+                                status.Text = "DNS-наблюдение добавлено как зацепка с исходным временем и источником.";
+                                saveScopedDnsButton.Visibility = Visibility.Collapsed;
+                                lastScopedDnsLookup = null;
+                                await LoadOperations();
+                            }
+                            catch (Exception ex) { status.Text = "Не удалось добавить DNS-наблюдение: " + Explain(ex); }
+                        });
+                        saveScopedDnsButton.Visibility = Visibility.Collapsed;
+                        row.Children.Add(saveScopedDnsButton);
                         row.Children.Add(reconDomainInput);
                         row.Children.Add(reconTypeInput);
                         var scopedIocProvider = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Внешний источник", MinWidth = 160 };
@@ -5417,15 +5454,20 @@ try {
                         {
                             var scopedDomain = reconDomainInput.Text.Trim();
                             if (reconTypeInput.SelectedItem is not ComboBoxItem selectedDnsType || selectedDnsType.Tag is not string dnsType || string.IsNullOrWhiteSpace(scopedDomain)) { status.Text = "Введите домен и выберите тип DNS."; return; }
+                            lastScopedDnsLookup = null;
+                            saveScopedDnsButton.Visibility = Visibility.Collapsed;
                             try
                             {
                                 var lookup = await account.LookupBlackOperationsScopedDnsAsync(operation.Id, scopedDomain, dnsType);
+                                lastScopedDnsLookup = (lookup, scopedDomain, dnsType);
                                 var values = lookup.TryGetProperty("answers", out var answerValues) && answerValues.ValueKind == JsonValueKind.Array
                                     ? string.Join("\n", answerValues.EnumerateArray().Select(answer => answer.TryGetProperty("data", out var data) ? data.GetString() ?? "(пусто)" : "(пусто)"))
                                     : "Записей нет.";
                                 var source = lookup.TryGetProperty("source", out var sourceNode) ? sourceNode.GetString() : "публичный DNS";
                                 var time = lookup.TryGetProperty("updatedAt", out var timeNode) && timeNode.TryGetDateTimeOffset(out var observedAt) ? observedAt.ToLocalTime().ToString("g") : "сейчас";
                                 reconOutput.Text = $"{scopedDomain} · {dnsType}\n{values}\nИсточник: {source} · время: {time}";
+                                if (lookup.TryGetProperty("answers", out var importableAnswers) && importableAnswers.ValueKind == JsonValueKind.Array && importableAnswers.GetArrayLength() > 0)
+                                    saveScopedDnsButton.Visibility = Visibility.Visible;
                                 status.Text = "Пассивный DNS-запрос выполнен и записан в аудит операции.";
                             }
                             catch (Exception ex) { reconOutput.Text = "Проверка отклонена или недоступна: " + Explain(ex); }

@@ -1747,7 +1747,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - [ ] 01 Operation Center — черновики, приоритеты и статусы операций, история, одобрение запуска, приоритетные задачи с назначением/аудируемым переназначением участникам и отчёт реализованы частично; остаются открыты другие workflow-переходы и полная проверка процедуры.
 - [ ] 02 Intelligence Transfer — sourced records, lead review, one encrypted attachment up to 1.5 MiB, SHA-256, and append-only attributed discussion are implemented; automated reference retrieval, expanded transfer, and certified evidence storage remain open.
 - [ ] 03 Target Matrix — Desktop renders selectable typed entities and directed, color-classified relations with source/confidence detail; manually entered facts, hypotheses and leads only. External source discovery/enrichment remains open; entities and links support one-time independent review by another capable member. Full accessibility acceptance remains open.
-- [ ] 04 Attack Surface Analyzer (только owned/authorized scope)
+- [ ] 04 Attack Surface Analyzer (только owned/authorized scope) — частично: ручной инвентарь, ревизии и пассивные DNS/CT зацепки для точного scope; автоматическое сканирование и проверка активов открыты.
 - [ ] 05 Vulnerability Hunter (NVD/CVE/CVSS/CISA KEV/EPSS)
 - [ ] 06 Exploit Laboratory (изолированные учебные среды)
 - [ ] 07 ASTAT Terminal (ограниченная локальная/разрешённая область)
