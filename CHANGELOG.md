@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## Administration Overhaul — Equal-priority role assignment regression · 2026-12-23
+
+Added a PostgreSQL API integration scenario proving that an administrator cannot change the role of an equal-priority administrator. The check verifies HTTP 403, unchanged target role, and no success audit entry.
+
 ## ASTAT SPECTRE — DNS over TCP · 2026-12-23
 
 Добавлено чтение DNS length prefix для полного DNS-сообщения в одном TCP-пакете. Повторная сборка TCP-потоков по-прежнему не выполняется.

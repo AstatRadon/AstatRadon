@@ -1622,6 +1622,13 @@ $probe$;
     Assert-Status $ownerRoleAttempt 403 'Administrator cannot assign Owner role'
     $peerRoleAttempt=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='Admin';reason='peer promotion probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $peerRoleAttempt 403 'Administrator cannot assign peer-level role'
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Admin' WHERE id='$otherFixtureId'"
+    $equalPriorityRoleAttempt=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='Guest';reason='equal-priority target probe';reauthPassword=$fixturePassword}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $equalPriorityRoleAttempt 403 'Administrator cannot change an equal-priority administrator role'
+    if((Read-Sql "SELECT role FROM astatradon.accounts WHERE id='$otherFixtureId'") -ne 'Admin'){throw 'Denied equal-priority role assignment changed the target role.'}
+    if(@((Invoke-RestMethod ($base+'account/admin/audit') -SkipCertificateCheck -Headers $headers)|Where-Object {$_.target -eq $otherUsername -and $_.action -eq 'role_changed' -and $_.reason -eq 'equal-priority target probe'}).Count -ne 0){throw 'Denied equal-priority role assignment was recorded as successful.'}
+    Write-Output 'PASS equal-priority account management is denied without changing the target or recording a successful role change'
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$otherFixtureId'"
     $validRoleChange=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='Guest';reason='integration role assignment';reauthPassword=$fixturePassword}|ConvertTo-Json -Compress)
     Assert-Status $validRoleChange 204 'Administrator can assign a lower role'
     $customRoleDelete=Invoke-WebRequest ($base+'account/admin/role-definitions/'+$roleKey+'/delete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $roleDeleteBody -SkipHttpErrorCheck
