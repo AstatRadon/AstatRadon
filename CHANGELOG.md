@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## Administration Overhaul — Support/user-data permission separation · 2026-12-23
+
+Added PostgreSQL API integration checks confirming that the support-only role can handle support tickets but cannot read confidential user details (`ManageUsers`) or private user notes (`ManageAccounts`).
+
 ## Administration Overhaul — Equal-priority role assignment regression · 2026-12-23
 
 Added a PostgreSQL API integration scenario proving that an administrator cannot change the role of an equal-priority administrator. The check verifies HTTP 403, unchanged target role, and no success audit entry.

@@ -2145,7 +2145,12 @@ $probe$;
     if(!$otherTicket.id -or !(@($otherTicketList)|Where-Object {$_.id -eq $otherTicket.id -and $_.priority -eq 'Normal'})){throw 'Second account support ticket did not default an omitted priority to Normal.'};Write-Output 'PASS support ticket default priority'
     Invoke-Sql "UPDATE astatradon.accounts SET role='SupportAgent' WHERE id='$fixtureId'"
     $supportAgentProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
-    if(!$supportAgentProfile.capabilities.canManageSupport -or $supportAgentProfile.capabilities.canModerateCommunity){throw 'SupportAgent profile capabilities must expose support without community moderation.'}
+    if(!$supportAgentProfile.capabilities.canManageSupport -or $supportAgentProfile.capabilities.canManageUsers -or $supportAgentProfile.capabilities.canManageAccounts -or $supportAgentProfile.capabilities.canModerateCommunity){throw 'SupportAgent profile capabilities must expose support without user/account management or community moderation.'}
+    $supportAgentUserDetail=Invoke-WebRequest ($base+"account/admin/users/$otherFixtureId/detail") -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $supportAgentUserDetail 403 'Support Agent cannot read confidential administrative user details without ManageUsers'
+    $supportAgentUserNotes=Invoke-WebRequest ($base+"account/admin/users/$otherFixtureId/notes") -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $supportAgentUserNotes 403 'Support Agent cannot read private administrative user notes without ManageAccounts'
+    Write-Output 'PASS support-only role cannot read confidential user detail or private administrative notes'
     $supportAgentTickets=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $headers
     if(!(@($supportAgentTickets)|Where-Object {$_.id -eq $otherTicket.id})){throw 'Support Agent permission did not expose staff ticket data.'}
     Write-Output 'PASS Support Agent role receives support staff access without community moderation permissions'
