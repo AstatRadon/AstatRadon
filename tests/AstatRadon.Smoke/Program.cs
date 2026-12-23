@@ -1478,9 +1478,19 @@ try
           sandboxConfig.Root?.Element("ProtectedClient")?.Value == "Enable" &&
           sandboxConfig.Root?.Element("Networking")?.Value == "Disable" &&
           sandboxConfig.Root?.Element("ClipboardRedirection")?.Value == "Disable" &&
+          sandboxConfig.Root?.Element("LogonCommand")?.Element("Command")?.Value.Contains("-File C:\\Samples\\monitor.ps1", StringComparison.Ordinal) == true &&
           sandboxConfig.Descendants("ReadOnly").Single().Value == "true" &&
-          sandboxConfig.Descendants("SandboxFolder").Single().Value == @"C:\Samples",
-        "CERBERUS prepares a hash-verified sample copy in a read-only, network-disabled Windows Sandbox profile without launching the sample");
+          sandboxConfig.Descendants("SandboxFolder").Single().Value == @"C:\Samples" &&
+          File.Exists(Path.Combine(Path.GetDirectoryName(cerberus.StagedSamplePath)!, CerberusSandboxMonitorScript.FileName)) &&
+          (await File.ReadAllBytesAsync(Path.Combine(Path.GetDirectoryName(cerberus.StagedSamplePath)!, CerberusSandboxMonitorScript.FileName))).Take(3).SequenceEqual(new byte[] { 0xEF, 0xBB, 0xBF }) &&
+          CerberusSandboxMonitorScript.Content.Contains("$maxEvents = 10000", StringComparison.Ordinal) &&
+          CerberusSandboxMonitorScript.Content.Contains("$limit = 5 * 60", StringComparison.Ordinal) &&
+          CerberusSandboxMonitorScript.Content.Contains("Select-Object -First 512", StringComparison.Ordinal) &&
+          CerberusSandboxMonitorScript.Content.Contains("Select-Object -First 256", StringComparison.Ordinal) &&
+          CerberusSandboxMonitorScript.Content.Contains("$answer -cne 'RUN'", StringComparison.Ordinal) &&
+          CerberusSandboxMonitorScript.Content.Contains("HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce", StringComparison.Ordinal) &&
+          !CerberusSandboxMonitorScript.Content.Contains("Invoke-WebRequest", StringComparison.OrdinalIgnoreCase),
+        "CERBERUS prepares a hash-verified read-only sample and bounded, guest-only monitor with explicit RUN confirmation and networking disabled");
     var rejectedCerberusProfile = false;
     try { await CerberusSandboxProfileBuilder.PrepareAsync(yaraMatch, Path.Combine(yaraSmokeRoot, "unsafe.txt"), Path.Combine(yaraSmokeRoot, "cerberus-stage"), CancellationToken.None); }
     catch (ArgumentException) { rejectedCerberusProfile = true; }

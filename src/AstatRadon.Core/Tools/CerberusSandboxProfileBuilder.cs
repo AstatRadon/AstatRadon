@@ -5,7 +5,7 @@ namespace AstatRadon.Core.Tools;
 
 public sealed record CerberusSandboxProfile(string ProfilePath, string StagedSamplePath, long SampleBytes, string SampleSha256);
 
-/// <summary>Prepares a network-disabled Windows Sandbox profile and a read-only staged sample; never launches either.</summary>
+/// <summary>Prepares a network-disabled Windows Sandbox profile with a read-only sample and bounded guest monitor; never launches either.</summary>
 public static class CerberusSandboxProfileBuilder
 {
     public const long MaximumSampleBytes = 100L * 1024 * 1024;
@@ -52,6 +52,7 @@ public static class CerberusSandboxProfileBuilder
         if ((File.GetAttributes(sampleDirectory) & FileAttributes.ReparsePoint) != 0)
             throw new InvalidDataException("Подпапка CERBERUS staging не должна быть символической ссылкой.");
         var stagedSample = Path.Combine(sampleDirectory, "sample.bin");
+        var monitorScript = Path.Combine(sampleDirectory, CerberusSandboxMonitorScript.FileName);
 
         if (File.Exists(stagedSample))
         {
@@ -77,6 +78,25 @@ public static class CerberusSandboxProfileBuilder
                 throw new InvalidDataException("SHA-256 staging-копии не совпал; профиль не создан.");
         }
 
+        var monitorContent = CerberusSandboxMonitorScript.Content;
+        var monitorEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
+        var monitorBytes = monitorEncoding.GetPreamble().Concat(monitorEncoding.GetBytes(monitorContent)).ToArray();
+        if (File.Exists(monitorScript))
+        {
+            var monitorInfo = new FileInfo(monitorScript);
+            if ((monitorInfo.Attributes & FileAttributes.ReparsePoint) != 0 || monitorInfo.Length != monitorBytes.Length)
+                throw new InvalidDataException("CERBERUS обнаружил конфликт файла мониторинга; staging не изменён.");
+            var existingMonitor = await File.ReadAllTextAsync(monitorScript, cancellationToken).ConfigureAwait(false);
+            if (!string.Equals(existingMonitor, monitorContent, StringComparison.Ordinal))
+                throw new InvalidDataException("Файл мониторинга CERBERUS отличается от встроенной версии; staging не изменён.");
+        }
+        else
+        {
+            await using var monitorOutput = new FileStream(monitorScript, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096,
+                FileOptions.Asynchronous | FileOptions.WriteThrough);
+            await monitorOutput.WriteAsync(monitorBytes, cancellationToken).ConfigureAwait(false);
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
         var profile = new XDocument(new XElement("Configuration",
             new XElement("ProtectedClient", "Enable"),
@@ -86,6 +106,7 @@ public static class CerberusSandboxProfileBuilder
             new XElement("PrinterRedirection", "Disable"),
             new XElement("AudioInput", "Disable"),
             new XElement("VideoInput", "Disable"),
+            new XElement("LogonCommand", new XElement("Command", "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File C:\\Samples\\monitor.ps1")),
             new XElement("MappedFolders",
                 new XElement("MappedFolder",
                     new XElement("HostFolder", sampleDirectory),

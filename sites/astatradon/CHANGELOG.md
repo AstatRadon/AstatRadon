@@ -360,4 +360,10 @@ The local tabletop now shows a directed graph of three synthetic MITRE ATT&CK di
 
 Добавлен lead-only серверный шаблон из пяти аудируемых задач для подготовки и независимого согласования реагирования. Он не изолирует системы, не блокирует индикаторы, не собирает endpoint-данные и не отправляет материалы автоматически; интеграции с управляемой инфраструктурой пока нет.
  Локальные Release, Desktop Smoke, ServerChecks и все 78 сайт-регрессий прошли; серверная PostgreSQL-интеграция проверяется в GitHub CI.
-`n## Public status audit · 2026-12-23`n`nCorrected the BLACK OPS public catalog to reflect on-demand Certificate Transparency in ASTAT SHADOW and clarified that “Partial” means only listed capabilities are present. README history now describes current BLACK OPS access and experimental modules accurately, including the limited HYDRA, CERBERUS, and NEMESIS implementations. No capability or deployment changed.
+## Public status audit · 2026-12-23
+
+Corrected the BLACK OPS public catalog to reflect on-demand Certificate Transparency in ASTAT SHADOW and clarified that “Partial” means only listed capabilities are present. README history now describes current BLACK OPS access and experimental modules accurately, including the limited HYDRA, CERBERUS, and NEMESIS implementations. No capability or deployment changed.
+
+## ASTAT BLACK OPS — ASTAT CERBERUS guest-only monitoring · 2026-12-23
+
+Добавлен ограниченный гостевой наблюдатель в профиль Windows Sandbox: до 512 процессов, до 256 файлов верхнего уровня каждой из четырёх папок и четыре ключа Run/RunOnce; до 5 минут или 10 000 событий. Запуск копии требует точного ввода `RUN` внутри Sandbox. Отчёт остаётся внутри гостя и удаляется при закрытии. Непрерывный полный монитор и VM snapshots отсутствуют. Release-сборка, Smoke, ServerChecks и все 12 Website регрессий прошли; portable x64 archive r2 — 150 982 006 байт, содержит 825 элементов, launcher и manifest, без PDB; SHA-256 `EAA19146240C9CE6E62A48EB13C9B228B288B6354C35A8EB031F6C2DAB39A267`. Production не менялся.
