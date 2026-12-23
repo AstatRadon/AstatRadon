@@ -173,3 +173,7 @@ Desktop settings now have dedicated navigation for account security, local stora
 - Desktop File Inspector now performs local, bounded static review of PE/ELF headers, architecture, section names, PE imported library names, ELF dynamic libraries, and up to 40 initial printable strings for files up to 16 MiB. No binary is executed or uploaded.
 - Authenticode trust is not established: the report only notes whether a PE certificate table is present. Signature validation, deeper metadata extraction, disassembly, and additional formats remain unavailable. RU/EN BLACK OPS catalogues and documentation mark the module partial.
 - Verification: full Release solution build (0 warnings/errors), ServerChecks, Desktop Smoke (including synthetic PE/ELF and malformed-header fixtures), and 11 Website/tool regressions passed. PostgreSQL integration could not start because this checkout has no `.tools/services/local-pg.xml`.
+
+## ASTAT BLACK OPS — Operation-scoped NVD CPE review · 2026-12-23
+
+A manually inventoried technology asset with an exact CPE 2.3 can now be checked against NIST NVD from its operation card. Desktop shows the bounded response and lets an authorized member submit a source-attributed summary as a hypothesis material. The result explicitly requires analyst validation and does not claim that a vulnerable configuration is installed. Inventory of installed software and managed confirmed findings remain open.

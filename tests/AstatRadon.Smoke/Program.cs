@@ -1464,6 +1464,9 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("Проверить цепочку хранения", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Использование ключей Black Vault", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Переупаковать под активный ключ", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Проверить точный CPE через NVD", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить как гипотезу", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LookupCpeVulnerabilitiesAsync(cpe)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Причина переупаковки ключа", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetBlackOperationsMaterialCustodyAsync(operation.Id, reportMaterialId)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Цепочка хранения SHA-256:", StringComparison.Ordinal) &&

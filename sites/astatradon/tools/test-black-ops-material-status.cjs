@@ -23,4 +23,10 @@ for (const [label, html, required] of [
 ]) {
   for (const phrase of required) if (!html.includes(phrase)) throw new Error(`${label} BLACK OPS page is missing accurate Target Matrix status: ${phrase}`);
 }
+for (const [label, html, required] of [
+  ['Russian', ru, ['Vulnerability Hunter', 'точный CPE', 'сохранить ограниченную сводку как гипотезу', 'не подтверждает наличие уязвимой конфигурации']],
+  ['English', en, ['Vulnerability Hunter', 'exact CPE', 'saved as an operation material classified as a hypothesis', 'does not prove that the vulnerable configuration is installed']],
+]) {
+  for (const phrase of required) if (!html.includes(phrase)) throw new Error(`${label} BLACK OPS page is missing accurate Vulnerability Hunter status: ${phrase}`);
+}
 console.log('PASS BLACK OPS Intelligence Transfer public status describes metadata-only records and file-transfer limits in RU/EN');

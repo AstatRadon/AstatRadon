@@ -4863,6 +4863,53 @@ try {
                         string AssetText(string key) => asset.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
                         var score = asset.TryGetProperty("confidence", out var scoreValue) && scoreValue.TryGetInt32(out var parsedScore) ? parsedScore : 0;
                         row.Children.Add(new TextBlock { Text = $"{AssetText("assetType")} · {AssetText("identifier")} · {AssetText("classification")} · уверенность {score}/5\n{AssetText("details")}\nОбласть: {AssetText("scopeReference")} · источник: {AssetText("sourceReference")}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        var cpe = AssetText("identifier");
+                        if (AssetText("assetType") == "technology" && cpe.StartsWith("cpe:2.3:", StringComparison.OrdinalIgnoreCase))
+                        {
+                            row.Children.Add(Button("Проверить точный CPE через NVD", async () =>
+                            {
+                                try
+                                {
+                                    var lookup = await account.LookupCpeVulnerabilitiesAsync(cpe);
+                                    var rows = lookup.TryGetProperty("results", out var resultRows) && resultRows.ValueKind == JsonValueKind.Array ? resultRows.EnumerateArray().ToArray() : Array.Empty<JsonElement>();
+                                    var total = lookup.TryGetProperty("totalResults", out var totalValue) && totalValue.TryGetInt32(out var parsedTotal) ? parsedTotal : rows.Length;
+                                    var report = new StringBuilder();
+                                    report.AppendLine($"NIST NVD · точный CPE: {cpe}");
+                                    report.AppendLine($"Совпадений в NVD: {total}; показано: {rows.Length}.");
+                                    report.AppendLine("Совпадение CPE не подтверждает, что уязвимость присутствует в конкретной установке. Сверьте конфигурацию и условия применимости вручную.");
+                                    foreach (var item in rows)
+                                    {
+                                        var cveId = item.TryGetProperty("id", out var idValue) ? idValue.GetString() ?? "CVE без ID" : "CVE без ID";
+                                        var severity = item.TryGetProperty("severity", out var severityValue) ? severityValue.GetString() ?? "оценка не указана" : "оценка не указана";
+                                        var cvss = item.TryGetProperty("score", out var cvssValue) && cvssValue.ValueKind == JsonValueKind.Number ? cvssValue.ToString() : "CVSS не указан";
+                                        var description = item.TryGetProperty("description", out var descriptionValue) ? descriptionValue.GetString() ?? "" : "";
+                                        report.AppendLine($"\n{cveId} · {severity} · {cvss}\n{description}");
+                                    }
+                                    if (rows.Length == 0) report.AppendLine("NVD не вернул совпадений для этой страницы запроса.");
+                                    var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "NVD · проверка CPE", Content = new ScrollViewer { Content = new TextBlock { Text = report.ToString(), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) }, MaxHeight = 520 }, PrimaryButtonText = "Сохранить как гипотезу", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
+                                    if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                                    var materialSummary = new StringBuilder();
+                                    materialSummary.AppendLine($"NIST NVD exact CPE applicability lookup for {cpe}.");
+                                    materialSummary.AppendLine($"NVD reported {total} result(s); this response contains {rows.Length}. Source timestamp: {(lookup.TryGetProperty("updatedAt", out var updatedValue) ? updatedValue.GetString() : "not provided")}.");
+                                    materialSummary.AppendLine("Potential applicability only: the lookup does not prove that the reported vulnerable configuration is installed or reachable. Analyst validation is required.");
+                                    foreach (var item in rows)
+                                    {
+                                        var cveId = item.TryGetProperty("id", out var idValue) ? idValue.GetString() ?? "unknown" : "unknown";
+                                        var severity = item.TryGetProperty("severity", out var severityValue) ? severityValue.GetString() ?? "not supplied" : "not supplied";
+                                        var cvss = item.TryGetProperty("score", out var cvssValue) && cvssValue.ValueKind == JsonValueKind.Number ? cvssValue.ToString() : "not supplied";
+                                        var url = item.TryGetProperty("url", out var urlValue) ? urlValue.GetString() ?? "" : "";
+                                        materialSummary.AppendLine($"{cveId} · {severity} · CVSS {cvss}{(string.IsNullOrWhiteSpace(url) ? "" : " · " + url)}");
+                                    }
+                                    var summary = materialSummary.ToString();
+                                    if (summary.Length > 3900) summary = summary[..3900] + "\n[Response truncated for material storage.]";
+                                    await account.SubmitBlackOperationsMaterialAsync(operation.Id, new BlackOperationsMaterialCreateRequest(
+                                        $"NVD CPE lookup · {cpe}", "NIST NVD", $"Exact CPE applicability lookup · {DateTimeOffset.UtcNow:O}", summary, 2, "hypothesis"));
+                                    status.Text = "Сводка NVD добавлена в материалы операции как гипотеза; применимость нужно проверить вручную.";
+                                    await LoadOperations();
+                                }
+                                catch (Exception ex) { status.Text = "Проверка CPE или сохранение сводки не выполнены: " + Explain(ex); }
+                            }));
+                        }
                     }
                     if (operation.Status == "active")
                     {

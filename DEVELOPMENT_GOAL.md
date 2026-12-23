@@ -1943,3 +1943,10 @@ Integrated key-use counts and controlled per-file re-encryption into the Desktop
 Release build passed with 0 warnings/errors; Desktop Smoke, ServerChecks in database-degraded local mode, focused BLACK OPS public regression, and diff checks passed. Portable x64 archive `artifacts/AstatRadon-0.5.0-blackops-vault-desktop-controls-20261223-r1-win-x64.zip` (149,712,330 bytes; SHA-256 `91C67F18D4E6170F2E938F41AB76E681F52E07B2DF71F2A977CDD57C5C735400`; 821 entries, 543 Desktop payload files, launcher/startup file manifest present, no PDB). GitHub PostgreSQL CI is pending; production remains unchanged.
 
 GitHub Quality [#1330](https://github.com/AstatRadon/AstatRadon/actions/runs/51207021119) passed Windows Release/security/Smoke/legal/Website regressions and full PostgreSQL integration for this increment. Production remains unchanged.
+
+### Operation-scoped NVD CPE review · 2026-12-23
+
+Connected the existing exact CPE 2.3 lookup to manually recorded technology assets inside an operation. The result can be saved through the operation-material API as a source-attributed hypothesis and is explicitly not represented as a confirmed installation vulnerability. Updated bilingual public module status and added focused regression coverage. Installed-software discovery and managed confirmed vulnerability findings remain open.
+
+Release build passed with 0 warnings/errors; Desktop Smoke, ServerChecks (database-degraded local mode), all Website/Control Center regressions, and `git diff --check` passed. PostgreSQL CI remains the authoritative database-backed check.
+Portable x64 archive `artifacts/AstatRadon-0.5.0-blackops-vulnerability-cpe-material-20261223-r1-win-x64.zip` (149,713,610 bytes; SHA-256 `831A85148E660AD9E22D4FBBD4C3FF72BB2B31EBDB0CBDCB255EF6EDDC79D4AF`; 821 entries, 543 Desktop payload files, launcher and startup manifest present, no PDB files). Production remains unchanged.
