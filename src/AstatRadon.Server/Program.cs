@@ -4905,7 +4905,8 @@ app.MapGet("/account/admin/audit", async (HttpContext ctx, CancellationToken ct)
     if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ViewAuditLogs, ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     var query = ctx.Request.Query["query"].ToString().Trim();
     var actionFilter = ctx.Request.Query["action"].ToString().Trim();
-    if (query.Length > 120 || actionFilter.Length > 80) return Results.BadRequest();
+    var sourceFilter = ctx.Request.Query["source"].ToString().Trim();
+    if (query.Length > 120 || actionFilter.Length > 80 || sourceFilter.Length > 80) return Results.BadRequest();
     if (!int.TryParse(ctx.Request.Query["page"], out var page)) page = 1;
     if (page is < 1 or > 100000) return Results.BadRequest();
     const int pageSize = 50;
@@ -4933,14 +4934,14 @@ app.MapGet("/account/admin/audit", async (HttpContext ctx, CancellationToken ct)
             LEFT JOIN astatradon.accounts actor ON actor.id=audit.actor
         )
         """;
-    const string filter = "WHERE ($1='' OR action ILIKE '%' || $1 || '%') AND ($2='' OR concat_ws(' ',actor,target,action,reason,old_value,new_value) ILIKE '%' || $2 || '%')";
+    const string filter = "WHERE ($1='' OR action ILIKE '%' || $1 || '%') AND ($2='' OR concat_ws(' ',actor,target,action,reason,old_value,new_value) ILIKE '%' || $2 || '%') AND ($3='' OR source=$3)";
     const string countSql = auditCte + " SELECT count(*) FROM entries " + filter;
-    const string pageSql = auditCte + " SELECT id,source,actor,target,action,reason,created_at,old_value,new_value FROM entries " + filter + " ORDER BY created_at DESC,source,id DESC LIMIT $3 OFFSET $4";
+    const string pageSql = auditCte + " SELECT id,source,actor,target,action,reason,created_at,old_value,new_value FROM entries " + filter + " ORDER BY created_at DESC,source,id DESC LIMIT $4 OFFSET $5";
     await using var count = db.CreateCommand(countSql);
-    Add(count, actionFilter, query);
+    Add(count, actionFilter, query, sourceFilter);
     var total = Convert.ToInt64(await count.ExecuteScalarAsync(ct));
     await using var command = db.CreateCommand(pageSql);
-    Add(command, actionFilter, query, pageSize, (page - 1) * pageSize);
+    Add(command, actionFilter, query, sourceFilter, pageSize, (page - 1) * pageSize);
     await using var reader = await command.ExecuteReaderAsync(ct);
     var entries = new List<object>();
     while (await reader.ReadAsync(ct)) entries.Add(new {

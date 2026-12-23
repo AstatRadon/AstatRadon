@@ -15,7 +15,7 @@ const desktop = fs.readFileSync(path.join(root, 'src/AstatRadon.Desktop/MainWind
 assert.equal(serverScript, script, 'embedded API and canonical Website Control Center scripts must match');
 assert.match(html, /data-view="security-policies" hidden/, 'security navigation must stay hidden before capabilities load');
 assert.match(html, /id="view-security-policies"/, 'Control Center must provide the Security Policies view');
-assert.match(html, /control\.js\?v=20261218-admin-security-policies-r2/, 'security policy UI must invalidate the script cache');
+assert.match(html, /control\.js\?v=20261218-admin-security-policies-r3/, 'security policy UI must invalidate the script cache');
 assert.match(script, /capabilities\.canManageSecurity === true/, 'navigation must require the server capability');
 assert.match(script, /api\('\/account\/admin\/security-policies'\)/, 'security view must load live server policy');
 assert.match(script, /snapshot\.totpEncryptionConfigured === true/, 'the UI must display MFA encryption configuration');

@@ -533,6 +533,7 @@ async function loadAudit() {
   const params = new URLSearchParams({ page: String(auditPage) });
   if ($('#audit-query').value.trim()) params.set('query', $('#audit-query').value.trim());
   if ($('#audit-action').value) params.set('action', $('#audit-action').value);
+  if ($('#audit-source').value) params.set('source', $('#audit-source').value);
   const response = await apiResponse(`/account/admin/audit?${params}`), records = await response.json();
   auditRecords = records; auditPage = Number(response.headers.get('X-Current-Page') || auditPage);
   const total = Number(response.headers.get('X-Total-Count') || records.length), size = Number(response.headers.get('X-Page-Size') || 50), pages = Math.max(1, Math.ceil(total / size));

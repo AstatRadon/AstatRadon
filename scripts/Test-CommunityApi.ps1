@@ -1516,6 +1516,11 @@ $probe$;
     Assert-Status $rolePriorityAttempt 403 'Custom role cannot meet or outrank its creator'
     $customAssignment=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role=$roleKey;reason='custom role integration';reauthPassword=$fixturePassword}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $customAssignment 204 'Administrator assigns an assignable custom role'
+    $roleCategoryAudit=Invoke-RestMethod ($base+'account/admin/audit?source=role&action=role_changed') -SkipCertificateCheck -Headers $headers
+    if(@($roleCategoryAudit|Where-Object {$_.source -eq 'role' -and $_.action -eq 'role_changed' -and $_.target -eq $otherUsername -and $_.reason -eq 'custom role integration'}).Count -ne 1 -or @($roleCategoryAudit|Where-Object {$_.source -ne 'role' -or $_.action -ne 'role_changed'}).Count -ne 0){throw 'Audit Center category filter did not return only matching role-change entries.'}
+    $longAuditSource=Invoke-WebRequest ($base+('account/admin/audit?source='+('x'*81))) -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    Assert-Status $longAuditSource 400 'Audit category filter is bounded'
+    Write-Output 'PASS Audit Center category filter returns only the selected source and rejects oversized source keys'
     $roleCatalog=Invoke-RestMethod ($base+'community/role-catalog') -SkipCertificateCheck -Headers $headers
     if(@($roleCatalog|Where-Object {$_.key -eq $roleKey -and $_.title -eq 'Test Operations' -and $_.assignable}).Count -ne 1){throw 'Community role catalog did not expose the current custom role metadata.'}
     $professionalStatusCatalogRoute=$communityAuthRoutes|Where-Object {$_.route -eq 'community/professional-status-catalog'}|Select-Object -First 1

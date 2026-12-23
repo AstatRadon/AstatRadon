@@ -1195,8 +1195,9 @@ internal static class ServerChecks
         var auditNextRoute = auditStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", auditStart + 1, StringComparison.Ordinal);
         var auditHandler = auditStart < 0 ? string.Empty : roleAssignmentStart[auditStart..(auditNextRoute < 0 ? roleAssignmentStart.Length : auditNextRoute)];
         if (!auditHandler.Contains("PlatformPermission.ViewAuditLogs", StringComparison.Ordinal) ||
-            !auditHandler.Contains("query.Length > 120 || actionFilter.Length > 80", StringComparison.Ordinal) ||
-            !auditHandler.Contains("LIMIT $3 OFFSET $4", StringComparison.Ordinal) ||
+            !auditHandler.Contains("query.Length > 120 || actionFilter.Length > 80 || sourceFilter.Length > 80", StringComparison.Ordinal) ||
+            !auditHandler.Contains("($3='' OR source=$3)", StringComparison.Ordinal) ||
+            !auditHandler.Contains("LIMIT $4 OFFSET $5", StringComparison.Ordinal) ||
             !auditHandler.Contains("X-Total-Count", StringComparison.Ordinal) ||
             !auditHandler.Contains("audit.old_role,audit.new_role", StringComparison.Ordinal) ||
             !auditHandler.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal))
