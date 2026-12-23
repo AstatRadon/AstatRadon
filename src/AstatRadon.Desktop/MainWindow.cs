@@ -2961,7 +2961,7 @@ public sealed class MainWindow : Window
             ["profile.lookup"] = "Проверяет только публичный профиль по точному имени пользователя AstatRadon.",
             ["source.verify"] = "Проверяет разрешённый публичный HTTPS-хост, TLS и выбранные заголовки; тело ответа не читается.",
             ["file.inspect"] = "Читает выбранный файл локально и показывает ограниченные метаданные; файл не загружается.",
-            ["pcap.analyze"] = "Локально анализирует заголовки classic PCAP и PCAP-NG в пределах 100 МиБ; payload не сохраняется и не показывается. Поддерживаются Ethernet, Raw IP и Linux cooked v1; перехват трафика не выполняется.",
+            ["pcap.analyze"] = "Локально анализирует classic PCAP и PCAP-NG в пределах 100 МиБ; извлекает только DNS question, HTTP method/Host и TLS ClientHello SNI из доступного префикса, не сохраняет payload или прочие HTTP-заголовки. TCP-потоки не собираются; перехват трафика не выполняется.",
             ["case.manager"] = "Открывает локальные дела и заметки в существующем хранилище приложения.",
             ["evidence.vault"] = "Сохраняет локальную копию материала, зашифрованную Windows DPAPI для текущей учётной записи, и SHA-256.",
             ["link.graph"] = "Строит локальный граф связей из объектов и ссылок материалов расследования.",
@@ -3247,7 +3247,8 @@ public sealed class MainWindow : Window
                         var protocolLines = report.ProtocolCounts.Count == 0 ? "нет распознанных пакетов" : string.Join("\n", report.ProtocolCounts.Select(item => $"  {item.Key}: {item.Value:N0}"));
                         var endpointLines = report.TopEndpoints.Count == 0 ? "нет" : string.Join("\n", report.TopEndpoints.Select(item => $"  {item.Endpoint} · {item.Packets:N0}"));
                         var connectionLines = report.TopConnections.Count == 0 ? "нет распознанных соединений" : string.Join("\n", report.TopConnections.Select(item => $"  {item.Protocol}: {item.Source} → {item.Destination} · {item.Packets:N0}"));
-                        output.Text = $"Файл: {file.Name}\nФормат: {report.Format}\nКанальный уровень: {report.LinkType}\nПакетов: {report.PacketCount:N0}\nОбрезанных записей: {report.TruncatedPacketCount:N0}\nНераспознанных заголовков: {report.UnclassifiedPacketCount:N0}\nПервый пакет UTC: {report.FirstPacketUtc?.ToString("O") ?? "нет"}\nПоследний пакет UTC: {report.LastPacketUtc?.ToString("O") ?? "нет"}\nПротоколы:\n{protocolLines}\nЧастые адреса/порты:\n{endpointLines}\nСоединения:\n{connectionLines}\n\n{report.Limitations}";
+                        var applicationLines = report.ApplicationMetadata.Count == 0 ? "не распознаны" : string.Join("\n", report.ApplicationMetadata.Select(item => $"  {item.Kind}: {item.Value}"));
+                        output.Text = $"Файл: {file.Name}\nФормат: {report.Format}\nКанальный уровень: {report.LinkType}\nПакетов: {report.PacketCount:N0}\nОбрезанных записей: {report.TruncatedPacketCount:N0}\nНераспознанных заголовков: {report.UnclassifiedPacketCount:N0}\nПервый пакет UTC: {report.FirstPacketUtc?.ToString("O") ?? "нет"}\nПоследний пакет UTC: {report.LastPacketUtc?.ToString("O") ?? "нет"}\nПротоколы:\n{protocolLines}\nЧастые адреса/порты:\n{endpointLines}\nСоединения:\n{connectionLines}\nВыбранные поля DNS/HTTP/TLS:\n{applicationLines}\n\n{report.Limitations}";
                     }
                     else if (entry.Item2 == "file.hash")
                     {

@@ -1,0 +1,201 @@
+using System.Buffers.Binary;
+using System.Text;
+
+namespace AstatRadon.Core.Tools;
+
+public sealed record PcapApplicationMetadata(string Kind, string Value);
+
+/// <summary>Extracts a small allow-list of application metadata from an in-memory packet prefix.</summary>
+public static class PcapApplicationHeaderAnalyzer
+{
+    private static readonly HashSet<string> HttpMethods = new(StringComparer.Ordinal)
+    { "GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS", "PATCH", "CONNECT" };
+
+    public static PcapApplicationMetadata? Analyze(ReadOnlySpan<byte> frame, uint linkType)
+    {
+        if (!TryFindNetworkLayer(frame, linkType, out var networkOffset, out var version)) return null;
+        byte protocol;
+        int transportOffset;
+        if (version == 4)
+        {
+            if (frame.Length < networkOffset + 20) return null;
+            var headerLength = (frame[networkOffset] & 15) * 4;
+            if (headerLength < 20 || frame.Length < networkOffset + headerLength) return null;
+            protocol = frame[networkOffset + 9];
+            transportOffset = networkOffset + headerLength;
+        }
+        else
+        {
+            if (frame.Length < networkOffset + 40) return null;
+            protocol = frame[networkOffset + 6];
+            transportOffset = networkOffset + 40;
+        }
+
+        int applicationOffset;
+        ushort sourcePort;
+        ushort destinationPort;
+        if (protocol == 17)
+        {
+            if (frame.Length < transportOffset + 8) return null;
+            sourcePort = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(transportOffset, 2));
+            destinationPort = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(transportOffset + 2, 2));
+            applicationOffset = transportOffset + 8;
+            if (sourcePort == 53 || destinationPort == 53) return ReadDnsQuestion(frame[applicationOffset..]);
+            return null;
+        }
+        if (protocol != 6 || frame.Length < transportOffset + 20) return null;
+        sourcePort = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(transportOffset, 2));
+        destinationPort = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(transportOffset + 2, 2));
+        var tcpHeaderLength = (frame[transportOffset + 12] >> 4) * 4;
+        if (tcpHeaderLength < 20 || frame.Length < transportOffset + tcpHeaderLength) return null;
+        applicationOffset = transportOffset + tcpHeaderLength;
+        var payload = frame[applicationOffset..];
+        if (sourcePort == 53 || destinationPort == 53)
+        {
+            var dns = ReadDnsQuestion(payload);
+            if (dns is not null) return dns;
+        }
+        if (sourcePort is 80 or 8080 or 8000 || destinationPort is 80 or 8080 or 8000)
+        {
+            var http = ReadHttpHost(payload);
+            if (http is not null) return http;
+        }
+        if (sourcePort == 443 || destinationPort == 443) return ReadTlsServerName(payload);
+        return null;
+    }
+
+    private static bool TryFindNetworkLayer(ReadOnlySpan<byte> frame, uint linkType, out int offset, out int version)
+    {
+        offset = 0;
+        if (linkType == 1)
+        {
+            if (frame.Length < 14) { version = 0; return false; }
+            var etherType = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(12, 2));
+            offset = 14;
+            for (var depth = 0; depth < 2 && etherType is 0x8100 or 0x88A8 or 0x9100; depth++)
+            {
+                if (frame.Length < offset + 4) { version = 0; return false; }
+                etherType = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset + 2, 2));
+                offset += 4;
+            }
+            version = etherType switch { 0x0800 => 4, 0x86DD => 6, _ => 0 };
+            return version != 0;
+        }
+        if (linkType == 113)
+        {
+            if (frame.Length < 16) { version = 0; return false; }
+            var etherType = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(14, 2));
+            offset = 16;
+            version = etherType switch { 0x0800 => 4, 0x86DD => 6, _ => 0 };
+            return version != 0;
+        }
+        if (frame.Length == 0) { version = 0; return false; }
+        version = frame[0] >> 4;
+        return version is 4 or 6;
+    }
+
+    private static PcapApplicationMetadata? ReadDnsQuestion(ReadOnlySpan<byte> data)
+    {
+        if (data.Length < 17 || (data[2] & 0x80) != 0 || BinaryPrimitives.ReadUInt16BigEndian(data.Slice(4, 2)) == 0) return null;
+        var offset = 12;
+        var labels = new List<string>(8);
+        var total = 0;
+        while (offset < data.Length)
+        {
+            var length = data[offset++];
+            if (length == 0) break;
+            if (length > 63 || offset + length > data.Length || (length & 0xC0) != 0 || labels.Count >= 127) return null;
+            var labelBytes = data.Slice(offset, length);
+            foreach (var value in labelBytes) if (!IsHostByte(value)) return null;
+            var label = Encoding.ASCII.GetString(labelBytes).ToLowerInvariant();
+            total += label.Length + (labels.Count == 0 ? 0 : 1);
+            if (total > 253) return null;
+            labels.Add(label);
+            offset += length;
+        }
+        if (labels.Count == 0 || offset + 4 > data.Length) return null;
+        var type = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset, 2));
+        var typeName = type switch { 1 => "A", 28 => "AAAA", 5 => "CNAME", 15 => "MX", 16 => "TXT", 33 => "SRV", 65 => "HTTPS", _ => $"TYPE{type}" };
+        return new("DNS question", $"{string.Join('.', labels)} · {typeName}");
+    }
+
+    private static PcapApplicationMetadata? ReadHttpHost(ReadOnlySpan<byte> data)
+    {
+        var headerEnd = FindCrlfCrlf(data);
+        if (headerEnd < 0) return null;
+        var firstLineEnd = FindCrlf(data);
+        if (firstLineEnd <= 0 || firstLineEnd > 128) return null;
+        var firstLine = Encoding.ASCII.GetString(data[..firstLineEnd]);
+        var parts = firstLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 3 || !HttpMethods.Contains(parts[0]) || !parts[2].StartsWith("HTTP/1.", StringComparison.Ordinal)) return null;
+        var offset = firstLineEnd + 2;
+        while (offset < headerEnd)
+        {
+            var lineEnd = FindCrlf(data[offset..]);
+            if (lineEnd < 0 || lineEnd > 512) return null;
+            var line = data.Slice(offset, lineEnd);
+            if (line.Length > 5 && IsHostHeader(line[..5]))
+            {
+                var host = Encoding.ASCII.GetString(line[5..]).Trim();
+                if (!IsValidHost(host)) return null;
+                return new("HTTP request", $"{parts[0]} · {host.ToLowerInvariant()}");
+            }
+            offset += lineEnd + 2;
+        }
+        return null;
+    }
+
+    private static PcapApplicationMetadata? ReadTlsServerName(ReadOnlySpan<byte> data)
+    {
+        if (data.Length < 9 || data[0] != 22 || data[1] != 3 || data[5] != 1) return null;
+        var recordLength = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(3, 2));
+        var handshakeLength = (data[6] << 16) | (data[7] << 8) | data[8];
+        if (recordLength > data.Length - 5 || handshakeLength > recordLength - 4 || data.Length < 44) return null;
+        var offset = 5 + 4 + 2 + 32;
+        var sessionLength = data[offset++];
+        offset += sessionLength;
+        if (offset + 2 > data.Length) return null;
+        var cipherLength = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset, 2)); offset += 2 + cipherLength;
+        if (offset >= data.Length) return null;
+        var compressionLength = data[offset++]; offset += compressionLength;
+        if (offset + 2 > data.Length) return null;
+        var extensionsLength = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset, 2)); offset += 2;
+        var extensionsEnd = Math.Min(data.Length, offset + extensionsLength);
+        while (offset + 4 <= extensionsEnd)
+        {
+            var type = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset, 2));
+            var length = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset + 2, 2)); offset += 4;
+            if (offset + length > extensionsEnd) return null;
+            if (type == 0 && length >= 5)
+            {
+                var listLength = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset, 2));
+                if (listLength + 2 > length || data[offset + 2] != 0) return null;
+                var hostLength = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset + 3, 2));
+                if (hostLength == 0 || hostLength + 5 > length) return null;
+                var host = Encoding.ASCII.GetString(data.Slice(offset + 5, hostLength));
+                return IsValidHost(host) ? new("TLS SNI", host.ToLowerInvariant()) : null;
+            }
+            offset += length;
+        }
+        return null;
+    }
+
+    private static int FindCrlf(ReadOnlySpan<byte> data)
+    {
+        for (var i = 0; i + 1 < data.Length; i++) if (data[i] == 13 && data[i + 1] == 10) return i;
+        return -1;
+    }
+
+    private static int FindCrlfCrlf(ReadOnlySpan<byte> data)
+    {
+        for (var i = 0; i + 3 < data.Length; i++) if (data[i] == 13 && data[i + 1] == 10 && data[i + 2] == 13 && data[i + 3] == 10) return i;
+        return -1;
+    }
+
+    private static bool IsValidHost(string value) => value.Length is > 0 and <= 253 &&
+        value.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or ':') && value[0] != '.' && value[^1] != '.';
+    private static bool IsHostHeader(ReadOnlySpan<byte> prefix) => prefix.Length == 5 &&
+        (prefix[0] is (byte)'H' or (byte)'h') && (prefix[1] is (byte)'O' or (byte)'o') &&
+        (prefix[2] is (byte)'S' or (byte)'s') && (prefix[3] is (byte)'T' or (byte)'t') && prefix[4] == (byte)':';
+    private static bool IsHostByte(byte value) => value is >= (byte)'a' and <= (byte)'z' or >= (byte)'A' and <= (byte)'Z' or >= (byte)'0' and <= (byte)'9' or (byte)'-' or (byte)'_';
+}

@@ -17,6 +17,7 @@ public sealed record PcapMetadataReport(
     IReadOnlyDictionary<string, int> ProtocolCounts,
     IReadOnlyList<PcapEndpointSummary> TopEndpoints,
     IReadOnlyList<PcapConnectionSummary> TopConnections,
+    IReadOnlyList<PcapApplicationMetadata> ApplicationMetadata,
     string Limitations);
 
 /// <summary>Reads classic PCAP record headers and bounded packet prefixes. Packet payloads are never retained.</summary>
@@ -58,6 +59,7 @@ public static class PcapMetadataAnalyzer
         var protocols = new Dictionary<string, int>(StringComparer.Ordinal);
         var endpoints = new Dictionary<string, int>(StringComparer.Ordinal);
         var connections = new Dictionary<(string Protocol, string Source, string Destination), int>();
+        var applicationMetadata = new Dictionary<(string Kind, string Value), int>();
         var packets = 0;
         var truncated = 0;
         var unclassified = 0;
@@ -111,6 +113,11 @@ public static class PcapMetadataAnalyzer
                     connections[connection] = connections.GetValueOrDefault(connection) + 1;
                 }
             }
+            if (PcapApplicationHeaderAnalyzer.Analyze(prefix, linkType) is { } metadata)
+            {
+                var key = (metadata.Kind, metadata.Value);
+                applicationMetadata[key] = applicationMetadata.GetValueOrDefault(key) + 1;
+            }
             first ??= timestamp;
             last = timestamp;
             packets++;
@@ -123,7 +130,10 @@ public static class PcapMetadataAnalyzer
             connections.OrderByDescending(x => x.Value).ThenBy(x => x.Key.Protocol, StringComparer.Ordinal)
                 .ThenBy(x => x.Key.Source, StringComparer.Ordinal).ThenBy(x => x.Key.Destination, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapConnectionSummary(x.Key.Protocol, x.Key.Source, x.Key.Destination, x.Value)).ToArray(),
-            "Локальная сводка заголовков. Содержимое пакетов не сохраняется и не показывается. PCAP-NG и неизвестные link type не поддерживаются; метаданные сами по себе не доказывают атрибуцию или событие.");
+            applicationMetadata.OrderByDescending(x => x.Value).ThenBy(x => x.Key.Kind, StringComparer.Ordinal)
+                .ThenBy(x => x.Key.Value, StringComparer.Ordinal).Take(20)
+                .Select(x => new PcapApplicationMetadata(x.Key.Kind, $"{x.Key.Value} · {x.Value:N0} пак.")).ToArray(),
+            "Локальная сводка заголовков. Из пакета извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI при наличии в доступном префиксе; payload и другие HTTP-заголовки не сохраняются и не показываются. PCAP-NG и неизвестные link type не поддерживаются; потоки TCP не собираются; метаданные не доказывают атрибуцию или событие.");
     }
 
     internal static (string Protocol, string[] Endpoints)? ClassifyPacket(ReadOnlySpan<byte> frame, uint linkType)

@@ -91,6 +91,19 @@ static byte[] BuildPcapNg(byte[] packet, bool corruptFinalLength = false, bool l
     return stream.ToArray();
 }
 
+static byte[] BuildEthernetTcpFrame(byte[] payload, ushort destinationPort)
+{
+    var frame = new byte[14 + 20 + 20 + payload.Length];
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(12, 2), 0x0800);
+    frame[14] = 0x45; frame[23] = 6;
+    new byte[] { 192, 0, 2, 10 }.CopyTo(frame, 26); new byte[] { 198, 51, 100, 20 }.CopyTo(frame, 30);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(34, 2), 51_000);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(36, 2), destinationPort);
+    frame[46] = 0x50;
+    payload.CopyTo(frame, 54);
+    return frame;
+}
+
 Check(TlsCertificatePolicy.IsTrusted(SslPolicyErrors.None) &&
       !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateNameMismatch) &&
       !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateChainErrors) &&
@@ -290,6 +303,24 @@ new byte[] { 198, 51, 100, 20 }.CopyTo(ethernetUdpFrame, 30);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ethernetUdpFrame.AsSpan(34, 2), 5353);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ethernetUdpFrame.AsSpan(36, 2), 53);
 var pcapFixture = BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length + 8);
+var dnsQuestionBytes = new byte[12 + 21]; dnsQuestionBytes[2] = 1; dnsQuestionBytes[5] = 1;
+new byte[] { 3, (byte)'w', (byte)'w', (byte)'w', 7, (byte)'e', (byte)'x', (byte)'a', (byte)'m', (byte)'p', (byte)'l', (byte)'e', 3, (byte)'c', (byte)'o', (byte)'m', 0, 0, 1, 0, 1 }.CopyTo(dnsQuestionBytes, 12);
+var dnsFrame = new byte[14 + 20 + 8 + dnsQuestionBytes.Length]; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsFrame.AsSpan(12, 2), 0x0800);
+dnsFrame[14] = 0x45; dnsFrame[23] = 17; new byte[] { 192, 0, 2, 10 }.CopyTo(dnsFrame, 26); new byte[] { 198, 51, 100, 20 }.CopyTo(dnsFrame, 30);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsFrame.AsSpan(34, 2), 51_000); System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsFrame.AsSpan(36, 2), 53); dnsQuestionBytes.CopyTo(dnsFrame, 42);
+var dnsPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, dnsFrame, (uint)dnsFrame.Length)));
+var httpFrame = BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nhost: Example.com\r\n\r\n"), 80);
+var httpMetadata = PcapApplicationHeaderAnalyzer.Analyze(httpFrame, 1);
+using var tlsBodyStream = new MemoryStream();
+tlsBodyStream.Write(new byte[] { 3, 3 }); tlsBodyStream.Write(new byte[32]); tlsBodyStream.WriteByte(0); tlsBodyStream.Write(new byte[] { 0, 2, 0x13, 1, 1, 0 });
+var tlsHost = Encoding.ASCII.GetBytes("secure.example");
+var sniList = new byte[5 + tlsHost.Length]; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(sniList.AsSpan(0, 2), (ushort)(3 + tlsHost.Length)); sniList[2] = 0;
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(sniList.AsSpan(3, 2), (ushort)tlsHost.Length); tlsHost.CopyTo(sniList, 5);
+var tlsExts = new byte[4 + sniList.Length]; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(tlsExts.AsSpan(0, 2), 0); System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(tlsExts.AsSpan(2, 2), (ushort)sniList.Length); sniList.CopyTo(tlsExts, 4);
+tlsBodyStream.Write(new byte[] { (byte)(tlsExts.Length >> 8), (byte)tlsExts.Length }); tlsBodyStream.Write(tlsExts); var clientHelloBody = tlsBodyStream.ToArray();
+var tlsPayload = new byte[5 + 4 + clientHelloBody.Length]; tlsPayload[0] = 22; tlsPayload[1] = 3; tlsPayload[2] = 1; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(tlsPayload.AsSpan(3, 2), (ushort)(tlsPayload.Length - 5));
+tlsPayload[5] = 1; tlsPayload[6] = (byte)(clientHelloBody.Length >> 16); tlsPayload[7] = (byte)(clientHelloBody.Length >> 8); tlsPayload[8] = (byte)clientHelloBody.Length; clientHelloBody.CopyTo(tlsPayload, 9);
+var tlsMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(tlsPayload, 443), 1);
 var pcapMainWindowSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
 var pcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(pcapFixture));
 var rawTcpPacket = new byte[40]; rawTcpPacket[0] = 0x45; rawTcpPacket[9] = 6;
@@ -300,6 +331,7 @@ System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(rawTcpPacket.AsSpan(
 var bigEndianPcap = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(false, 101, rawTcpPacket, (uint)rawTcpPacket.Length)));
 var pcapNgFixture = BuildPcapNg(ethernetUdpFrame);
 var pcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(pcapNgFixture));
+var dnsPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(dnsFrame)));
 var bigEndianPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(rawTcpPacket, littleEndian: false, linkType: 101)));
 var malformedPcapNgRejected = false;
 try { _ = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(ethernetUdpFrame, corruptFinalLength: true))); }
@@ -313,12 +345,15 @@ catch (InvalidDataException) { truncatedPcapRejected = true; }
 Check(pcapReport is { Format: "Classic PCAP 2.4", LinkType: "Ethernet", PacketCount: 1, TruncatedPacketCount: 1 } &&
       pcapReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 && pcapReport.TopEndpoints.Any(x => x.Endpoint == "192.0.2.10:5353") &&
       pcapReport.TopConnections.Any(x => x is { Protocol: "UDP", Source: "192.0.2.10:5353", Destination: "198.51.100.20:53", Packets: 1 }) &&
+      dnsPcapReport.ApplicationMetadata.Any(x => x is { Kind: "DNS question", Value: "www.example.com · A · 1 пак." }) &&
+      httpMetadata is { Kind: "HTTP request", Value: "GET · example.com" } && tlsMetadata is { Kind: "TLS SNI", Value: "secure.example" } &&
       pcapReport.FirstPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).AddMilliseconds(123) &&
       bigEndianPcap is { LinkType: "Raw IP", PacketCount: 1 } && bigEndianPcap.ProtocolCounts.GetValueOrDefault("TCP") == 1 &&
       bigEndianPcap.TopEndpoints.Any(x => x.Endpoint == "203.0.113.7:443") && invalidPcapRejected && truncatedPcapRejected &&
       pcapNgReport is { Format: "PCAP-NG 1.x", LinkType: "Ethernet", PacketCount: 1 } &&
       pcapNgReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 && pcapNgReport.TopEndpoints.Any(x => x.Endpoint == "192.0.2.10:5353") && malformedPcapNgRejected &&
       pcapNgReport.TopConnections.Any(x => x is { Protocol: "UDP", Source: "192.0.2.10:5353", Destination: "198.51.100.20:53", Packets: 1 }) &&
+      dnsPcapNgReport.ApplicationMetadata.Any(x => x is { Kind: "DNS question", Value: "www.example.com · A · 1 пак." }) &&
       bigEndianPcapNgReport is { Format: "PCAP-NG 1.x", LinkType: "Raw IP", PacketCount: 1 } &&
       bigEndianPcapNgReport.ProtocolCounts.GetValueOrDefault("TCP") == 1 && bigEndianPcapNgReport.TopEndpoints.Any(x => x.Endpoint == "203.0.113.7:443") &&
       pcapMainWindowSource.Contains("PcapMetadataAnalyzer.Analyze(capture, runToken)", StringComparison.Ordinal) &&

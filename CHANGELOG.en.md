@@ -1,5 +1,9 @@
 # AstatRadon public changelog — English
 
+## ASTAT BLACK OPS — SPECTRE selected application metadata · 2026-12-23
+
+Local PCAP/PCAP-NG analysis now extracts the first DNS question, HTTP method/Host, and TLS ClientHello SNI from an available packet prefix. Payload and other HTTP headers are not retained; TCP streams are not reassembled. Smoke coverage includes DNS in both formats, HTTP Host, and TLS SNI. Other SPECTRE limitations remain.
+
 ## ASTAT BLACK OPS — Incident response planning in Operation Workflow · 2026-12-23
 
 Operation leads can add four dependent, audited tasks: confirm authority and boundaries, preserve the provenance of available information, prepare containment/recovery options, and obtain independent approval. This template organizes planning only; it does not isolate systems, block indicators, or perform retaliatory actions.
