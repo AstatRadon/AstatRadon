@@ -460,6 +460,18 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsMaterialCommentsAsync(Guid operationId, Guid materialId, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/materials/{materialId:D}/comments", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
+	public async Task<JsonElement> AddBlackOperationsMaterialCommentAsync(Guid operationId, Guid materialId, string body, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, $"black-ops/operations/{operationId:D}/materials/{materialId:D}/comments", JsonContent.Create(new { body }), ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
 	public async Task<JsonElement> GetBlackVaultKeyUsageAsync(CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "black-ops/vault/key-usage", null, ct);

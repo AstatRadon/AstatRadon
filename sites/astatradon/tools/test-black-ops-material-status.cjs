@@ -4,8 +4,8 @@ const root = path.resolve(__dirname, '..', 'src', 'black-ops');
 const ru = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const en = fs.readFileSync(path.join(root, 'en', 'index.html'), 'utf8');
 for (const [label, html, required] of [
-  ['Russian', ru, ['Intelligence Transfer', 'bo-partial', 'SHA-256', 'Файлы не загружаются', 'ссылки автоматически не открываются', 'синтетическая задача на применимость версии ПО', 'не реализованы']],
-  ['English', en, ['Intelligence Transfer', 'bo-partial', 'SHA-256', 'Files are not uploaded', 'references are not fetched', 'synthetic software-version applicability exercise', 'are not implemented yet']],
+  ['Russian', ru, ['Intelligence Transfer', 'bo-partial', 'SHA-256', 'атрибутированные комментарии', 'неизменяема', 'Обсуждение не является цепочкой хранения', 'Ссылки не извлекаются', 'сертифицированное хранение не реализованы', 'синтетическая задача на применимость версии ПО', 'не реализованы']],
+  ['English', en, ['Intelligence Transfer', 'bo-partial', 'SHA-256', 'attributed comments', 'append-only', 'separate from evidence custody', 'References are not fetched automatically', 'synthetic software-version applicability exercise', 'are not implemented yet']],
 ]) {
   for (const phrase of required) {
     if (!html.includes(phrase)) throw new Error(`${label} BLACK OPS page is missing accurate material status: ${phrase}`);
@@ -29,4 +29,4 @@ for (const [label, html, required] of [
 ]) {
   for (const phrase of required) if (!html.includes(phrase)) throw new Error(`${label} BLACK OPS page is missing accurate Vulnerability Hunter status: ${phrase}`);
 }
-console.log('PASS BLACK OPS Intelligence Transfer public status describes metadata-only records and file-transfer limits in RU/EN');
+console.log('PASS BLACK OPS Intelligence Transfer public status distinguishes encrypted attachment, append-only discussion, evidence custody and remaining limits in RU/EN');

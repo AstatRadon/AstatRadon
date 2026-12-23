@@ -295,6 +295,8 @@ $probe$;
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals';body='{"reason":"Authorization boundary probe"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals/00000000-0000-0000-0000-000000000002/decision';body='{"decision":"approved","reason":"Authorization boundary probe"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/comments'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/comments';body='{"body":"Authorization boundary probe"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/custody'},
         @{method='Get';route='black-ops/vault/key-usage'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/file'},
@@ -538,6 +540,15 @@ $probe$;
     $materialCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $materialBody
     Assert-Status $materialCreated 201 'BLACK OPS operation member can submit a scoped sourced material record'
     $materialId=[string]($materialCreated.Content|ConvertFrom-Json).id
+    $materialComment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/comments") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{body='Analyst note: independently verify the source timestamp.'}|ConvertTo-Json -Compress)
+    Assert-Status $materialComment 201 'BLACK OPS member can add an attributed material discussion comment'
+    $materialCommentId=[string]($materialComment.Content|ConvertFrom-Json).id
+    $materialComments=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/comments") -SkipCertificateCheck -Headers $outsiderHeaders)
+    if(@($materialComments|Where-Object{$_.id -eq $materialCommentId -and -not [string]::IsNullOrWhiteSpace($_.author) -and $_.body -eq 'Analyst note: independently verify the source timestamp.'}).Count -ne 1){throw 'Material comment history did not persist its author and body.'}
+    $nonmemberMaterialComments=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/comments") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    Assert-Status $nonmemberMaterialComments 403 'A nonmember cannot read material discussion'
+    $invalidMaterialComment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/comments") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{body='   '}|ConvertTo-Json -Compress)
+    Assert-Status $invalidMaterialComment 400 'BLACK OPS rejects empty material comments'
     $initialCustody=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/custody") -SkipCertificateCheck -Headers $outsiderHeaders
     if($initialCustody.verified -ne $true -or @($initialCustody.events).Count -ne 1 -or $initialCustody.events[0].action -ne 'submitted'){throw 'BLACK OPS material submission did not create a verifiable initial custody event.'}
     $nonmemberCustody=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/custody") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
@@ -595,7 +606,7 @@ $probe$;
     if($tamperedCustody.verified -ne $false -or @($tamperedCustody.events).Count -ne 10){throw 'Black Vault did not detect the tampered event or appended another event after integrity verification failed.'}
     Write-Output 'PASS Black Vault detects persisted custody tampering and fails closed without appending a new event'
     $materialHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
-    if(@($materialHistory|Where-Object{$_.action -eq 'material_submitted'}).Count -ne 1 -or @($materialHistory|Where-Object{$_.action -eq 'material_reviewed'}).Count -ne 1){throw 'Material submission and review were not recorded in operation history.'}
+    if(@($materialHistory|Where-Object{$_.action -eq 'material_submitted'}).Count -ne 1 -or @($materialHistory|Where-Object{$_.action -eq 'material_reviewed'}).Count -ne 1 -or @($materialHistory|Where-Object{$_.action -eq 'material_comment_added' -and $_.detail -like "*$materialCommentId*"}).Count -ne 1){throw 'Material submission, comment and review were not recorded in operation history.'}
     $entityOne=@{label='fixture.example';kind='domain';summary='A test-owned domain entity for the operation graph.';classification='fact';confidence=4;sourceReference='fixture:domain-01'}|ConvertTo-Json -Compress
     $entityOneResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix/entities") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $entityOne
     Assert-Status $entityOneResponse 201 'BLACK OPS operation member can add a classified entity'
@@ -1118,7 +1129,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 125){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 127){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'

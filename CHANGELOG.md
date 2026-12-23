@@ -1,3 +1,7 @@
+## ASTAT BLACK OPS — Intelligence Transfer discussion — 2026-12-23
+
+Added member-scoped comments for operation materials. The API enforces current membership and separate read/write capabilities, locks the operation, rejects closed operations, and appends the comment with an audit event that omits its text. Desktop exposes the discussion feed and composer. Public RU/EN status now distinguishes discussion from evidence custody and accurately describes the encrypted attachment and remaining limits. The portable x64 archive contains 821 entries, one launcher and a startup manifest, no PDB files; SHA-256 is `D65B3F3C04D67A8F7E60978F229598CCC92A00E0496FE918BEC1406B70451AF2`.
+
 # AstatRadon 0.5.0 — Platform Overhaul
 
 ## ASTAT BLACK OPS — Black Vault custody tamper detection · 2026-12-23

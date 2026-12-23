@@ -4657,6 +4657,34 @@ try {
                         materialRows.Children.Add(new TextBlock { Text = $"{materialTitle} · {classification} · уверенность {confidence}/5 · проверка: {reviewStatus}\nИсточник: {sourceLabel}{(string.IsNullOrWhiteSpace(sourceReference) ? "" : " · " + sourceReference)}\n{summary}{(string.IsNullOrWhiteSpace(sha256) ? "" : "\nSHA-256: " + sha256)}{(hasFile && !string.IsNullOrWhiteSpace(fileEncryptionKeyId) ? "\nКлюч шифрования вложения: " + fileEncryptionKeyId : "")}{(string.IsNullOrWhiteSpace(reviewReason) ? "" : "\nРешение: " + reviewReason)}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
                         if (materialId != Guid.Empty)
                         {
+                            materialRows.Children.Add(Button("Обсуждение материала", async () =>
+                            {
+                                try
+                                {
+                                    var comments = await account.GetBlackOperationsMaterialCommentsAsync(operation.Id, materialId);
+                                    var discussion = new StackPanel { Spacing = 8 };
+                                    if (comments.Count == 0) discussion.Children.Add(new TextBlock { Text = "Комментариев пока нет.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                                    foreach (var comment in comments)
+                                    {
+                                        var author = comment.TryGetProperty("author", out var authorValue) ? authorValue.GetString() ?? "Участник" : "Участник";
+                                        var body = comment.TryGetProperty("body", out var bodyValue) ? bodyValue.GetString() ?? "" : "";
+                                        var created = comment.TryGetProperty("createdAt", out var createdValue) && createdValue.TryGetDateTimeOffset(out var timestamp) ? timestamp.ToLocalTime().ToString("g") : "";
+                                        discussion.Children.Add(new TextBlock { Text = $"{author} · {created}\n{body}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                                    }
+                                    var commentInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Новый комментарий", PlaceholderText = "До 3000 символов; автор и время сохраняются", MaxLength = 3000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 90 };
+                                    discussion.Children.Add(commentInput);
+                                    var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Обсуждение материала · история неизменяема", Content = new ScrollViewer { Content = discussion, MaxHeight = 520 }, PrimaryButtonText = "Добавить комментарий", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
+                                    if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+                                    {
+                                        var body = commentInput.Text.Trim();
+                                        if (body.Length is < 1 or > 3000) { status.Text = "Комментарий должен содержать от 1 до 3000 символов."; return; }
+                                        await account.AddBlackOperationsMaterialCommentAsync(operation.Id, materialId, body);
+                                        status.Text = "Комментарий добавлен в историю материала.";
+                                        await LoadOperations();
+                                    }
+                                }
+                                catch (Exception ex) { status.Text = "Не удалось открыть обсуждение: " + Explain(ex); }
+                            }));
                             if (hasFile)
                             {
                                 materialRows.Children.Add(Button("Скачать зашифрованное вложение", async () =>

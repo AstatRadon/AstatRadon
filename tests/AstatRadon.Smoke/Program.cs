@@ -1444,6 +1444,8 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       accountClientSource.Contains("AssignBlackOperationsMemberAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsMaterialsAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsMaterialCustodyAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsMaterialCommentsAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("AddBlackOperationsMaterialCommentAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackVaultKeyUsageAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("RekeyBlackOperationsMaterialFileAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsTasksAsync", StringComparison.Ordinal) &&
@@ -1469,6 +1471,8 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("LookupCpeVulnerabilitiesAsync(cpe)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Причина переупаковки ключа", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetBlackOperationsMaterialCustodyAsync(operation.Id, reportMaterialId)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Обсуждение материала", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("история неизменяема", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Цепочка хранения SHA-256:", StringComparison.Ordinal) &&
       mainWindowSource.Contains("срок UTC:", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Состав команды на момент экспорта", StringComparison.Ordinal) &&

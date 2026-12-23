@@ -1,6 +1,9 @@
+## BLACK OPS checkpoint · Intelligence Transfer discussion · 2026-12-23
+
+Added operation-member discussion to each material. The append-only comments API requires ReadMaterials plus current operation membership to read, and SubmitMaterials plus membership and an open operation to write; writes lock the operation and commit the comment and metadata-only audit entry together. Blank and over-3000-character comments are rejected. Desktop shows a material discussion feed and comment composer. RU/EN BLACK OPS pages and GitHub descriptions now accurately distinguish comments from the evidence custody chain and disclose the existing single encrypted attachment limit. Full PostgreSQL integration passed (member read/write, nonmember 403, blank 400, audit record); Release build had 0 warnings/errors, ServerChecks, Desktop Smoke, all website/site regressions and API route inventory (86 Community / 127 Program) passed.  Portable x64 archive `artifacts/AstatRadon-0.5.0-blackops-material-comments-20261223-r1-win-x64.zip`: 149,715,730 bytes, SHA-256 `D65B3F3C04D67A8F7E60978F229598CCC92A00E0496FE918BEC1406B70451AF2`, 821 entries, one launcher, startup manifest present, no PDB files. Live Website candidate preflight refused publication because Terms/Privacy is still marked unapproved; source edits are ready but the live site is unchanged. No production service was changed.
 # ASTATRADON 0.5.0 — COMPLETE PLATFORM OVERHAUL
 
-Updated: 2026-12-22
+Updated: 2026-12-23
 
 ## BLACK OPS checkpoint · Evidence-intake workflow template · 2026-12-23
 
@@ -1700,7 +1703,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 ## Этап 3 — 25 модулей
 
 - [ ] 01 Operation Center — черновики, приоритеты и статусы операций, история, одобрение запуска, приоритетные задачи с назначением/аудируемым переназначением участникам и отчёт реализованы частично; остаются открыты другие workflow-переходы и полная проверка процедуры.
-- [ ] 02 Intelligence Transfer
+- [ ] 02 Intelligence Transfer — sourced records, lead review, one encrypted attachment up to 1.5 MiB, SHA-256, and append-only attributed discussion are implemented; automated reference retrieval, expanded transfer, and certified evidence storage remain open.
 - [ ] 03 Target Matrix
 - [ ] 04 Attack Surface Analyzer (только owned/authorized scope)
 - [ ] 05 Vulnerability Hunter (NVD/CVE/CVSS/CISA KEV/EPSS)

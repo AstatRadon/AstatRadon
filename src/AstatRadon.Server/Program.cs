@@ -512,6 +512,15 @@ if (args.Contains("--migrate"))
                    (review_status<>'pending' AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)));
         CREATE INDEX IF NOT EXISTS black_ops_operation_materials_list
             ON astatradon.black_ops_operation_materials(operation,review_status,submitted_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.black_ops_material_comments (
+            id uuid PRIMARY KEY,
+            operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
+            material uuid NOT NULL REFERENCES astatradon.black_ops_operation_materials(id) ON DELETE CASCADE,
+            author uuid REFERENCES astatradon.accounts(id) ON DELETE SET NULL,
+            body text NOT NULL CHECK(length(body) BETWEEN 1 AND 3000),
+            created_at timestamptz NOT NULL DEFAULT now());
+        CREATE INDEX IF NOT EXISTS black_ops_material_comments_history
+            ON astatradon.black_ops_material_comments(operation,material,created_at,id);
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_material_files (
             material uuid PRIMARY KEY REFERENCES astatradon.black_ops_operation_materials(id) ON DELETE CASCADE,
             format_version smallint NOT NULL CHECK(format_version=1),
@@ -3064,6 +3073,37 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials", async (Guid ope
     ctx.Response.Headers.CacheControl="no-store";return Results.Ok(rows);
 });
 
+app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/comments",async(Guid operationId,Guid materialId,HttpContext ctx,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"ReadMaterials",ct))return Results.StatusCode(403);
+    await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(member,operationId,actor.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
+    await using var command=db.CreateCommand("""
+        SELECT c.id,COALESCE(a.name,c.author::text,'Former member'),c.body,c.created_at
+        FROM astatradon.black_ops_material_comments c
+        LEFT JOIN astatradon.accounts a ON a.id=c.author
+        WHERE c.operation=$1 AND c.material=$2
+        ORDER BY c.created_at,c.id LIMIT 200
+        """);Add(command,operationId,materialId);await using var reader=await command.ExecuteReaderAsync(ct);var rows=new List<object>();
+    while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetGuid(0),author=reader.GetString(1),body=reader.GetString(2),createdAt=reader.GetDateTime(3)});
+    await reader.DisposeAsync();await using(var check=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_materials WHERE operation=$1 AND id=$2)")){Add(check,operationId,materialId);if(await check.ExecuteScalarAsync(ct) is not true)return Results.NotFound();}
+    ctx.Response.Headers.CacheControl="no-store";return Results.Ok(rows);
+});
+
+app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/comments",async(Guid operationId,Guid materialId,HttpContext ctx,BlackOperationsMaterialCommentRequest request,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"SubmitMaterials",ct))return Results.StatusCode(403);
+    var body=request.Body?.Trim();if(string.IsNullOrWhiteSpace(body)||body.Length>3000)return Results.BadRequest(new{error="Comment must contain 1 to 3000 characters."});
+    var commentId=Guid.NewGuid();await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+    await using(var lockOperation=new NpgsqlCommand("SELECT id FROM astatradon.black_ops_operations WHERE id=$1 FOR UPDATE",connection,transaction)){Add(lockOperation,operationId);if(await lockOperation.ExecuteScalarAsync(ct) is not Guid)return Results.NotFound();}
+    await using(var insert=new NpgsqlCommand("""
+        INSERT INTO astatradon.black_ops_material_comments(id,operation,material,author,body)
+        SELECT $1,$2,x.id,$3,$4 FROM astatradon.black_ops_operation_materials x
+        JOIN astatradon.black_ops_operation_members m ON m.operation=x.operation AND m.account=$3
+        JOIN astatradon.black_ops_operations o ON o.id=x.operation AND o.status<>'closed'
+        WHERE x.operation=$2 AND x.id=$5
+        """,connection,transaction)){Add(insert,commentId,operationId,actor.Value,body,materialId);if(await insert.ExecuteNonQueryAsync(ct)!=1)return Results.StatusCode(403);}
+    await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'material_comment_added',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"{materialId:D} · comment {commentId:D}");await audit.ExecuteNonQueryAsync(ct);}
+    await transaction.CommitAsync(ct);ctx.Response.Headers.CacheControl="no-store";return Results.Created($"/black-ops/operations/{operationId:D}/materials/{materialId:D}/comments",new{id=commentId,author=actor.Value,body,createdAt=DateTimeOffset.UtcNow});
+});
+
 app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/custody",async(Guid operationId,Guid materialId,HttpContext ctx,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"ReadMaterials",ct))return Results.StatusCode(403);
     await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(member,operationId,actor.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
@@ -5010,6 +5050,7 @@ record BlackOperationsMaterialRequest(string? Title,string? SourceLabel,string? 
 record BlackOperationsMaterialFileRequest(string? FileName,string? ContentBase64,string? Sha256);
 record BlackOperationsMaterialFileRekeyRequest(string? Reason);
 record BlackOperationsMaterialReviewRequest(string? Decision,string? Reason);
+record BlackOperationsMaterialCommentRequest(string? Body);
 record BlackOperationsEntityRequest(string? Label,string? Kind,string? Summary,string? Classification,int Confidence,string? SourceReference);
 record BlackOperationsEntityLinkRequest(Guid FromEntity,Guid ToEntity,string? Relation,string? Explanation,string? Classification,int Confidence);
 record BlackOperationsSurfaceAssetRequest(string? AssetType,string? Identifier,string? Details,string? ScopeReference,string? Classification,int Confidence,string? SourceReference);
