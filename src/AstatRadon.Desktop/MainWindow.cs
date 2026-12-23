@@ -2888,6 +2888,8 @@ public sealed class MainWindow : Window
         var runIndicator = new TextBlock { Text = "● Выполняется…", Foreground = Brush(UiTokens.Info), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 4) };
         body.Children.Add(runIndicator);
         CancellationTokenSource? activeRun = null;
+        YaraStaticScanner.ScanResult? latestYaraScan = null;
+        string? latestYaraRulesName = null;
         var cancelRun = Button("Отменить выполнение", () => activeRun?.Cancel());
         cancelRun.Visibility = Visibility.Collapsed;
         body.Children.Add(cancelRun);
@@ -2916,6 +2918,46 @@ public sealed class MainWindow : Window
             var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
             await store.SaveNoteAsync(new Note(Guid.NewGuid().ToString("N"), title.Trim(), $"Инструмент: {selectedLabel}\nСоздано: {DateTimeOffset.UtcNow:O}\nИсточник данных и ограничения указаны в результате.\n\n{output.Text}", false, false, DateTimeOffset.UtcNow, "Note", "Open", "Normal", "Arsenal"));
             status.Text = "Результат добавлен в локальные расследования.";
+        }));
+        resultActions.Children.Add(Button("В материал BLACK OPS…", async () =>
+        {
+            if (latestYaraScan is not { } scan)
+            {
+                status.Text = "Сначала завершите локальный YARA-анализ.";
+                return;
+            }
+
+            try
+            {
+                var account = App.Services.GetRequiredService<AstatRadon.Infrastructure.Networking.AccountClient>();
+                var operations = await account.GetBlackOperationsAsync();
+                var activeOperations = operations.Where(operation => string.Equals(operation.Status, "active", StringComparison.OrdinalIgnoreCase)).ToArray();
+                if (activeOperations.Length == 0)
+                {
+                    status.Text = "Нет доступных активных операций BLACK OPS для добавления материала.";
+                    return;
+                }
+
+                var operationPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Операция BLACK OPS", MinWidth = 360, HorizontalAlignment = HorizontalAlignment.Stretch };
+                foreach (var operation in activeOperations)
+                    operationPicker.Items.Add(new ComboBoxItem { Content = $"{operation.Title} · {operation.MemberRole}", Tag = operation.Id });
+                operationPicker.SelectedIndex = 0;
+                var disclosure = new StackPanel { Spacing = 8, MaxWidth = 560 };
+                disclosure.Children.Add(new TextBlock { Text = "Отчёт будет передан серверу выбранной операции и станет доступен её участникам с правом добавления материалов. Сервер применит ролевую проверку и запишет действие в аудит.", TextWrapping = TextWrapping.Wrap });
+                disclosure.Children.Add(new TextBlock { Text = "Передаются: версия YARA, хеш образца SHA-256, хеш и имя rules-файла, совпадение и ограниченный вывод правил. Сам образец и его локальный путь не передаются. Это наблюдение, не подтверждённый вердикт о вредоносности.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) });
+                disclosure.Children.Add(operationPicker);
+                var confirm = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Отправить YARA-отчёт в BLACK OPS?", Content = disclosure, PrimaryButtonText = "Отправить отчёт", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot }.ShowAsync();
+                if (confirm != ContentDialogResult.Primary) return;
+                var selectedId = (operationPicker.SelectedItem as ComboBoxItem)?.Tag;
+                if (selectedId is not Guid operationId) { status.Text = "Выберите активную операцию."; return; }
+
+                var summary = $"Local YARA {scan.EngineVersion} static analysis. Sample SHA-256: {scan.SampleSha256}. Sample size: {scan.SampleBytes} bytes. Source rules: {latestYaraRulesName ?? "selected rules"}; SHA-256: {scan.RulesSha256}. Match: {(scan.Matched ? "yes" : "no")}. {scan.Output}\n\nThis is a rule observation only, not a malware verdict. The sample was not executed or uploaded.";
+                if (summary.Length > 6000) summary = summary[..6000] + "\n[report truncated]";
+                await account.SubmitBlackOperationsMaterialAsync(operationId,
+                    new BlackOperationsMaterialCreateRequest($"YARA {scan.EngineVersion} static triage · {scan.SampleSha256[..12]}", "Local YARA 4.6.0", $"YARA source rules {latestYaraRulesName ?? "selected rules"}; SHA-256 {scan.RulesSha256}", summary, 1, "hypothesis", scan.SampleSha256));
+                status.Text = "YARA-отчёт добавлен в материалы операции как гипотеза; образец не передавался.";
+            }
+            catch (Exception ex) { status.Text = "Сервер не принял материал или проверка доступа не пройдена: " + Explain(ex); }
         }));
         body.Children.Add(resultActions);
         Card("Публичные источники", "Запрошенный IOC передаётся выбранному URLhaus/ThreatFox; введённый публичный IP — RIPEstat для сведений о маршрутизации. Не отправляйте секреты или частные данные. RIPEstat не используется для геолокации или атрибуции.");
@@ -3212,6 +3254,8 @@ public sealed class MainWindow : Window
             activeRun = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             var runToken = activeRun.Token;
             output.Text = "";
+            latestYaraScan = null;
+            latestYaraRulesName = null;
             runIndicator.Visibility = Visibility.Visible;
             cancelRun.Visibility = Visibility.Visible;
             status.Text = "Выполняется… Максимальное время — 2 минуты.";
@@ -3239,6 +3283,8 @@ public sealed class MainWindow : Window
                     runToken.ThrowIfCancellationRequested();
                     var enginePath = Path.Combine(AppContext.BaseDirectory, "Assets", "Tools", "YARA", "yara64.exe");
                     var scan = await YaraStaticScanner.ScanAsync(enginePath, rulesFile.Path, sampleFile.Path, runToken);
+                    latestYaraScan = scan;
+                    latestYaraRulesName = rulesFile.Name;
                     output.Text = $"YARA {scan.EngineVersion} · локальный статический анализ\nПравила: {rulesFile.Name}\nSHA-256 правил: {scan.RulesSha256}\nОбразец: {sampleFile.Name}\nРазмер: {scan.SampleBytes:N0} байт\nSHA-256 образца: {scan.SampleSha256}\nСовпадение: {(scan.Matched ? "да" : "нет") }\n{scan.Output}\n\nРезультат правила не является окончательным выводом о вредоносности. Образец не запускался и не отправлялся.";
                 }
                 else if (entry.Item2 is "file.inspect" or "file.hash" or "file.signature" or "file.exif" or "pcap.analyze")

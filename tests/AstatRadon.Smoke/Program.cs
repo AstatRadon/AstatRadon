@@ -1387,6 +1387,14 @@ Check(yaraScannerSource.Contains("MaximumSampleBytes = 100L * 1024 * 1024", Stri
       mainWindowSource.Contains("не является окончательным выводом о вредоносности", StringComparison.Ordinal) &&
       File.Exists(yaraEnginePath),
     "YARA static triage is bundled from pinned upstream, source-only, local, and bounded by size and time");
+Check(mainWindowSource.Contains("В материал BLACK OPS…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (latestYaraScan is not { } scan)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("activeOperations", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Отправить отчёт", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сам образец и его локальный путь не передаются", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SubmitBlackOperationsMaterialAsync(operationId", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("hypothesis", StringComparison.Ordinal),
+    "YARA reports are only explicitly submitted to active BLACK OPS operations as hypotheses, without uploading the sample");
 var yaraSmokeRoot = Path.Combine(Path.GetTempPath(), "astatradon-yara-smoke-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(yaraSmokeRoot);
 try

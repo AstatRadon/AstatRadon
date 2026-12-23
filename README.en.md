@@ -23,7 +23,7 @@ AstatRadon is a native Windows x64 WinUI 3 application and public website backed
 - DNS, RDAP, and public IP/ASN context through shared API routes with source attribution and availability reporting.
 - Local investigation notes, IOCs, relationships, and events stored on the device.
 - Selected-file inspection, SHA-256 hashing, and a local encrypted Evidence Vault with integrity verification.
-- Local YARA 4.6.0 static scanning for one selected file with standalone source rules; the sample is not executed or submitted.
+- Local YARA 4.6.0 static scanning for one selected file; after separate confirmation, its report may be submitted as a hypothesis to an active operation. The server enforces SubmitMaterials and audits the material; the sample and local path are not uploaded.
 - Public NVD/CISA KEV information and configured IOC sources; unavailable integrations are labelled as unavailable.
 - Learning content and isolated exercises using supplied demonstration data.
 

@@ -2181,3 +2181,7 @@ Classic PCAP and PCAP-NG readers now bound IPv4 and IPv6 transport/application p
 ## ASTAT BLACK OPS — Vulnerability Hunter EPSS context · 2026-12-23
 
 Enrich the already operation-scoped, consent-gated exact-CPE NVD result with FIRST EPSS probabilities for the bounded CVE page. Clearly disclose both public sources before the request, treat EPSS only as prioritization context, keep the NVD result if EPSS is unavailable, and preserve the distinction between applicability hypotheses and verified installed vulnerabilities. Verify server/client/UI behavior, regressions, portable packaging and GitHub CI. Do not deploy production.
+
+## ASTAT BLACK OPS — Explicit operation-linked YARA reports · 2026-12-23
+
+Arsenal now offers a separate confirmation to submit a completed local YARA report to a user-selected active BLACK OPS operation. Only the capped report metadata/output is sent; the sample bytes and local path remain on the device. The result is classified as a hypothesis, and the server applies the `SubmitMaterials` capability gate and operation audit. Desktop Release build succeeded with 0 warnings/errors and Desktop Smoke passed 220 checks. ServerChecks, Desktop Smoke (220 checks), all 78 Website/site-tool regressions, legal-gate verification, and diff checks passed. Portable x64 package verification passed; GitHub CI is pending. The RU/EN README, BLACK OPS docs, changelog, and public page source have been updated; hosted production remains unchanged.

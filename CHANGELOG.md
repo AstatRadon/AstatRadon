@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Operation-linked YARA report · 2026-12-23
+
+After a local YARA scan, users can explicitly choose an active operation and confirm submission of a bounded report as a hypothesis. The server enforces `SubmitMaterials` and records the material in operation audit; the sample and local filesystem path are not sent. The report includes sample/rules SHA-256, rules filename, result, and bounded rule output. Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smoke (220 checks), all 78 Website/site-tool regressions, public legal-gate verification, and diff checks passed. Portable x64 package verification passed. GitHub CI is pending. The hosted site is unchanged.
+
 ## ASTAT BLACK OPS — Local YARA static scanning · 2026-12-23
 
 Bundled the official YARA 4.6.0 Windows x64 scanner (upstream archive SHA-256 `5E7124F173ED442458429AC0F79A4DB2C024CC183C595737D477A7575D81E6DC`; BSD-3-Clause notice included). Arsenal scans one selected file with a standalone UTF-8 `.yar` or `.yara` source file; compiled rules and `include` are refused, the sample limit is 100 MiB, rule limit 1 MiB, engine timeout 15 seconds, process timeout 20 seconds, and at most 1,000 matched rules. The sample is not executed or sent externally. A match is only a rule result, not a malware verdict. Isolated analysis, curated rule updates, and operation-integrated YARA are still unimplemented.
