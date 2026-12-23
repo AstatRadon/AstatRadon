@@ -33,25 +33,21 @@ public static class BlackVaultCustody
         // PostgreSQL timestamptz stores microseconds. Millisecond precision keeps
         // the canonical value identical before and after the database round trip.
         occurredAt = DateTimeOffset.FromUnixTimeMilliseconds(occurredAt.ToUnixTimeMilliseconds());
-        int sequence;
-        string previousHash;
+        var existingEvents = new List<CustodyEvent>();
         await using (var previous = new NpgsqlCommand(
-            "SELECT sequence_no,event_hash FROM astatradon.black_ops_material_custody WHERE material=$1 ORDER BY sequence_no DESC LIMIT 1 FOR UPDATE",
+            "SELECT sequence_no,action,actor,detail,occurred_at,previous_hash,event_hash FROM astatradon.black_ops_material_custody WHERE material=$1 ORDER BY sequence_no FOR UPDATE",
             connection, transaction))
         {
             previous.Parameters.AddWithValue(materialId);
             await using var reader = await previous.ExecuteReaderAsync(cancellationToken);
-            if (await reader.ReadAsync(cancellationToken))
-            {
-                sequence = checked(reader.GetInt32(0) + 1);
-                previousHash = reader.GetString(1);
-            }
-            else
-            {
-                sequence = 1;
-                previousHash = Genesis;
-            }
+            while (await reader.ReadAsync(cancellationToken))
+                existingEvents.Add(new(reader.GetInt32(0), reader.GetString(1), reader.GetGuid(2), reader.GetString(3), reader.GetFieldValue<DateTimeOffset>(4), reader.GetString(5), reader.GetString(6)));
         }
+
+        if (!Verify(materialId, existingEvents))
+            throw new CryptographicException("Black Vault custody history failed integrity verification.");
+        var sequence = checked(existingEvents.Count + 1);
+        var previousHash = existingEvents.Count == 0 ? Genesis : existingEvents[^1].EventHash;
 
         var eventHash = ComputeEventHash(materialId, sequence, action, actorId, detail, occurredAt, previousHash);
         await using var insert = new NpgsqlCommand("INSERT INTO astatradon.black_ops_material_custody(material,sequence_no,action,actor,detail,occurred_at,previous_hash,event_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8)", connection, transaction);

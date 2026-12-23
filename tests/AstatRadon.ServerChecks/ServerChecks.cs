@@ -118,6 +118,7 @@ internal static class ServerChecks
         Console.WriteLine("PASS Desktop and startup Gateway use the hardened account transport");
         var serverSource = Path.GetFullPath(Path.Combine(sourceRoot, "AstatRadon.Server"));
         var programSource = File.ReadAllText(Path.Combine(serverSource, "Program.cs"));
+        var custodySource = File.ReadAllText(Path.Combine(serverSource, "Security", "BlackVaultCustody.cs"));
         var migrationStart = programSource.IndexOf("if (args.Contains(\"--migrate\"))", StringComparison.Ordinal);
         var migrationEnd = migrationStart < 0 ? -1 : programSource.IndexOf("if (configuredOwnerId is Guid ownerId)", migrationStart, StringComparison.Ordinal);
         if (migrationStart < 0 || migrationEnd <= migrationStart)
@@ -256,6 +257,13 @@ internal static class ServerChecks
         })
             if (!programSource.Contains(required, StringComparison.Ordinal))
                 throw new InvalidOperationException($"BLACK OPS access control is missing required server guard: {required}");
+        foreach (var required in new[] {
+            "SELECT sequence_no,action,actor,detail,occurred_at,previous_hash,event_hash FROM astatradon.black_ops_material_custody WHERE material=$1 ORDER BY sequence_no FOR UPDATE",
+            "if (!Verify(materialId, existingEvents))",
+            "Black Vault custody history failed integrity verification."
+        })
+            if (!custodySource.Contains(required, StringComparison.Ordinal))
+                throw new InvalidOperationException($"Black Vault custody integrity guard is missing required behavior: {required}");
         var taskAssigneeStart = programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/assignee\"", StringComparison.Ordinal);
         var taskAssigneeEnd = taskAssigneeStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/black-ops/operations\"", taskAssigneeStart, StringComparison.Ordinal);
         var taskAssigneeRoute = taskAssigneeEnd > taskAssigneeStart ? programSource[taskAssigneeStart..taskAssigneeEnd] : "";

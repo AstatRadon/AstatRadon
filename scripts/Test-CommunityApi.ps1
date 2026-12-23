@@ -5,6 +5,7 @@ $services=if([string]::IsNullOrWhiteSpace($ServicesPath)){Join-Path $root '.tool
 $pgData=if([string]::IsNullOrWhiteSpace($PgDataDirectory)){Join-Path $services 'devdata'}else{[IO.Path]::GetFullPath($PgDataDirectory)}
 $password=if(-not [string]::IsNullOrWhiteSpace($env:ASTAT_TEST_DATABASE_PASSWORD)){$env:ASTAT_TEST_DATABASE_PASSWORD}else{(Import-Clixml (Join-Path $services 'local-pg.xml')).GetNetworkCredential().Password}
 $env:PGPASSWORD=$password
+$env:PGCLIENTENCODING='UTF8'
 $psql=Join-Path $services 'pgsql/bin/psql.exe'
 if(!(Test-Path -LiteralPath $psql)){$psqlCommand=Get-Command psql.exe -ErrorAction SilentlyContinue;if(!$psqlCommand){$psqlCommand=Get-Command psql -ErrorAction Stop};$psql=$psqlCommand.Source}
 $serverDll=if([string]::IsNullOrWhiteSpace($ServerDll)){Join-Path $root 'src/AstatRadon.Server/bin/Release/net10.0/AstatRadon.Server.dll'}else{[IO.Path]::GetFullPath($ServerDll)}
@@ -82,13 +83,21 @@ $tempDirectory=if($env:TEMP){$env:TEMP}elseif($env:RUNNER_TEMP){$env:RUNNER_TEMP
 $apiLog=Join-Path $tempDirectory 'astatradon-community-api-test.log'
 $apiError=Join-Path $tempDirectory 'astatradon-community-api-test-error.log'
 function Invoke-Sql([string]$Sql) {
-    & $psql -X -w -h 127.0.0.1 -p $PgPort -U astat_dev -d postgres -v ON_ERROR_STOP=1 -c $Sql | Out-Null
-    if($LASTEXITCODE -ne 0){throw 'Local PostgreSQL fixture operation failed.'}
+    $sqlFile=Join-Path $tempDirectory ('astatradon-community-api-sql-'+[guid]::NewGuid().ToString('N')+'.sql')
+    try {
+        [IO.File]::WriteAllText($sqlFile,$Sql,[Text.UTF8Encoding]::new($false))
+        & $psql -X -w -h 127.0.0.1 -p $PgPort -U astat_dev -d postgres -v ON_ERROR_STOP=1 -f $sqlFile | Out-Null
+        if($LASTEXITCODE -ne 0){throw 'Local PostgreSQL fixture operation failed.'}
+    } finally { Remove-Item -LiteralPath $sqlFile -Force -ErrorAction SilentlyContinue }
 }
 function Read-Sql([string]$Sql) {
-    $result=& $psql -X -w -h 127.0.0.1 -p $PgPort -U astat_dev -d postgres -v ON_ERROR_STOP=1 -At -c $Sql
-    if($LASTEXITCODE -ne 0){throw 'Local PostgreSQL fixture query failed.'}
-    return [string]$result
+    $sqlFile=Join-Path $tempDirectory ('astatradon-community-api-query-'+[guid]::NewGuid().ToString('N')+'.sql')
+    try {
+        [IO.File]::WriteAllText($sqlFile,$Sql,[Text.UTF8Encoding]::new($false))
+        $result=& $psql -X -w -h 127.0.0.1 -p $PgPort -U astat_dev -d postgres -v ON_ERROR_STOP=1 -At -f $sqlFile
+        if($LASTEXITCODE -ne 0){throw 'Local PostgreSQL fixture query failed.'}
+        return [string]$result
+    } finally { Remove-Item -LiteralPath $sqlFile -Force -ErrorAction SilentlyContinue }
 }
 function Assert-Status($Response,[int]$Expected,[string]$Name) {
     if([int]$Response.StatusCode -ne $Expected){throw "$Name returned HTTP $($Response.StatusCode), expected $Expected."}
@@ -575,6 +584,12 @@ $probe$;
     if($reviewedCustody.verified -ne $true -or @($reviewedCustody.events).Count -ne 6 -or $reviewedCustody.events[5].action -ne 'accepted'){throw 'BLACK OPS review did not extend a verifiable custody chain after attachment re-encryption and access.'}
     $reviewedMaterials=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($reviewedMaterials|Where-Object{$_.id -eq $materialId -and $_.reviewStatus -eq 'accepted' -and $_.reviewReason -like '*integrity reference reviewed*' -and $_.canReview -eq $false}).Count -ne 1){throw 'Lead review result or reason was not persisted to the member-visible material record.'}
+    Invoke-Sql "UPDATE astatradon.black_ops_material_custody SET detail=detail || ' (tampered fixture)' WHERE material='$materialId' AND sequence_no=1"
+    $tamperedFileDownload=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    Assert-Status $tamperedFileDownload 503 'Black Vault refuses file access when the persisted custody chain is tampered'
+    $tamperedCustody=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/custody") -SkipCertificateCheck -Headers $otherHeaders
+    if($tamperedCustody.verified -ne $false -or @($tamperedCustody.events).Count -ne 6){throw 'Black Vault did not detect the tampered event or appended another event after integrity verification failed.'}
+    Write-Output 'PASS Black Vault detects persisted custody tampering and fails closed without appending a new event'
     $materialHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($materialHistory|Where-Object{$_.action -eq 'material_submitted'}).Count -ne 1 -or @($materialHistory|Where-Object{$_.action -eq 'material_reviewed'}).Count -ne 1){throw 'Material submission and review were not recorded in operation history.'}
     $entityOne=@{label='fixture.example';kind='domain';summary='A test-owned domain entity for the operation graph.';classification='fact';confidence=4;sourceReference='fixture:domain-01'}|ConvertTo-Json -Compress
