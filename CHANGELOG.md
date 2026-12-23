@@ -2,7 +2,7 @@
 
 ## ASTAT BLACK OPS — Cross-operation IDOR checks — 2026-12-23
 
-PostgreSQL integration now verifies that an operation A member cannot rebind task or material UUIDs created in operation B; the task mutation returns 403 and material discussion lookup returns 404. Full IDOR/BOLA route-matrix and concurrent access-revocation tests remain open.
+PostgreSQL integration now verifies that an operation A member cannot rebind task or material UUIDs created in operation B; the task mutation returns 403 and material discussion lookup returns 404. Full IDOR/BOLA route-matrix and concurrent access-revocation tests remain open. GitHub Quality [#1356](https://github.com/AstatRadon/AstatRadon/actions/runs/51236893947) passed Windows Release/security/Smoke/legal/Website checks and PostgreSQL integration, including the new cross-operation ID tests.
 
 ## ASTAT BLACK OPS — Atomic role and capability checks — 2026-12-23
 
