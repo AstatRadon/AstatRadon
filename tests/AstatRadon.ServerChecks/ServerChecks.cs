@@ -374,6 +374,13 @@ internal static class ServerChecks
         if (blackOpsRouteMatches.Count == 0)
             throw new InvalidOperationException("No BLACK OPS operation routes were found for the access-control audit.");
         Console.WriteLine($"PASS all {blackOpsRouteMatches.Count} BLACK OPS operation routes require a capability check bound to AccessBlackOperations, MFA, and current account eligibility");
+        var taskListStart = programSource.IndexOf("app.MapGet(\"/black-ops/operations/{operationId:guid}/tasks\"", StringComparison.Ordinal);
+        var taskListEnd = taskListStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/tasks\"", taskListStart, StringComparison.Ordinal);
+        var taskListSource = taskListStart < 0 || taskListEnd < 0 ? string.Empty : programSource[taskListStart..taskListEnd];
+        if (!taskListSource.Contains("FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2", StringComparison.Ordinal) ||
+            !taskListSource.Contains("return Results.StatusCode(StatusCodes.Status403Forbidden)", StringComparison.Ordinal))
+            throw new InvalidOperationException("BLACK OPS task listing must explicitly deny accounts that are not members of the requested operation.");
+        Console.WriteLine("PASS BLACK OPS task listing explicitly denies nonmembers instead of returning a successful empty collection");
         if (!AstatRadon.Server.Security.BlackOperationsPermissions.IsValidSet(["ReadMaterials", "SubmitMaterials", "UseTools", "Communicate"]) ||
             AstatRadon.Server.Security.BlackOperationsPermissions.IsValidSet(["ReadMaterials", "RootAdministrator"]))
             throw new InvalidOperationException("BLACK OPS permission validation must accept only known capabilities and reject arbitrary elevated names.");

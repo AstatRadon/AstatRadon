@@ -1,5 +1,9 @@
 # Implementation status — English
 
+## ASTAT BLACK OPS — Explicit task-list membership denial — 2026-12-23
+
+GitHub Quality #1362 revealed that an authenticated specialist without membership in an operation could call its task-list route and receive HTTP 200 with an empty collection. Added an explicit membership check returning 403, consistent with the other operation-scoped collections, and a ServerChecks source guard. Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smoke, all 12 Website/site-tool checks, API route inventory (86 Community/127 Program), and diff checks passed. PostgreSQL CI rerun is pending. No production service or data changed.
+
 ## ASTAT BLACK OPS — Cross-operation read isolation checks — 2026-12-23
 
 Added negative object-level read probes for foreign material comments, custody history, and encrypted attachment bytes. The test caller belongs to both operations, isolating the check to resource-to-operation binding. PowerShell syntax and diff checks pass. PostgreSQL integration is not locally available in this checkout, so these assertions still require the GitHub Quality integration job before they can be marked passed. Production remains unchanged.

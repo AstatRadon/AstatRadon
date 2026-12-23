@@ -16,6 +16,10 @@ Added operation-member discussion to each material. The append-only comments API
 
 Updated: 2026-12-23
 
+## BLACK OPS checkpoint · Explicit task-list membership denial · 2026-12-23
+
+GitHub Quality #1362 exposed an inconsistency in `GET /black-ops/operations/{id}/tasks`: nonmembers received HTTP 200 with an empty list, unlike the other operation-scoped collections which return 403. Added an explicit server membership check before querying tasks and a ServerChecks guard to preserve it. This makes the operation membership boundary consistent and prevents a successful response for an unauthorized operation. Local Release build passed with 0 warnings/errors; ServerChecks, Desktop Smoke, all 12 Website/site-tool checks, API route inventory (86/127), and diff checks passed. PostgreSQL CI rerun is pending. Production remains unchanged.
+
 ## BLACK OPS checkpoint · Cross-operation read isolation · 2026-12-23
 
 Extended the independent two-operation integration fixture to verify object-level read isolation for material comments, custody history, and encrypted attachment bytes. The caller is deliberately a member of both operations, so each request must be denied because the material UUID belongs to the other operation, rather than because the caller lacks membership. The endpoints are expected to return 404 without disclosing whether the foreign object exists. PowerShell syntax and `git diff --check` passed. Full PostgreSQL integration could not run in this checkout because its isolated PostgreSQL tools, credentials, and data directory are absent; run GitHub Quality before treating these new assertions as verified. No production service or data changed.

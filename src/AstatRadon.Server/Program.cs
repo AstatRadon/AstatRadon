@@ -3392,6 +3392,11 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
     }
     if (accountId is null) return Results.Unauthorized();
     if (!await BlackOperationsPermissions.HasAsync(db, ctx, accountId.Value, "ReadTasks", ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using (var membership = db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)"))
+    {
+        Add(membership, operationId, accountId.Value);
+        if (await membership.ExecuteScalarAsync(ct) is not true) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
     await using var command = db.CreateCommand("""
         SELECT t.id,t.title,t.description,t.priority,t.status,t.assigned_to,COALESCE(a.name,''),t.created_by,t.created_at,t.updated_at,t.due_at,
                COALESCE((SELECT array_agg(d.depends_on ORDER BY d.created_at) FROM astatradon.black_ops_operation_task_dependencies d WHERE d.operation=t.operation AND d.task=t.id),ARRAY[]::uuid[]),
