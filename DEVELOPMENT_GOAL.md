@@ -1,6 +1,6 @@
 ## ASTAT BLACK OPS — Vulnerability Hunter CISA KEV enrichment · 2026-12-23
 
-Продолжается развитие модуля 05: scoped NVD CPE lookup теперь проверяет найденные CVE по CISA KEV наряду с FIRST EPSS. Пользовательское согласие называет NVD, FIRST и CISA; отсутствие CVE в каталоге не обозначается как безопасность. Результат ограничен 20 CVE и использует общий 15-минутный кеш каталога. При недоступности CISA сохраняются NVD и EPSS результаты с отдельным статусом KEV. Требуются полный набор регрессий, portable x64 сборка и CI; production не развёртывается.
+Продолжается развитие модуля 05: scoped NVD CPE lookup проверяет найденные CVE по CISA KEV наряду с FIRST EPSS. Согласие называет NVD, FIRST и CISA; отсутствие CVE в каталоге не означает безопасность. Результат ограничен 20 CVE и использует общий 15-минутный кеш каталога. При недоступности CISA сохраняются NVD и EPSS результаты с отдельным статусом KEV. Полная Release-сборка, ServerChecks, Desktop Smoke, Website/site-tool regressions, portable x64 package и GitHub Quality #1448 прошли; production не развёртывался.
 
 ## Administration Overhaul — Audit category filtering · 2026-12-23
 
