@@ -489,6 +489,15 @@ $probe$;
     $secondMaterialId=[string]($secondMaterialResponse.Content|ConvertFrom-Json).id
     $secondMaterialFile=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/materials/$secondMaterialId/file") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{fileName='foreign-fixture.txt';contentBase64=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('encrypted foreign-operation attachment'));sha256=$null}|ConvertTo-Json -Compress)
     Assert-Status $secondMaterialFile 201 'BLACK OPS lead can attach a file to the second isolation fixture material'
+    foreach($foreignRead in @(
+        @{Path="materials/$secondMaterialId/comments";Label='comments'},
+        @{Path="materials/$secondMaterialId/custody";Label='custody'},
+        @{Path="materials/$secondMaterialId/file";Label='encrypted attachment'}
+    )){
+        $foreignReadResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/$($foreignRead.Path)") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+        Assert-Status $foreignReadResponse 404 "A $($foreignRead.Label) identifier from another operation cannot be read through the current operation URL, even by a member of both operations"
+    }
+    Write-Output 'PASS cross-operation reads do not disclose material comments, custody history, or encrypted attachments when the caller belongs to both operations'
     $crossOperationMaterial=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$secondMaterialId/comments") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
     Assert-Status $crossOperationMaterial 404 'A material identifier from another operation cannot be rebound through an operation-member URL'
     $crossMaterialComment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$secondMaterialId/comments") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{body='Cross-operation comment binding probe'}|ConvertTo-Json -Compress)

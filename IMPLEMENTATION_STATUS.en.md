@@ -1,5 +1,9 @@
 # Implementation status — English
 
+## ASTAT BLACK OPS — Cross-operation read isolation checks — 2026-12-23
+
+Added negative object-level read probes for foreign material comments, custody history, and encrypted attachment bytes. The test caller belongs to both operations, isolating the check to resource-to-operation binding. PowerShell syntax and diff checks pass. PostgreSQL integration is not locally available in this checkout, so these assertions still require the GitHub Quality integration job before they can be marked passed. Production remains unchanged.
+
 ## ASTAT BLACK OPS — Owner access management in Desktop · 2026-12-22
 
 The native Desktop now has an Owner-only BLACK OPS membership view backed by the existing server endpoints. It supports account search, server-backed access/MFA display, reasoned grant or revocation with password and MFA step-up, session revocation reporting, and per-account access history. Membership is separate from the account administration role, and non-Owner navigation fails closed. This screen does not imply the closed operation workspace or its modules are complete.
