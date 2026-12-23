@@ -1701,7 +1701,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - [x] Обязательная MFA, повторная авторизация критических изменений членства и отзыв активных сессий при выдаче/отзыве роли.
 - [x] Все 41 `/black-ops/*` endpoint проходят один capability guard; каждый guard в едином SQL snapshot проверяет защищённую роль, `AccessBlackOperations`, MFA, состояние аккаунта и конкретное полномочие. Отдельные полномочия материалов и пассивных lookup-инструментов реализованы.
 - [x] История назначения и операций реализована; успешные scoped lookup-запросы записываются в журнал операции.
-- [ ] Полный набор независимых IDOR/BOLA и конкурентных отзывов доступа ещё открыт. [x] Добавлена интеграционная проверка межоперационной привязки task/material UUID: участник операции A не может использовать task ID операции B для status mutation (403) или прочитать обсуждение material ID операции B (404). Полная матрица маршрутов и конкурентный отзыв доступа остаются открытыми.
+- [ ] Полный набор независимых IDOR/BOLA и конкурентных отзывов доступа ещё открыт. [x] Добавлена интеграционная проверка межоперационной привязки task/material UUID: участник операции A не может использовать task ID операции B для status mutation (403) или прочитать обсуждение material ID операции B (404). Полная матрица маршрутов и конкурентный отзыв доступа остаются открытыми. GitHub Quality [#1356](https://github.com/AstatRadon/AstatRadon/actions/runs/51236893947) passed Windows Release/security/Smoke/legal/Website checks and PostgreSQL integration, including cross-operation task/material ID binding.
 - [x] Без роли публичное описание доступно, закрытые API и данные недоступны.
 
 ## Этап 3 — 25 модулей

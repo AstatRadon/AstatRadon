@@ -1,6 +1,6 @@
 ## ASTAT BLACK OPS — Cross-operation IDOR regression checks — 2026-12-23
 
-Extended the isolated PostgreSQL API suite with two simultaneously active BLACK OPS operations. A member of operation A attempted to rebind a task and a material identifier from operation B through operation A URLs; the task mutation was denied with 403 and material discussion lookup returned 404. The records remained scoped to their owning operation. This adds targeted evidence for cross-operation object isolation; the full independent IDOR/BOLA matrix and concurrent access-revocation race tests remain open. No server behavior or production data changed.
+Extended the isolated PostgreSQL API suite with two simultaneously active BLACK OPS operations. A member of operation A attempted to rebind a task and a material identifier from operation B through operation A URLs; the task mutation was denied with 403 and material discussion lookup returned 404. The records remained scoped to their owning operation. This adds targeted evidence for cross-operation object isolation; the full independent IDOR/BOLA matrix and concurrent access-revocation race tests remain open. No server behavior or production data changed. GitHub Quality [#1356](https://github.com/AstatRadon/AstatRadon/actions/runs/51236893947) passed Windows Release/security/Smoke/legal/Website checks and PostgreSQL integration, including cross-operation task/material ID binding.
 
 ## CI follow-up · Public release title and clean Windows build · 2026-12-23
 
