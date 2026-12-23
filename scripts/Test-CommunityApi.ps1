@@ -491,6 +491,9 @@ $probe$;
     $secondTaskResponse=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Second-operation task';description='Must not be rebound through another operation URL';priority=1;assignedTo=$fixtureId}|ConvertTo-Json -Compress)
     Assert-Status $secondTaskResponse 201 'BLACK OPS lead can create a task in the second isolation fixture operation'
     $secondTaskId=[string]($secondTaskResponse.Content|ConvertFrom-Json).id
+    $secondTaskDependencyResponse=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Second-operation prerequisite';description='Foreign prerequisite for operation-binding checks';priority=2;assignedTo=$fixtureId}|ConvertTo-Json -Compress)
+    Assert-Status $secondTaskDependencyResponse 201 'BLACK OPS lead can create a second task in the isolation fixture operation'
+    $secondTaskDependencyId=[string]($secondTaskDependencyResponse.Content|ConvertFrom-Json).id
     $foreignEntityOne=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/matrix/entities") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{label='Foreign entity one';kind='domain';summary='First entity exists only in operation B.';classification='fact';confidence=3;sourceReference='fixture:entity-one'}|ConvertTo-Json -Compress)
     Assert-Status $foreignEntityOne 201 'BLACK OPS lead can create a matrix entity in the second isolation fixture operation'
     $foreignEntityOneId=[string]($foreignEntityOne.Content|ConvertFrom-Json).id
@@ -516,8 +519,17 @@ $probe$;
     Assert-Status $crossOperationApproval 403 'A member cannot decide an approval from another operation'
     if((Read-Sql "SELECT status FROM astatradon.black_ops_operation_approvals WHERE operation='$secondOperationId' AND id='$secondApprovalId'") -ne 'requested'){throw 'Cross-operation approval probe changed the foreign approval.'}
     Write-Output 'PASS cross-operation approval identifiers cannot be rebound through another operation URL'
-    $crossOperationTask=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$secondTaskId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status='in_progress';reason='Cross-operation task ID binding probe'}|ConvertTo-Json -Compress)
-    Assert-Status $crossOperationTask 403 'A task identifier from another operation cannot be rebound through an operation-member URL'
+    foreach($crossTaskMutation in @(
+        @{Path="tasks/$secondTaskId/status";Body=@{status='cancelled';reason='Cross-operation task status binding probe'};Expected=403;Label='status'},
+        @{Path="tasks/$secondTaskId/assignee";Body=@{assignedTo=$null;reason='Cross-operation task assignee binding probe'};Expected=403;Label='assignee'},
+        @{Path="tasks/$secondTaskId/due-date";Body=@{dueAt='2027-01-15T12:00:00Z';reason='Cross-operation task deadline binding probe'};Expected=403;Label='deadline'},
+        @{Path="tasks/$secondTaskId/dependencies";Body=@{dependsOn=$secondTaskDependencyId;reason='Cross-operation task dependency binding probe'};Expected=409;Label='dependency'}
+    )){
+        $crossTaskResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/$($crossTaskMutation.Path)") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body ($crossTaskMutation.Body|ConvertTo-Json -Compress)
+        Assert-Status $crossTaskResponse $crossTaskMutation.Expected "A task identifier from another operation cannot be rebound through the $($crossTaskMutation.Label) route, even for a lead in both operations"
+    }
+    if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE operation='$secondOperationId' AND id='$secondTaskId' AND status='open' AND assigned_to='$fixtureId' AND due_at IS NULL") -ne '1' -or (Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND (task='$secondTaskId' OR depends_on='$secondTaskDependencyId')") -ne '0'){throw 'Cross-operation task routes changed a foreign task or created a dependency in the wrong operation.'}
+    Write-Output 'PASS cross-operation task status, assignment, deadline, and dependency routes leave foreign task records unchanged for a lead in both operations'
     $secondMaterialResponse=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/materials") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Second-operation material';sourceLabel='Isolated fixture';sourceReference='fixture:second-operation';summary='Must remain bound to its creating operation.';confidence=3;classification='lead';sha256=$null}|ConvertTo-Json -Compress)
     Assert-Status $secondMaterialResponse 201 'BLACK OPS lead can create material in the second isolation fixture operation'
     $secondMaterialId=[string]($secondMaterialResponse.Content|ConvertFrom-Json).id

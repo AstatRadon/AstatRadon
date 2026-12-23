@@ -1271,3 +1271,6 @@ No production state changed.
 ## ASTAT BLACK OPS — Clarified local YARA and Tool Engine status · 2026-12-23
 
 Updated the Russian and English GitHub BLACK OPS documents to distinguish the already integrated bounded local YARA 4.6.0 scanner from compatibility research for the remaining listed tools. The documents now explicitly state that the unified ASTAT Tool Engine is not implemented. This is a documentation accuracy fix; no product source, live website, or production service changed. Public-source regression and route-inventory checks passed.
+## ASTAT BLACK OPS — Cross-operation task mutation coverage · 2026-12-23
+
+Expanded the PostgreSQL integration fixture to bind a foreign task ID to status, assignee, deadline, and dependency mutation attempts made by a lead in both test operations. SQL assertions require the foreign task to remain open, assigned as before, and without a deadline or cross-operation dependency. The PowerShell script parses locally and the route inventory remains green. Full PostgreSQL execution is pending GitHub CI because this workstation does not have the isolated PostgreSQL test files/credential; production was not used.
