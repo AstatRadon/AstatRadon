@@ -1,5 +1,8 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — ASTAT SHADOW on-demand DNS snapshots · 2026-12-23
+
+ASTAT SHADOW now stores explicitly confirmed, on-demand DNS snapshots for an exact in-scope domain, exposes scoped history and SHA-256 change detection, and notifies eligible operation members. Background monitoring and Certificate Transparency monitoring remain unimplemented.
 ## ASTAT BLACK OPS — Responsible incident handoff · 2026-12-23
 
 Added a lead-only five-step, audited handoff preparation workflow with authority/recipient checks, evidence timeline and hashes, fact/hypothesis separation, data minimization, and independent review. It does not send or export materials. Updated RU/EN README, module catalog, and public Website source. PostgreSQL integration passed in GitHub Quality [#1460](https://github.com/AstatRadon/AstatRadon/actions/runs/51382405847).

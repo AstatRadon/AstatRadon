@@ -612,6 +612,12 @@ $probe$;
     Assert-Status $invalidVirusTotal 400 'BLACK OPS VirusTotal accepts SHA-256 only'
     $outOfScopeDns=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/dns") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org","type":"A"}'
     Assert-Status $outOfScopeDns 403 'BLACK OPS scoped DNS denies a valid public domain outside the active operation scope before making a provider request'
+    $unconfirmedShadowDns=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/dns-snapshots") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org","type":"A","confirmedExternalLookup":false}'
+    Assert-Status $unconfirmedShadowDns 400 'ASTAT SHADOW requires explicit confirmation before a public DNS request'
+    $outOfScopeShadowDns=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/dns-snapshots") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org","type":"A","confirmedExternalLookup":true}'
+    Assert-Status $outOfScopeShadowDns 403 'ASTAT SHADOW denies DNS targets outside the active operation scope before a provider request'
+    $nonmemberShadowHistory=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    Assert-Status $nonmemberShadowHistory 403 'ASTAT SHADOW history is limited to assigned operation members'
     $outOfScopeThreatFox=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/threatfox") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"198.51.100.10","confirmedExternalLookup":true}'
     Assert-Status $outOfScopeThreatFox 403 'BLACK OPS scoped IOC lookup denies an indicator outside the active operation scope before making a provider request'
     $outOfScopeUrlhaus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/urlhaus") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"https://example.org/sample","confirmedExternalLookup":true}'

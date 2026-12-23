@@ -27,3 +27,4 @@ public sealed record BlackOperationsEntityCreateRequest(string Label, string Kin
 public sealed record BlackOperationsEntityLinkCreateRequest(Guid FromEntity, Guid ToEntity, string Relation, string Explanation, string Classification, int Confidence);
 public sealed record BlackOperationsSurfaceAssetCreateRequest(string AssetType, string Identifier, string Details, string ScopeReference, string Classification, int Confidence, string SourceReference = "");
 public sealed record BlackOperationsSurfaceAssetRevisionRequest(string Details, string Classification, int Confidence, string SourceReference = "");
+public sealed record BlackOperationsShadowDnsRequest(string Domain, string Type, bool ConfirmedExternalLookup);

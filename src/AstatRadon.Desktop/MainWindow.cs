@@ -5500,6 +5500,44 @@ try {
                         row.Children.Add(saveScopedDnsButton);
                         row.Children.Add(reconDomainInput);
                         row.Children.Add(reconTypeInput);
+                        var shadowOutput = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, MaxWidth = 900, Text = "ASTAT SHADOW: снимки DNS создаются только по запросу. Автоматический мониторинг и мониторинг сертификатов пока не реализованы." };
+                        row.Children.Add(shadowOutput);
+                        row.Children.Add(Button("Снять и сохранить DNS-снимок (ASTAT SHADOW)", async () =>
+                        {
+                            var domain = reconDomainInput.Text.Trim();
+                            if (reconTypeInput.SelectedItem is not ComboBoxItem selected || selected.Tag is not string dnsType || string.IsNullOrWhiteSpace(domain)) { status.Text = "Введите точный домен из области операции и выберите тип DNS."; return; }
+                            var consent = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Отправить DNS-запрос внешнему источнику?", Content = $"ASTAT SHADOW отправит Cloudflare DNS-over-HTTPS запрос для {domain} · {dnsType}. Сервер сохранит публичный ответ, время и SHA-256 для сравнения со следующим снимком. Продолжая, вы подтверждаете этот внешний запрос в рамках разрешённой области операции. Автоматический мониторинг не выполняется.", PrimaryButtonText = "Отправить и сохранить снимок", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot }.ShowAsync();
+                            if (consent != ContentDialogResult.Primary) return;
+                            try
+                            {
+                                var result = await account.RecordBlackOperationsShadowDnsAsync(operation.Id, new BlackOperationsShadowDnsRequest(domain, dnsType, true));
+                                var records = result.TryGetProperty("records", out var nodes) && nodes.ValueKind == JsonValueKind.Array ? string.Join("\n", nodes.EnumerateArray().Select(x => x.GetString()).Where(x => !string.IsNullOrWhiteSpace(x))) : "Записей нет.";
+                                var change = result.TryGetProperty("changeKind", out var kind) ? kind.GetString() : "unknown";
+                                var notificationCreated = result.TryGetProperty("notificationCreated", out var notificationNode) && notificationNode.ValueKind == JsonValueKind.True;
+                                var hash = result.TryGetProperty("contentHash", out var hashNode) ? hashNode.GetString() : "";
+                                shadowOutput.Text = $"{domain} · {dnsType} · {change switch { "baseline" => "первичный снимок", "unchanged" => "без изменений", "changed" => "обнаружено изменение", _ => change }}\n{records}\nSHA-256: {hash}\nИсточник: Cloudflare DNS-over-HTTPS. Только снимок по запросу; автоматического и сертификатного мониторинга пока нет.";
+                                status.Text = change == "changed" ? notificationCreated ? "DNS-изменение сохранено и зарегистрировано; уведомления созданы для подходящих участников операции." : "DNS-изменение сохранено и зарегистрировано; подходящих получателей уведомления не было." : "DNS-снимок сохранён в историю операции.";
+                            }
+                            catch (Exception ex) { shadowOutput.Text = "Снимок не создан: " + Explain(ex); }
+                        }));
+                        row.Children.Add(Button("История ASTAT SHADOW", async () =>
+                        {
+                            try
+                            {
+                                var history = await account.GetBlackOperationsShadowHistoryAsync(operation.Id);
+                                shadowOutput.Text = history.Count == 0 ? "История ASTAT SHADOW пока пуста." : string.Join("\n\n", history.Take(8).Select(item =>
+                                {
+                                    var domain = item.TryGetProperty("domain", out var d) ? d.GetString() : "?";
+                                    var type = item.TryGetProperty("type", out var t) ? t.GetString() : "?";
+                                    var change = item.TryGetProperty("changeKind", out var c) ? c.GetString() : "?";
+                                    var time = item.TryGetProperty("observedAt", out var at) && at.TryGetDateTimeOffset(out var when) ? when.ToLocalTime().ToString("g") : "время неизвестно";
+                                    var hash = item.TryGetProperty("contentHash", out var h) ? h.GetString() : "";
+                                    var records = item.TryGetProperty("records", out var r) && r.ValueKind == JsonValueKind.Array ? string.Join(", ", r.EnumerateArray().Select(x => x.GetString()).Where(x => !string.IsNullOrWhiteSpace(x))) : "записей нет";
+                                    return $"{time} · {domain} · {type} · {change}\n{records}\nSHA-256: {hash}";
+                                }));
+                            }
+                            catch (Exception ex) { shadowOutput.Text = "Историю загрузить не удалось: " + Explain(ex); }
+                        }));
                         var scopedIocProvider = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Внешний источник", MinWidth = 160 };
                         scopedIocProvider.Items.Add(new ComboBoxItem { Content = "ThreatFox · IOC / malware", Tag = "ThreatFox" });
                         scopedIocProvider.Items.Add(new ComboBoxItem { Content = "URLhaus · URL / SHA-256", Tag = "URLhaus" });
