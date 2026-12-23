@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — SPECTRE transport-header validation · 2026-12-23
+
+Локальная сводка теперь требует минимальный UDP-заголовок и допустимую длину датаграммы, а для TCP — полный заголовок с допустимым data offset. Повреждённые или обрезанные транспортные заголовки не учитываются как соединения; сетевой захват и сборка TCP-потоков не добавлялись.
+
 ## Administration Overhaul — Audit category filtering · 2026-12-23
 
 Audit Center search now filters by event category in the Website Control Center. The server validates a bounded category key and applies it with bound SQL parameters before pagination. Added source-filter regression and API integration coverage.

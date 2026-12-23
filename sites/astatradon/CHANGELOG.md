@@ -319,3 +319,6 @@ PCAP/PCAP-NG summaries now follow up to eight supported IPv6 extension headers w
 ## 2026-12-23 · ASTAT SPECTRE: declared IP packet boundaries
 
 IPv4/IPv6 transport and selected application-header parsing is now bounded to each IP packet's declared length. Short declared lengths and zero-payload IPv6 packets are skipped; IPv6 jumbograms are not supported. No payload retention or TCP reassembly was added.
+## 2026-12-23 · ASTAT SPECTRE: проверка транспортных заголовков
+
+Сводка проверяет минимальную длину UDP-заголовка/датаграммы и полный TCP-заголовок с допустимым data offset. Повреждённые или неполные транспортные заголовки не учитываются в счётчиках соединений.

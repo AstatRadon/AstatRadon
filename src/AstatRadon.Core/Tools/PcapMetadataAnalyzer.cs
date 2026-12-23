@@ -224,7 +224,18 @@ public static class PcapMetadataAnalyzer
         var label = protocol switch { 6 => "TCP", 17 => "UDP", 1 => "ICMPv4", 58 => "ICMPv6", _ => $"IP protocol {protocol}" };
         if (protocol is 6 or 17)
         {
-            if (frame.Length < offset + 4) return null;
+            if (protocol == 17)
+            {
+                if (frame.Length < offset + 8) return null;
+                var datagramLength = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset + 4, 2));
+                if (datagramLength < 8) return null;
+            }
+            else
+            {
+                if (frame.Length < offset + 20) return null;
+                var tcpHeaderLength = (frame[offset + 12] >> 4) * 4;
+                if (tcpHeaderLength < 20 || frame.Length < offset + tcpHeaderLength) return null;
+            }
             var sourcePort = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset, 2));
             var destinationPort = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset + 2, 2));
             return (label, [$"{source}:{sourcePort}", $"{destination}:{destinationPort}"]);

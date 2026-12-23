@@ -41,6 +41,8 @@ assert.match(moduleCatalog, /\| 22 \| ASTAT SPECTRE[\s\S]*classic PCAP 2\.4 и P
 assert.match(read('BLACK_OPS.en.md'), /\| 22 \| ASTAT SPECTRE[\s\S]*classic PCAP 2\.4 and PCAP-NG 1\.x files up to 100 MiB/);
 assert.match(ruPage, /ASTAT SPECTRE[\s\S]*до 20 направленных пар адресов\/портов/);
 assert.match(enPage, /ASTAT SPECTRE[\s\S]*up to 20 directed address\/port pairs/);
+assert.match(ruPage, /ASTAT SPECTRE[\s\S]*минимальную длину UDP-заголовка и датаграммы[\s\S]*полный TCP-заголовок с допустимым data offset/);
+assert.match(enPage, /ASTAT SPECTRE[\s\S]*minimum UDP header\/datagram length[\s\S]*complete TCP headers with a valid data offset/);
 assert.match(ruPage, /первый DNS question, HTTP method\/Host и TLS ClientHello SNI/);
 assert.match(enPage, /first DNS question, HTTP method\/Host, and TLS ClientHello SNI/);
 assert.match(ruPage, /IPv6 extension headers; непервые фрагменты IPv4\/IPv6 не интерпретируются как транспортные заголовки/);
