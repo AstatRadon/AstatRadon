@@ -111,3 +111,7 @@ Each supported command now requires a fresh server check for `UseTools`, active 
 ## 2026-12-23 · ASTAT Terminal: конкурентный отзыв UseTools
 
 PostgreSQL integration now verifies that an ASTAT Terminal authorization request waits for an in-flight permission revocation, returns 403 after commit, and creates no additional successful audit entry. The full API integration suite passed. No live site was published.
+
+## 2026-12-23 · Target Matrix entity review isolation
+
+PostgreSQL integration now verifies that a member of operation A cannot review a pending entity from operation B through operation A's URL. The API returns 403 and the foreign entity remains unchanged. The full API integration suite passed. No live site was published.

@@ -1242,3 +1242,7 @@ Desktop checks for `WindowsSandbox.exe` and warns when the current computer cann
 ## ASTAT BLACK OPS — ASTAT Terminal: гонка отзыва UseTools · 2026-12-23
 
 Полный PostgreSQL-интеграционный набор завершился с кодом 0. Отдельная конкурентная проверка удерживает отзыв `UseTools` в открытой транзакции, подтверждает ожидание запроса ASTAT Terminal на блокировке прав и проверяет, что после commit команда получает 403, а успешное событие аудита не добавляется. Fixture восстанавливается после проверки. Это тестовое и документационное изменение; portable-сборка приложения не менялась, production и live-сайт не затрагивались.
+
+## BLACK OPS checkpoint · Target Matrix entity review isolation · 2026-12-23
+
+Added a cross-operation review probe for a pending entity owned by a second BLACK OPS operation. A member of operation A receives 403 when attempting to accept an entity from operation B through operation A's review URL; PostgreSQL confirms the foreign entity remains pending with no reviewer. The full `scripts/Test-CommunityApi.ps1` suite passed on the isolated local PostgreSQL cluster. This is a test-only increment; no application binary, production service, or live site changed.
