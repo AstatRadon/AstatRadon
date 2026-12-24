@@ -2461,3 +2461,4 @@ GitHub Quality [#1579](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## ASTAT BLACK OPS — материалы в инвентаре актива · 2026-12-24
 
 Desktop показывает связанные материалы и ожидающие проверки записи в загруженной выборке материалов операции (до 200). Для просмотра требуется отдельное разрешение ReadMaterials. Release, Smoke и ServerChecks прошли. Portable x64 r32 SHA-256 04998C2BAC69BAD58E089DF4115A1D1D20CA845D09DDE9D6C0C0C8A297A9194F. Production не изменялся.
+GitHub Quality [#1581](https://github.com/AstatRadon/AstatRadon/actions/runs/51560586633) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
