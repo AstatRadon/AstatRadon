@@ -7062,6 +7062,15 @@ try {
                         var assignee = task.TryGetProperty("assignee", out var assigneeValue) ? assigneeValue.GetString() ?? "" : "";
                         var dueLabel = task.TryGetProperty("dueAt", out var dueValue) && dueValue.ValueKind == JsonValueKind.String && dueValue.TryGetDateTimeOffset(out var dueAt)
                             ? $" · срок {dueAt.ToLocalTime():dd.MM.yyyy HH:mm}" : " · срок не задан";
+                        var deadlineState = TaskDeadlineAssessment.Evaluate(taskState,
+                            task.TryGetProperty("dueAt", out var deadlineValue) && deadlineValue.ValueKind == JsonValueKind.String &&
+                            deadlineValue.TryGetDateTimeOffset(out var deadlineAt) ? deadlineAt : null, DateTimeOffset.UtcNow);
+                        if (deadlineState is TaskDeadlineState.Overdue or TaskDeadlineState.DueSoon)
+                            taskRows.Children.Add(new TextBlock
+                            {
+                                Text = deadlineState == TaskDeadlineState.Overdue ? "Срок истёк" : "Срок в ближайшие 24 часа",
+                                Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap
+                            });
                         taskRows.Children.Add(new TextBlock { Text = $"{taskTitle} · {taskState} · приоритет {taskPriority}{(string.IsNullOrWhiteSpace(assignee) ? "" : " · " + assignee)}{dueLabel}\n{taskDescription}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
                         if (task.TryGetProperty("dependsOn", out var prerequisitesValue) && prerequisitesValue.ValueKind == JsonValueKind.Array && prerequisitesValue.GetArrayLength() > 0)
                         {

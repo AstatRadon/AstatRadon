@@ -1718,3 +1718,7 @@ GitHub Quality [#1668](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — публичное описание NEMESIS · 2026-12-24
 
 Обновлены RU/EN страницы и README с ручным выбором, оценками и сбросом решения при импорте. GitHub Quality [#1670](https://github.com/AstatRadon/AstatRadon/actions/runs/51664192507) прошёл Windows и PostgreSQL. Проверка действующего сайта обнаружила HTTP 404 для /terms/ и /privacy/. Локальные документы остаются черновиками, публикация кандидата заблокирована проверкой юридического утверждения. Production не изменялся.
+
+## BLACK OPS — сроки задач · 2026-12-24
+
+Desktop отмечает просроченные задачи и сроки в ближайшие 24 часа. Завершённые и отменённые задачи не получают предупреждения. Проверены граничные даты и отсутствие срока. Release, Smoke и ServerChecks прошли. Portable x64 r78 SHA-256 773DAA82FDBA79BFC23F726DB459387EACC6B53DE1EFD44AE48DB95659C2F391. Уведомления вне приложения не отправляются. Production не изменялся.

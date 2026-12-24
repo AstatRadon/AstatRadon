@@ -19,6 +19,14 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+var deadlineNow = DateTimeOffset.Parse("2026-12-24T12:00:00Z");
+Check(TaskDeadlineAssessment.Evaluate("open", deadlineNow, deadlineNow) == TaskDeadlineState.Overdue &&
+    TaskDeadlineAssessment.Evaluate("open", deadlineNow.AddHours(24), deadlineNow) == TaskDeadlineState.DueSoon &&
+    TaskDeadlineAssessment.Evaluate("open", deadlineNow.AddHours(25), deadlineNow) == TaskDeadlineState.Scheduled &&
+    TaskDeadlineAssessment.Evaluate("done", deadlineNow.AddDays(-1), deadlineNow) == TaskDeadlineState.Finished &&
+    TaskDeadlineAssessment.Evaluate("open", null, deadlineNow) == TaskDeadlineState.Unscheduled,
+    "Task deadlines distinguish overdue, upcoming, finished and unscheduled tasks");
+
 var difference = ReportVersionComparison.Compare("a\r\nb\r\nc", "a\nx\nc");
 Check(difference.FirstChangedLine == 2 && difference.Removed.SequenceEqual(new[] { "b" }) &&
     difference.Added.SequenceEqual(new[] { "x" }), "Report version comparison identifies changed lines");
