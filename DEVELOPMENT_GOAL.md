@@ -2428,3 +2428,4 @@ GitHub Quality [#1569](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Desktop ищет кратчайший направленный путь в показанной части графа. Строгий режим требует принятой независимой проверки и классификации «факт» для узлов и связей. Поиск учитывает циклы. Результат отражает введённые связи, достоверность источников отдельно не устанавливается. Release, Smoke и ServerChecks прошли.
 
 Portable x64 `artifacts/AstatRadon-0.5.0-blackops-matrix-path-20261224-r27-win-x64.zip` собран. SHA-256 `AFD6993740802030FCFF7D06EFFC3321A5205A395AA4476EF7F77EBDE1B64CF3`. Production не изменялся.
+GitHub Quality [#1571](https://github.com/AstatRadon/AstatRadon/actions/runs/51550475999) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
