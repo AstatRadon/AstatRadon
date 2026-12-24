@@ -12,3 +12,8 @@ Added local assembly of contiguous TCP prefixes, limited to 256 flows and 16 KiB
 Nmap is absent from the local development environment. The official Nmap terms require separate permission to redistribute Windows packages containing Npcap; embedding Nmap technology needs NPSL/OEM review. No installation or bundling was performed. Arsenal now shows Nmap as unavailable with the reason; the existing bounded .NET TCP connect audit is not labelled Nmap. GitHub and bilingual public site descriptions and a regression check were updated. Production was unchanged.
 
 GitHub Quality [#1522](https://github.com/AstatRadon/AstatRadon/actions/runs/51484071316) passed Windows Release/regressions and full PostgreSQL integration. Commit da7172c5be1001b1c370ec661b33eae73f5cc70f was pushed to GitHub; production site and API were not deployed.
+
+
+## 2026-12-24 · ASTAT BLACK OPS: preliminary tool license review
+
+Added an official-source matrix for all 12 Stage 5 tools, separating project licenses from bundled dependency, runtime, provenance, and packaging checks. The review records Wireshark/TShark GPLv2-or-later and optional Npcap/USBPcap terms; ExifTool's Perl license options; Ghidra's Apache-2.0 primary license, module notices, and Java 25 requirement; Volatility 3's VSL source-publication conditions for some additions/wrappers; Autopsy/CyberChef/ZAP component review; ClamAV GPLv2; and Binwalk's MIT license plus dependency gate. Existing YARA includes its BSD-3-Clause text; local binary SHA-256 is recorded, while upstream provenance remains unverified. No tool was installed or added to the package. RU/EN README, GitHub module docs, public site source links, and a site regression were updated. Production was unchanged.
