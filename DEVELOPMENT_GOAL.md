@@ -2565,3 +2565,7 @@ GitHub Quality [#1617](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Локальный импорт JSON v1 с предварительным просмотром, проверкой дат и ограничением 1 МиБ / 500 событий. Источники сохраняются без независимой проверки. Release, Smoke и ServerChecks прошли. Portable x64 r52 SHA-256 2E85A3E4A73194DF276D9DEFA78BE3072C3CC323740C066659ECFE62CD6A2546. Production не изменялся.
 
 GitHub Quality [#1619](https://github.com/AstatRadon/AstatRadon/actions/runs/51596933130) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — SPECTRE: экспорт графа · 2026-12-24
+
+Граф соединений из локальной сводки PCAP/PCAPNG можно экспортировать в JSON с направленными связями, количеством пакетов и условными координатами. Отображается до 20 связей. Release, Smoke и ServerChecks прошли. Portable x64 r53 SHA-256 A43BF82308521143A5D3FECFACCB2ABE329515B0C79939B53BE3498DABCC06AB. Production не изменялся.

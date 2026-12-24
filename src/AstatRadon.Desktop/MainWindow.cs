@@ -1409,7 +1409,27 @@ public sealed class MainWindow : Window
         body.Children.Add(new ScrollViewer { Content = canvas, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 620 });
         foreach (var edge in graph.Edges)
             body.Children.Add(new TextBlock { Text = $"{graph.Nodes[edge.SourceIndex].Endpoint} → {graph.Nodes[edge.DestinationIndex].Endpoint} · {edge.Protocol} · {edge.Packets} пак.", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
-        await Task.CompletedTask;
+        body.Children.Add(Button("Экспортировать граф JSON", async () =>
+        {
+            try
+            {
+                var picker = new FileSavePicker { SuggestedFileName = "astatradon-spectre-graph" };
+                picker.FileTypeChoices.Add("JSON файл", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var destination = await picker.PickSaveFileAsync();
+                if (destination is null) return;
+                var json = JsonSerializer.Serialize(new
+                {
+                    format = "astatradon-spectre-graph-v1",
+                    exportedAtUtc = DateTimeOffset.UtcNow,
+                    nodes = graph.Nodes,
+                    edges = graph.Edges,
+                    limitation = "До 20 наиболее частых направленных связей из сводки. Координаты условны. Пакеты не доказывают принадлежность узла."
+                }, new JsonSerializerOptions { WriteIndented = true });
+                await FileIO.WriteTextAsync(destination, json);
+            }
+            catch (Exception ex) { body.Children.Add(new TextBlock { Text = "Ошибка экспорта: " + Explain(ex), TextWrapping = TextWrapping.Wrap }); }
+        }));
         body.Children.Add(Button("Вернуться в Arsenal", () => { page = "Arsenal"; RenderPage(); }));
     }
 
