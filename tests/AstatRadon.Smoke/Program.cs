@@ -2139,6 +2139,11 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("Отчёт · версия {versionNumber}", StringComparison.Ordinal) &&
       mainWindowSource.Contains("не является сертифицированным хранением доказательств", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Материалы и источники", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("[MATERIAL {materialReference}]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("[TASK {taskReference}]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("[ENTITY {entityReference}]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("[ASSET {assetReference}]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Ссылайтесь на [MATERIAL ID], [TASK ID], [ENTITY ID] или [ASSET ID]", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Проверить цепочку хранения", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Экспортировать цепочку хранения JSON", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Экспортировать временную шкалу JSON", StringComparison.Ordinal) &&

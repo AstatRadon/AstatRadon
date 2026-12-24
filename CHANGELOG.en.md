@@ -1,5 +1,9 @@
 # AstatRadon public changelog — English
 
+## 2026-12-24 · BLACK OPS Operation Report
+
+Operation Report now prints stable IDs for materials, tasks, entities, and surface assets so findings can cite source records. The interface and public module description clarify that a reference does not validate the accuracy of a finding.
+
 ## ASTAT BLACK OPS — ASTAT Terminal enforces streaming read limits · 2026-12-24
 
 cat and SHA-256 now cap bytes actually read at 64 KiB and 100 MiB respectively. Excess data is rejected during the read.

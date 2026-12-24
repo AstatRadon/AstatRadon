@@ -5001,10 +5001,12 @@ try {
                             report.AppendLine($"- {Text(member, "userName")} · роль в операции: {Text(member, "role")} · ASTAT ID: {(member.TryGetProperty("astatId", out var memberAstatId) ? "#" + memberAstatId.ToString() : "—")}");
                         report.AppendLine();
                         report.AppendLine("## Материалы и источники");
+                        report.AppendLine("Для ссылок из выводов используйте идентификаторы записей в квадратных скобках; идентификатор связывает текст отчёта с записью этой операции, но не подтверждает достоверность содержания.");
                         if (materials.Count == 0) report.AppendLine("Материалы не зарегистрированы.");
                         foreach (var item in materials)
                         {
-                            report.AppendLine($"- **{Text(item, "title")}** · {Text(item, "classification")} · проверка: {Text(item, "reviewStatus")} · уверенность: {(item.TryGetProperty("confidence", out var confidence) ? confidence.ToString() : "—")}/5 · передал: {Text(item, "submittedBy")} · время: {Timestamp(item, "submittedAt")}");
+                            var materialReference = item.TryGetProperty("id", out var referenceId) && referenceId.TryGetGuid(out var parsedReferenceId) ? parsedReferenceId.ToString("D") : "не указан";
+                            report.AppendLine($"- [MATERIAL {materialReference}] **{Text(item, "title")}** · {Text(item, "classification")} · проверка: {Text(item, "reviewStatus")} · уверенность: {(item.TryGetProperty("confidence", out var confidence) ? confidence.ToString() : "—")}/5 · передал: {Text(item, "submittedBy")} · время: {Timestamp(item, "submittedAt")}");
                             report.AppendLine($"  - Источник: {Text(item, "sourceLabel")}; ссылка/идентификатор: {Text(item, "sourceReference")}");
                             if (item.TryGetProperty("hasFile", out var attachmentValue) && attachmentValue.ValueKind == JsonValueKind.True)
                                 report.AppendLine("  - Вложение: зашифрованный файл Black Vault присутствует; его байты не включены в Markdown-экспорт.");
@@ -5032,7 +5034,8 @@ try {
                         foreach (var item in tasks)
                         {
                             var taskDueAt = Timestamp(item, "dueAt");
-                            report.AppendLine($"- {Text(item, "title")} · статус: {Text(item, "status")} · приоритет: {(item.TryGetProperty("priority", out var taskPriority) ? taskPriority.ToString() : "—")} · срок UTC: {(taskDueAt == "—" ? "не задан" : taskDueAt)} · создано: {Timestamp(item, "createdAt")} · изменено: {Timestamp(item, "updatedAt")} — {Text(item, "description")}");
+                            var taskReference = item.TryGetProperty("id", out var taskIdValue) && taskIdValue.TryGetGuid(out var taskId) ? taskId.ToString("D") : "не указан";
+                            report.AppendLine($"- [TASK {taskReference}] {Text(item, "title")} · статус: {Text(item, "status")} · приоритет: {(item.TryGetProperty("priority", out var taskPriority) ? taskPriority.ToString() : "—")} · срок UTC: {(taskDueAt == "—" ? "не задан" : taskDueAt)} · создано: {Timestamp(item, "createdAt")} · изменено: {Timestamp(item, "updatedAt")} — {Text(item, "description")}");
                             if (item.TryGetProperty("dependsOn", out var dependencyIds) && dependencyIds.ValueKind == JsonValueKind.Array && dependencyIds.GetArrayLength() > 0)
                             {
                                 var dependencyTitles = dependencyIds.EnumerateArray().Where(x => x.TryGetGuid(out _)).Select(x => tasks.FirstOrDefault(candidate => candidate.TryGetProperty("id", out var candidateId) && candidateId.TryGetGuid(out var candidateGuid) && candidateGuid == x.GetGuid())).Select(candidate => candidate.ValueKind == JsonValueKind.Object && candidate.TryGetProperty("title", out var candidateTitle) ? candidateTitle.GetString() ?? "Задача" : "Задача");
@@ -5043,7 +5046,10 @@ try {
                         report.AppendLine("## Матрица связей");
                         if (matrixEntities.Length == 0) report.AppendLine("Сущности не зарегистрированы.");
                         else foreach (var item in matrixEntities)
-                            report.AppendLine($"- {Text(item, "label")} · {Text(item, "kind")} · {Text(item, "classification")} · уверенность {(item.TryGetProperty("confidence", out var entityConfidence) ? entityConfidence.ToString() : "—")}/5 · источник: {Text(item, "sourceReference")} · время: {Timestamp(item, "createdAt")} — {Text(item, "summary")}");
+                        {
+                            var entityReference = item.TryGetProperty("id", out var entityIdValue) && entityIdValue.TryGetGuid(out var entityId) ? entityId.ToString("D") : "не указан";
+                            report.AppendLine($"- [ENTITY {entityReference}] {Text(item, "label")} · {Text(item, "kind")} · {Text(item, "classification")} · уверенность {(item.TryGetProperty("confidence", out var entityConfidence) ? entityConfidence.ToString() : "—")}/5 · источник: {Text(item, "sourceReference")} · время: {Timestamp(item, "createdAt")} — {Text(item, "summary")}");
+                        }
                         if (matrix.TryGetProperty("links", out var links) && links.ValueKind == JsonValueKind.Array)
                         {
                             report.AppendLine();
@@ -5056,7 +5062,10 @@ try {
                         report.AppendLine("## Ручной инвентарь поверхности атаки");
                         if (surfaceAssets.Count == 0) report.AppendLine("Активы не зарегистрированы.");
                         foreach (var item in surfaceAssets)
-                            report.AppendLine($"- {Text(item, "assetType")} · {Text(item, "identifier")} · scope: {Text(item, "scopeReference")} · {Text(item, "classification")} · уверенность {(item.TryGetProperty("confidence", out var assetConfidence) ? assetConfidence.ToString() : "—")}/5 · источник: {Text(item, "sourceReference")} · время: {Timestamp(item, "createdAt")} — {Text(item, "details")}");
+                        {
+                            var assetReference = item.TryGetProperty("id", out var assetIdValue) && assetIdValue.TryGetGuid(out var assetId) ? assetId.ToString("D") : "не указан";
+                            report.AppendLine($"- [ASSET {assetReference}] {Text(item, "assetType")} · {Text(item, "identifier")} · scope: {Text(item, "scopeReference")} · {Text(item, "classification")} · уверенность {(item.TryGetProperty("confidence", out var assetConfidence) ? assetConfidence.ToString() : "—")}/5 · источник: {Text(item, "sourceReference")} · время: {Timestamp(item, "createdAt")} — {Text(item, "details")}");
+                        }
                         report.AppendLine();
                         report.AppendLine("## Согласования");
                         if (approvals.Count == 0) report.AppendLine("Запросы согласования не зарегистрированы.");
@@ -5072,7 +5081,7 @@ try {
                         }
                         report.AppendLine();
                         var summaryInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Краткое резюме", PlaceholderText = "Что исследовалось и каков результат", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
-                        var findingsInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Выводы аналитика", PlaceholderText = "Укажите основания и ссылки на материалы; отделите факты от гипотез", MaxLength = 8000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 110 };
+                        var findingsInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Выводы аналитика", PlaceholderText = "Ссылайтесь на [MATERIAL ID], [TASK ID], [ENTITY ID] или [ASSET ID]; отделите факты от гипотез", MaxLength = 8000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 110 };
                         var limitationsInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ограничения и методика", PlaceholderText = "Недостающие данные, метод, временные и технические ограничения", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 85 };
                         var reportDraftFields = new StackPanel { Spacing = 10, Children = { summaryInput, findingsInput, limitationsInput } };
                         var reportDraftDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Аналитическая часть отчёта", Content = new ScrollViewer { Content = reportDraftFields, MaxHeight = 560 }, PrimaryButtonText = "Продолжить к сохранению", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
