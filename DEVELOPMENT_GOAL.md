@@ -2723,3 +2723,7 @@ GitHub Quality [#1668](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Desktop отмечает просроченные задачи и сроки в ближайшие 24 часа. Завершённые и отменённые задачи не получают предупреждения. Проверены граничные даты и отсутствие срока. Release, Smoke и ServerChecks прошли. Portable x64 r78 SHA-256 773DAA82FDBA79BFC23F726DB459387EACC6B53DE1EFD44AE48DB95659C2F391. Уведомления вне приложения не отправляются. Production не изменялся.
 
 GitHub Quality [#1672](https://github.com/AstatRadon/AstatRadon/actions/runs/51665594322) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — порядок задач по срокам · 2026-12-24
+
+В Desktop добавлен переключатель сортировки задач по срокам. Просроченные идут первыми, затем ближайшие, запланированные, без срока и завершённые. Проверены границы и порядок. Release и ServerChecks прошли. Smoke прошёл после пересборки из-за несовпадения версии локальных DLL. Portable x64 r79 SHA-256 6C4C31544BFEB6921BE1952A1E61BB6A47EB09477DB0A078E10CAA73A5756D39. Production не изменялся.

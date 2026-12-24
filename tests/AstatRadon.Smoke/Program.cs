@@ -27,6 +27,13 @@ Check(TaskDeadlineAssessment.Evaluate("open", deadlineNow, deadlineNow) == TaskD
     TaskDeadlineAssessment.Evaluate("open", null, deadlineNow) == TaskDeadlineState.Unscheduled,
     "Task deadlines distinguish overdue, upcoming, finished and unscheduled tasks");
 
+var deadlineTasks = new[] { ("later", (DateTimeOffset?)deadlineNow.AddDays(3), "open"),
+    ("finished", (DateTimeOffset?)deadlineNow.AddDays(-2), "done"), ("late", (DateTimeOffset?)deadlineNow.AddDays(-1), "open"),
+    ("soon", (DateTimeOffset?)deadlineNow.AddHours(1), "open"), ("none", (DateTimeOffset?)null, "open") };
+Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ => 2, deadlineNow)
+    .Select(t => t.Item1).SequenceEqual(["late", "soon", "later", "none", "finished"]),
+    "Task deadline ordering keeps finished tasks last");
+
 var difference = ReportVersionComparison.Compare("a\r\nb\r\nc", "a\nx\nc");
 Check(difference.FirstChangedLine == 2 && difference.Removed.SequenceEqual(new[] { "b" }) &&
     difference.Added.SequenceEqual(new[] { "x" }), "Report version comparison identifies changed lines");

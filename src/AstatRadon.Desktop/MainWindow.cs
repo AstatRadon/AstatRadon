@@ -7051,13 +7051,36 @@ try {
                         graphFocus.SelectionChanged += (_, _) => RenderWorkflowGraph((graphFocus.SelectedItem as ComboBoxItem)?.Tag is Guid id ? id : null);
                         RenderWorkflowGraph(null);
                     }
+                    var deadlineOrder = new CheckBox { Content = "Показывать сначала ближайшие сроки", IsChecked = false };
+                    var taskList = new StackPanel { Spacing = 4 };
+                    taskRows.Children.Add(deadlineOrder);
+                    taskRows.Children.Add(taskList);
+                    var nowForDeadlines = DateTimeOffset.UtcNow;
+                    string ReadTaskStatus(JsonElement item) => item.TryGetProperty("status", out var state) ? state.GetString() ?? "open" : "open";
+                    DateTimeOffset? ReadTaskDue(JsonElement item) => item.TryGetProperty("dueAt", out var due) && due.ValueKind == JsonValueKind.String && due.TryGetDateTimeOffset(out var at) ? at : null;
+                    int ReadTaskPriority(JsonElement item) => item.TryGetProperty("priority", out var priority) && priority.TryGetInt32(out var value) ? value : 2;
+                    var orderedTasks = TaskDeadlineAssessment.Order(tasks, ReadTaskStatus, ReadTaskDue, ReadTaskPriority, nowForDeadlines);
+                    // Each task is placed in its own panel so the order can change without rebuilding its controls.
+                    var taskPanels = new Dictionary<Guid, StackPanel>();
+                    deadlineOrder.Checked += (_, _) => ReorderTaskPanels(orderedTasks);
+                    deadlineOrder.Unchecked += (_, _) => ReorderTaskPanels(tasks);
+                    void ReorderTaskPanels(IEnumerable<JsonElement> sequence)
+                    {
+                        taskList.Children.Clear();
+                        foreach (var item in sequence)
+                            if (item.TryGetProperty("id", out var id) && id.TryGetGuid(out var key) && taskPanels.TryGetValue(key, out var panel))
+                                taskList.Children.Add(panel);
+                    }
                     foreach (var task in tasks)
                     {
+                        var currentTaskPanel = new StackPanel { Spacing = 4 };
+                        if (task.TryGetProperty("id", out var panelId) && panelId.TryGetGuid(out var panelKey)) taskPanels[panelKey] = currentTaskPanel;
+                        taskList.Children.Add(currentTaskPanel);
                         var taskTitle = task.TryGetProperty("title", out var taskTitleValue) ? taskTitleValue.GetString() ?? "Задача" : "Задача";
                         var taskDescription = task.TryGetProperty("description", out var taskDescriptionValue) ? taskDescriptionValue.GetString() ?? "" : "";
                         var taskState = task.TryGetProperty("status", out var taskStateValue) ? taskStateValue.GetString() ?? "open" : "open";
                         if (task.TryGetProperty("requiresIndependentReview", out var independentReview) && independentReview.ValueKind == JsonValueKind.True)
-                            taskRows.Children.Add(new TextBlock { Text = "Независимая проверка · завершает назначенный участник, который не является руководителем.", Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap });
+                            currentTaskPanel.Children.Add(new TextBlock { Text = "Независимая проверка · завершает назначенный участник, который не является руководителем.", Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap });
                         var taskPriority = task.TryGetProperty("priority", out var taskPriorityValue) && taskPriorityValue.TryGetInt32(out var taskPriorityNumber) ? taskPriorityNumber : 2;
                         var assignee = task.TryGetProperty("assignee", out var assigneeValue) ? assigneeValue.GetString() ?? "" : "";
                         var dueLabel = task.TryGetProperty("dueAt", out var dueValue) && dueValue.ValueKind == JsonValueKind.String && dueValue.TryGetDateTimeOffset(out var dueAt)
@@ -7066,16 +7089,16 @@ try {
                             task.TryGetProperty("dueAt", out var deadlineValue) && deadlineValue.ValueKind == JsonValueKind.String &&
                             deadlineValue.TryGetDateTimeOffset(out var deadlineAt) ? deadlineAt : null, DateTimeOffset.UtcNow);
                         if (deadlineState is TaskDeadlineState.Overdue or TaskDeadlineState.DueSoon)
-                            taskRows.Children.Add(new TextBlock
+                            currentTaskPanel.Children.Add(new TextBlock
                             {
                                 Text = deadlineState == TaskDeadlineState.Overdue ? "Срок истёк" : "Срок в ближайшие 24 часа",
                                 Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap
                             });
-                        taskRows.Children.Add(new TextBlock { Text = $"{taskTitle} · {taskState} · приоритет {taskPriority}{(string.IsNullOrWhiteSpace(assignee) ? "" : " · " + assignee)}{dueLabel}\n{taskDescription}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        currentTaskPanel.Children.Add(new TextBlock { Text = $"{taskTitle} · {taskState} · приоритет {taskPriority}{(string.IsNullOrWhiteSpace(assignee) ? "" : " · " + assignee)}{dueLabel}\n{taskDescription}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
                         if (task.TryGetProperty("dependsOn", out var prerequisitesValue) && prerequisitesValue.ValueKind == JsonValueKind.Array && prerequisitesValue.GetArrayLength() > 0)
                         {
                             var prerequisiteNames = prerequisitesValue.EnumerateArray().Where(x => x.TryGetGuid(out _)).Select(x => tasks.FirstOrDefault(candidate => candidate.TryGetProperty("id", out var candidateId) && candidateId.TryGetGuid(out var candidateGuid) && candidateGuid == x.GetGuid())).Select(candidate => candidate.ValueKind == JsonValueKind.Object && candidate.TryGetProperty("title", out var candidateTitle) ? candidateTitle.GetString() ?? "Задача" : "Удалённая задача");
-                            taskRows.Children.Add(new TextBlock { Text = "Предпосылки: " + string.Join(", ", prerequisiteNames), Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                            currentTaskPanel.Children.Add(new TextBlock { Text = "Предпосылки: " + string.Join(", ", prerequisiteNames), Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
                         }
                         var canUpdateTask = task.TryGetProperty("canUpdateStatus", out var canUpdateTaskValue) && canUpdateTaskValue.ValueKind == JsonValueKind.True;
                         var canAssignTask = task.TryGetProperty("canAssign", out var canAssignTaskValue) && canAssignTaskValue.ValueKind == JsonValueKind.True;
@@ -7097,7 +7120,7 @@ try {
                                     var existingTask = tasks.FirstOrDefault(t => t.TryGetProperty("id", out var id) && id.TryGetGuid(out var parsed) && parsed == existingId);
                                     var existingTitle = existingTask.ValueKind == JsonValueKind.Object && existingTask.TryGetProperty("title", out var titleValue)
                                         ? titleValue.GetString() ?? existingId.ToString() : existingId.ToString();
-                                    taskRows.Children.Add(Button($"Удалить предпосылку · {existingTitle}", async () =>
+                                    currentTaskPanel.Children.Add(Button($"Удалить предпосылку · {existingTitle}", async () =>
                                     {
                                         var reason = await Prompt("Причина удаления предпосылки (минимум 8 символов)");
                                         if (reason is null) return;
@@ -7111,9 +7134,9 @@ try {
                                 }
                                 if (dependencySelector.Items.Count > 0)
                                 {
-                                    taskRows.Children.Add(dependencySelector);
-                                    taskRows.Children.Add(dependencyReason);
-                                    taskRows.Children.Add(Button("Добавить предпосылку", async () =>
+                                    currentTaskPanel.Children.Add(dependencySelector);
+                                    currentTaskPanel.Children.Add(dependencyReason);
+                                    currentTaskPanel.Children.Add(Button("Добавить предпосылку", async () =>
                                     {
                                         if (dependencySelector.SelectedItem is not ComboBoxItem selectedDependency || selectedDependency.Tag is not Guid prerequisiteId || dependencyReason.Text.Trim().Length < 8) { status.Text = "Выберите задачу-предпосылку и укажите причину не короче 8 символов."; return; }
                                         try { await account.AddBlackOperationsTaskDependencyAsync(operation.Id, assignTaskId, prerequisiteId, dependencyReason.Text.Trim()); status.Text = "Предпосылка добавлена; задача станет доступна после её завершения."; await LoadOperations(); }
