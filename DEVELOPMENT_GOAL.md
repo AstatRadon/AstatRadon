@@ -2575,3 +2575,7 @@ GitHub Quality [#1621](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## BLACK OPS — SPECTRE: фильтр узла · 2026-12-24
 
 Граф захвата позволяет выбрать узел и просмотреть его входящие и исходящие связи среди отображаемых 20 связей. Экспорт сохраняет полный граф сводки. Release, Smoke и ServerChecks прошли. Portable x64 r54 SHA-256 0D509F809E4CA52464E85CCC15E798B301993B7F035B07BDA94C41F79E88A8AE. Production не изменялся.
+
+## BLACK OPS — жизненный цикл Tool Engine · 2026-12-24
+
+Локальные операции общего Tool Engine запускаются через сессию с проверкой параметров, уведомлениями о стадиях и отменой. Специализированные операции сохраняют существующие обработчики. Release, Smoke и ServerChecks прошли. Portable x64 r55 SHA-256 DC51BB4E65A25672EF485A52161E0C410F314CDF715E1F29E5615AC292942E96. Production не изменялся.

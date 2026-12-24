@@ -860,6 +860,22 @@ Check(ToolAvailabilityDisplayText.Label("nmap_oem_required").Contains("OEM-ра�
       ToolAvailabilityDisplayText.Label("nmap_oem_required").Contains("Npcap не включается", StringComparison.Ordinal),
     "Arsenal reports the exact Nmap OEM/Npcap distribution blocker instead of exposing an unavailable scanner as runnable");
 
+var stages = new List<ToolRunStage>();
+var sessionResult = await ToolExecutionSession.RunAsync("hex.encode", "A", new InlineProgress<ToolRunProgress>(p => stages.Add(p.Stage)));
+Check(sessionResult.Result == "41" && stages.SequenceEqual(new[] { ToolRunStage.Validating, ToolRunStage.Running, ToolRunStage.Completed }),
+    "Tool execution session reports ordered lifecycle stages and returns structured output");
+using (var cancelledSession = new CancellationTokenSource())
+{
+    cancelledSession.Cancel();
+    bool cancelled = false;
+    try { await ToolExecutionSession.RunAsync("uuid", "", cancellation: cancelledSession.Token); }
+    catch (OperationCanceledException) { cancelled = true; }
+    Check(cancelled, "Tool execution session honors cancellation before execution");
+}
+bool invalidSession = false;
+try { await ToolExecutionSession.RunAsync("hex.decode", "not hex"); }
+catch (ArgumentException) { invalidSession = true; }
+Check(invalidSession, "Tool execution session rejects invalid parameters");
 var structuredResult = ToolEngine.ExecuteStructured("base64.encode", "input-secret-canary");
 var structuredJson = JsonSerializer.Serialize(structuredResult);
 var specializedArsenalResult = ToolExecutionResult.FromResult("dns.lookup", 23, "DNS response", DateTimeOffset.UtcNow.AddSeconds(-1));

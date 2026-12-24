@@ -3665,7 +3665,11 @@ public sealed class MainWindow : Window
                 else
                 {
                     var source = entry.Item2 == "bytes" && string.IsNullOrWhiteSpace(input.Text) ? "32" : input.Text;
-                    latestStructuredResult = await Task.Run(() => ToolEngine.ExecuteStructured(entry.Item2, source, runToken), runToken);
+                    var progress = new Progress<ToolRunProgress>(step =>
+                    {
+                        if (activeRun is not null) runIndicator.Text = "● " + step.Message;
+                    });
+                    latestStructuredResult = await ToolExecutionSession.RunAsync(entry.Item2, source, progress, runToken);
                     output.Text = latestStructuredResult.Result;
                 }
                 runToken.ThrowIfCancellationRequested();
@@ -3688,6 +3692,7 @@ public sealed class MainWindow : Window
             finally
             {
                 runProgress.Visibility = Visibility.Collapsed;
+                runIndicator.Text = "● Выполняется…";
                 runIndicator.Visibility = Visibility.Collapsed;
                 cancelRun.Visibility = Visibility.Collapsed;
                 activeRun?.Dispose();
