@@ -3078,8 +3078,8 @@ app.MapGet("/black-ops/operations/{operationId:guid}/messages/{room?}", async (G
     room=string.IsNullOrWhiteSpace(room)?"general":room.Trim().ToLowerInvariant();if(room is not ("general" or "intelligence" or "coordination" or "reporting"))return Results.BadRequest(new{error="invalid_black_ops_room"});
     if(!await BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,"Communicate",ct))return Results.StatusCode(403);
     await using(var memberCheck=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(memberCheck,operationId,actor.Value);if(await memberCheck.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
-    await using var command=db.CreateCommand("SELECT msg.id,msg.body,msg.created_at,COALESCE(a.name,'Удалённый аккаунт') FROM astatradon.black_ops_operation_messages msg LEFT JOIN astatradon.accounts a ON a.id=msg.author WHERE msg.operation=$1 AND msg.room=$2 ORDER BY msg.id DESC LIMIT 100");
-    Add(command,operationId,room);await using var reader=await command.ExecuteReaderAsync(ct);var rows=new List<object>();while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetInt64(0),body=reader.GetString(1),createdAt=reader.GetDateTime(2),author=reader.GetString(3)});rows.Reverse();ctx.Response.Headers.CacheControl="no-store";return Results.Ok(rows);
+    await using var command=db.CreateCommand("SELECT msg.id,msg.body,msg.created_at,COALESCE(a.name,'Удалённый аккаунт') FROM astatradon.black_ops_operation_messages msg JOIN astatradon.black_ops_operation_members member ON member.operation=msg.operation AND member.account=$3 LEFT JOIN astatradon.accounts a ON a.id=msg.author WHERE msg.operation=$1 AND msg.room=$2 ORDER BY msg.id DESC LIMIT 100");
+    Add(command,operationId,room,actor.Value);await using var reader=await command.ExecuteReaderAsync(ct);var rows=new List<object>();while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetInt64(0),body=reader.GetString(1),createdAt=reader.GetDateTime(2),author=reader.GetString(3)});rows.Reverse();ctx.Response.Headers.CacheControl="no-store";return Results.Ok(rows);
 });
 app.MapPost("/black-ops/operations/{operationId:guid}/messages/{room?}",async(Guid operationId,string? room,HttpContext ctx,BlackOperationsMessageRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);var body=request.Body?.Trim();if(string.IsNullOrWhiteSpace(body)||body.Length>4000||body.Contains('\0'))return Results.BadRequest(new{error="invalid_black_ops_message"});
@@ -3131,6 +3131,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/members", async (Guid opera
     await using var command = db.CreateCommand("""
         SELECT member.account,account.public_id,account.name,member.member_role,member.created_at,adder.name
         FROM astatradon.black_ops_operation_members member
+        JOIN astatradon.black_ops_operation_members viewer ON viewer.operation=member.operation AND viewer.account=$2
         JOIN astatradon.accounts account ON account.id=member.account
         JOIN astatradon.accounts adder ON adder.id=member.added_by
         WHERE member.operation=$1

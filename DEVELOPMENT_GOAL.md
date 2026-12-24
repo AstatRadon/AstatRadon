@@ -2818,3 +2818,7 @@ GitHub Quality [#1698](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — членство при чтении сроков · 2026-12-24
 
 Запрос просроченных пересмотров Black Vault повторно проверяет членство непосредственно при выборке материалов. Это предотвращает выдачу записей при удалении членства между предварительной проверкой и запросом. Release, Smoke и ServerChecks прошли. GitHub Quality [#1705](https://github.com/AstatRadon/AstatRadon/actions/runs/51688471598) успешно завершил Windows и PostgreSQL. Portable x64 r93 на C, SHA-256 8A23E286D9E987162F41552D72FCFA8ED71AFF281C379A3CD5E782773CC6FC6D. Production не изменялся.
+
+## BLACK OPS — членство при чтении сообщений и участников · 2026-12-24
+
+Выборки сообщений и списка участников повторно проверяют членство читателя в операции. При удалении членства между предварительной проверкой и выборкой данные не выдаются. Release, Smoke и ServerChecks прошли. Production не изменялся.
