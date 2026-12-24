@@ -438,6 +438,10 @@ internal static class ServerChecks
             !programSource.Contains("CHECK(sha256 ~ '^[0-9A-F]{64}$')", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS report versions must be lead-only, serialized, append-only snapshots with a server hash, bounded content, and audit history.");
         Console.WriteLine("PASS BLACK OPS report versions are lead-only, append-only snapshots with server hashes, sequence locking, and audit history");
+        if (!programSource.Contains("SELECT h.id,h.action,h.detail,h.created_at,COALESCE(a.name,h.actor::text)", StringComparison.Ordinal) ||
+            !programSource.Contains("id = reader.GetInt64(0), action = reader.GetString(1)", StringComparison.Ordinal))
+            throw new InvalidOperationException("BLACK OPS operation history must return stable audit event IDs for report citations.");
+        Console.WriteLine("PASS BLACK OPS operation history exposes stable audit IDs for report citations");
         Console.WriteLine("PASS BLACK OPS membership is distinct from account administration roles, Owner/MFA protected, audited, and revokes sessions on changes");
         var blackOpsAuthorizationSource = File.ReadAllText(Path.Combine(serverSource, "Security", "BlackOperationsAuthorization.cs"));
         if (!blackOpsAuthorizationSource.Contains("public static async Task<bool> HasAccessAsync", StringComparison.Ordinal) ||

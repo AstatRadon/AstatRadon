@@ -5070,18 +5070,22 @@ try {
                         report.AppendLine("## Согласования");
                         if (approvals.Count == 0) report.AppendLine("Запросы согласования не зарегистрированы.");
                         foreach (var item in approvals)
-                            report.AppendLine($"- {Text(item, "status")} · запросил {Text(item, "requestedBy")} · время: {Timestamp(item, "requestedAt")}: {Text(item, "requestReason")}. Решение: {Text(item, "decisionReason")} · решил {Text(item, "decidedBy")} · время: {Timestamp(item, "decidedAt")}");
+                        {
+                            var approvalReference = item.TryGetProperty("id", out var approvalIdValue) && approvalIdValue.TryGetGuid(out var approvalId) ? approvalId.ToString("D") : "не указан";
+                            report.AppendLine($"- [APPROVAL {approvalReference}] {Text(item, "status")} · запросил {Text(item, "requestedBy")} · время: {Timestamp(item, "requestedAt")}: {Text(item, "requestReason")}. Решение: {Text(item, "decisionReason")} · решил {Text(item, "decidedBy")} · время: {Timestamp(item, "decidedAt")}");
+                        }
                         report.AppendLine();
                         report.AppendLine("## Журнал событий");
                         if (history.Count == 0) report.AppendLine("События не зарегистрированы.");
                         foreach (var item in history.Reverse())
                         {
                             var when = item.TryGetProperty("createdAt", out var date) && date.TryGetDateTimeOffset(out var timestamp) ? timestamp.ToString("O") : "время не указано";
-                            report.AppendLine($"- {when} · {Text(item, "actor")} · {Text(item, "action")}: {Text(item, "detail")}");
+                            var eventReference = item.TryGetProperty("id", out var eventIdValue) && eventIdValue.TryGetInt64(out var eventId) ? eventId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "не указан";
+                            report.AppendLine($"- [EVENT {eventReference}] {when} · {Text(item, "actor")} · {Text(item, "action")}: {Text(item, "detail")}");
                         }
                         report.AppendLine();
                         var summaryInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Краткое резюме", PlaceholderText = "Что исследовалось и каков результат", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
-                        var findingsInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Выводы аналитика", PlaceholderText = "Ссылайтесь на [MATERIAL ID], [TASK ID], [ENTITY ID] или [ASSET ID]; отделите факты от гипотез", MaxLength = 8000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 110 };
+                        var findingsInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Выводы аналитика", PlaceholderText = "Ссылайтесь на [MATERIAL ID], [TASK ID], [ENTITY ID], [ASSET ID], [APPROVAL ID] или [EVENT ID]; отделите факты от гипотез", MaxLength = 8000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 110 };
                         var limitationsInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ограничения и методика", PlaceholderText = "Недостающие данные, метод, временные и технические ограничения", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 85 };
                         var reportDraftFields = new StackPanel { Spacing = 10, Children = { summaryInput, findingsInput, limitationsInput } };
                         var reportDraftDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Аналитическая часть отчёта", Content = new ScrollViewer { Content = reportDraftFields, MaxHeight = 560 }, PrimaryButtonText = "Продолжить к сохранению", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };

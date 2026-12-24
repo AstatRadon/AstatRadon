@@ -2143,7 +2143,9 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("[TASK {taskReference}]", StringComparison.Ordinal) &&
       mainWindowSource.Contains("[ENTITY {entityReference}]", StringComparison.Ordinal) &&
       mainWindowSource.Contains("[ASSET {assetReference}]", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Ссылайтесь на [MATERIAL ID], [TASK ID], [ENTITY ID] или [ASSET ID]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("[APPROVAL {approvalReference}]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("[EVENT {eventReference}]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Ссылайтесь на [MATERIAL ID], [TASK ID], [ENTITY ID], [ASSET ID], [APPROVAL ID] или [EVENT ID]", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Проверить цепочку хранения", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Экспортировать цепочку хранения JSON", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Экспортировать временную шкалу JSON", StringComparison.Ordinal) &&

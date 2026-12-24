@@ -4233,7 +4233,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/history", async (Guid opera
             return Results.StatusCode(StatusCodes.Status403Forbidden);
     }
     await using var command = db.CreateCommand("""
-        SELECT h.action,h.detail,h.created_at,COALESCE(a.name,h.actor::text)
+        SELECT h.id,h.action,h.detail,h.created_at,COALESCE(a.name,h.actor::text)
         FROM astatradon.black_ops_operation_audit h
         JOIN astatradon.black_ops_operation_members member ON member.operation=h.operation AND member.account=$2
         LEFT JOIN astatradon.accounts a ON a.id=h.actor
@@ -4243,7 +4243,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/history", async (Guid opera
     await using var reader = await command.ExecuteReaderAsync(ct);
     var history = new List<object>();
     while (await reader.ReadAsync(ct)) history.Add(new {
-        action = reader.GetString(0), detail = reader.GetString(1), createdAt = reader.GetDateTime(2), actor = reader.GetString(3)
+        id = reader.GetInt64(0), action = reader.GetString(1), detail = reader.GetString(2), createdAt = reader.GetDateTime(3), actor = reader.GetString(4)
     });
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(history);

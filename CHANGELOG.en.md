@@ -2,7 +2,7 @@
 
 ## 2026-12-24 · BLACK OPS Operation Report
 
-Operation Report now prints stable IDs for materials, tasks, entities, and surface assets so findings can cite source records. The interface and public module description clarify that a reference does not validate the accuracy of a finding.
+Operation Report now prints stable IDs for materials, tasks, entities, assets, approvals, and audit events so findings can cite source records. The interface and public module description clarify that a reference does not validate the accuracy of a finding.
 
 ## ASTAT BLACK OPS — ASTAT Terminal enforces streaming read limits · 2026-12-24
 
