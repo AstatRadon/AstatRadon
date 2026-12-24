@@ -915,6 +915,14 @@ $probe$;
     $linkedId=[string]($linkedMaterial.Content|ConvertFrom-Json).id
     $linkedRows=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($linkedRows|Where-Object{$_.id -eq $linkedId -and $_.surfaceAssetId -eq $foreignCpeAssetId}).Count -ne 1){throw 'Material asset link was not returned.'}
+    $assetPage=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials?assetId=$foreignCpeAssetId&offset=0") -SkipCertificateCheck -Headers $otherHeaders)
+    if($assetPage.Count -ne 1 -or $assetPage[0].id -ne $linkedId){throw 'Asset-filtered materials did not return the expected record.'}
+    $nextAssetPage=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials?assetId=$foreignCpeAssetId&offset=1") -SkipCertificateCheck -Headers $otherHeaders)
+    if($nextAssetPage.Count -ne 0){throw 'Asset pagination offset was ignored.'}
+    $foreignAssetPage=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/materials?assetId=$foreignCpeAssetId&offset=0") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    Assert-Status $foreignAssetPage 403 'Asset material filter cannot read a different operation'
+    $invalidAssetPage=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials?assetId=invalid&offset=-1") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    Assert-Status $invalidAssetPage 400 'Invalid asset material filter is rejected'
     $crossLinkBody=@{title='Foreign asset hypothesis';sourceLabel='NIST NVD';sourceReference='fixture:nvd';summary='This cross-operation link must be rejected.';confidence=2;classification='hypothesis';surfaceAssetId=$foreignCpeAssetId}|ConvertTo-Json -Compress
     $crossLink=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/materials") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $crossLinkBody
     Assert-Status $crossLink 403 'Material cannot link an asset from another operation'

@@ -2175,10 +2175,10 @@ Check(mainWindowSource.Contains("GetSettingAsync(\"ui:reduced-motion\")", String
       mainWindowSource.Contains("if (gatewayScreen && !reducedMotion)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("constellationTimer.Stop()", StringComparison.Ordinal),
     "Desktop reduced-motion preference persists and stops Gateway animation");
-Check(mainWindowSource.Contains("linkedMaterials.TryGetValue(surfaceAssetId", StringComparison.Ordinal) &&
+Check(mainWindowSource.Contains("GetBlackOperationsAssetMaterialsAsync(operation.Id, surfaceAssetId, offset)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Материалы актива", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Связанные материалы в загруженной выборке", StringComparison.Ordinal),
-    "Attack Surface exposes linked material summaries with an explicit bounded-selection label");
+      mainWindowSource.Contains("Загрузить ещё", StringComparison.Ordinal),
+    "Attack Surface loads linked materials by asset with pagination");
 Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\", \"Arsenal\", \"Investigations\", \"Intelligence Map\", \"BLACK OPS\"])", StringComparison.Ordinal) &&
       mainWindowSource.Contains("blackOperationsEnabled && vm.HasProfileAccount ? Visibility.Visible : Visibility.Collapsed", StringComparison.Ordinal) &&
       mainWindowSource.Contains("BuildBlackOperationsWorkspaceAsync", StringComparison.Ordinal) &&

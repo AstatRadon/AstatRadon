@@ -473,6 +473,14 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 
+    public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsAssetMaterialsAsync(Guid operationId, Guid assetId, int offset, CancellationToken ct = default)
+    {
+        if (offset < 0 || offset > 1_000_000) throw new ArgumentOutOfRangeException(nameof(offset));
+        using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get,
+            $"black-ops/operations/{operationId:D}/materials?assetId={assetId:D}&offset={offset}", null, ct);
+        return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+    }
+
 	public async Task<JsonElement> GetBlackOperationsMaterialCustodyAsync(Guid operationId, Guid materialId, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/materials/{materialId:D}/custody", null, ct);

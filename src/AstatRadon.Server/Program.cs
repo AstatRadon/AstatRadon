@@ -3221,6 +3221,17 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials", async (Guid ope
     Guid? actorId=null;await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid parsedActorId)actorId=parsedActorId;}
     if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db, ctx,actorId.Value,"ReadMaterials",ct))return Results.StatusCode(403);
     await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(member,operationId,actorId.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
+    Guid? assetFilter=null;
+    if(ctx.Request.Query.ContainsKey("assetId"))
+    {
+        if(!Guid.TryParse(ctx.Request.Query["assetId"],out var parsed)||parsed==Guid.Empty)return Results.BadRequest(new{error="invalid_asset_filter"});
+        assetFilter=parsed;
+        await using var assetCheck=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_surface_assets WHERE id=$1 AND operation=$2)");
+        Add(assetCheck,parsed,operationId);if(await assetCheck.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);
+    }
+    int offset=0;
+    if(ctx.Request.Query.ContainsKey("offset") && (!int.TryParse(ctx.Request.Query["offset"],out offset)||offset<0||offset>1000000))
+        return Results.BadRequest(new{error="invalid_material_offset"});
     await using var command=db.CreateCommand("""
         SELECT material.id,material.title,material.source_label,material.source_reference,material.summary,material.confidence,material.classification,material.sha256,material.review_status,material.submitted_at,COALESCE(submitter.name,material.submitted_by::text),material.review_reason,material.reviewed_at,COALESCE(reviewer.name,material.reviewed_by::text),
           (material.review_status='pending' AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members lead WHERE lead.operation=material.operation AND lead.account=$2 AND lead.member_role='lead' AND lead.account<>material.submitted_by)),
@@ -3235,8 +3246,10 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials", async (Guid ope
            JOIN astatradon.black_ops_surface_assets asset ON asset.id=link.asset AND asset.operation=material.operation
            WHERE link.material=material.id)
         FROM astatradon.black_ops_operation_materials material LEFT JOIN astatradon.accounts submitter ON submitter.id=material.submitted_by LEFT JOIN astatradon.accounts reviewer ON reviewer.id=material.reviewed_by
-        WHERE material.operation=$1 ORDER BY material.submitted_at DESC,material.id LIMIT 200
-        """);Add(command,operationId,actorId.Value);await using var reader=await command.ExecuteReaderAsync(ct);var rows=new List<object>();
+        WHERE material.operation=$1 AND ($3::uuid IS NULL OR EXISTS(
+          SELECT 1 FROM astatradon.black_ops_material_assets filter_link WHERE filter_link.material=material.id AND filter_link.asset=$3))
+        ORDER BY material.submitted_at DESC,material.id LIMIT 200 OFFSET $4
+        """);Add(command,operationId,actorId.Value,(object?)assetFilter??DBNull.Value,offset);await using var reader=await command.ExecuteReaderAsync(ct);var rows=new List<object>();
     while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetGuid(0),title=reader.GetString(1),sourceLabel=reader.GetString(2),sourceReference=reader.GetString(3),summary=reader.GetString(4),confidence=reader.GetInt16(5),classification=reader.GetString(6),sha256=reader.IsDBNull(7)?null:reader.GetString(7),reviewStatus=reader.GetString(8),submittedAt=reader.GetDateTime(9),submittedBy=reader.GetString(10),reviewReason=reader.IsDBNull(11)?null:reader.GetString(11),reviewedAt=reader.IsDBNull(12)?(DateTime?)null:reader.GetDateTime(12),reviewer=reader.IsDBNull(13)?null:reader.GetString(13),canReview=reader.GetBoolean(14),hasFile=reader.GetBoolean(15),fileEncryptionKeyId=reader.IsDBNull(16)?null:reader.GetString(16),transferred=reader.GetBoolean(17),sourceTransfer=reader.IsDBNull(18)?null:reader.GetString(18),surfaceAssetId=reader.IsDBNull(19)?(Guid?)null:reader.GetGuid(19)});
     ctx.Response.Headers.CacheControl="no-store";return Results.Ok(rows);
 });
