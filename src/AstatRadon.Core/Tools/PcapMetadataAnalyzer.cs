@@ -212,7 +212,7 @@ public static class PcapMetadataAnalyzer
         return null;
     }
 
-    internal static bool TrySkipIpv6Extensions(ReadOnlySpan<byte> frame, ref int offset, ref byte nextHeader)
+    internal static bool TrySkipIpv6Extensions(ReadOnlySpan<byte> frame, ref int offset, ref byte nextHeader, bool requireComplete = false)
     {
         var extensionCount = 0;
         var extensionBytes = 0;
@@ -228,7 +228,7 @@ public static class PcapMetadataAnalyzer
                 _ => (frame[offset + 1] + 1) * 8
             };
             if (length < 8 || frame.Length < offset + length || extensionBytes + length > 256) return false;
-            if (current == 44 && (BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset + 2, 2)) & 0xFFF8) != 0)
+            if (current == 44 && (BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset + 2, 2)) & (requireComplete ? 0xFFF9 : 0xFFF8)) != 0)
                 return false; // Non-initial fragments do not contain the transport header.
             offset += length;
             extensionBytes += length;

@@ -133,7 +133,7 @@ internal sealed class PcapTcpStreamAssembler
             var totalLength = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(networkOffset + 2, 2));
             if (headerLength < 20 || totalLength < headerLength || frame.Length < networkOffset + headerLength) return false;
             frame = frame[..Math.Min(frame.Length, networkOffset + totalLength)];
-            if ((BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(networkOffset + 6, 2)) & 0x1FFF) != 0) return false;
+            if ((BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(networkOffset + 6, 2)) & 0x3FFF) != 0) return false;
             source = new IPAddress(frame.Slice(networkOffset + 12, 4));
             destination = new IPAddress(frame.Slice(networkOffset + 16, 4));
             protocol = frame[networkOffset + 9];
@@ -149,7 +149,7 @@ internal sealed class PcapTcpStreamAssembler
             destination = new IPAddress(frame.Slice(networkOffset + 24, 16));
             protocol = frame[networkOffset + 6];
             transportOffset = networkOffset + 40;
-            if (!PcapMetadataAnalyzer.TrySkipIpv6Extensions(frame, ref transportOffset, ref protocol)) return false;
+            if (!PcapMetadataAnalyzer.TrySkipIpv6Extensions(frame, ref transportOffset, ref protocol, requireComplete: true)) return false;
         }
         else return false;
 

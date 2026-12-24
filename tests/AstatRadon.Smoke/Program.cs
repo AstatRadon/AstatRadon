@@ -528,6 +528,23 @@ Check(PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(tlsShortHandsh
       PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(tlsBadSniLength, 443), 1) is null &&
       PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(tlsShortRecord, 443), 1) is null,
       "TLS SNI parsing respects record, handshake, extension and server-name lengths");
+// A first fragment can contain a valid-looking application header without the full datagram.
+var firstIpv4DnsFragment = dnsFrame.ToArray();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(firstIpv4DnsFragment.AsSpan(20, 2), 0x2000);
+var firstIpv6DnsFragment = new byte[ipv6ExtensionDnsFrame.Length + 8];
+ipv6ExtensionDnsFrame.AsSpan(0, 54).CopyTo(firstIpv6DnsFragment);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(firstIpv6DnsFragment.AsSpan(18, 2), (ushort)(24 + 8 + dnsQuestionBytes.Length));
+firstIpv6DnsFragment[20] = 44;
+firstIpv6DnsFragment[54] = 0;
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(firstIpv6DnsFragment.AsSpan(56, 2), 1);
+ipv6ExtensionDnsFrame.AsSpan(54).CopyTo(firstIpv6DnsFragment.AsSpan(62));
+Check(PcapApplicationHeaderAnalyzer.Analyze(dnsFrame, 1) is not null &&
+      PcapApplicationHeaderAnalyzer.Analyze(firstIpv4DnsFragment, 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(ipv6ExtensionDnsFrame, 1) is not null &&
+      PcapApplicationHeaderAnalyzer.Analyze(firstIpv6DnsFragment, 1) is null &&
+      PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, firstIpv4DnsFragment, firstIpv6DnsFragment))).ApplicationMetadata.Count == 0 &&
+      PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([firstIpv4DnsFragment, firstIpv6DnsFragment]))).ApplicationMetadata.Count == 0,
+    "Application metadata excludes incomplete IPv4 and IPv6 fragments while preserving complete packet parsing");
 var splitRequest = Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nHost: split.example\r\n\r\n");
 var splitPart1 = splitRequest[..20]; var splitPart2 = splitRequest[20..];
 var splitFrame1 = BuildEthernetTcpFrame(splitPart1, 80, 90_000);
