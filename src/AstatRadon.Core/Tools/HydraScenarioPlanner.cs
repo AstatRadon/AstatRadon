@@ -23,6 +23,7 @@ public static class HydraScenarioPlanner
         var assessment = Assess(validated, findings);
         var summary = "Синтетическое обсуждение HYDRA: " + validated.Name + "\n" +
             string.Join("\n", assessment.Nodes.Select(node => $"{node.TechniqueId} · {node.TechniqueName} · {node.DefensivePriority}")) +
+            "\nСвязи: " + string.Join(", ", assessment.Edges.Select(edge => edge.FromTechniqueId + " → " + edge.ToTechniqueId)) +
             "\nРучные отметки. Реальные системы и телеметрия не проверялись.";
         if (summary.Length > 4000) throw new ArgumentException("Итог превышает лимит материала 4000 символов.", nameof(definition));
         return summary;
@@ -57,8 +58,10 @@ public static class HydraScenarioPlanner
             nodes.Add(new(scenario[index].TechniqueId, scenario[index].TechniqueName, finding, priority, rank));
         }
 
-        var edges = scenario.Zip(scenario.Skip(1), (from, to) =>
-            new HydraScenarioEdge(from.TechniqueId, to.TechniqueId, "Синтетическая последовательность для обсуждения")).ToArray();
+        var edges = definition.Links is null
+            ? scenario.Zip(scenario.Skip(1), (from, to) =>
+                new HydraScenarioEdge(from.TechniqueId, to.TechniqueId, "Синтетическая последовательность для обсуждения")).ToArray()
+            : definition.Links.Select(link => new HydraScenarioEdge(link.From, link.To, "Заданная связь для защитного обсуждения")).ToArray();
         var priorities = nodes
             .Where(node => node.Finding is RedTeamTabletopFinding.NotObserved or RedTeamTabletopFinding.NotReviewed)
             .OrderBy(node => node.PriorityRank)

@@ -4793,6 +4793,11 @@ try {
                     }
                 });
             }
+            hydraGraph.Children.Add(new TextBlock
+            {
+                Text = hydra.Edges.Count == 0 ? "Связи не заданы." : "Связи сценария: " + string.Join(" · ", hydra.Edges.Select(edge => edge.FromTechniqueId + " → " + edge.ToTechniqueId)),
+                Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true
+            });
             var priorityText = hydra.Priorities.Count == 0
                 ? "Нет неразобранных пунктов tabletop."
                 : "Приоритет обсуждения: " + string.Join(" → ", hydra.Priorities.Select(node => node.TechniqueId));

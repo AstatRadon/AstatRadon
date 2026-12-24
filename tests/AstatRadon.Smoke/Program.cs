@@ -1712,6 +1712,25 @@ Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption, respon
 try { IncidentResponsePlan.Summarize("Fixture incident", Enumerable.Repeat(responseOption, 9).ToArray()); throw new InvalidOperationException("Too many options accepted"); }
 catch (ArgumentException) { }
 Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { RecoveryVerified = true }]).Contains("Готово к отдельному решению"), "NEMESIS keeps execution subject to separate human decision");
+var branchedHydra = customHydraDefinition with { Links = [new(customHydraDefinition.Steps[1].TechniqueId, customHydraDefinition.Steps[0].TechniqueId)] };
+var branchedAssessment = HydraScenarioPlanner.Assess(branchedHydra, Enumerable.Repeat(RedTeamTabletopFinding.NotReviewed, branchedHydra.Steps.Count).ToArray());
+Check(branchedAssessment.Edges.Count == 1 && branchedAssessment.Edges[0].FromTechniqueId == customHydraDefinition.Steps[1].TechniqueId,
+    "HYDRA uses explicit scenario links");
+try
+{
+    _ = HydraScenarioDefinition.Validate(branchedHydra with { Links = [
+        new(customHydraDefinition.Steps[0].TechniqueId, customHydraDefinition.Steps[1].TechniqueId),
+        new(customHydraDefinition.Steps[1].TechniqueId, customHydraDefinition.Steps[0].TechniqueId)] });
+    throw new InvalidOperationException("HYDRA accepted a cycle.");
+}
+catch (ArgumentException) { }
+try
+{
+    _ = HydraScenarioDefinition.Validate(branchedHydra with { Links = [new("T9999", customHydraDefinition.Steps[0].TechniqueId)] });
+    throw new InvalidOperationException("HYDRA accepted an unknown link.");
+}
+catch (ArgumentException) { }
+
 var hydraShareSummary = HydraScenarioPlanner.CreateReviewSummary(customHydraDefinition, [
     RedTeamTabletopFinding.Observed, RedTeamTabletopFinding.NotObserved,
     RedTeamTabletopFinding.NotReviewed, RedTeamTabletopFinding.OutOfScope]);

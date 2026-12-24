@@ -4,7 +4,9 @@ using System.Text.RegularExpressions;
 namespace AstatRadon.Core.Tools;
 
 /// <summary>A bounded, local-only defensive tabletop scenario; it contains discussion prompts, not executable actions.</summary>
-public sealed record HydraScenarioDefinition(string Name, IReadOnlyList<RedTeamTabletopStep> Steps)
+public sealed record HydraScenarioLink(string From, string To);
+
+public sealed record HydraScenarioDefinition(string Name, IReadOnlyList<RedTeamTabletopStep> Steps, IReadOnlyList<HydraScenarioLink>? Links = null)
 {
     private static readonly Regex TechniqueIdPattern = new("^T[0-9]{4}(?:\\.[0-9]{3})?$", RegexOptions.CultureInvariant | RegexOptions.Compiled);
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
@@ -47,6 +49,35 @@ public sealed record HydraScenarioDefinition(string Name, IReadOnlyList<RedTeamT
             steps.Add(new(techniqueId.ToUpperInvariant(), step.TechniqueName.Trim(), step.SyntheticEvent.Trim(), step.ReviewPrompt.Trim()));
         }
 
-        return new(name, Array.AsReadOnly(steps.ToArray()));
+        IReadOnlyList<HydraScenarioLink>? links = null;
+        if (definition.Links is not null)
+        {
+            if (definition.Links.Count > 66) throw new ArgumentException("Слишком много связей HYDRA.", nameof(definition));
+            var normalized = new List<HydraScenarioLink>();
+            var seen = new HashSet<(string, string)>();
+            foreach (var link in definition.Links)
+            {
+                var from = link?.From?.Trim().ToUpperInvariant() ?? "";
+                var to = link?.To?.Trim().ToUpperInvariant() ?? "";
+                if (!ids.Contains(from) || !ids.Contains(to) || from == to || !seen.Add((from, to)))
+                    throw new ArgumentException("Связи HYDRA должны соединять разные известные шаги без повторов.", nameof(definition));
+                normalized.Add(new(from, to));
+            }
+            var visiting = new HashSet<string>();
+            var visited = new HashSet<string>();
+            bool Visit(string id)
+            {
+                if (visited.Contains(id)) return true;
+                if (!visiting.Add(id)) return false;
+                foreach (var link in normalized.Where(x => x.From == id))
+                    if (!Visit(link.To)) return false;
+                visiting.Remove(id);
+                visited.Add(id);
+                return true;
+            }
+            if (ids.Any(id => !Visit(id))) throw new ArgumentException("Связи HYDRA не должны образовывать цикл.", nameof(definition));
+            links = Array.AsReadOnly(normalized.ToArray());
+        }
+        return new(name, Array.AsReadOnly(steps.ToArray()), links);
     }
 }
