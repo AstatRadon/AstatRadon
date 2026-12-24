@@ -1853,3 +1853,7 @@ GitHub Quality [#1714](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 PCAP-NG учитывает знаковое смещение времени интерфейса (if_tsoffset) и проверяет переполнение. Smoke проверяет отрицательное смещение. Portable r99 SHA-256 85B3E33C9B3274A27E45D6541C8F7081783E7F571151B0B770DAA7B9C03DF332. Production не изменялся.
 
 GitHub Quality [#1716](https://github.com/AstatRadon/AstatRadon/actions/runs/51695509527) успешно завершил Windows и PostgreSQL для da7b5ed.
+
+## BLACK OPS — параметры PCAP-NG · 2026-12-25
+
+SPECTRE отклоняет повторные и неверно сформированные параметры разрешения и смещения времени, а также неверную длину конца списка. Smoke прошёл. Portable r100 SHA-256 ED69F1CFB33B602B09F40D49D09016F10BB4C6808B7D02D73721791C8666C1AA. Production не изменялся.

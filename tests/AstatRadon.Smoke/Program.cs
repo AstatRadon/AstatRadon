@@ -618,6 +618,17 @@ System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(withOffset.AsSpan
 System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(withOffset.AsSpan(48, 8), -60);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(withOffset.AsSpan(56, 4), 32);
 offsetFixture.AsSpan(48).CopyTo(withOffset.AsSpan(60));
+var invalidResolution = withOffset.ToArray();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidResolution.AsSpan(44, 2), 9);
+var invalidResolutionRejected = false;
+try { _ = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(invalidResolution)); }
+catch (InvalidDataException) { invalidResolutionRejected = true; }
+var invalidEnd = withOffset.ToArray();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidEnd.AsSpan(44, 2), 0);
+var invalidEndRejected = false;
+try { _ = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(invalidEnd)); }
+catch (InvalidDataException) { invalidEndRejected = true; }
+Check(invalidResolutionRejected && invalidEndRejected, "PCAPNG rejects malformed interface timing and end options");
 var offsetReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(withOffset));
 var originalOffsetReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(offsetFixture));
 Check(offsetReport.FirstPacketUtc == originalOffsetReport.FirstPacketUtc?.AddSeconds(-60),

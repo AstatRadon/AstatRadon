@@ -89,17 +89,25 @@ public static class PcapNgMetadataAnalyzer
                     throw new InvalidDataException("PCAP-NG использует неподдерживаемый link type или snap length.");
                 var denominator = 1_000_000UL;
                 long timestampOffset = 0;
+                var hasResolution = false;
+                var hasOffset = false;
                 var optionOffset = 8;
                 while (optionOffset + 4 <= bodyData.Length)
                 {
                     var code = ReadU16(bodyData.Slice(optionOffset, 2), littleEndian);
                     var length = ReadU16(bodyData.Slice(optionOffset + 2, 2), littleEndian);
                     optionOffset += 4;
-                    if (code == 0) break;
+                    if (code == 0)
+                    {
+                        if (length != 0) throw new InvalidDataException("Конец списка параметров PCAP-NG имеет неверную длину.");
+                        break;
+                    }
                     var padded = (length + 3) & ~3;
                     if (optionOffset + padded > bodyData.Length) throw new InvalidDataException("PCAP-NG interface option обрезан.");
+                    if (code == 9 && (length != 1 || hasResolution)) throw new InvalidDataException("Разрешение времени PCAP-NG имеет неверную длину или повторяется.");
                     if (code == 9 && length == 1)
                     {
+                        hasResolution = true;
                         var resolution = bodyData[optionOffset];
                         var exponent = resolution & 0x7F;
                         if ((resolution & 0x80) == 0 && exponent <= 9) denominator = Pow10(exponent);
@@ -108,7 +116,8 @@ public static class PcapNgMetadataAnalyzer
                     }
                     if (code == 14)
                     {
-                        if (length != 8) throw new InvalidDataException("Смещение времени PCAP-NG должно занимать 8 байт.");
+                        if (length != 8 || hasOffset) throw new InvalidDataException("Смещение времени PCAP-NG имеет неверную длину или повторяется.");
+                        hasOffset = true;
                         timestampOffset = littleEndian
                             ? BinaryPrimitives.ReadInt64LittleEndian(bodyData.Slice(optionOffset, 8))
                             : BinaryPrimitives.ReadInt64BigEndian(bodyData.Slice(optionOffset, 8));
