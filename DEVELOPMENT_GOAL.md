@@ -2727,3 +2727,5 @@ GitHub Quality [#1672](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — порядок задач по срокам · 2026-12-24
 
 В Desktop добавлен переключатель сортировки задач по срокам. Просроченные идут первыми, затем ближайшие, запланированные, без срока и завершённые. Проверены границы и порядок. Release и ServerChecks прошли. Smoke прошёл после пересборки из-за несовпадения версии локальных DLL. Portable x64 r79 SHA-256 6C4C31544BFEB6921BE1952A1E61BB6A47EB09477DB0A078E10CAA73A5756D39. Production не изменялся.
+
+GitHub Quality [#1674](https://github.com/AstatRadon/AstatRadon/actions/runs/51667050917) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
