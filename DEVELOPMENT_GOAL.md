@@ -2521,3 +2521,5 @@ GitHub Quality [#1602](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## BLACK OPS — последовательность подразделений · 2026-12-24
 
 Добавлен серверный шаблон division_handoff_v1 и запуск из Desktop. Семь задач связывают INTELLIGENCE, TRANSFER, REVIEW, BLACK OPS, FORENSICS, RESPONSE и REPORT. Зависимости и создание записываются транзакционно в аудит. Это координация задач, независимые решения остаются за участниками. Добавлена PostgreSQL-интеграционная проверка шести связей и 13 событий аудита. Release, Smoke, ServerChecks и синтаксис интеграционного сценария проверены локально. Portable x64 r43 SHA-256 9099011FFA09348C1650FA707CDD979249C078EFA89DA686C40A7C99EBC5BB22. Production не изменялся.
+
+GitHub Quality [#1604](https://github.com/AstatRadon/AstatRadon/actions/runs/51582118037) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
