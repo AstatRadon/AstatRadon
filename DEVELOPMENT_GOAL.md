@@ -2509,3 +2509,5 @@ GitHub Quality [#1598](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## ASTAT NEMESIS — несколько вариантов плана · 2026-12-24
 
 Desktop позволяет добавить до восьми вариантов реагирования и убрать отдельный вариант перед проверкой и передачей. Варианты проверяются на полноту и общий лимит сводки. Передача остаётся ручной, как гипотеза для проверки. Действия над инфраструктурой не выполняются. Release, Smoke и ServerChecks прошли. Portable x64 r41 SHA-256 FC30BA067C97F7ABD179657F94E842A3CD63C688C46D20B2EF8FA3EB3C8573E5. Production не изменялся.
+
+GitHub Quality [#1600](https://github.com/AstatRadon/AstatRadon/actions/runs/51578185385) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
