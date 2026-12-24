@@ -5291,6 +5291,68 @@ try {
                                 }));
                                 if (operation.MemberRole == "lead")
                                 {
+                                    materialRows.Children.Add(Button("Проверить резервную копию", async () =>
+                                    {
+                                        byte[]? content = null;
+                                        try
+                                        {
+                                            var picker = new FileOpenPicker(); picker.FileTypeFilter.Add(".arvb");
+                                            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                            var file = await picker.PickSingleFileAsync(); if (file is null) return;
+                                            var info = new FileInfo(file.Path); if (info.Length > 4_400_000) { status.Text = "Копия превышает допустимый размер."; return; }
+                                            var password = new PasswordBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Пароль копии" };
+                                            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка резервной копии", Content = password, PrimaryButtonText = "Проверить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                                            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                                            try
+                                            {
+                                                var opened = AstatRadon.Infrastructure.Persistence.BlackVaultBackup.Open(await File.ReadAllBytesAsync(file.Path), password.Password);
+                                                content = opened.Content;
+                                                if (opened.Operation != operation.Id || opened.Material != materialId)
+                                                { status.Text = "Копия относится к другой операции или материалу."; return; }
+                                                var restore = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Копия проверена", Content = $"SHA-256: {opened.Sha256}\nСохранить расшифрованный файл локально?", PrimaryButtonText = "Сохранить", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                                                if (await restore.ShowAsync() == ContentDialogResult.Primary)
+                                                {
+                                                    var destination = new FileSavePicker { SuggestedFileName = "restored-evidence" };
+                                                    destination.FileTypeChoices.Add("Файл", [".bin"]);
+                                                    InitializeWithWindow.Initialize(destination, WindowNative.GetWindowHandle(this));
+                                                    var output = await destination.PickSaveFileAsync(); if (output is not null) await FileIO.WriteBytesAsync(output, content);
+                                                }
+                                                status.Text = $"Копия проверена. SHA-256: {opened.Sha256}";
+                                            }
+                                            finally { password.Password = ""; }
+                                        }
+                                        catch (Exception ex) { status.Text = "Проверка копии не пройдена: " + Explain(ex); }
+                                        finally { if (content is not null) CryptographicOperations.ZeroMemory(content); }
+                                    }));
+                                    materialRows.Children.Add(Button("Создать защищённую резервную копию", async () =>
+                                    {
+                                        var password = new PasswordBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Пароль копии, минимум 12 символов" };
+                                        var confirm = new PasswordBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Повторите пароль" };
+                                        var panel = new StackPanel { Spacing = 8 };
+                                        panel.Children.Add(new TextBlock { Text = "Сохраните пароль отдельно. Без него восстановление невозможно.", TextWrapping = TextWrapping.Wrap });
+                                        panel.Children.Add(password); panel.Children.Add(confirm);
+                                        var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Резервная копия вложения", Content = panel, PrimaryButtonText = "Продолжить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                                        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                                        if (password.Password.Length < 12 || password.Password != confirm.Password) { status.Text = "Пароли должны совпадать и содержать минимум 12 символов."; return; }
+                                        byte[]? content = null;
+                                        try
+                                        {
+                                            var downloaded = await account.DownloadBlackOperationsMaterialFileAsync(operation.Id, materialId);
+                                            content = Convert.FromBase64String(downloaded.GetProperty("contentBase64").GetString() ?? "");
+                                            var backup = AstatRadon.Infrastructure.Persistence.BlackVaultBackup.Create(operation.Id, materialId, downloaded.GetProperty("fileName").GetString() ?? "evidence.bin", content, downloaded.GetProperty("sha256").GetString() ?? "", password.Password);
+                                            var picker = new FileSavePicker { SuggestedFileName = $"black-vault-{materialId:N}" };
+                                            picker.FileTypeChoices.Add("Защищённая копия", [".arvb"]);
+                                            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                            var file = await picker.PickSaveFileAsync(); if (file is null) return;
+                                            await FileIO.WriteBytesAsync(file, backup);
+                                            status.Text = "Защищённая копия вложения сохранена.";
+                                        }
+                                        catch (Exception ex) { status.Text = "Не удалось создать копию: " + Explain(ex); }
+                                        finally { if (content is not null) CryptographicOperations.ZeroMemory(content); password.Password = ""; confirm.Password = ""; }
+                                    }));
+                                }
+                                if (operation.MemberRole == "lead")
+                                {
                                     var rekeyReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина переупаковки ключа", PlaceholderText = "8–800 символов; будет записана в аудит", MaxLength = 800 };
                                     materialRows.Children.Add(rekeyReason);
                                     materialRows.Children.Add(Button("Переупаковать под активный ключ", async () =>
@@ -5329,7 +5391,29 @@ try {
                                     catch (Exception ex) { status.Text = "Не удалось прикрепить файл: " + Explain(ex); }
                                 }));
                             }
-                            materialRows.Children.Add(Button("Проверить цепочку хранения", async () =>
+                            materialRows.Children.Add(Button("Срок хранения", async () =>
+                            {
+                                try
+                                {
+                                    var policy = await account.GetBlackVaultRetentionAsync(operation.Id, materialId);
+                                    var configured = policy.GetProperty("configured").GetBoolean();
+                                    var due = configured ? policy.GetProperty("reviewDueAt").GetDateTimeOffset().ToLocalTime().ToString("yyyy-MM-dd") : DateTimeOffset.Now.AddDays(90).ToString("yyyy-MM-dd");
+                                    var hold = new CheckBox { Content = "Удержание для юридической проверки", IsChecked = configured && policy.GetProperty("legalHold").GetBoolean() };
+                                    var date = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Дата пересмотра (ГГГГ-ММ-ДД, местное время)", Text = due };
+                                    var reason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина изменения", MaxLength = 800, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true };
+                                    var panel = new StackPanel { Spacing = 8 };
+                                    panel.Children.Add(new TextBlock { Text = configured ? $"Текущая причина: {policy.GetProperty("reason").GetString()}" : "Срок ещё не задан. Дата предлагается для редактирования.", TextWrapping = TextWrapping.Wrap });
+                                    panel.Children.Add(date); panel.Children.Add(hold);
+                                    if (operation.MemberRole == "lead") panel.Children.Add(reason);
+                                    var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "План пересмотра материала", Content = panel, CloseButtonText = "Закрыть", PrimaryButtonText = operation.MemberRole == "lead" ? "Сохранить" : "", XamlRoot = Content.XamlRoot };
+                                    if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                                    if (!DateTime.TryParseExact(date.Text.Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsed) || reason.Text.Trim().Length < 8)
+                                    { status.Text = "Проверьте дату и укажите причину от 8 символов."; return; }
+                                    await account.SetBlackVaultRetentionAsync(operation.Id, materialId, new DateTimeOffset(DateTime.SpecifyKind(parsed, DateTimeKind.Local)).ToUniversalTime(), hold.IsChecked == true, reason.Text.Trim());
+                                    status.Text = "План пересмотра сохранён и записан в журнал.";
+                                }
+                                catch (Exception ex) { status.Text = "Не удалось открыть или сохранить план: " + Explain(ex); }
+                            }));                            materialRows.Children.Add(Button("Проверить цепочку хранения", async () =>
                             {
                                 try
                                 {

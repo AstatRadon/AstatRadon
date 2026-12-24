@@ -101,3 +101,9 @@ No dates or external integrations are promised. See [ROADMAP.en.md](ROADMAP.en.m
 | Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING.en.md](CONTRIBUTING.en.md) |
 
 Official channels: [website](https://astatradon.online/) and [repository](https://github.com/AstatRadon/AstatRadon). This experiment does not claim successful investigations, partnerships, or institutional cooperation.
+
+## Black Vault retention review
+
+Members can view a material's review date and hold status. Operation leads with ReviewMaterials permission can update the plan with a reason recorded in the operation audit. A hold suppresses the due indicator. No automatic deletion or legal enforcement is implemented.
+
+Desktop leads can export an individual verified attachment to a password-protected AES-GCM backup, then verify and restore its content locally. Keep the password separately. This is not a full database backup.

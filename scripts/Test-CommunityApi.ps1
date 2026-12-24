@@ -762,6 +762,25 @@ $probe$;
     Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=$blackOpsPermissionsSql WHERE account='$fixtureId'"
     $downloadedEvidence=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/file") -SkipCertificateCheck -Headers $outsiderHeaders
     if($downloadedEvidence.fileName -ne 'evidence fixture.txt' -or $downloadedEvidence.sha256 -ne $evidenceHash -or $downloadedEvidence.contentBase64 -ne [Convert]::ToBase64String($evidenceBytes)){throw 'Black Vault encrypted file round trip changed its name, bytes or digest.'}
+    $retentionUrl=$base+"black-ops/operations/$operationId/materials/$materialId/retention"
+    $initialRetention=Invoke-RestMethod $retentionUrl -SkipCertificateCheck -Headers $outsiderHeaders
+    if($initialRetention.configured){throw 'Retention must start unconfigured.'}
+    $retentionBody=@{reviewDueAt='2020-01-01T00:00:00Z';legalHold=$false;reason='Scheduled evidence retention review'}|ConvertTo-Json -Compress
+    $deniedRetention=Invoke-WebRequest $retentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $retentionBody
+    Assert-Status $deniedRetention 403 'Only operation leads may change retention'
+    $invalidRetention=Invoke-WebRequest $retentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reviewDueAt='2020-01-01T00:00:00Z';legalHold=$false;reason='short'}|ConvertTo-Json -Compress)
+    Assert-Status $invalidRetention 400 'Retention requires a reason'
+    $savedRetention=Invoke-WebRequest $retentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $retentionBody
+    Assert-Status $savedRetention 200 'Lead schedules retention review'
+    $dueRetention=Invoke-RestMethod $retentionUrl -SkipCertificateCheck -Headers $outsiderHeaders
+    if(!$dueRetention.reviewDue -or $dueRetention.legalHold){throw 'Due retention review not reported.'}
+    $holdBody=@{reviewDueAt='2020-01-01T00:00:00Z';legalHold=$true;reason='Preserve for legal review'}|ConvertTo-Json -Compress
+    $heldRetention=Invoke-WebRequest $retentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $holdBody
+    Assert-Status $heldRetention 200 'Lead records retention hold'
+    $held=Invoke-RestMethod $retentionUrl -SkipCertificateCheck -Headers $outsiderHeaders
+    if(!$held.legalHold -or $held.reviewDue){throw 'Retention hold not reflected.'}
+    if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='material_retention_updated'") -ne '2'){throw 'Retention changes were not audited.'}
+    Write-Output 'PASS Black Vault retention scheduling, hold and authorization'
     $nonLeadRekey=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file/rekey") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{reason='Unauthorized nonlead key rotation probe'}|ConvertTo-Json -Compress)
     Assert-Status $nonLeadRekey 403 'Black Vault key re-encryption is denied to a nonlead'
     $invalidRekey=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file/rekey") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='short'}|ConvertTo-Json -Compress)

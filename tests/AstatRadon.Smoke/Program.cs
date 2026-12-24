@@ -15,9 +15,29 @@ using System.Net.Security;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+var vaultFixture = Encoding.UTF8.GetBytes("Black Vault backup test");
+var vaultDigest = Convert.ToHexString(SHA256.HashData(vaultFixture));
+var vaultOperation = Guid.NewGuid();
+var vaultMaterial = Guid.NewGuid();
+var vaultBackup = BlackVaultBackup.Create(vaultOperation, vaultMaterial, "fixture.txt", vaultFixture, vaultDigest, "long test password");
+var vaultOpened = BlackVaultBackup.Open(vaultBackup, "long test password");
+Check(vaultOpened.Operation == vaultOperation && vaultOpened.Material == vaultMaterial && vaultOpened.Content.SequenceEqual(vaultFixture) && vaultOpened.Sha256 == vaultDigest, "Black Vault backup round-trips identity and verified content");
+CryptographicOperations.ZeroMemory(vaultOpened.Content);
+bool vaultRejected = false;
+try { BlackVaultBackup.Open(vaultBackup, "incorrect password"); } catch (CryptographicException) { vaultRejected = true; }
+Check(vaultRejected, "Black Vault backup rejects an incorrect password");
+vaultRejected = false;
+var damagedVaultBackup = vaultBackup.ToArray();
+var damagedEnvelope = JsonNode.Parse(damagedVaultBackup)!;
+var damagedCipher = Convert.FromBase64String(damagedEnvelope["Ciphertext"]!.GetValue<string>());
+damagedCipher[0] ^= 1;
+damagedEnvelope["Ciphertext"] = Convert.ToBase64String(damagedCipher);
+try { BlackVaultBackup.Open(Encoding.UTF8.GetBytes(damagedEnvelope.ToJsonString()), "long test password"); } catch (CryptographicException) { vaultRejected = true; }
+Check(vaultRejected, "Black Vault backup rejects modified ciphertext");
 static void Check(bool passed, string test)
 {
     if (!passed)
