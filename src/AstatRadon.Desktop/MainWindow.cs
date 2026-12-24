@@ -4763,9 +4763,40 @@ try {
         var responseRecovery = new CheckBox { Content = "Способ восстановления проверен вручную" };
         foreach (var field in new UIElement[] { incidentName, responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner, responseAuthorized, responseRecovery })
             body.Children.Add(field);
-        string ResponseSummary() => IncidentResponsePlan.Summarize(incidentName.Text, [
-            new ResponseOption(responseAsset.Text, responseBasis.Text, responseAction.Text, responseImpact.Text,
-                responseRollback.Text, responseOwner.Text, responseAuthorized.IsChecked == true, responseRecovery.IsChecked == true)]);
+        var responseOptions = new List<ResponseOption>();
+        var optionList = new StackPanel { Spacing = 6 };
+        ResponseOption CurrentResponseOption() => new(responseAsset.Text, responseBasis.Text, responseAction.Text,
+            responseImpact.Text, responseRollback.Text, responseOwner.Text,
+            responseAuthorized.IsChecked == true, responseRecovery.IsChecked == true);
+        string ResponseSummary() => IncidentResponsePlan.Summarize(incidentName.Text,
+            responseOptions.Count == 0 ? [CurrentResponseOption()] : responseOptions);
+        void RenderResponseOptions()
+        {
+            optionList.Children.Clear();
+            foreach (var option in responseOptions.ToArray())
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                row.Children.Add(new TextBlock { Text = option.Asset + " · " + option.Action, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(Button("Убрать", () => { responseOptions.Remove(option); RenderResponseOptions(); }));
+                optionList.Children.Add(row);
+            }
+        }
+        body.Children.Add(Button("Добавить вариант в план", () =>
+        {
+            try
+            {
+                var option = CurrentResponseOption();
+                _ = IncidentResponsePlan.Summarize(incidentName.Text, responseOptions.Append(option).ToArray());
+                responseOptions.Add(option);
+                foreach (var field in new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner }) field.Text = "";
+                responseAuthorized.IsChecked = false;
+                responseRecovery.IsChecked = false;
+                RenderResponseOptions();
+                status.Text = "Вариант добавлен в локальный план.";
+            }
+            catch (ArgumentException ex) { status.Text = ex.Message; }
+        }));
+        body.Children.Add(optionList);
         var responsePreview = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = Brush(UiTokens.TextSecondary) };
         body.Children.Add(Button("Проверить план NEMESIS", () =>
         {

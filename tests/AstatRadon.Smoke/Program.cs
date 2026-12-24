@@ -1625,6 +1625,11 @@ Check(responseSummary.Contains("Восстановление не провере
 Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { Authorized = false }]).Contains("Нет подтверждения полномочий"), "NEMESIS flags unconfirmed authorization");
 try { IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { Rollback = "" }]); throw new InvalidOperationException("Missing rollback accepted"); }
 catch (ArgumentException) { }
+Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption, responseOption with { Asset = "Second owned workstation", Authorized = false }]).Contains("Second owned workstation") &&
+      IncidentResponsePlan.Summarize("Fixture incident", [responseOption, responseOption with { Authorized = false }]).Contains("Нет подтверждения полномочий"),
+    "NEMESIS preserves distinct response options and readiness in a combined plan");
+try { IncidentResponsePlan.Summarize("Fixture incident", Enumerable.Repeat(responseOption, 9).ToArray()); throw new InvalidOperationException("Too many options accepted"); }
+catch (ArgumentException) { }
 Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { RecoveryVerified = true }]).Contains("Готово к отдельному решению"), "NEMESIS keeps execution subject to separate human decision");
 var hydraShareSummary = HydraScenarioPlanner.CreateReviewSummary(customHydraDefinition, [
     RedTeamTabletopFinding.Observed, RedTeamTabletopFinding.NotObserved,

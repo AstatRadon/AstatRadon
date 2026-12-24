@@ -2505,3 +2505,7 @@ GitHub Quality [#1596](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 JSON Unescape принимает только строковые значения JSON. Добавлены проверки null, объектов, чисел, повреждённого JSON и обратного преобразования. Release, Smoke и ServerChecks прошли. Portable x64 r40 SHA-256 9F76FE41EC2D7D1AC8964E548E7AECF179D8BB63880C3753697AE765516A5172. Production не изменялся.
 
 GitHub Quality [#1598](https://github.com/AstatRadon/AstatRadon/actions/runs/51576095863) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## ASTAT NEMESIS — несколько вариантов плана · 2026-12-24
+
+Desktop позволяет добавить до восьми вариантов реагирования и убрать отдельный вариант перед проверкой и передачей. Варианты проверяются на полноту и общий лимит сводки. Передача остаётся ручной, как гипотеза для проверки. Действия над инфраструктурой не выполняются. Release, Smoke и ServerChecks прошли. Portable x64 r41 SHA-256 FC30BA067C97F7ABD179657F94E842A3CD63C688C46D20B2EF8FA3EB3C8573E5. Production не изменялся.
