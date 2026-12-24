@@ -2772,3 +2772,7 @@ GitHub Quality [#1686](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Граф связей PCAP поддерживает совместный фильтр узла и протокола. Отображаются направленные связи и сообщение при отсутствии совпадений. Экспорт сохраняет полный ограниченный граф. Release без предупреждений, Smoke и ServerChecks прошли. Production не изменялся.
 
 GitHub Quality [#1688](https://github.com/AstatRadon/AstatRadon/actions/runs/51676940482) успешно завершил Windows Release/regression и PostgreSQL integration для 33597a7. Portable x64 r85 SHA-256 0D5C267B0BCA5B7C82A7D4688220C78FE4AD573F7E5852B97303ABEFE8E10BB2. Production не изменялся.
+
+## BLACK OPS — перекрытия TCP в SPECTRE · 2026-12-24
+
+Сборка префикса TCP принимает совпадающие перекрывающиеся сегменты и прекращает анализ потока при конфликтующих байтах. Проверки PCAP и PCAP-NG прошли. Release без предупреждений, Smoke и ServerChecks прошли. Production не изменялся.

@@ -45,19 +45,37 @@ internal sealed class PcapTcpStreamAssembler
                 Block(flow);
                 return true;
             }
-            if (delta == 0)
+            // Accept an overlapping retransmission only when its captured bytes agree.
+            // Sequence arithmetic is valid within the bounded prefix, including wraparound.
+            var overlap = delta < 0 ? -(long)delta : 0L;
+            if (overlap > state.Bytes.Count)
             {
-                if (state.Bytes.Count + payload.Length > MaximumBytesPerStream)
+                Block(flow);
+                return true;
+            }
+            var overlapCount = (int)Math.Min(overlap, payload.Length);
+            var start = state.Bytes.Count - (int)overlap;
+            for (var i = 0; i < overlapCount; i++)
+            {
+                if (state.Bytes[start + i] != payload[i])
                 {
                     Block(flow);
                     return true;
                 }
-                foreach (var value in payload) state.Bytes.Add(value);
-                state.NextSequence = unchecked(state.NextSequence + (uint)payload.Length);
+            }
+            var remaining = payload[overlapCount..];
+            if (!remaining.IsEmpty)
+            {
+                if (state.Bytes.Count + remaining.Length > MaximumBytesPerStream)
+                {
+                    Block(flow);
+                    return true;
+                }
+                foreach (var value in remaining) state.Bytes.Add(value);
+                state.NextSequence = unchecked(state.NextSequence + (uint)remaining.Length);
                 metadata = PcapApplicationHeaderAnalyzer.AnalyzeTcpPayload(sourcePort, destinationPort, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(state.Bytes));
                 if (metadata is not null) _streams.Remove(flow);
             }
-            // Retransmitted or overlapping segments are ignored; they are never concatenated twice.
         }
 
         if (fin || rst) _streams.Remove(flow);

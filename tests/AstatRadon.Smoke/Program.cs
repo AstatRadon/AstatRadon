@@ -535,6 +535,16 @@ var splitFrame2 = BuildEthernetTcpFrame(splitPart2, 80, 90_000u + (uint)splitPar
 var splitTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, splitFrame2)));
 var splitTcpPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([splitFrame1, splitFrame2])));
 var retransmittedTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, splitFrame1, splitFrame2)));
+var overlappingFrame = BuildEthernetTcpFrame(splitRequest[15..], 80, 90_015);
+var conflictingBytes = splitRequest[15..].ToArray(); conflictingBytes[0] ^= 0x01;
+var conflictingFrame = BuildEthernetTcpFrame(conflictingBytes, 80, 90_015);
+var overlapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, overlappingFrame)));
+var conflictReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, conflictingFrame)));
+var overlapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([splitFrame1, overlappingFrame])));
+Check(overlapReport.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }) &&
+      overlapNgReport.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }) &&
+      conflictReport.ApplicationMetadata.Count == 0,
+    "TCP prefix assembly accepts matching overlaps and rejects conflicting bytes in PCAP and PCAP-NG");
 var gapFrame = BuildEthernetTcpFrame(splitPart2, 80, 90_001u + (uint)splitPart1.Length);
 var gappedTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, gapFrame)));
 var unrelatedTcpFrames = Enumerable.Range(1000, 257).Select(port => BuildEthernetTcpFrame([0x78], (ushort)port, (uint)port * 100)).ToArray();
