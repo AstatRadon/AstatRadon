@@ -1436,3 +1436,4 @@ GitHub Quality [#1571](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Руководитель с ManageTasks может удалить предпосылку открытой задачи с причиной. Сервер блокирует изменения закрытых операций и записывает действие в журнал. Release, Smoke, ServerChecks и перечень маршрутов прошли.
 
 Portable x64 `artifacts/AstatRadon-0.5.0-blackops-workflow-removal-20261224-r28-win-x64.zip` собран. SHA-256 `52048F1039B8524F2E70ABE109F2AB5FE9DD1D15DE6D1260870D9F9A60188EC5`. Production не изменялся.
+GitHub Quality [#1573](https://github.com/AstatRadon/AstatRadon/actions/runs/51552268455) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
