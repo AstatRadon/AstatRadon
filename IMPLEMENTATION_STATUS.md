@@ -1670,3 +1670,5 @@ GitHub Quality [#1652](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — ограниченный вывод YARA · 2026-12-24
 
 Потоки stdout и stderr YARA непрерывно читаются с сохранением только первых 20000 и 1200 символов соответственно. Избыточный вывод отбрасывается, отмена и общий тайм-аут сохраняются. Добавлены проверки границ и отмены. Release, Smoke и ServerChecks прошли. Portable x64 r70 SHA-256 810CD7EF93343779C14D2E424BC54BC323B191777554681C2C3B894955B1A361. Production не изменялся.
+
+GitHub Quality [#1654](https://github.com/AstatRadon/AstatRadon/actions/runs/51653166271) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
