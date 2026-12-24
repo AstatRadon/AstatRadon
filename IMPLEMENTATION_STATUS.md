@@ -1516,3 +1516,5 @@ GitHub Quality [#1600](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## ASTAT NEMESIS — редактирование вариантов · 2026-12-24
 
 Вариант можно вернуть в форму для редактирования и повторного добавления. Проверка и передача останавливаются, если рядом с сохранёнными вариантами остался незавершённый ввод. Release, Smoke и ServerChecks прошли. Portable x64 r42 SHA-256 0D70FB0345A63C586CFF369B3288D7FFA9C3BCA1EB7601B26116DC479600D588. Production не изменялся.
+
+GitHub Quality [#1602](https://github.com/AstatRadon/AstatRadon/actions/runs/51579820875) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
