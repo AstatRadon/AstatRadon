@@ -4959,9 +4959,8 @@ try {
                 InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                 var file = await picker.PickSingleFileAsync();
                 if (file is null) return;
-                var properties = await file.GetBasicPropertiesAsync();
-                if (properties.Size > 262144) throw new ArgumentException("Файл плана слишком большой.");
-                var document = IncidentResponsePlan.Import(await FileIO.ReadTextAsync(file));
+                using var stream = await file.OpenStreamForReadAsync();
+                var document = await IncidentResponsePlan.ImportAsync(stream);
                 var confirm = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Заменить локальный план?",
                     Content = "Текущие поля и варианты будут заменены содержимым выбранного файла.",
                     PrimaryButtonText = "Загрузить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };

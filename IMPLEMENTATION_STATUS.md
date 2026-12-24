@@ -1708,3 +1708,7 @@ GitHub Quality [#1664](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Пользователь может указать выбранный готовый вариант и основание решения. Сводка и JSON сохраняют выбор. Изменение вариантов и импорт сбрасывают решение для повторной проверки. Решение не запускает действий. Release, Smoke и ServerChecks прошли после исправления оформления элементов. Portable x64 r76 SHA-256 5796216E0C70625C145F4FEE0E401FC0668A7BAD9369318FA65E7CE8C24CFDA1. Production не изменялся.
 
 GitHub Quality [#1666](https://github.com/AstatRadon/AstatRadon/actions/runs/51662203403) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — потоковый импорт NEMESIS · 2026-12-24
+
+Импорт ограничивает фактически прочитанные байты до 256 КиБ и отклоняет некорректный UTF-8. Smoke проверяет допустимый план, превышение лимита и неверную кодировку. Release, Smoke и ServerChecks прошли. Portable x64 r77 SHA-256 325D655AD9296086DB919DDD18B572EA637551026A449F78A17DA821C519CF25. Production не изменялся.

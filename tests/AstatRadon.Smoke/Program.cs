@@ -1734,6 +1734,18 @@ Check(rankedResponse.Select(item => item.OptionIndex).SequenceEqual([2, 1, 0]),
     "NEMESIS ranks manually ready options by urgency and disruption");
 try { IncidentResponsePlan.Prioritize([responseOption with { Urgency = 4 }]); throw new InvalidOperationException("Invalid rating accepted."); }
 catch (ArgumentException) { }
+using (var planStream = new MemoryStream(Encoding.UTF8.GetBytes(IncidentResponsePlan.Export(responseDocument))))
+    Check((await IncidentResponsePlan.ImportAsync(planStream)).Incident == responseDocument.Incident, "NEMESIS streams a valid plan");
+using (var oversizedPlan = new MemoryStream(new byte[IncidentResponsePlan.MaximumImportBytes + 1]))
+{
+    try { await IncidentResponsePlan.ImportAsync(oversizedPlan); throw new InvalidOperationException("Oversized plan accepted."); }
+    catch (ArgumentException) { }
+}
+using (var invalidPlan = new MemoryStream(new byte[] { 0xff }))
+{
+    try { await IncidentResponsePlan.ImportAsync(invalidPlan); throw new InvalidOperationException("Invalid UTF-8 accepted."); }
+    catch (ArgumentException) { }
+}
 var decidedOptions = new[] { responseOption with { RecoveryVerified = true }, responseOption };
 var decision = new ResponseDecision(0, "Manual review completed");
 var decisionDocument = IncidentResponsePlan.Import(IncidentResponsePlan.Export(new(1, "Fixture incident", decidedOptions, decision)));

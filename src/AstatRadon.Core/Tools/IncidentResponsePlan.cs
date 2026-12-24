@@ -30,6 +30,28 @@ public static class IncidentResponsePlan
         return JsonSerializer.Serialize(document, JsonOptions);
     }
 
+    public const int MaximumImportBytes = 262_144;
+
+    public static async Task<IncidentResponseDocument> ImportAsync(Stream stream, CancellationToken cancellation = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[4096];
+        int read;
+        while ((read = await stream.ReadAsync(chunk.AsMemory(), cancellation)) != 0)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (buffer.Length + read > MaximumImportBytes)
+                throw new ArgumentException("Файл плана превышает 256 КиБ.", nameof(stream));
+            buffer.Write(chunk, 0, read);
+        }
+        var utf8 = new System.Text.UTF8Encoding(false, true);
+        string json;
+        try { json = utf8.GetString(buffer.GetBuffer(), 0, checked((int)buffer.Length)); }
+        catch (System.Text.DecoderFallbackException ex) { throw new ArgumentException("План должен быть в UTF-8.", nameof(stream), ex); }
+        return Import(json.TrimStart('\uFEFF'));
+    }
+
     public static IncidentResponseDocument Import(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
