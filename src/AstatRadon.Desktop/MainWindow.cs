@@ -6932,7 +6932,41 @@ try {
                     {
                         Guid? TaskGraphId(JsonElement task) => task.TryGetProperty("id", out var id) && id.TryGetGuid(out var parsed) ? parsed : null;
                         string TaskGraphText(JsonElement task, string key) => task.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
-                        var graphTasks = tasks.Where(task => TaskGraphId(task) is not null).Take(60).ToArray();
+                        var candidates = tasks.Where(task => TaskGraphId(task) is not null).ToArray();
+                        var byId = candidates.ToDictionary(task => TaskGraphId(task)!.Value);
+                        var neighbors = byId.Keys.ToDictionary(id => id, _ => new List<Guid>());
+                        foreach (var (id, task) in byId)
+                            if (task.TryGetProperty("dependsOn", out var parents) && parents.ValueKind == JsonValueKind.Array)
+                                foreach (var parent in parents.EnumerateArray())
+                                    if (parent.TryGetGuid(out var parentId) && neighbors.ContainsKey(parentId))
+                                    { neighbors[id].Add(parentId); neighbors[parentId].Add(id); }
+                        IEnumerable<JsonElement> Nearby(Guid? focus)
+                        {
+                            if (focus is not Guid root || !byId.ContainsKey(root)) return candidates;
+                            var ordered = new List<JsonElement>();
+                            var seen = new HashSet<Guid> { root };
+                            var queue = new Queue<Guid>();
+                            queue.Enqueue(root);
+                            while (queue.TryDequeue(out var current))
+                            {
+                                ordered.Add(byId[current]);
+                                foreach (var next in neighbors[current])
+                                    if (seen.Add(next)) queue.Enqueue(next);
+                            }
+                            return ordered.Concat(candidates.Where(task => !seen.Contains(TaskGraphId(task)!.Value)));
+                        }
+                        var graphPanel = new StackPanel { Spacing = 4 };
+                        var graphFocus = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Центр графа задач" };
+                        graphFocus.Items.Add(new ComboBoxItem { Content = "Общий обзор" });
+                        foreach (var task in candidates)
+                            graphFocus.Items.Add(new ComboBoxItem { Content = TaskGraphText(task, "title"), Tag = TaskGraphId(task)!.Value });
+                        graphFocus.SelectedIndex = 0;
+                        taskRows.Children.Add(graphFocus);
+                        taskRows.Children.Add(graphPanel);
+                        void RenderWorkflowGraph(Guid? focus)
+                        {
+                        graphPanel.Children.Clear();
+                        var graphTasks = Nearby(focus).Take(60).ToArray();
                         var graphIds = graphTasks.Select(task => TaskGraphId(task)!.Value).ToHashSet();
                         var dependencies = graphTasks.ToDictionary(task => TaskGraphId(task)!.Value, task => task.TryGetProperty("dependsOn", out var deps) && deps.ValueKind == JsonValueKind.Array
                             ? deps.EnumerateArray().Where(value => value.TryGetGuid(out _)).Select(value => value.GetGuid()).ToArray() : Array.Empty<Guid>());
@@ -6980,10 +7014,13 @@ try {
                             };
                             Canvas.SetLeft(node, position.X); Canvas.SetTop(node, position.Y); workflowGraph.Children.Add(node);
                         }
-                        taskRows.Children.Add(new TextBlock { Text = "Operation Workflow · зависимости задач", Foreground = Brush(UiTokens.Accent) });
-                        taskRows.Children.Add(new ScrollViewer { Content = workflowGraph, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 420 });
-                        taskRows.Children.Add(graphDetail);
-                        if (tasks.Count > 60 || unresolved.Length > 0) taskRows.Children.Add(new TextBlock { Text = "Граф ограничен первыми 60 задачами. Неразрешённые зависимости остаются в списке задач.", Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap });
+                        graphPanel.Children.Add(new TextBlock { Text = "Operation Workflow · зависимости задач", Foreground = Brush(UiTokens.Accent) });
+                        graphPanel.Children.Add(new ScrollViewer { Content = workflowGraph, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 420 });
+                        graphPanel.Children.Add(graphDetail);
+                        if (tasks.Count > 60 || unresolved.Length > 0) graphPanel.Children.Add(new TextBlock { Text = "Граф ограничен 60 задачами. Выберите центр для просмотра ближайших зависимостей.", Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap });
+                        }
+                        graphFocus.SelectionChanged += (_, _) => RenderWorkflowGraph((graphFocus.SelectedItem as ComboBoxItem)?.Tag is Guid id ? id : null);
+                        RenderWorkflowGraph(null);
                     }
                     foreach (var task in tasks)
                     {

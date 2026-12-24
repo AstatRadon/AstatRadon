@@ -2671,3 +2671,7 @@ GitHub Quality [#1652](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Потоки stdout и stderr YARA непрерывно читаются с сохранением только первых 20000 и 1200 символов соответственно. Избыточный вывод отбрасывается, отмена и общий тайм-аут сохраняются. Добавлены проверки границ и отмены. Release, Smoke и ServerChecks прошли. Portable x64 r70 SHA-256 810CD7EF93343779C14D2E424BC54BC323B191777554681C2C3B894955B1A361. Production не изменялся.
 
 GitHub Quality [#1654](https://github.com/AstatRadon/AstatRadon/actions/runs/51653166271) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — фокус графа Operation Workflow · 2026-12-24
+
+Граф задач поддерживает выбор центральной задачи. Сначала отображаются связанные задачи, затем остальные до лимита 60 узлов. Полный список остаётся доступен отдельно. Release, Smoke и ServerChecks прошли. Portable x64 r71 SHA-256 32E29D9F3CB80B5EC6E64C6BF95B99B778A37ADBEB13187847311ACD17DE7C7A. Production не изменялся.

@@ -2381,6 +2381,8 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("void FocusGraph(Guid? selected)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var workflowGraph = new Canvas", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var dependencies = graphTasks.ToDictionary", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Nearby(focus).Take(60)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Центр графа задач", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Предпосылки в графе", StringComparison.Ordinal) &&
       mainWindowSource.Contains("FocusGraph(EntityId(entity))", StringComparison.Ordinal) &&
       mainWindowSource.Contains("FocusGraph(null)", StringComparison.Ordinal) &&
