@@ -4905,6 +4905,52 @@ try {
             catch (ArgumentException ex) { status.Text = ex.Message; }
         }));
         body.Children.Add(optionList);
+        body.Children.Add(Button("Сохранить локальный план NEMESIS", async () =>
+        {
+            try
+            {
+                _ = ResponseSummary();
+                var options = responseOptions.Count == 0 ? new[] { CurrentResponseOption() } : responseOptions.ToArray();
+                var json = IncidentResponsePlan.Export(new(1, incidentName.Text, options));
+                var picker = new FileSavePicker { SuggestedFileName = "astat-nemesis-plan" };
+                picker.FileTypeChoices.Add("JSON", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return;
+                await FileIO.WriteTextAsync(file, json);
+                status.Text = "План сохранён локально. Файл содержит введённые сведения.";
+            }
+            catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+            { status.Text = "Не удалось сохранить план: " + ex.Message; }
+        }));
+        body.Children.Add(Button("Загрузить локальный план NEMESIS", async () =>
+        {
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSingleFileAsync();
+                if (file is null) return;
+                var properties = await file.GetBasicPropertiesAsync();
+                if (properties.Size > 262144) throw new ArgumentException("Файл плана слишком большой.");
+                var document = IncidentResponsePlan.Import(await FileIO.ReadTextAsync(file));
+                var confirm = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Заменить локальный план?",
+                    Content = "Текущие поля и варианты будут заменены содержимым выбранного файла.",
+                    PrimaryButtonText = "Загрузить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+                incidentName.Text = document.Incident;
+                responseOptions.Clear();
+                responseOptions.AddRange(document.Options.Select(option => option with { Authorized = false, RecoveryVerified = false }));
+                foreach (var field in new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner }) field.Text = "";
+                responseAuthorized.IsChecked = false;
+                responseRecovery.IsChecked = false;
+                RenderResponseOptions();
+                status.Text = "Локальный план загружен. Подтверждения требуют повторной проверки ответственным.";
+            }
+            catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+            { status.Text = "Не удалось загрузить план: " + ex.Message; }
+        }));
         var responsePreview = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = Brush(UiTokens.TextSecondary) };
         body.Children.Add(Button("Проверить план NEMESIS", () =>
         {

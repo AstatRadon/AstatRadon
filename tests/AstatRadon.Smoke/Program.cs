@@ -1701,6 +1701,14 @@ var customHydraResult = HydraScenarioPlanner.Assess(customHydraDefinition, [
     RedTeamTabletopFinding.OutOfScope
 ]);
 var responseOption = new ResponseOption("Owned workstation", "Approved incident scope", "Operator isolation", "User offline", "Reconnect after review", "Duty officer", true, false);
+var responseDocument = new IncidentResponseDocument(1, "Fixture incident", [responseOption]);
+var responseRoundTrip = IncidentResponsePlan.Import(IncidentResponsePlan.Export(responseDocument));
+Check(responseRoundTrip.Incident == responseDocument.Incident && responseRoundTrip.Options.SequenceEqual(responseDocument.Options),
+    "NEMESIS local plan JSON round-trips");
+try { _ = IncidentResponsePlan.Import("""{"schemaVersion":2,"incident":"test","options":[]}"""); throw new InvalidOperationException("Unknown plan version accepted."); }
+catch (ArgumentException) { }
+try { _ = IncidentResponsePlan.Import("""{"schemaVersion":1,"incident":"test","options":[],"unexpected":true}"""); throw new InvalidOperationException("Unknown plan property accepted."); }
+catch (ArgumentException) { }
 var responseSummary = IncidentResponsePlan.Summarize("Fixture incident", [responseOption]);
 Check(responseSummary.Contains("Восстановление не проверено") && responseSummary.Contains("Owned workstation"), "NEMESIS identifies incomplete recovery verification");
 Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { Authorized = false }]).Contains("Нет подтверждения полномочий"), "NEMESIS flags unconfirmed authorization");
