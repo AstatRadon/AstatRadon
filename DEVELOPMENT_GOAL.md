@@ -2687,3 +2687,5 @@ GitHub Quality [#1658](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — ссылки Operation Report · 2026-12-24
 
 Проверка ссылок отмечает незакрытые скобки и обрывы перед следующей ссылкой или переносом строки. Предупреждение остаётся доступным в редакторе отчёта. Release, Smoke и ServerChecks прошли. Portable x64 r73 SHA-256 545A8A15B7B53264708432E57CFE791A9F05A84CA0595864F1E5F57CD28D7A3E. Production не изменялся.
+
+GitHub Quality [#1660](https://github.com/AstatRadon/AstatRadon/actions/runs/51657668476) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
