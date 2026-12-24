@@ -1628,3 +1628,5 @@ GitHub Quality [#1638](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — локальная целостность версий отчёта · 2026-12-24
 
 Клиент повторно вычисляет SHA-256 текста версии перед просмотром и экспортом. При несовпадении действия отключены. Проверка не подтверждает авторство. Release, Smoke и ServerChecks прошли. Portable x64 r63 SHA-256 C3C0DC450D0177108124551533D7F678D2A4AF5CE84B48EE797EF375DF6E1CE1. Production не изменялся.
+
+GitHub Quality [#1640](https://github.com/AstatRadon/AstatRadon/actions/runs/51641299752) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
