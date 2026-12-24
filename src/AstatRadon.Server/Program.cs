@@ -4330,8 +4330,10 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/assign
     await using var transaction = await connection.BeginTransactionAsync(ct);
     string? operationStatus;
     Guid? currentAssignee;
+    bool requiresIndependentReview;
+    string taskStatus;
     await using (var current = new NpgsqlCommand("""
-        SELECT o.status,t.assigned_to FROM astatradon.black_ops_operations o
+        SELECT o.status,t.assigned_to,t.requires_independent_review,t.status FROM astatradon.black_ops_operations o
         JOIN astatradon.black_ops_operation_tasks t ON t.operation=o.id
         JOIN astatradon.black_ops_operation_members lead ON lead.operation=o.id AND lead.account=$3 AND lead.member_role='lead'
         WHERE o.id=$1 AND t.id=$2 FOR UPDATE OF o,t
@@ -4341,11 +4343,17 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/assign
         if (!await reader.ReadAsync(ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
         operationStatus = reader.GetString(0);
         currentAssignee = reader.IsDBNull(1) ? null : reader.GetGuid(1);
+        requiresIndependentReview = reader.GetBoolean(2);
+        taskStatus = reader.GetString(3);
     }
     if (operationStatus == "closed") return Results.Conflict(new { error = "black_ops_operation_closed" });
+    if (requiresIndependentReview && taskStatus is "done" or "cancelled")
+        return Results.Conflict(new { error = "black_ops_review_task_resolved" });
+    if (requiresIndependentReview && request.AssignedTo == accountId)
+        return Results.BadRequest(new { error = "black_ops_review_requires_non_lead" });
     if (request.AssignedTo is Guid nextAssignee) {
-        await using var member = new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)", connection, transaction);
-        Add(member, operationId, nextAssignee);
+        await using var member = new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2 AND (NOT $3 OR member_role<>'lead'))", connection, transaction);
+        Add(member, operationId, nextAssignee, requiresIndependentReview);
         if (await member.ExecuteScalarAsync(ct) is not true) return Results.BadRequest(new { error = "black_ops_task_assignee_must_be_member" });
     }
     if (currentAssignee == request.AssignedTo) return Results.Conflict(new { error = "black_ops_task_assignee_unchanged" });
