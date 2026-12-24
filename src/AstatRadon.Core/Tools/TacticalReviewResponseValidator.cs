@@ -35,7 +35,7 @@ public static class TacticalReviewResponseValidator
         if (response.Length is < 1 or > MaximumResponseCharacters)
             throw new ArgumentOutOfRangeException(nameof(response), $"Response must contain 1 to {MaximumResponseCharacters} characters.");
 
-        var supplied = allowedRecordIds.ToArray();
+        var supplied = allowedRecordIds.Take(TacticalReviewPromptBuilder.MaximumMaterials + 1).ToArray();
         var allowed = supplied.ToHashSet();
         if (allowed.Count is < 1 or > TacticalReviewPromptBuilder.MaximumMaterials || allowed.Contains(Guid.Empty) || supplied.Length != allowed.Count)
             throw new ArgumentException("Supply 1 to 25 non-empty record IDs from the selected review set.", nameof(allowedRecordIds));

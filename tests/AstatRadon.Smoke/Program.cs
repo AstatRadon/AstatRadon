@@ -1889,6 +1889,16 @@ try { _ = TacticalReviewPromptBuilder.Build([new TacticalReviewMaterial(Guid.New
 catch (ArgumentException) { }
 try { _ = TacticalReviewPromptBuilder.Build(Enumerable.Range(0, TacticalReviewPromptBuilder.MaximumMaterials + 1).Select(_ => new TacticalReviewMaterial(Guid.NewGuid(), "Accepted", "Source", "", "Summary", "fact", 3, "accepted", ""))); throw new InvalidOperationException("Tactical Review accepted too many records."); }
 catch (ArgumentException) { }
+var duplicateReviewMaterial = new TacticalReviewMaterial(Guid.NewGuid(), "Accepted", "Source", "", "Summary", "fact", 3, "accepted", "");
+foreach (var invalidSet in new[] {
+    new[] { duplicateReviewMaterial, duplicateReviewMaterial },
+    new[] { duplicateReviewMaterial with { Id = Guid.Empty } },
+    new[] { duplicateReviewMaterial, duplicateReviewMaterial with { Id = Guid.NewGuid(), ReviewStatus = "pending" } }
+})
+{
+    try { _ = TacticalReviewPromptBuilder.Build(invalidSet); throw new InvalidOperationException("Invalid review set accepted."); }
+    catch (ArgumentException) { }
+}
 Console.WriteLine("PASS Tactical Review rejects empty and oversized accepted-material sets");
 var tacticalReviewAllowedId = Guid.Parse("83cc8e54-4505-4957-b4b2-166e2742ee11");
 var tacticalReviewResponse = """

@@ -22,11 +22,21 @@ public static class TacticalReviewPromptBuilder
     public static string Build(IEnumerable<TacticalReviewMaterial> materials)
     {
         ArgumentNullException.ThrowIfNull(materials);
-        var accepted = materials.Where(material => string.Equals(material.ReviewStatus, "accepted", StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (accepted.Length == 0)
+        var accepted = new List<TacticalReviewMaterial>();
+        var inspected = 0;
+        var ids = new HashSet<Guid>();
+        foreach (var material in materials)
+        {
+            if (++inspected > MaximumMaterials)
+                throw new ArgumentException($"Select no more than {MaximumMaterials} records.", nameof(materials));
+            if (material is null || !string.Equals(material.ReviewStatus, "accepted", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Every selected record must be independently accepted.", nameof(materials));
+            if (material.Id == Guid.Empty || !ids.Add(material.Id))
+                throw new ArgumentException("Selected records must have distinct non-empty IDs.", nameof(materials));
+            accepted.Add(material);
+        }
+        if (accepted.Count == 0)
             throw new ArgumentException("No independently accepted operation materials were selected.", nameof(materials));
-        if (accepted.Length > MaximumMaterials)
-            throw new ArgumentException($"Select no more than {MaximumMaterials} accepted records.", nameof(materials));
 
         var evidence = accepted.Select(material => new
         {
