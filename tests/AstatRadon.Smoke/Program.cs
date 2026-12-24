@@ -1462,6 +1462,14 @@ Check(trainingHashMatch && !trainingHashMismatch &&
       mainWindowSource.Contains("(\"Вариант B\", \"Training-only-Radon-42!\")", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Учебная фраза: Training-only-Radon-42!", StringComparison.Ordinal),
     "Credential hash lab verifies a selected fixed synthetic PBKDF2 candidate locally without accepting free-form credentials");
+var shadowDiff = ShadowSnapshotComparison.Compare("example.org", "A", "1", ["old", "same"], "EXAMPLE.ORG", "a", "2", ["new", "same"]);
+var shadowMismatch = false;
+try { ShadowSnapshotComparison.Compare("example.org", "A", "1", [], "other.org", "A", "2", []); }
+catch (ArgumentException) { shadowMismatch = true; }
+Check(shadowDiff.Added.SequenceEqual(["new"]) && shadowDiff.Removed.SequenceEqual(["old"]) &&
+      !shadowDiff.HashEqual && shadowMismatch &&
+      ShadowSnapshotComparison.Compare("example.org", "A", "ABC", [], "example.org", "A", "abc", []).HashEqual,
+    "SHADOW compares stored records and rejects different targets or types");
 var matrixA = Guid.NewGuid(); var matrixB = Guid.NewGuid(); var matrixC = Guid.NewGuid(); var matrixD = Guid.NewGuid();
 MatrixConnection[] matrixEdges = [
     new(Guid.NewGuid(), matrixA, matrixB, "fact", "accepted"),

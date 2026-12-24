@@ -6304,6 +6304,37 @@ try {
                             }
                             catch (Exception ex) { shadowOutput.Text = "Историю загрузить не удалось: " + Explain(ex); }
                         }));
+                        row.Children.Add(Button("Сравнить снимки SHADOW", async () =>
+                        {
+                            try
+                            {
+                                var history = await account.GetBlackOperationsShadowHistoryAsync(operation.Id);
+                                var snapshots = history.Where(h => h.TryGetProperty("domain", out _) && h.TryGetProperty("type", out _) &&
+                                    h.TryGetProperty("contentHash", out _) && h.TryGetProperty("records", out var r) && r.ValueKind == JsonValueKind.Array).ToArray();
+                                if (snapshots.Length < 2) { shadowOutput.Text = "Для сравнения нужны два сохранённых снимка."; return; }
+                                string Field(JsonElement h, string key) => h.GetProperty(key).GetString() ?? "";
+                                var before = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Первый снимок" };
+                                var after = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Второй снимок" };
+                                foreach (var snapshot in snapshots)
+                                {
+                                    var label = $"{Field(snapshot, "domain")} · {Field(snapshot, "type")} · {snapshot.GetProperty("observedAt").GetDateTimeOffset().ToLocalTime():g}";
+                                    before.Items.Add(new ComboBoxItem { Content = label, Tag = snapshot });
+                                    after.Items.Add(new ComboBoxItem { Content = label, Tag = snapshot });
+                                }
+                                before.SelectedIndex = 1; after.SelectedIndex = 0;
+                                var panel = new StackPanel { Spacing = 8 }; panel.Children.Add(before); panel.Children.Add(after);
+                                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение сохранённых снимков", Content = panel,
+                                    PrimaryButtonText = "Сравнить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                                if (await dialog.ShowAsync() != ContentDialogResult.Primary ||
+                                    before.SelectedItem is not ComboBoxItem { Tag: JsonElement first } ||
+                                    after.SelectedItem is not ComboBoxItem { Tag: JsonElement second }) return;
+                                IEnumerable<string> Records(JsonElement h) => h.GetProperty("records").EnumerateArray().Select(r => r.GetString() ?? "");
+                                var diff = ShadowSnapshotComparison.Compare(Field(first, "domain"), Field(first, "type"), Field(first, "contentHash"), Records(first),
+                                    Field(second, "domain"), Field(second, "type"), Field(second, "contentHash"), Records(second));
+                                shadowOutput.Text = $"Хеши {(diff.HashEqual ? "совпадают" : "различаются")}\nДобавлено ({diff.Added.Count})\n{string.Join("\n", diff.Added)}\nУдалено ({diff.Removed.Count})\n{string.Join("\n", diff.Removed)}";
+                            }
+                            catch (Exception ex) { shadowOutput.Text = "Сравнение недоступно: " + Explain(ex); }
+                        }));
                         var scopedIocProvider = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Внешний источник", MinWidth = 160 };
                         scopedIocProvider.Items.Add(new ComboBoxItem { Content = "ThreatFox · IOC / malware", Tag = "ThreatFox" });
                         scopedIocProvider.Items.Add(new ComboBoxItem { Content = "URLhaus · URL / SHA-256", Tag = "URLhaus" });
