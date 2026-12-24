@@ -207,7 +207,7 @@ static byte[] BuildPcapNg(byte[] packet, bool corruptFinalLength = false, bool l
     return stream.ToArray();
 }
 
-static byte[] BuildPcapNgPackets(byte[][] packets, bool littleEndian = true, ushort linkType = 1)
+static byte[] BuildPcapNgPackets(byte[][] packets, bool littleEndian = true, ushort linkType = 1, bool reverseTimes = false)
 {
     using var stream = new MemoryStream();
     void U16(Span<byte> span, ushort value) { if (littleEndian) System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(span, value); else System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(span, value); }
@@ -226,7 +226,7 @@ static byte[] BuildPcapNgPackets(byte[][] packets, bool littleEndian = true, ush
     {
         var packet = packets[index]; var paddedPacket = new byte[(packet.Length + 3) & ~3]; packet.CopyTo(paddedPacket, 0);
         var enhanced = new byte[20 + paddedPacket.Length]; U32(enhanced.AsSpan(0, 4), 0);
-        var timestamp = 1_700_000_000_000_000UL + (uint)index;
+        var timestamp = 1_700_000_000_000_000UL + (uint)(reverseTimes ? packets.Length - 1 - index : index);
         U32(enhanced.AsSpan(4, 4), (uint)(timestamp >> 32)); U32(enhanced.AsSpan(8, 4), (uint)timestamp);
         U32(enhanced.AsSpan(12, 4), (uint)packet.Length); U32(enhanced.AsSpan(16, 4), (uint)packet.Length); paddedPacket.CopyTo(enhanced, 20);
         AddBlock(6, enhanced);
@@ -599,6 +599,16 @@ rawTcpPacket[32] = 0x50;
 var malformedTcpHeader = rawTcpPacket.ToArray(); malformedTcpHeader[32] = 0x40;
 var malformedTcpReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 101, malformedTcpHeader, (uint)malformedTcpHeader.Length)));
 var bigEndianPcap = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(false, 101, rawTcpPacket, (uint)rawTcpPacket.Length)));
+var reverseClassic = BuildClassicPcapPackets(true, 1, ethernetUdpFrame, ethernetUdpFrame);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(reverseClassic.AsSpan(24, 4), 1_700_000_002);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(reverseClassic.AsSpan(24 + 16 + ethernetUdpFrame.Length, 4), 1_700_000_000);
+var reverseClassicReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(reverseClassic));
+var reverseNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([ethernetUdpFrame, ethernetUdpFrame], reverseTimes: true)));
+Check(reverseClassicReport.FirstPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).AddMilliseconds(123) &&
+      reverseClassicReport.LastPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_002).AddMilliseconds(123) &&
+      reverseNgReport.FirstPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000) &&
+      reverseNgReport.LastPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).AddTicks(10),
+      "Capture time bounds use chronological order for out-of-order PCAP and PCAPNG records");
 var pcapNgFixture = BuildPcapNg(ethernetUdpFrame);
 var pcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(pcapNgFixture));
 var dnsPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(dnsFrame)));

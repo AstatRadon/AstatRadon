@@ -195,7 +195,7 @@ public static class PcapNgMetadataAnalyzer
                 limits.Increment(connections, connection);
             }
         }
-        if (timestamp is not null) { first ??= timestamp; last = timestamp; }
+        if (timestamp is not null) { if (first is null || timestamp < first) first = timestamp; if (last is null || timestamp > last) last = timestamp; }
         packetCount++;
     }
 

@@ -2840,3 +2840,7 @@ GitHub Quality [#1709](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Выборки поверхности и истории изменений повторно проверяют членство читателя. Серверная сборка и ServerChecks прошли. Portable r97 SHA-256 47F6A6497182B44AB5464DE9DC67619740DD663DA734A4B87BDF2FBAE92B895B. Production не изменялся.
 
 GitHub Quality [#1712](https://github.com/AstatRadon/AstatRadon/actions/runs/51691832375) успешно завершил Windows и PostgreSQL для 1d3eb63. Предыдущий запуск #1711 отменён при обновлении ветки.
+
+## BLACK OPS — хронология SPECTRE · 2026-12-25
+
+PCAP и PCAPNG определяют границы времени по минимальной и максимальной меткам, включая записи вне порядка. Добавлен Smoke-тест обоих форматов, проверки прошли. Portable r98 SHA-256 0DDDF6B7560E84494B8F2C8F94DA2ED11D08B363779E93654564BFA44B5B78AB. Production не изменялся.

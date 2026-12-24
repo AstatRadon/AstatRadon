@@ -135,8 +135,8 @@ public static class PcapMetadataAnalyzer
                     limits.Increment(applicationMetadata, key);
                 }
             }
-            first ??= timestamp;
-            last = timestamp;
+            if (first is null || timestamp < first) first = timestamp;
+            if (last is null || timestamp > last) last = timestamp;
             packets++;
         }
 
