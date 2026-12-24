@@ -109,3 +109,5 @@ Members can view a material's review date and hold status. Operation leads with 
 Desktop leads can export an individual verified attachment to a password-protected AES-GCM backup, then verify and restore its content locally. Keep the password separately. This is not a full database backup.
 
 The operation view lists overdue retention reviews, excluding held materials. Results are limited to 300 and indicate truncation.
+
+Desktop independently recomputes custody export hashes. An unsigned export cannot authenticate its origin or detect a fully recomputed chain.

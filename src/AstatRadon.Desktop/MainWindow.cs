@@ -5213,6 +5213,22 @@ try {
                         catch (Exception ex) { status.Text = "Не удалось запросить одобрение: " + Explain(ex); }
                     }));
                 }
+                row.Children.Add(Button("Проверить экспорт цепочки хранения", async () =>
+                {
+                    try
+                    {
+                        var picker = new FileOpenPicker(); picker.FileTypeFilter.Add(".json");
+                        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                        var file = await picker.PickSingleFileAsync(); if (file is null) return;
+                        var info = new FileInfo(file.Path);
+                        if (info.Length > 8_000_000) { status.Text = "Экспорт превышает 8 МБ."; return; }
+                        using var stream = File.OpenRead(file.Path);
+                        using var document = await JsonDocument.ParseAsync(stream, new JsonDocumentOptions { MaxDepth = 16 });
+                        var valid = AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(document.RootElement, out var message);
+                        status.Text = (valid ? "Цепочка согласована. " : "Проверка не пройдена. ") + message;
+                    }
+                    catch (Exception ex) { status.Text = "Не удалось проверить экспорт: " + Explain(ex); }
+                }));
                 row.Children.Add(Button("Материалы к пересмотру", async () =>
                 {
                     try

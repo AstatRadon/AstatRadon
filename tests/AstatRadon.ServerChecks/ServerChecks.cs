@@ -84,6 +84,19 @@ internal static class ServerChecks
             BlackVaultCustody.Verify(custodyMaterial, [custodyEvents[1], custodyEvents[0]]))
             throw new InvalidOperationException("Black Vault custody chain must validate intact events and reject tampering or reordering.");
         Console.WriteLine("PASS Black Vault custody chain verifies submission, review, attachment and download events and detects tampering/reordering");
+        var exportJson = JsonSerializer.SerializeToElement(new
+        {
+            format = "astatradon-black-vault-custody-v1", materialId = custodyMaterial,
+            events = custodyEvents, serverReportedVerified = false
+        }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+        if (!AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(exportJson, out _))
+            throw new InvalidOperationException("Export verifier must validate the server's canonical custody format.");
+        var modifiedExport = exportJson.GetRawText().Replace("reviewed independently", "modified review");
+        using var modifiedDocument = JsonDocument.Parse(modifiedExport);
+        if (AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(modifiedDocument.RootElement, out _) ||
+            AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(JsonSerializer.SerializeToElement(new { }), out _))
+            throw new InvalidOperationException("Export verifier must reject altered or malformed exports.");
+        Console.WriteLine("PASS Independent custody export verification rejects altered data and ignores the server flag");
         var vaultKey = System.Security.Cryptography.RandomNumberGenerator.GetBytes(BlackVaultEncryption.KeyBytes);
         var vaultMaterial = Guid.Parse("2a4ad7d0-5514-48bc-960a-6fd98f11d331");
         var vaultPlaintext = System.Text.Encoding.UTF8.GetBytes("evidence payload · private file bytes");
