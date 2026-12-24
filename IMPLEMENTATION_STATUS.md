@@ -1730,3 +1730,7 @@ GitHub Quality [#1672](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 В Desktop добавлен переключатель сортировки задач по срокам. Просроченные идут первыми, затем ближайшие, запланированные, без срока и завершённые. Проверены границы и порядок. Release и ServerChecks прошли. Smoke прошёл после пересборки из-за несовпадения версии локальных DLL. Portable x64 r79 SHA-256 6C4C31544BFEB6921BE1952A1E61BB6A47EB09477DB0A078E10CAA73A5756D39. Production не изменялся.
 
 GitHub Quality [#1674](https://github.com/AstatRadon/AstatRadon/actions/runs/51667050917) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — привязка IOC к результату · 2026-12-24
+
+Desktop связывает результат поиска с исходным IOC и провайдером. Изменение полей сбрасывает согласие и скрывает сохранение; устаревшие ответы не отображаются. Добавлена проверка исходников интерфейса. Release, Smoke и ServerChecks прошли. Portable x64 r80 SHA-256 41F9A9DCB1C390C5B5CFECA0A89B35F09FE3403F89C8B132028AECF93A5442AF. Production не изменялся.

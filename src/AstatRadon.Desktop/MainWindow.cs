@@ -6737,12 +6737,14 @@ try {
                         var scopedIocInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "IOC из точного scope операции", PlaceholderText = "IP, домен, URL или хеш", MaxLength = 2048, MinWidth = 280 };
                         var scopedIocConsent = new CheckBox { Content = "Я подтверждаю отправку IOC выбранному внешнему источнику для точного поиска", Foreground = Brush(UiTokens.TextSecondary), IsChecked = false };
                         var scopedIocOutput = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
-                        JsonElement? lastScopedIocResult = null;
+                        (JsonElement Result, string Ioc, string Provider)? lastScopedIocResult = null;
                         var saveScopedIocButton = Button("Сохранить сводку как материал", async () =>
                         {
-                            if (lastScopedIocResult is not JsonElement result || result.ValueKind != JsonValueKind.Object) { status.Text = "Сначала выполните поиск ThreatFox."; return; }
-                            var ioc = scopedIocInput.Text.Trim();
-                            var provider = scopedIocProvider.SelectedItem is ComboBoxItem providerItem ? providerItem.Tag as string ?? "ThreatFox" : "ThreatFox";
+                            if (lastScopedIocResult is not { } lookupRecord) { status.Text = "Сначала выполните поиск IOC."; return; }
+                            var (result, ioc, provider) = lookupRecord;
+                            var currentProvider = scopedIocProvider.SelectedItem is ComboBoxItem providerItem ? providerItem.Tag as string ?? "ThreatFox" : "ThreatFox";
+                            if (ioc != scopedIocInput.Text.Trim() || provider != currentProvider)
+                            { status.Text = "Параметры изменились. Повторите поиск IOC."; return; }
                             var count = result.TryGetProperty("results", out var resultRows) && resultRows.ValueKind == JsonValueKind.Array ? resultRows.GetArrayLength() : result.TryGetProperty("queryStatus", out var queryStatus) && queryStatus.GetString() is "ok" or "online" || result.TryGetProperty("state", out var providerState) && providerState.GetString() == "ready" ? 1 : 0;
                             var when = result.TryGetProperty("updatedAt", out var observed) && observed.TryGetDateTimeOffset(out var observedAt) ? observedAt.ToString("O") : result.TryGetProperty("observedAt", out var sourceObserved) && sourceObserved.TryGetDateTimeOffset(out var sourceObservedAt) ? sourceObservedAt.ToString("O") : DateTimeOffset.UtcNow.ToString("O");
                             var digest = System.Text.RegularExpressions.Regex.IsMatch(ioc, "^[a-fA-F0-9]{64}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant) ? ioc.ToLowerInvariant() : null;
@@ -6758,6 +6760,17 @@ try {
                             catch (Exception ex) { status.Text = "Не удалось сохранить сводку: " + Explain(ex); }
                         });
                         saveScopedIocButton.Visibility = Visibility.Collapsed;
+                        var iocGeneration = 0;
+                        void ResetScopedIoc()
+                        {
+                            iocGeneration++;
+                            lastScopedIocResult = null;
+                            scopedIocConsent.IsChecked = false;
+                            saveScopedIocButton.Visibility = Visibility.Collapsed;
+                            scopedIocOutput.Text = "";
+                        }
+                        scopedIocInput.TextChanged += (_, _) => ResetScopedIoc();
+                        scopedIocProvider.SelectionChanged += (_, _) => ResetScopedIoc();
                         row.Children.Add(scopedIocProvider);
                         row.Children.Add(scopedIocInput);
                         row.Children.Add(scopedIocConsent);
@@ -6767,6 +6780,9 @@ try {
                             var provider = scopedIocProvider.SelectedItem is ComboBoxItem providerItem ? providerItem.Tag as string ?? "ThreatFox" : "ThreatFox";
                             if (ioc.Length < 3 || (provider == "ThreatFox" && ioc.Length > 255) || (provider == "URLhaus" && ioc.Length > 2048) || (provider == "VirusTotal" && !System.Text.RegularExpressions.Regex.IsMatch(ioc, "^[a-fA-F0-9]{64}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant))) { status.Text = provider == "VirusTotal" ? "Для VirusTotal введите точный SHA-256 из разрешённой области." : provider == "ThreatFox" ? "Введите IOC длиной от 3 до 255 символов." : "Введите URL или SHA-256 длиной от 3 до 2048 символов."; return; }
                             if (scopedIocConsent.IsChecked != true) { status.Text = $"Подтвердите отправку IOC внешнему источнику {provider}."; return; }
+                            var generation = ++iocGeneration;
+                            lastScopedIocResult = null;
+                            saveScopedIocButton.Visibility = Visibility.Collapsed;
                             try
                             {
                                 var lookup = provider switch
@@ -6775,7 +6791,9 @@ try {
                                     "URLhaus" => await account.LookupBlackOperationsUrlhausAsync(operation.Id, ioc),
                                     _ => await account.LookupBlackOperationsThreatFoxAsync(operation.Id, ioc)
                                 };
-                                lastScopedIocResult = lookup;
+                                if (generation != iocGeneration) return;
+                                lastScopedIocResult = (lookup, ioc, provider);
+                                scopedIocConsent.IsChecked = false;
                                 string IocField(string key, string fallback) => lookup.TryGetProperty(key, out var field) && field.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(field.GetString()) ? field.GetString()! : fallback;
                                 var rows = lookup.TryGetProperty("results", out var resultRows) && resultRows.ValueKind == JsonValueKind.Array ? resultRows.EnumerateArray().Take(30).ToArray() : Array.Empty<JsonElement>();
                                 var urlhausTags = lookup.TryGetProperty("tags", out var urlhausTagNodes) && urlhausTagNodes.ValueKind == JsonValueKind.Array ? string.Join(", ", urlhausTagNodes.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Take(20).Select(x => x.GetString())) : "none reported";
@@ -6804,7 +6822,7 @@ try {
                                 saveScopedIocButton.Visibility = Visibility.Visible;
                                 status.Text = $"Пассивный поиск {provider} выполнен и записан в аудит операции.";
                             }
-                            catch (Exception ex) { lastScopedIocResult = null; saveScopedIocButton.Visibility = Visibility.Collapsed; scopedIocOutput.Text = "Поиск отклонён или источник недоступен: " + Explain(ex); }
+                            catch (Exception ex) { if (generation != iocGeneration) return; lastScopedIocResult = null; scopedIocConsent.IsChecked = false; saveScopedIocButton.Visibility = Visibility.Collapsed; scopedIocOutput.Text = "Поиск отклонён или источник недоступен: " + Explain(ex); }
                         }));
                         row.Children.Add(scopedIocOutput);
                         row.Children.Add(saveScopedIocButton);

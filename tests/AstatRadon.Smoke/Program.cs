@@ -2784,6 +2784,12 @@ Check(investigationArchiveSource.Contains("EvidenceVaultStore.VerifyEncryptedCop
       mainWindowSource.Contains(".arvbackup", StringComparison.Ordinal) &&
       mainWindowSource.Contains("InvestigationArchiveStore.ImportAsync", StringComparison.Ordinal),
     "Investigation archive validates encrypted evidence, bounds ZIP contents, rejects path links, and is wired to Desktop backup settings");
+Check(mainWindowSource.Contains("if (generation != iocGeneration) return;", StringComparison.Ordinal) &&
+    mainWindowSource.Contains("lastScopedIocResult = (lookup, ioc, provider)", StringComparison.Ordinal) &&
+    mainWindowSource.Contains("Параметры изменились. Повторите поиск IOC.", StringComparison.Ordinal) &&
+    mainWindowSource.Contains("scopedIocInput.TextChanged += (_, _) => ResetScopedIoc()", StringComparison.Ordinal) &&
+    mainWindowSource.Contains("scopedIocProvider.SelectionChanged += (_, _) => ResetScopedIoc()", StringComparison.Ordinal),
+    "IOC lookup invalidates stale results and consent when query parameters change");
 var contentDialogCount = System.Text.RegularExpressions.Regex.Matches(
     mainWindowSource, @"new\s+ContentDialog\s*\{").Count;
 var darkContentDialogCount = System.Text.RegularExpressions.Regex.Matches(
