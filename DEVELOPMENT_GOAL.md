@@ -2421,3 +2421,4 @@ GitHub Quality [#1567](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Принятые метаданные передаются между операциями при наличии ReadMaterials, SubmitMaterials и членства в обеих. Передача записывается в обе истории, новая запись ожидает проверки. Файлы и обсуждения остаются в источнике. Детали происхождения доступны участникам исходной операции. Release, Smoke, ServerChecks и перечень маршрутов прошли.
 
 Portable x64 `artifacts/AstatRadon-0.5.0-blackops-transfer-20261224-r26-win-x64.zip` собран. SHA-256 `300F94353BD3DDE33054EA337A735A148A4B681F2FF707AA65B5AAF4CE3B285B`. Production не изменялся.
+GitHub Quality [#1569](https://github.com/AstatRadon/AstatRadon/actions/runs/51548646444) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
