@@ -1678,3 +1678,7 @@ GitHub Quality [#1654](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Граф задач поддерживает выбор центральной задачи. Сначала отображаются связанные задачи, затем остальные до лимита 60 узлов. Полный список остаётся доступен отдельно. Release, Smoke и ServerChecks прошли. Portable x64 r71 SHA-256 32E29D9F3CB80B5EC6E64C6BF95B99B778A37ADBEB13187847311ACD17DE7C7A. Production не изменялся.
 
 GitHub Quality [#1656](https://github.com/AstatRadon/AstatRadon/actions/runs/51654618725) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — содержимое разделов Tactical Review · 2026-12-24
+
+Локальная формальная проверка требует текст с буквами или цифрами после каждого из пяти обязательных заголовков. Пустые разделы отмечаются как отсутствующие. Наличие текста не подтверждает качество или истинность утверждений. Release, Smoke и ServerChecks прошли. Portable x64 r72 SHA-256 391A792E8C915E06731E9918F658AACB9FD12694639B974462B52282E806EF7D. Production не изменялся.

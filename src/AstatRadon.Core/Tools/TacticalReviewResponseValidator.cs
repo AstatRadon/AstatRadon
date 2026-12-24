@@ -39,11 +39,16 @@ public static class TacticalReviewResponseValidator
             throw new ArgumentException("Supply 1 to 25 non-empty record IDs from the selected review set.", nameof(allowedRecordIds));
 
         var presentSections = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string? currentSection = null;
         foreach (var line in response.Split('\n'))
         {
-            var heading = line.Trim().TrimStart('#').Trim().TrimEnd(':').Trim();
-            if (RequiredSections.Contains(heading, StringComparer.OrdinalIgnoreCase))
-                presentSections.Add(heading);
+            var trimmed = line.Trim();
+            var heading = trimmed.TrimStart('#').Trim().TrimEnd(':').Trim();
+            var required = RequiredSections.FirstOrDefault(section => string.Equals(section, heading, StringComparison.OrdinalIgnoreCase));
+            if (required is not null) { currentSection = required; continue; }
+            if (trimmed.StartsWith('#')) { currentSection = null; continue; }
+            if (currentSection is not null && trimmed.Any(char.IsLetterOrDigit))
+                presentSections.Add(currentSection);
         }
 
         var cited = GuidPattern.Matches(response)

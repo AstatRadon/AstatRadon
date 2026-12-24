@@ -6052,7 +6052,7 @@ try {
                             }
                             var answer = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Вставьте ответ внешнего аналитического сервиса", PlaceholderText = "Ответ не отправляется и не сохраняется сервером", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 220, MaxLength = TacticalReviewResponseValidator.MaximumResponseCharacters };
                             var content = new StackPanel { Spacing = 8 };
-                            content.Children.Add(new TextBlock { Text = "Выберите те же записи, которые были включены в запрос, и вставьте ответ. Проверяются только пять обязательных разделов и неизвестные GUID. Истинность, источники и выводы приложение не подтверждает.", Foreground = Brush(UiTokens.WarningBright), TextWrapping = TextWrapping.Wrap });
+                            content.Children.Add(new TextBlock { Text = "Выберите те же записи, которые были включены в запрос, и вставьте ответ. Проверяются наличие текста в пяти обязательных разделах и неизвестные GUID. Истинность, источники и выводы приложение не подтверждает.", Foreground = Brush(UiTokens.WarningBright), TextWrapping = TextWrapping.Wrap });
                             content.Children.Add(selectionCount);
                             content.Children.Add(new ScrollViewer { Content = list, MaxHeight = 240, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
                             content.Children.Add(answer);
@@ -6063,7 +6063,7 @@ try {
                             var result = TacticalReviewResponseValidator.Validate(answer.Text, selectedIds);
                             var details = new List<string>();
                             details.Add(result.IsStructurallyComplete ? "Структура и ссылки на выбранные ID прошли формальную проверку." : "Ответ требует ручной проверки структуры и ссылок.");
-                            if (result.MissingSections.Length > 0) details.Add("Нет разделов: " + string.Join(", ", result.MissingSections));
+                            if (result.MissingSections.Length > 0) details.Add("Нет разделов с содержимым: " + string.Join(", ", result.MissingSections));
                             if (result.UnknownRecordIds.Length > 0) details.Add("Неизвестные ID: " + string.Join(", ", result.UnknownRecordIds.Select(id => id.ToString("D"))));
                             details.Add("Эта проверка не подтверждает истинность ответа. Проверьте каждое утверждение по исходным материалам.");
                             var resultDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка структуры", Content = new TextBlock { Text = string.Join("\n\n", details), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextBody) }, CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };

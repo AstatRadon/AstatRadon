@@ -1810,6 +1810,10 @@ var tacticalReviewResponse = """
     Verify each claim against the original.
     """ + tacticalReviewAllowedId.ToString("D");
 var tacticalReviewResponseCheck = TacticalReviewResponseValidator.Validate(tacticalReviewResponse, [tacticalReviewAllowedId]);
+var headingsOnly = TacticalReviewResponseValidator.Validate(
+    "## Record review\n## Potential contradictions\n## Evidence limitations\n## Reviewable hypotheses\n## Human checks", [tacticalReviewAllowedId]);
+Check(!headingsOnly.IsStructurallyComplete && headingsOnly.MissingSections.Length == 5,
+    "Tactical Review rejects empty sections");
 var tacticalReviewUnknownId = Guid.Parse("11111111-1111-4111-8111-111111111111");
 var tacticalReviewUnknownCitation = TacticalReviewResponseValidator.Validate(tacticalReviewResponse + "\n" + tacticalReviewUnknownId.ToString("D"), [tacticalReviewAllowedId]);
 var tacticalReviewMissingSection = TacticalReviewResponseValidator.Validate("## Record review\n" + tacticalReviewAllowedId.ToString("D"), [tacticalReviewAllowedId]);
