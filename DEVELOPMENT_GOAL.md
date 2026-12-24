@@ -2834,3 +2834,7 @@ GitHub Quality [#1709](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — доступ к цепочке хранения · 2026-12-25
 
 Выборка цепочки хранения повторно проверяет членство читателя в операции. Серверная сборка и ServerChecks прошли. Portable r96 SHA-256 A6BBE25B2E39C088C2FF988315D3ABBB3E01F248AC2B09635EB9F8DF85CD90A2. Production не изменялся.
+
+## BLACK OPS — доступ к поверхности и её истории · 2026-12-25
+
+Выборки поверхности и истории изменений повторно проверяют членство читателя. Серверная сборка и ServerChecks прошли. Portable r97 SHA-256 47F6A6497182B44AB5464DE9DC67619740DD663DA734A4B87BDF2FBAE92B895B. Production не изменялся.
