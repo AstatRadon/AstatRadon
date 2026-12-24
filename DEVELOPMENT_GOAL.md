@@ -2806,3 +2806,7 @@ GitHub Quality [#1698](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — ссылки Tactical Review · 2026-12-24
 
 Проверка ответа требует упоминания каждого выбранного ID в разделе Record review. Desktop показывает пропущенные ID. Проверка не оценивает достоверность утверждений. Release, Smoke и ServerChecks прошли. Production не изменялся.
+
+## BLACK OPS — полнота ссылок Tactical Review · 2026-12-24
+
+Проверка требует ссылку на каждый выбранный ID в разделе Record review и показывает пропуски. Она не подтверждает истинность выводов. Release, Smoke и ServerChecks прошли. GitHub Quality [#1700](https://github.com/AstatRadon/AstatRadon/actions/runs/51684665874) успешно завершил Windows и PostgreSQL. Portable x64 r91 находится на диске C из-за нехватки места на A. SHA-256 2C86C1842FC3E2D524652F753F5B15DEAE2EA9C0EE6129C640EE5A4646B1850C. Сборщик поддерживает отдельный каталог подготовки. Production не изменялся.

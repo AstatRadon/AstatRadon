@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[AllowEmptyString()][ValidatePattern('^$|^[A-Za-z0-9-]+$')][string]$LauncherVersion='',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62',[string]$OutputArchive='',[string]$BuildBaseOutputPath='')
+param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[AllowEmptyString()][ValidatePattern('^$|^[A-Za-z0-9-]+$')][string]$LauncherVersion='',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62',[string]$OutputArchive='',[string]$BuildBaseOutputPath='',[string]$StagingRoot='')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $startupRoot=Join-Path $root 'artifacts/startup'
@@ -16,7 +16,8 @@ if([string]::IsNullOrWhiteSpace($LauncherVersion)){
     if(!(Test-Path -LiteralPath $launcher -PathType Container)){throw "Requested startup launcher release is missing: $launcher"}
     if(!(Test-Path -LiteralPath (Join-Path $launcher 'AstatRadon.exe')) -or !(Test-Path -LiteralPath (Join-Path $launcher 'AstatRadon.runtimeconfig.json'))){throw "Requested startup launcher release is incomplete: $launcher"}
 }
-$package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-'))-$BuildLabel/AstatRadon"
+$stagingParent=if([string]::IsNullOrWhiteSpace($StagingRoot)){Join-Path $root 'artifacts'}else{[IO.Path]::GetFullPath($StagingRoot)}
+$package=Join-Path $stagingParent "portable-community-$($Version.Replace('.','-'))-$BuildLabel/AstatRadon"
 if(Test-Path -LiteralPath $package){throw "Portable output already exists: $package"}
 if(![string]::IsNullOrWhiteSpace($BuildBaseOutputPath)){
     $buildBase=[IO.Path]::GetFullPath($BuildBaseOutputPath)
@@ -88,7 +89,9 @@ Windows 10 version 1809 or later, x64. The .NET runtime is included in this pack
 "@ | Set-Content -LiteralPath (Join-Path $package 'README-START.txt') -Encoding utf8
 $artifactsRoot=(Resolve-Path -LiteralPath (Join-Path $root 'artifacts')).Path
 $archive=if([string]::IsNullOrWhiteSpace($OutputArchive)){Join-Path $artifactsRoot "AstatRadon-$Version-win-x64.zip"}elseif([IO.Path]::IsPathRooted($OutputArchive)){[IO.Path]::GetFullPath($OutputArchive)}else{[IO.Path]::GetFullPath((Join-Path $root $OutputArchive))}
-if(!$archive.StartsWith($artifactsRoot+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Portable archive output must stay inside artifacts.'}
+$allowedArchiveRoot=if([string]::IsNullOrWhiteSpace($StagingRoot)){$artifactsRoot}else{[IO.Path]::GetFullPath($StagingRoot).TrimEnd([IO.Path]::DirectorySeparatorChar)}
+if(!$archive.StartsWith($allowedArchiveRoot+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Portable archive output must stay inside the selected staging root.'}
+[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($archive)) | Out-Null
 if(Test-Path -LiteralPath $archive){throw "Portable archive output already exists: $archive"}
 Compress-Archive -Path (Join-Path $package '*') -DestinationPath $archive -CompressionLevel Optimal -Force
 Add-Type -AssemblyName System.IO.Compression.FileSystem
