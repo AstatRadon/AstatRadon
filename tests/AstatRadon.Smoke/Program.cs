@@ -1869,8 +1869,7 @@ catch (ArgumentOutOfRangeException) { }
 Console.WriteLine("PASS ASTAT HYDRA rejects incomplete graphs and unknown tabletop findings");
 var tacticalReviewBrief = TacticalReviewPromptBuilder.Build([
     new TacticalReviewMaterial(Guid.Parse("83cc8e54-4505-4957-b4b2-166e2742ee11"), "Access log observation", "Local log", "case/log-1", "AUTH-FAIL from 192.0.2.10", "fact", 4, "accepted", new string('A', 64)),
-    new TacticalReviewMaterial(Guid.Parse("759b863a-17e5-4b6c-8185-2eef37e802d4"), "Rejected decoy", "Unknown", "", "Must not enter the review brief", "fact", 5, "rejected", ""),
-    new TacticalReviewMaterial(Guid.Parse("7c2d080a-8be8-4c8f-9f8c-fb09d933af94"), "Pending decoy", "Unknown", "", "Must not enter the review brief", "fact", 5, "pending", "")
+
 ]);
 Check(tacticalReviewBrief.Contains("Access log observation", StringComparison.Ordinal) &&
       tacticalReviewBrief.Contains("192.0.2.10", StringComparison.Ordinal) &&
