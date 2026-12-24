@@ -2387,3 +2387,9 @@ Desktop позволяет после предварительного прос�
 Release, Smoke, ServerChecks и проверка публичного описания прошли. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-hydra-transfer-20261224-r21-win-x64.zip` содержит 825 элементов, один запускатель и манифест, без PDB. SHA-256 `1AB6268642F5B37115D6F03094B66EACC88110255157B76BCED2D7284AA9FBCB`; `--inspect` прошёл. GitHub CI ожидается. Production не развёртывался.
 
 GitHub Quality [#1557](https://github.com/AstatRadon/AstatRadon/actions/runs/51534925561) успешно прошёл Windows и PostgreSQL.
+
+## ASTAT BLACK OPS — план NEMESIS · 2026-12-24
+
+Desktop собирает ручной план реагирования с объектом, основанием полномочий, влиянием, восстановлением и ответственным. Проверка отмечает неподтверждённые полномочия и восстановление. Просмотренный план можно передать как гипотезу в активную операцию. Изоляция, блокировка и передача внешним адресатам автоматически не выполняются.
+
+Release, Smoke, ServerChecks и публичная проверка прошли. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-nemesis-plan-20261224-r22-win-x64.zip` содержит 825 элементов, один запускатель и манифест, без PDB. SHA-256 `7C53AA74B35E6004DDF03299D79C8ABE2E217D72CB41666E726D0CFA8E8226D5`; `--inspect` прошёл. GitHub CI ожидается. Production не изменялся.

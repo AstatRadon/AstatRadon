@@ -4718,6 +4718,52 @@ try {
             catch (Exception ex) { status.Text = "Не удалось передать итог HYDRA: " + Explain(ex); }
         });
         body.Children.Add(shareHydra);
+        Card("ASTAT NEMESIS · план реагирования", "Запишите варианты для собственных или управляемых активов. План проверяет полноту полей; действия выполняет ответственный отдельно.");
+        TextBox ResponseField(string label) => new() { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = label, MaxLength = 300 };
+        var incidentName = ResponseField("Название инцидента");
+        var responseAsset = ResponseField("Точный объект");
+        var responseBasis = ResponseField("Основание полномочий");
+        var responseAction = ResponseField("Предлагаемое действие");
+        var responseImpact = ResponseField("Ожидаемое влияние");
+        var responseRollback = ResponseField("Способ восстановления");
+        var responseOwner = ResponseField("Ответственный");
+        var responseAuthorized = new CheckBox { Content = "Полномочия подтверждены вручную" };
+        var responseRecovery = new CheckBox { Content = "Способ восстановления проверен вручную" };
+        foreach (var field in new UIElement[] { incidentName, responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner, responseAuthorized, responseRecovery })
+            body.Children.Add(field);
+        string ResponseSummary() => IncidentResponsePlan.Summarize(incidentName.Text, [
+            new ResponseOption(responseAsset.Text, responseBasis.Text, responseAction.Text, responseImpact.Text,
+                responseRollback.Text, responseOwner.Text, responseAuthorized.IsChecked == true, responseRecovery.IsChecked == true)]);
+        var responsePreview = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = Brush(UiTokens.TextSecondary) };
+        body.Children.Add(Button("Проверить план NEMESIS", () =>
+        {
+            try { responsePreview.Text = ResponseSummary(); }
+            catch (ArgumentException ex) { responsePreview.Text = ex.Message; }
+        }));
+        body.Children.Add(responsePreview);
+        body.Children.Add(Button("Передать план NEMESIS в операцию", async () =>
+        {
+            try
+            {
+                var summary = ResponseSummary();
+                var api = App.Services.GetRequiredService<AccountClient>();
+                var operations = (await api.GetBlackOperationsAsync()).Where(item => item.Status == "active").ToArray();
+                if (operations.Length == 0) { status.Text = "Нет доступных активных операций."; return; }
+                var picker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Операция" };
+                foreach (var operation in operations) picker.Items.Add(new ComboBoxItem { Content = operation.Title, Tag = operation.Id });
+                picker.SelectedIndex = 0;
+                var panel = new StackPanel { Spacing = 8 };
+                panel.Children.Add(new TextBlock { Text = "Проверьте текст перед передачей участникам операции. Материал ожидает независимой проверки.", TextWrapping = TextWrapping.Wrap });
+                panel.Children.Add(picker);
+                panel.Children.Add(new ScrollViewer { MaxHeight = 300, Content = new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap } });
+                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Передать план NEMESIS?", Content = panel, PrimaryButtonText = "Передать", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary || (picker.SelectedItem as ComboBoxItem)?.Tag is not Guid id) return;
+                await api.SubmitBlackOperationsMaterialAsync(id, new BlackOperationsMaterialCreateRequest(
+                    "NEMESIS · " + incidentName.Text.Trim(), "Ручной план реагирования", "ASTAT NEMESIS", summary, 1, "hypothesis", null));
+                status.Text = "План передан как гипотеза для проверки. Действия не выполнялись.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось передать план: " + Explain(ex); }
+        }));
         Card("Credential Security Lab · локальная проверка", "Проверяйте только собственный пароль. Анализ выполняется на этом устройстве: значение не отправляется по сети, не записывается в файл и очищается из поля после проверки. Это ограниченная проверка шаблонов, а не поиск по утёкшим базам и не гарантия стойкости.");
         var credentialInput = new PasswordBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Собственный пароль для локальной проверки", PlaceholderText = "Не вводите чужой или повторно используемый пароль", MaxLength = 256 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(credentialInput, "Собственный пароль для локальной проверки Credential Security Lab");

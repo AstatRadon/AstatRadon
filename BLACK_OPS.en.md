@@ -115,3 +115,5 @@ Desktop independently recomputes custody export hashes. An unsigned export canno
 Desktop independently recomputes exported custody hashes. Unsigned exports cannot authenticate origin. Retention reviews and protected individual backups are available.
 
  Desktop can explicitly submit a bounded summary of manual HYDRA assessments to an active operation as a hypothesis after preview. It does not submit telemetry or verify infrastructure risk.
+
+Desktop also collects a human-authored response option with asset, authority, impact, rollback and owner. It flags unconfirmed authority or recovery and can submit the preview as a hypothesis. No containment is executed.

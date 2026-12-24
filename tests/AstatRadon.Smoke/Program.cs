@@ -1530,6 +1530,13 @@ var customHydraResult = HydraScenarioPlanner.Assess(customHydraDefinition, [
     RedTeamTabletopFinding.NotReviewed,
     RedTeamTabletopFinding.OutOfScope
 ]);
+var responseOption = new ResponseOption("Owned workstation", "Approved incident scope", "Operator isolation", "User offline", "Reconnect after review", "Duty officer", true, false);
+var responseSummary = IncidentResponsePlan.Summarize("Fixture incident", [responseOption]);
+Check(responseSummary.Contains("Восстановление не проверено") && responseSummary.Contains("Owned workstation"), "NEMESIS identifies incomplete recovery verification");
+Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { Authorized = false }]).Contains("Нет подтверждения полномочий"), "NEMESIS flags unconfirmed authorization");
+try { IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { Rollback = "" }]); throw new InvalidOperationException("Missing rollback accepted"); }
+catch (ArgumentException) { }
+Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { RecoveryVerified = true }]).Contains("Готово к отдельному решению"), "NEMESIS keeps execution subject to separate human decision");
 var hydraShareSummary = HydraScenarioPlanner.CreateReviewSummary(customHydraDefinition, [
     RedTeamTabletopFinding.Observed, RedTeamTabletopFinding.NotObserved,
     RedTeamTabletopFinding.NotReviewed, RedTeamTabletopFinding.OutOfScope]);
