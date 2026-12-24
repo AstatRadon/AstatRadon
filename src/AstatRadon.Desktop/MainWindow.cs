@@ -1388,6 +1388,31 @@ public sealed class MainWindow : Window
         body.Children.Add(Button("К кейсам и заметкам", () => { page = "Investigations"; RenderPage(); }));
     }
 
+    private async Task ShowCaptureGraphAsync(CaptureGraph graph)
+    {
+        body.Children.Clear();
+        body.Children.Add(new TextBlock { Text = "SPECTRE · граф соединений", FontSize = 28, Foreground = Brush(UiTokens.TextPrimary) });
+        Card("Предоставленный захват", "Направление соединений указано в списке под графом. Показаны до 20 наиболее частых связей; координаты служат только для отображения.");
+        var canvas = new Canvas { Width = 900, Height = Math.Max(100, 40 + Math.Ceiling(graph.Nodes.Count / 4.0) * 64), Background = Brush(UiTokens.Rail) };
+        foreach (var edge in graph.Edges)
+        {
+            var a = graph.Nodes[edge.SourceIndex]; var b = graph.Nodes[edge.DestinationIndex];
+            canvas.Children.Add(new Line { X1 = a.X + 100, Y1 = a.Y + 20, X2 = b.X + 100, Y2 = b.Y + 20,
+                Stroke = Brush(UiTokens.Accent), StrokeThickness = Math.Min(5, 1 + Math.Log10(edge.Packets)), Opacity = 0.65 });
+        }
+        foreach (var node in graph.Nodes)
+        {
+            var box = new Border { Width = 200, Height = 40, Background = Brush(UiTokens.ForumCard), BorderBrush = Brush(UiTokens.ForumBorder),
+                BorderThickness = new Thickness(1), Child = new TextBlock { Text = node.Endpoint, Foreground = Brush(UiTokens.TextPrimary), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center } };
+            Canvas.SetLeft(box, node.X); Canvas.SetTop(box, node.Y); canvas.Children.Add(box);
+        }
+        body.Children.Add(new ScrollViewer { Content = canvas, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 620 });
+        foreach (var edge in graph.Edges)
+            body.Children.Add(new TextBlock { Text = $"{graph.Nodes[edge.SourceIndex].Endpoint} → {graph.Nodes[edge.DestinationIndex].Endpoint} · {edge.Protocol} · {edge.Packets} пак.", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+        await Task.CompletedTask;
+        body.Children.Add(Button("Вернуться в Arsenal", () => { page = "Arsenal"; RenderPage(); }));
+    }
+
     private async Task BuildLocalTimelineAsync(AstatRadon.Infrastructure.Persistence.LocalStore store)
     {
         body.Children.Clear();
@@ -2934,6 +2959,9 @@ public sealed class MainWindow : Window
         var cancelRun = Button("Отменить выполнение", () => activeRun?.Cancel());
         cancelRun.Visibility = Visibility.Collapsed;
         body.Children.Add(cancelRun);
+        CaptureGraph? latestCaptureGraph = null;
+        var captureGraphButton = Button("Показать граф соединений", async () => { if (latestCaptureGraph is { } graph) await ShowCaptureGraphAsync(graph); });
+        captureGraphButton.Visibility = Visibility.Collapsed;
         var resultActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 12) };
         resultActions.Children.Add(Button("Копировать результат", () =>
         {
@@ -3011,6 +3039,7 @@ public sealed class MainWindow : Window
         });
         shareYaraButton.Visibility = Visibility.Collapsed;
         resultActions.Children.Add(shareYaraButton);
+        resultActions.Children.Add(captureGraphButton);
         body.Children.Add(resultActions);
         Card("Публичные источники", "Запрошенный IOC передаётся выбранному URLhaus/ThreatFox; введённый публичный IP — RIPEstat для сведений о маршрутизации. Не отправляйте секреты или частные данные. RIPEstat не используется для геолокации или атрибуции.");
         var urlhausReady = HasCredential(CredentialResource("URLhaus"));
@@ -3320,6 +3349,7 @@ public sealed class MainWindow : Window
             var runStartedAt = DateTimeOffset.UtcNow;
             output.Text = "";
             latestStructuredResult = null;
+            latestCaptureGraph = null; captureGraphButton.Visibility = Visibility.Collapsed;
             latestYaraScan = null;
             latestYaraRulesName = null;
             shareYaraButton.Visibility = Visibility.Collapsed;
@@ -3430,6 +3460,8 @@ public sealed class MainWindow : Window
                         var report = await Task.Run(() => isPcapNg
                             ? PcapNgMetadataAnalyzer.Analyze(capture, runToken, packetFilter)
                             : PcapMetadataAnalyzer.Analyze(capture, runToken, packetFilter), runToken);
+                        latestCaptureGraph = CaptureConnectionGraph.Build(report.TopConnections);
+                        captureGraphButton.Visibility = latestCaptureGraph.Edges.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
                         var protocolLines = report.ProtocolCounts.Count == 0 ? "нет распознанных пакетов" : string.Join("\n", report.ProtocolCounts.Select(item => $"  {item.Key}: {item.Value:N0}"));
                         var endpointLines = report.TopEndpoints.Count == 0 ? "нет" : string.Join("\n", report.TopEndpoints.Select(item => $"  {item.Endpoint} · {item.Packets:N0}"));
                         var connectionLines = report.TopConnections.Count == 0 ? "нет распознанных соединений" : string.Join("\n", report.TopConnections.Select(item => $"  {item.Protocol}: {item.Source} → {item.Destination} · {item.Packets:N0}"));

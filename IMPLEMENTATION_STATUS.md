@@ -1403,3 +1403,8 @@ GitHub Quality [#1559](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 
 Release, Smoke, ServerChecks и публичная проверка прошли. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-web-lab-20261224-r23-win-x64.zip`. SHA-256 `BAAE60A9356A756DB2E2876DA98EDC9D8FF6D7640095A0168BF0CC7501AD104A`. Production не изменялся.
 GitHub Quality [#1561](https://github.com/AstatRadon/AstatRadon/actions/runs/51539050013) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## ASTAT BLACK OPS — SPECTRE · 2026-12-24
+
+Desktop отображает граф до 20 частых соединений из предоставленного PCAP/PCAP-NG и список направлений. Узлы и связи берутся из распознанной сводки, отображение ограничено и детерминировано. Перехват трафика не выполняется.
+Release, Smoke, ServerChecks и публичная проверка прошли. Portable x64: artifacts/AstatRadon-0.5.0-blackops-spectre-graph-20261224-r24-win-x64.zip. SHA-256 6C353A90E7871C6539CCB36F4BF1CC36470CF16819BA9FF41854237C13782E94. Production не изменялся.

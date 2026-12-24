@@ -1462,6 +1462,15 @@ Check(trainingHashMatch && !trainingHashMismatch &&
       mainWindowSource.Contains("(\"Вариант B\", \"Training-only-Radon-42!\")", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Учебная фраза: Training-only-Radon-42!", StringComparison.Ordinal),
     "Credential hash lab verifies a selected fixed synthetic PBKDF2 candidate locally without accepting free-form credentials");
+var captureGraph = CaptureConnectionGraph.Build([
+    new("TCP", "a:1", "b:2", 4), new("UDP", "b:2", "a:1", 2), new("TCP", "ignored", "x", 0)
+]);
+Check(captureGraph.Nodes.Count == 2 && captureGraph.Edges.Count == 2 &&
+      captureGraph.Nodes[captureGraph.Edges[0].SourceIndex].Endpoint == "a:1" &&
+      captureGraph.Nodes[captureGraph.Edges[1].SourceIndex].Endpoint == "b:2" &&
+      CaptureConnectionGraph.Build([]).Nodes.Count == 0 &&
+      CaptureConnectionGraph.Build(Enumerable.Range(1, 50).Select(i => new PcapConnectionSummary("TCP", $"a{i}", $"b{i}", i)).ToArray()).Edges.Count == 20,
+    "Capture graph preserves directed endpoints, excludes empty counts and bounds the view");
 var webSimulatorScenarios = Enum.GetValues<WebAttackSimulatorScenario>();
 var webSimulatorMatrixValid = webSimulatorScenarios.Length == 5 && webSimulatorScenarios.All(scenario =>
 {
