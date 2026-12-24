@@ -1839,3 +1839,5 @@ GitHub Quality [#1709](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — доступ к поверхности и её истории · 2026-12-25
 
 Выборки поверхности и истории изменений повторно проверяют членство читателя. Серверная сборка и ServerChecks прошли. Portable r97 SHA-256 47F6A6497182B44AB5464DE9DC67619740DD663DA734A4B87BDF2FBAE92B895B. Production не изменялся.
+
+GitHub Quality [#1712](https://github.com/AstatRadon/AstatRadon/actions/runs/51691832375) успешно завершил Windows и PostgreSQL для 1d3eb63. Предыдущий запуск #1711 отменён при обновлении ветки.
