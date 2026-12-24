@@ -3057,6 +3057,11 @@ try
         var evidenceBytes = Enumerable.Range(0, 180_000).Select(i => (byte)((i * 31 + 17) & 255)).ToArray();
         await File.WriteAllBytesAsync(evidenceSource, evidenceBytes);
         var savedEvidence = await EvidenceVaultStore.SaveEncryptedCopyAsync(evidenceSource, evidenceEncrypted);
+        bool existingEvidenceRejected = false;
+        try { await EvidenceVaultStore.SaveEncryptedCopyAsync(evidenceSource, evidenceEncrypted); }
+        catch (IOException) { existingEvidenceRejected = true; }
+        Check(existingEvidenceRejected && File.Exists(evidenceEncrypted),
+            "Evidence Vault never deletes an existing destination when CreateNew fails");
         Check(savedEvidence.Size == evidenceBytes.Length && savedEvidence.Sha256 == Convert.ToHexString(SHA256.HashData(evidenceBytes)) && EvidenceVaultStore.IsEncryptedCopy(evidenceEncrypted), "Evidence Vault encrypts local copies with DPAPI and records the source SHA-256");
         var encryptedFileBytes = await File.ReadAllBytesAsync(evidenceEncrypted);
         Check(encryptedFileBytes.AsSpan().IndexOf(evidenceBytes) < 0, "Evidence Vault files do not contain the plaintext source bytes");

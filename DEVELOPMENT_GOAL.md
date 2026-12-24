@@ -2593,3 +2593,7 @@ GitHub Quality [#1626](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Модель Arsenal использует общую сессию исполнения и предоставляет состояние и структурированный результат. Очистка и отмена сбрасывают метаданные. Release, Smoke и ServerChecks прошли. Portable x64 r57 SHA-256 3615DB4816950B0AD24C5EF4F74668109C878E8C0D4A1170E108600619D1EFF6. Production не изменялся.
 
 GitHub Quality [#1628](https://github.com/AstatRadon/AstatRadon/actions/runs/51631962458) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — сохранность копий Black Vault · 2026-12-24
+
+При отказе создания зашифрованной копии существующий файл сохраняется. Очистка после ошибки выполняется только для созданного данной попыткой файла. Добавлена Windows-проверка. Release, Smoke и ServerChecks прошли. Portable x64 r58 SHA-256 1BC3B1637B0D4CB1CFCE7F8301A69872A0C59F52F5864AF37F9070B8B47F9BC7. Production не изменялся.
