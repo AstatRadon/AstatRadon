@@ -2922,6 +2922,7 @@ public sealed class MainWindow : Window
         var authorization = new CheckBox { Content = "Подтверждаю, что владею целью или имею явное разрешение на сетевую проверку", Foreground = Brush(UiTokens.WarningBright), Visibility = Visibility.Collapsed };
         body.Children.Add(authorization);
         var output = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Результат", AcceptsReturn = true, MinHeight = 120, IsReadOnly = true, TextWrapping = TextWrapping.Wrap }; body.Children.Add(output);
+        ToolExecutionResult? latestStructuredResult = null;
         var runIndicator = new TextBlock { Text = "● Выполняется…", Foreground = Brush(UiTokens.Info), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 4) };
         body.Children.Add(runIndicator);
         CancellationTokenSource? activeRun = null;
@@ -2944,6 +2945,15 @@ public sealed class MainWindow : Window
             var file = await picker.PickSaveFileAsync();
             if (file is null) return;
             await FileIO.WriteTextAsync(file, output.Text); status.Text = "Результат сохранён локально.";
+        }));
+        resultActions.Children.Add(Button("Экспорт JSON…", async () =>
+        {
+            if (latestStructuredResult is null) { status.Text = "JSON-экспорт доступен после завершения общей локальной операции Tool Engine."; return; }
+            var picker = new FileSavePicker(); picker.SuggestedFileName = $"astatradon-{latestStructuredResult.OperationId}-result"; picker.FileTypeChoices.Add("JSON", [".json"]);
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var file = await picker.PickSaveFileAsync();
+            if (file is null) return;
+            await FileIO.WriteTextAsync(file, JsonSerializer.Serialize(latestStructuredResult, new JsonSerializerOptions { WriteIndented = true })); status.Text = "Структурированный результат сохранён локально; исходный ввод не включён.";
         }));
         resultActions.Children.Add(Button("В расследование", async () =>
         {
@@ -3294,6 +3304,7 @@ public sealed class MainWindow : Window
             activeRun = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             var runToken = activeRun.Token;
             output.Text = "";
+            latestStructuredResult = null;
             latestYaraScan = null;
             latestYaraRulesName = null;
             shareYaraButton.Visibility = Visibility.Collapsed;
@@ -3537,7 +3548,8 @@ public sealed class MainWindow : Window
                 else
                 {
                     var source = entry.Item2 == "bytes" && string.IsNullOrWhiteSpace(input.Text) ? "32" : input.Text;
-                    output.Text = await Task.Run(() => ToolEngine.Execute(entry.Item2, source), runToken);
+                    latestStructuredResult = await Task.Run(() => ToolEngine.ExecuteStructured(entry.Item2, source, runToken), runToken);
+                    output.Text = latestStructuredResult.Result;
                 }
                 runToken.ThrowIfCancellationRequested();
                 if (historyEnabled)

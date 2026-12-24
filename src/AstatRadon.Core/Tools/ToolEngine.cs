@@ -138,6 +138,16 @@ public static partial class ToolEngine
 		return result;
 	}
 
+	public static ToolExecutionResult ExecuteStructured(string operation, string input, CancellationToken cancellation = default)
+	{
+		ArgumentNullException.ThrowIfNull(operation);
+		ArgumentNullException.ThrowIfNull(input);
+		var startedAt = DateTimeOffset.UtcNow;
+		var result = Execute(operation, input, cancellation);
+		cancellation.ThrowIfCancellationRequested();
+		return new ToolExecutionResult(1, operation, startedAt, DateTimeOffset.UtcNow, input.Length, result.Length, result);
+	}
+
 	private static int ParseLength(string text)
 	{
 		if (!int.TryParse(text, out var result) || result < 1 || result > 65536)

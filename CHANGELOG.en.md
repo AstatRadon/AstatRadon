@@ -135,3 +135,6 @@ Documented existing local protocol, IP address, and port filters consistently in
 ## ASTAT BLACK OPS — ASTAT HYDRA local scenario editor · 2026-12-23
 
 Desktop can edit, import, and save bounded local synthetic tabletop scenarios as JSON. The JSON is never executed; scenarios are not synchronized to operation data.
+## ASTAT BLACK OPS — Structured Tool Engine results · 2026-12-24
+
+Added JSON export for shared local Tool Engine operations with a schema version, operation ID, execution timestamps, and input/result lengths. Source input is excluded.

@@ -765,6 +765,16 @@ Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");
 
+var structuredResult = ToolEngine.ExecuteStructured("base64.encode", "input-secret-canary");
+var structuredJson = JsonSerializer.Serialize(structuredResult);
+Check(structuredResult.SchemaVersion == 1 && structuredResult.OperationId == "base64.encode" &&
+      structuredResult.Result == Convert.ToBase64String(Encoding.UTF8.GetBytes("input-secret-canary")) &&
+      structuredResult.InputCharacters == "input-secret-canary".Length &&
+      structuredResult.ResultCharacters == structuredResult.Result.Length &&
+      structuredResult.CompletedAtUtc >= structuredResult.StartedAtUtc &&
+      !structuredJson.Contains("input-secret-canary", StringComparison.Ordinal),
+    "Tool Engine structured result is versioned, records execution metadata, and excludes the source input");
+
 var formattedJson = ToolEngine.Execute("json.pretty", "{\"ok\":true,\"items\":[1,2]}");
 using (var parsedJson = JsonDocument.Parse(formattedJson))
 {
