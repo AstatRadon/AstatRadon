@@ -1,0 +1,38 @@
+using System.Text.RegularExpressions;
+
+namespace AstatRadon.Core.Diagnostics;
+
+public sealed record ReportCitationCheck(IReadOnlyList<string> Unknown, IReadOnlyList<string> Malformed);
+
+public static class ReportCitationValidator
+{
+    private static readonly Regex Citation = new(@"\[(MATERIAL|TASK|ENTITY|ASSET|APPROVAL|EVENT)\b([^\]\r\n]*)\]",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    public static ReportCitationCheck Validate(IEnumerable<string> sections, IEnumerable<string> knownReferences)
+    {
+        ArgumentNullException.ThrowIfNull(sections);
+        ArgumentNullException.ThrowIfNull(knownReferences);
+        var known = new HashSet<string>(knownReferences, StringComparer.OrdinalIgnoreCase);
+        var unknown = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var malformed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var section in sections)
+        {
+            if (section.Length > 8000) throw new ArgumentException("Раздел отчёта превышает лимит.", nameof(sections));
+            foreach (Match match in Citation.Matches(section))
+            {
+                var kind = match.Groups[1].Value.ToUpperInvariant();
+                var raw = match.Groups[2].Value;
+                var id = raw.Trim();
+                bool valid = raw.Length > 0 && char.IsWhiteSpace(raw[0]) &&
+                    (kind == "EVENT" ? long.TryParse(id, System.Globalization.NumberStyles.None,
+                        System.Globalization.CultureInfo.InvariantCulture, out var number) && number > 0
+                        : Guid.TryParseExact(id, "D", out var guid) && guid != Guid.Empty);
+                if (!valid) { malformed.Add(match.Value); continue; }
+                var reference = kind + "|" + id;
+                if (!known.Contains(reference)) unknown.Add(reference);
+            }
+        }
+        return new(unknown.Order(StringComparer.OrdinalIgnoreCase).ToArray(), malformed.Order(StringComparer.OrdinalIgnoreCase).ToArray());
+    }
+}

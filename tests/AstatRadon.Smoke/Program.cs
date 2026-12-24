@@ -19,6 +19,13 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+var citationId = Guid.NewGuid().ToString("D");
+var citationCheck = AstatRadon.Core.Diagnostics.ReportCitationValidator.Validate(
+    [$"[MATERIAL {citationId}]", "[EVENT 42] [TASK invalid]", "[EVENT 99]"],
+    [$"MATERIAL|{citationId}", "EVENT|42"]);
+Check(citationCheck.Unknown.SequenceEqual(new[] { "EVENT|99" }) && citationCheck.Malformed.Contains("[TASK invalid]"),
+    "Report citations validate all sections and distinguish unknown and malformed references");
+
 var custodyMaterial = Guid.NewGuid();
 var custodyActor = Guid.NewGuid();
 var custodyAt = DateTimeOffset.FromUnixTimeMilliseconds(1700000000000);
@@ -2344,8 +2351,8 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("[EVENT {eventReference}]", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Ссылайтесь на [MATERIAL ID], [TASK ID], [ENTITY ID], [ASSET ID], [APPROVAL ID] или [EVENT ID]", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var knownCitations = new HashSet<string>(StringComparer.OrdinalIgnoreCase)", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("knownCitations.Contains(reference)", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Эти ссылки не найдены среди записей выгрузки", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ReportCitationValidator.Validate(", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Эти ссылки отсутствуют в выгрузке или имеют неверный формат", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Проверить цепочку хранения", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Экспортировать цепочку хранения JSON", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Экспортировать временную шкалу JSON", StringComparison.Ordinal) &&

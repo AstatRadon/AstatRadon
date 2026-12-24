@@ -5396,17 +5396,15 @@ try {
                         while (true)
                         {
                             if (await reportDraftDialog.ShowAsync() != ContentDialogResult.Primary) return;
-                            var unknownCitations = System.Text.RegularExpressions.Regex.Matches(findingsInput.Text, @"\[(MATERIAL|TASK|ENTITY|ASSET|APPROVAL|EVENT)\s+([^\]\r\n]+)\]", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
-                                .Select(match => $"{match.Groups[1].Value.ToUpperInvariant()}|{match.Groups[2].Value.Trim()}")
-                                .Where(reference => !knownCitations.Contains(reference))
-                                .Distinct(StringComparer.OrdinalIgnoreCase)
-                                .ToArray();
+                            var citationCheck = AstatRadon.Core.Diagnostics.ReportCitationValidator.Validate(
+                                [summaryInput.Text, findingsInput.Text, limitationsInput.Text], knownCitations);
+                            var unknownCitations = citationCheck.Unknown.Concat(citationCheck.Malformed).ToArray();
                             if (unknownCitations.Length == 0) break;
                             var citationWarning = new ContentDialog
                             {
                                 RequestedTheme = ElementTheme.Dark,
                                 Title = "Ссылки требуют проверки",
-                                Content = $"Эти ссылки не найдены среди записей выгрузки: {string.Join(", ", unknownCitations.Take(10))}. Всего: {unknownCitations.Length}. Можно вернуться к выводам или продолжить. Ссылки не подтверждают достоверность выводов.",
+                                Content = $"Эти ссылки отсутствуют в выгрузке или имеют неверный формат: {string.Join(", ", unknownCitations.Take(10))}. Всего: {unknownCitations.Length}. Можно вернуться к выводам или продолжить. Ссылки не подтверждают достоверность выводов.",
                                 PrimaryButtonText = "Продолжить",
                                 CloseButtonText = "Исправить",
                                 DefaultButton = ContentDialogButton.Close,
