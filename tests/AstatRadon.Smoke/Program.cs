@@ -1893,7 +1893,7 @@ Console.WriteLine("PASS Tactical Review rejects empty and oversized accepted-mat
 var tacticalReviewAllowedId = Guid.Parse("83cc8e54-4505-4957-b4b2-166e2742ee11");
 var tacticalReviewResponse = """
     ## Record review
-    Reviewed the cited material.
+    Reviewed the cited material: {ID}.
     ## Potential contradictions
     None identified.
     ## Evidence limitations
@@ -1902,12 +1902,16 @@ var tacticalReviewResponse = """
     Check with an independent record.
     ## Human checks
     Verify each claim against the original.
-    """ + tacticalReviewAllowedId.ToString("D");
+    """ .Replace("{ID}", tacticalReviewAllowedId.ToString("D"), StringComparison.Ordinal);
 var tacticalReviewResponseCheck = TacticalReviewResponseValidator.Validate(tacticalReviewResponse, [tacticalReviewAllowedId]);
 var headingsOnly = TacticalReviewResponseValidator.Validate(
     "## Record review\n## Potential contradictions\n## Evidence limitations\n## Reviewable hypotheses\n## Human checks", [tacticalReviewAllowedId]);
 Check(!headingsOnly.IsStructurallyComplete && headingsOnly.MissingSections.Length == 5,
     "Tactical Review rejects empty sections");
+var uncitedReviewId = Guid.Parse("22222222-2222-4222-8222-222222222222");
+var missingReviewCitation = TacticalReviewResponseValidator.Validate(tacticalReviewResponse.Replace(tacticalReviewAllowedId.ToString("D"), "no ID", StringComparison.Ordinal) + "\n" + tacticalReviewAllowedId.ToString("D"), [tacticalReviewAllowedId, uncitedReviewId]);
+Check(!missingReviewCitation.IsStructurallyComplete && missingReviewCitation.UncitedRecordIds.Length == 2,
+    "Tactical Review requires each selected ID in the record review section");
 var tacticalReviewUnknownId = Guid.Parse("11111111-1111-4111-8111-111111111111");
 var tacticalReviewUnknownCitation = TacticalReviewResponseValidator.Validate(tacticalReviewResponse + "\n" + tacticalReviewUnknownId.ToString("D"), [tacticalReviewAllowedId]);
 var tacticalReviewMissingSection = TacticalReviewResponseValidator.Validate("## Record review\n" + tacticalReviewAllowedId.ToString("D"), [tacticalReviewAllowedId]);

@@ -7,7 +7,8 @@ public sealed record TacticalReviewResponseCheck(
     int ResponseLength,
     string[] MissingSections,
     Guid[] CitedRecordIds,
-    Guid[] UnknownRecordIds);
+    Guid[] UnknownRecordIds,
+    Guid[] UncitedRecordIds);
 
 /// <summary>Checks only response shape and cited record IDs. It does not assess truth or evidence quality.</summary>
 public static class TacticalReviewResponseValidator
@@ -34,11 +35,13 @@ public static class TacticalReviewResponseValidator
         if (response.Length is < 1 or > MaximumResponseCharacters)
             throw new ArgumentOutOfRangeException(nameof(response), $"Response must contain 1 to {MaximumResponseCharacters} characters.");
 
-        var allowed = allowedRecordIds.ToHashSet();
-        if (allowed.Count is < 1 or > TacticalReviewPromptBuilder.MaximumMaterials || allowed.Contains(Guid.Empty))
+        var supplied = allowedRecordIds.ToArray();
+        var allowed = supplied.ToHashSet();
+        if (allowed.Count is < 1 or > TacticalReviewPromptBuilder.MaximumMaterials || allowed.Contains(Guid.Empty) || supplied.Length != allowed.Count)
             throw new ArgumentException("Supply 1 to 25 non-empty record IDs from the selected review set.", nameof(allowedRecordIds));
 
         var presentSections = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var recordReviewLines = new List<string>();
         string? currentSection = null;
         foreach (var line in response.Split('\n'))
         {
@@ -48,7 +51,10 @@ public static class TacticalReviewResponseValidator
             if (required is not null) { currentSection = required; continue; }
             if (trimmed.StartsWith('#')) { currentSection = null; continue; }
             if (currentSection is not null && trimmed.Any(char.IsLetterOrDigit))
+            {
                 presentSections.Add(currentSection);
+                if (currentSection == "Record review") recordReviewLines.Add(trimmed);
+            }
         }
 
         var cited = GuidPattern.Matches(response)
@@ -58,13 +64,17 @@ public static class TacticalReviewResponseValidator
             .Order()
             .ToArray();
         var unknown = cited.Where(id => !allowed.Contains(id)).ToArray();
+        var reviewed = GuidPattern.Matches(string.Join("\n", recordReviewLines))
+            .Select(match => Guid.Parse(match.Value)).ToHashSet();
+        var uncited = allowed.Where(id => !reviewed.Contains(id)).Order().ToArray();
         var missing = RequiredSections.Where(section => !presentSections.Contains(section)).ToArray();
 
         return new TacticalReviewResponseCheck(
-            missing.Length == 0 && unknown.Length == 0,
+            missing.Length == 0 && unknown.Length == 0 && uncited.Length == 0,
             response.Length,
             missing,
             cited,
-            unknown);
+            unknown,
+            uncited);
     }
 }
