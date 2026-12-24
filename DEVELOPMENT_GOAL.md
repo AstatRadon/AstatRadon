@@ -2621,3 +2621,5 @@ GitHub Quality [#1636](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — проверка ссылок отчёта · 2026-12-24
 
 Ссылки проверяются во всех трёх аналитических разделах. Проверяются формат идентификаторов и наличие записей в выгрузке. Неизвестные и некорректные ссылки отмечаются перед сохранением. Release, Smoke и ServerChecks прошли. Portable x64 r62 SHA-256 CF685B6574EE91D887B088D1FD9508C4142BE3F2851AA5891DD0765B8891F60A. Production не изменялся.
+
+GitHub Quality [#1638](https://github.com/AstatRadon/AstatRadon/actions/runs/51639925096) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
