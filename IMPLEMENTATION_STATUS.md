@@ -1700,3 +1700,5 @@ GitHub Quality [#1662](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — приоритеты NEMESIS · 2026-12-24
 
 Для вариантов реагирования добавлены ручные оценки срочности и нарушения работы от 0 до 3. Сводка сортирует варианты по готовности, срочности и меньшему нарушению работы. Оценки не подтверждают полномочия и не запускают действия. Release, Smoke и ServerChecks прошли. Portable x64 r75 SHA-256 6163355CBF951C8D4D6A444157CB9C204F8FAA52D39702F1D159F8C840FA6250. Production не изменялся.
+
+GitHub Quality [#1664](https://github.com/AstatRadon/AstatRadon/actions/runs/51660554807) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
