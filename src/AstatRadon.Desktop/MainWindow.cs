@@ -6692,16 +6692,32 @@ try {
                                 var filter = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Фильтр истории SHADOW", Content = new StackPanel { Spacing = 8, Children = { domain, type } }, PrimaryButtonText = "Загрузить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
                                 if (await filter.ShowAsync() != ContentDialogResult.Primary) return;
                                 var history = await account.GetFilteredBlackOperationsShadowHistoryAsync(operation.Id, domain.Text.Trim(), type.SelectedIndex == 0 ? null : type.SelectedItem as string);
-                                shadowOutput.Text = history.Count == 0 ? "История ASTAT SHADOW пока пуста." : string.Join("\n\n", history.Select(item =>
+                                string FormatSnapshot(JsonElement item)
                                 {
-                                    var domain = item.TryGetProperty("domain", out var d) ? d.GetString() : "?";
-                                    var type = item.TryGetProperty("type", out var t) ? t.GetString() : "?";
+                                    var snapshotDomain = item.TryGetProperty("domain", out var d) ? d.GetString() : "?";
+                                    var snapshotType = item.TryGetProperty("type", out var t) ? t.GetString() : "?";
                                     var change = item.TryGetProperty("changeKind", out var c) ? c.GetString() : "?";
                                     var time = item.TryGetProperty("observedAt", out var at) && at.TryGetDateTimeOffset(out var when) ? when.ToLocalTime().ToString("g") : "время неизвестно";
                                     var hash = item.TryGetProperty("contentHash", out var h) ? h.GetString() : "";
                                     var records = item.TryGetProperty("records", out var r) && r.ValueKind == JsonValueKind.Array ? string.Join(", ", r.EnumerateArray().Select(x => x.GetString()).Where(x => !string.IsNullOrWhiteSpace(x))) : "записей нет";
-                                    return $"{time} · {domain} · {type} · {change}\n{records}\nSHA-256: {hash}";
-                                }));
+                                    return $"{time} · {snapshotDomain} · {snapshotType} · {change}\n{records}\nSHA-256: {hash}";
+                                }
+                                var filterDomain = domain.Text.Trim();
+                                var filterType = type.SelectedIndex == 0 ? null : type.SelectedItem as string;
+                                shadowOutput.Text = history.Count == 0 ? "История ASTAT SHADOW пока пуста." : string.Join("\n\n", history.Select(FormatSnapshot));
+                                var offset = history.Count;
+                                var more = Button("Загрузить ещё снимки SHADOW", async () =>
+                                {
+                                    try
+                                    {
+                                        var next = await account.GetFilteredBlackOperationsShadowHistoryAsync(operation.Id, filterDomain, filterType, offset);
+                                        if (next.Count > 0) shadowOutput.Text += "\n\n" + string.Join("\n\n", next.Select(FormatSnapshot));
+                                        offset += next.Count;
+                                        if (next.Count < 100 || offset >= 100000) status.Text = "История SHADOW загружена полностью.";
+                                    }
+                                    catch (Exception ex) { status.Text = "Не удалось загрузить снимки: " + Explain(ex); }
+                                });
+                                if (history.Count == 100) row.Children.Add(more);
                             }
                             catch (Exception ex) { shadowOutput.Text = "Историю загрузить не удалось: " + Explain(ex); }
                         }));
@@ -6709,7 +6725,13 @@ try {
                         {
                             try
                             {
-                                var history = await account.GetBlackOperationsShadowHistoryAsync(operation.Id);
+                                var history = new List<JsonElement>();
+                                for (var offset = 0; offset < 1000; offset += 100)
+                                {
+                                    var page = await account.GetFilteredBlackOperationsShadowHistoryAsync(operation.Id, null, null, offset);
+                                    history.AddRange(page);
+                                    if (page.Count < 100) break;
+                                }
                                 var snapshots = history.Where(h => h.TryGetProperty("domain", out _) && h.TryGetProperty("type", out _) &&
                                     h.TryGetProperty("contentHash", out _) && h.TryGetProperty("records", out var r) && r.ValueKind == JsonValueKind.Array).ToArray();
                                 if (snapshots.Length < 2) { shadowOutput.Text = "Для сравнения нужны два сохранённых снимка."; return; }

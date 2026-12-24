@@ -713,6 +713,11 @@ $probe$;
     Assert-Status $invalidShadowType 400 'ASTAT SHADOW rejects unsupported history types'
     $invalidShadowDomain=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history?domain=invalid%2Fname") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
     Assert-Status $invalidShadowDomain 400 'ASTAT SHADOW rejects invalid history domains'
+    $invalidShadowOffset=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history?offset=-1") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    Assert-Status $invalidShadowOffset 400 'SHADOW history rejects negative offsets'
+    $pastShadowHistory=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history?offset=100") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    Assert-Status $pastShadowHistory 200 'SHADOW history accepts a later page'
+    if($pastShadowHistory.Content.Trim() -ne '[]'){throw 'SHADOW history returned unexpected later records.'}
     $filteredShadowHistory=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history?domain=missing.example.org&type=CT") -SkipCertificateCheck -Headers $outsiderHeaders
     if($filteredShadowHistory.Content.Trim() -ne '[]'){throw 'Filtered SHADOW history returned unrelated records.'}
     $filteredForeignShadow=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history?type=CT") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers

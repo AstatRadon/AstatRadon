@@ -646,9 +646,9 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 
-	public async Task<IReadOnlyList<JsonElement>> GetFilteredBlackOperationsShadowHistoryAsync(Guid operationId, string? domain, string? type, CancellationToken ct = default)
+	public async Task<IReadOnlyList<JsonElement>> GetFilteredBlackOperationsShadowHistoryAsync(Guid operationId, string? domain, string? type, int offset = 0, CancellationToken ct = default)
 	{
-		var query = $"?domain={Uri.EscapeDataString(domain ?? string.Empty)}&type={Uri.EscapeDataString(type ?? string.Empty)}";
+		var query = $"?domain={Uri.EscapeDataString(domain ?? string.Empty)}&type={Uri.EscapeDataString(type ?? string.Empty)}&offset={offset}";
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/shadow/history{query}", null, ct);
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
