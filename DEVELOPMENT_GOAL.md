@@ -2533,3 +2533,5 @@ GitHub Quality [#1606](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## BLACK OPS — назначение независимого REVIEW · 2026-12-24
 
 Сервер отклоняет назначение независимой проверки руководителю и переназначение завершённой или отменённой проверки. Интеграционный сценарий проверяет отказ, назначение аналитику, завершение аналитиком и запрет последующего переназначения. Release, Smoke, ServerChecks и синтаксис сценария прошли. Portable x64 r45 SHA-256 6A4E1B6B681DC1594B8DA64118BD7A55D3B3315B038A466D6BB289B2BC5578C7. Production не изменялся.
+
+GitHub Quality [#1608](https://github.com/AstatRadon/AstatRadon/actions/runs/51586300789) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
