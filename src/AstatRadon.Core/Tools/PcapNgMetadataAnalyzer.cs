@@ -12,7 +12,7 @@ public static class PcapNgMetadataAnalyzer
     private const int MaximumUniqueEndpoints = 20_000;
     private const uint SectionHeader = 0x0A0D0D0A;
 
-    private sealed record Interface(uint LinkType, uint SnapLength, ulong TimestampDenominator);
+    private sealed record Interface(uint LinkType, uint SnapLength, ulong TimestampDenominator, long TimestampOffsetSeconds);
 
     public static PcapMetadataReport Analyze(Stream input, CancellationToken cancellationToken = default, PcapPacketFilter? filter = null)
     {
@@ -88,6 +88,7 @@ public static class PcapNgMetadataAnalyzer
                 if (snapLength == 0 || snapLength > 1024 * 1024 || PcapMetadataAnalyzer.LinkTypeName(linkType) is not { } linkName)
                     throw new InvalidDataException("PCAP-NG использует неподдерживаемый link type или snap length.");
                 var denominator = 1_000_000UL;
+                long timestampOffset = 0;
                 var optionOffset = 8;
                 while (optionOffset + 4 <= bodyData.Length)
                 {
@@ -105,9 +106,16 @@ public static class PcapNgMetadataAnalyzer
                         else if ((resolution & 0x80) != 0 && exponent <= 30) denominator = 1UL << exponent;
                         else throw new InvalidDataException("Разрешение временных меток PCAP-NG слишком велико.");
                     }
+                    if (code == 14)
+                    {
+                        if (length != 8) throw new InvalidDataException("Смещение времени PCAP-NG должно занимать 8 байт.");
+                        timestampOffset = littleEndian
+                            ? BinaryPrimitives.ReadInt64LittleEndian(bodyData.Slice(optionOffset, 8))
+                            : BinaryPrimitives.ReadInt64BigEndian(bodyData.Slice(optionOffset, 8));
+                    }
                     optionOffset += padded;
                 }
-                interfaces.Add(new(linkType, snapLength, denominator));
+                interfaces.Add(new(linkType, snapLength, denominator, timestampOffset));
                 linkNames.Add(linkName);
             }
             else if (blockType == 6) // Enhanced Packet Block
@@ -126,8 +134,8 @@ public static class PcapNgMetadataAnalyzer
                 var seconds = timestampValue / iface.TimestampDenominator;
                 if (seconds > long.MaxValue) throw new InvalidDataException("Временная метка PCAP-NG вне диапазона.");
                 DateTimeOffset timestamp;
-                try { timestamp = DateTimeOffset.FromUnixTimeSeconds((long)seconds).AddTicks((long)((timestampValue % iface.TimestampDenominator) * (ulong)TimeSpan.TicksPerSecond / iface.TimestampDenominator)); }
-                catch (ArgumentOutOfRangeException ex) { throw new InvalidDataException("Временная метка PCAP-NG вне диапазона.", ex); }
+                try { timestamp = DateTimeOffset.FromUnixTimeSeconds(checked((long)seconds + iface.TimestampOffsetSeconds)).AddTicks((long)((timestampValue % iface.TimestampDenominator) * (ulong)TimeSpan.TicksPerSecond / iface.TimestampDenominator)); }
+                catch (Exception ex) when (ex is ArgumentOutOfRangeException or OverflowException) { throw new InvalidDataException("Временная метка PCAP-NG вне диапазона.", ex); }
                 ProcessPacket(bodyData.Slice(20, (int)Math.Min(capturedLength, PrefixBytes)), capturedLength, originalLength, iface.LinkType,
                     timestamp, protocols, endpoints, connections, applicationMetadata, tcpStreams, limits, filter, ref packetCount, ref truncatedCount, ref unclassifiedCount, ref summaryPacketCount, ref first, ref last);
             }

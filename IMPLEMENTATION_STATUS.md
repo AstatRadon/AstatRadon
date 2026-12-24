@@ -1847,3 +1847,7 @@ GitHub Quality [#1712](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 PCAP и PCAPNG определяют границы времени по минимальной и максимальной меткам, включая записи вне порядка. Добавлен Smoke-тест обоих форматов, проверки прошли. Portable r98 SHA-256 0DDDF6B7560E84494B8F2C8F94DA2ED11D08B363779E93654564BFA44B5B78AB. Production не изменялся.
 
 GitHub Quality [#1714](https://github.com/AstatRadon/AstatRadon/actions/runs/51694085369) успешно завершил Windows и PostgreSQL для 84dcad7.
+
+## BLACK OPS — смещение времени SPECTRE · 2026-12-25
+
+PCAP-NG учитывает знаковое смещение времени интерфейса (if_tsoffset) и проверяет переполнение. Smoke проверяет отрицательное смещение. Portable r99 SHA-256 85B3E33C9B3274A27E45D6541C8F7081783E7F571151B0B770DAA7B9C03DF332. Production не изменялся.

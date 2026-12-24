@@ -609,6 +609,19 @@ Check(reverseClassicReport.FirstPacketUtc == DateTimeOffset.FromUnixTimeSeconds(
       reverseNgReport.FirstPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000) &&
       reverseNgReport.LastPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).AddTicks(10),
       "Capture time bounds use chronological order for out-of-order PCAP and PCAPNG records");
+var offsetFixture = BuildPcapNg(ethernetUdpFrame);
+var withOffset = new byte[offsetFixture.Length + 12];
+offsetFixture.AsSpan(0, 44).CopyTo(withOffset);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(withOffset.AsSpan(32, 4), 32);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(withOffset.AsSpan(44, 2), 14);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(withOffset.AsSpan(46, 2), 8);
+System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(withOffset.AsSpan(48, 8), -60);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(withOffset.AsSpan(56, 4), 32);
+offsetFixture.AsSpan(48).CopyTo(withOffset.AsSpan(60));
+var offsetReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(withOffset));
+var originalOffsetReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(offsetFixture));
+Check(offsetReport.FirstPacketUtc == originalOffsetReport.FirstPacketUtc?.AddSeconds(-60),
+      "PCAPNG applies signed interface timestamp offsets");
 var pcapNgFixture = BuildPcapNg(ethernetUdpFrame);
 var pcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(pcapNgFixture));
 var dnsPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(dnsFrame)));
