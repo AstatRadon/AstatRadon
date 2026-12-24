@@ -47,8 +47,11 @@ public static class PcapApplicationHeaderAnalyzer
             if (frame.Length < transportOffset + 8) return null;
             sourcePort = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(transportOffset, 2));
             destinationPort = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(transportOffset + 2, 2));
+            var udpLength = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(transportOffset + 4, 2));
+            if (udpLength < 8 || udpLength > frame.Length - transportOffset) return null;
             applicationOffset = transportOffset + 8;
-            if (sourcePort == 53 || destinationPort == 53) return ReadDnsQuestion(frame[applicationOffset..]);
+            if (sourcePort == 53 || destinationPort == 53)
+                return ReadDnsQuestion(frame.Slice(applicationOffset, udpLength - 8));
             return null;
         }
         if (protocol != 6 || frame.Length < transportOffset + 20) return null;
@@ -109,13 +112,16 @@ public static class PcapApplicationHeaderAnalyzer
     private static PcapApplicationMetadata? ReadDnsQuestion(ReadOnlySpan<byte> data)
     {
         if (data.Length < 17 || (data[2] & 0x80) != 0 || BinaryPrimitives.ReadUInt16BigEndian(data.Slice(4, 2)) == 0) return null;
+        // Only standard queries with exactly one question are supported.
+        if ((data[2] & 0x78) != 0 || BinaryPrimitives.ReadUInt16BigEndian(data.Slice(4, 2)) != 1) return null;
         var offset = 12;
+        var terminated = false;
         var labels = new List<string>(8);
         var total = 0;
         while (offset < data.Length)
         {
             var length = data[offset++];
-            if (length == 0) break;
+            if (length == 0) { terminated = true; break; }
             if (length > 63 || offset + length > data.Length || (length & 0xC0) != 0 || labels.Count >= 127) return null;
             var labelBytes = data.Slice(offset, length);
             foreach (var value in labelBytes) if (!IsHostByte(value)) return null;
@@ -125,7 +131,8 @@ public static class PcapApplicationHeaderAnalyzer
             labels.Add(label);
             offset += length;
         }
-        if (labels.Count == 0 || offset + 4 > data.Length) return null;
+        if (!terminated || labels.Count == 0 || offset + 4 > data.Length) return null;
+        if (BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset + 2, 2)) != 1) return null;
         var type = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset, 2));
         var typeName = type switch { 1 => "A", 28 => "AAAA", 5 => "CNAME", 15 => "MX", 16 => "TXT", 33 => "SRV", 65 => "HTTPS", _ => $"TYPE{type}" };
         return new("DNS question", $"{string.Join('.', labels)} · {typeName}");

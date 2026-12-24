@@ -2484,3 +2484,7 @@ GitHub Quality [#1588](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 
 IPv6 с портом отображается в квадратных скобках. Фильтр корректно сравнивает адрес и порт одного конца соединения и поддерживает IPv6 без порта. Release, Smoke и ServerChecks прошли. Portable x64 r36 SHA-256 EF2A3A00B04770C9BB1F6F940ED67406109EEC9597A34D192D2C3738ED6D555A. Production не изменялся.
 GitHub Quality [#1590](https://github.com/AstatRadon/AstatRadon/actions/runs/51569144326) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## ASTAT SPECTRE — проверка DNS · 2026-12-24
+
+Разбор DNS учитывает заявленную длину UDP и принимает стандартные запросы с одним вопросом класса IN. Добавлены проверки повреждённой длины, ответа, нескольких вопросов и другого класса. Остальные варианты DNS не классифицируются. Release, Smoke и ServerChecks прошли. Portable x64 r37 SHA-256 38EBF84C58DEEE8BCF1A04AB0801214709DBB6DA63732F0E801056B8DACDDF66. Production не изменялся.

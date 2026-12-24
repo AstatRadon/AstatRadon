@@ -403,6 +403,20 @@ var shortDeclaredIpv6Report = PcapMetadataAnalyzer.Analyze(new MemoryStream(Buil
 var shortUdpHeaderPacket = ethernetUdpFrame.ToArray();
 System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(shortUdpHeaderPacket.AsSpan(16, 2), 24);
 var shortUdpHeaderReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, shortUdpHeaderPacket, (uint)shortUdpHeaderPacket.Length)));
+var dnsShortUdp = dnsFrame.ToArray();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsShortUdp.AsSpan(38, 2), 8);
+var dnsOversizedUdp = dnsFrame.ToArray();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsOversizedUdp.AsSpan(38, 2), 65535);
+var dnsResponse = dnsFrame.ToArray(); dnsResponse[44] |= 0x80;
+var dnsMultiQuestion = dnsFrame.ToArray(); dnsMultiQuestion[47] = 2;
+var dnsWrongClass = dnsFrame.ToArray(); dnsWrongClass[^1] = 3;
+Check(PcapApplicationHeaderAnalyzer.Analyze(dnsFrame, 1) is { Kind: "DNS question" } &&
+      PcapApplicationHeaderAnalyzer.Analyze(dnsShortUdp, 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(dnsOversizedUdp, 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(dnsResponse, 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(dnsMultiQuestion, 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(dnsWrongClass, 1) is null,
+      "DNS metadata respects UDP length, query flags, question count and class");
 var dnsTcpPayload = new byte[2 + dnsQuestionBytes.Length]; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsTcpPayload.AsSpan(0, 2), (ushort)dnsQuestionBytes.Length); dnsQuestionBytes.CopyTo(dnsTcpPayload, 2);
 var dnsTcpMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(dnsTcpPayload, 53), 1);
 var httpFrame = BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nhost: Example.com\r\n\r\n"), 80);
