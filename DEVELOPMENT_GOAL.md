@@ -2591,3 +2591,5 @@ GitHub Quality [#1626](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — модель исполнения Tool Engine · 2026-12-24
 
 Модель Arsenal использует общую сессию исполнения и предоставляет состояние и структурированный результат. Очистка и отмена сбрасывают метаданные. Release, Smoke и ServerChecks прошли. Portable x64 r57 SHA-256 3615DB4816950B0AD24C5EF4F74668109C878E8C0D4A1170E108600619D1EFF6. Production не изменялся.
+
+GitHub Quality [#1628](https://github.com/AstatRadon/AstatRadon/actions/runs/51631962458) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
