@@ -1499,3 +1499,4 @@ GitHub Quality [#1594](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## ASTAT SPECTRE — проверка HTTP-заголовков · 2026-12-24
 
 Локальный разбор отклоняет неоднозначные дубли Host, свёрнутые заголовки и неизвестные версии HTTP/1.x. Ограничены длины строк и блока заголовков. Поддерживаются HTTP/1.0 и HTTP/1.1; тело не сохраняется. Добавлены Smoke-проверки. Release и ServerChecks прошли. Portable x64 r39 SHA-256 19FFBDE98A847B445BB791C683EB12E874C12E745ACE1C5E012024C04C3C7EC4. Production не изменялся.
+GitHub Quality [#1596](https://github.com/AstatRadon/AstatRadon/actions/runs/51574098262) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
