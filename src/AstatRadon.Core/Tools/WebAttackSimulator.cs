@@ -81,3 +81,20 @@ public static class WebAttackSimulator
         return new WebAttackSimulatorResult(scenario.ToString(), effect, control);
     }
 }
+
+// A learner predicts the effect of a built-in probe before seeing the model result.
+public sealed record WebLabAssessment(bool Correct, string Explanation, WebAttackSimulatorResult Result);
+
+public static class WebLabExercise
+{
+    public static WebLabAssessment Assess(WebAttackSimulatorScenario scenario, bool protectedMode,
+        string probeKey, bool predictedRisk)
+    {
+        var probes = WebAttackSimulator.GetProbes(scenario);
+        var result = WebAttackSimulator.Run(scenario, protectedMode, probeKey);
+        bool risk = !protectedMode && string.Equals(probeKey, probes[1].Key, StringComparison.Ordinal);
+        return new(predictedRisk == risk,
+            risk ? "В этой модели опасный вариант принят без защиты."
+                 : "В этой модели опасное действие не произошло.", result);
+    }
+}

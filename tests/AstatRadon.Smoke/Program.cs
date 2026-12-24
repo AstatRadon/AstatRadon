@@ -1483,6 +1483,16 @@ Check(webSimulatorMatrixValid && webSimulatorInvalidProbeRejected &&
       mainWindowSource.Contains("WebAttackSimulator.Run(scenario, protectedMode, probeKey)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Никакое реальное действие не выполнялось.", StringComparison.Ordinal),
     "Web Attack Simulator provides five bounded in-memory vulnerability models with protected/vulnerable outcomes and no real execution");
+Check(webSimulatorScenarios.All(scenario =>
+{
+    var probes = WebAttackSimulator.GetProbes(scenario);
+    return probes.All(probe => new[] { false, true }.All(protectedMode =>
+    {
+        bool expected = !protectedMode && probe.Key == probes[1].Key;
+        return WebLabExercise.Assess(scenario, protectedMode, probe.Key, expected).Correct &&
+               !WebLabExercise.Assess(scenario, protectedMode, probe.Key, !expected).Correct;
+    }));
+}), "Web lab checks learner predictions for every scenario, probe and protection mode");
 var redTeamTabletopSteps = RedTeamTabletopSimulator.GetScenario();
 var redTeamTabletop = RedTeamTabletopSimulator.Assess([
     RedTeamTabletopFinding.Observed,

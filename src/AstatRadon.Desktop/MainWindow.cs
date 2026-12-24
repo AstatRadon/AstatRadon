@@ -4910,6 +4910,25 @@ try {
             webSimulatorResult.Visibility = Visibility.Visible;
         }));
         body.Children.Add(webSimulatorResult);
+        var webPrediction = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ваш прогноз", MinWidth = 280 };
+        webPrediction.Items.Add(new ComboBoxItem { Content = "Опасного действия не будет", Tag = false });
+        webPrediction.Items.Add(new ComboBoxItem { Content = "Опасное действие произойдёт", Tag = true });
+        body.Children.Add(webPrediction);
+        body.Children.Add(Button("Проверить прогноз", () =>
+        {
+            if (webSimulatorScenario.SelectedItem is not ComboBoxItem { Tag: WebAttackSimulatorScenario scenario } ||
+                webSimulatorProbe.SelectedItem is not ComboBoxItem { Tag: string probeKey } ||
+                webSimulatorMode.SelectedItem is not ComboBoxItem { Tag: bool protectedMode } ||
+                webPrediction.SelectedItem is not ComboBoxItem { Tag: bool prediction })
+            {
+                status.Text = "Выберите сценарий, вариант, режим и прогноз.";
+                return;
+            }
+            var assessment = WebLabExercise.Assess(scenario, protectedMode, probeKey, prediction);
+            webSimulatorResult.Text = $"{(assessment.Correct ? "Верно" : "Попробуйте ещё раз")}. {assessment.Explanation}\n{assessment.Result.SimulatedEffect}\nКонтрмера: {assessment.Result.DefensiveControl}";
+            webSimulatorResult.Visibility = Visibility.Visible;
+            webPrediction.SelectedIndex = -1;
+        }));
         body.Children.Add(Button("Использование ключей Black Vault", async () =>
         {
             try

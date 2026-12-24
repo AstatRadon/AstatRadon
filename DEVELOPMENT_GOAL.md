@@ -2395,3 +2395,9 @@ Desktop собирает ручной план реагирования с об�
 Release, Smoke, ServerChecks и публичная проверка прошли. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-nemesis-plan-20261224-r22-win-x64.zip` содержит 825 элементов, один запускатель и манифест, без PDB. SHA-256 `7C53AA74B35E6004DDF03299D79C8ABE2E217D72CB41666E726D0CFA8E8226D5`; `--inspect` прошёл. GitHub CI ожидается. Production не изменялся.
 
 GitHub Quality [#1559](https://github.com/AstatRadon/AstatRadon/actions/runs/51536921338) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## ASTAT BLACK OPS — учебные прогнозы Web Lab · 2026-12-24
+
+Добавлена проверка прогноза для пяти встроенных сценариев в защищённом и уязвимом режимах. Проверены все сочетания вариантов и прогнозов. Модель работает в памяти без исполнения запросов или скриптов. Полноценная изолированная веб-среда остаётся незавершённой.
+
+Release, Smoke, ServerChecks и публичная проверка прошли. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-web-lab-20261224-r23-win-x64.zip`. SHA-256 `BAAE60A9356A756DB2E2876DA98EDC9D8FF6D7640095A0168BF0CC7501AD104A`. Production не изменялся.
