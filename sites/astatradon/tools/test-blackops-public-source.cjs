@@ -74,3 +74,6 @@ if (!ru.includes('Nmap не включён в portable-поставку') || !ru
 console.log('PASS localized skip links, main landmarks, visible keyboard focus, and narrow-screen heading wrapping on all four public pages');
 
 if (!ru.includes('Проверка лицензий инструментов') || !en.includes('Tool license review') || !blackOpsRuDoc.includes('матрице интеграции') || !blackOpsEnDoc.includes('integration matrix')) throw new Error('Public BLACK OPS pages and documentation must link the preliminary Stage 5 license review');
+
+if (!ru.includes('официальный подписанный релиз VirusTotal') || !ru.includes('совпадение SHA-256 извлечённого исполняемого файла') || !en.includes('official signed VirusTotal release') || !en.includes('extracted executable match to the bundled binary')) throw new Error('Public YARA provenance disclosure is missing');
+console.log('PASS YARA signed-release and binary-match provenance disclosure');
