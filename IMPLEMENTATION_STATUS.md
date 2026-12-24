@@ -1469,3 +1469,4 @@ GitHub Quality [#1581](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Сервер фильтрует материалы по активу до ограничения страницы, проверяет ReadMaterials и членство в операции. Desktop загружает следующие страницы по запросу. Счётчик показывает ожидающие среди загруженных записей. При изменении списка во время просмотра offset-пагинация может смещаться.
 
 Release, Smoke и ServerChecks прошли. Portable x64 r33 SHA-256 EBD1ED21A863E67107667AFE00C3B2E3DBF4267DD0607CF8A1FF56802B758BCC. Production не изменялся.
+GitHub Quality [#1584](https://github.com/AstatRadon/AstatRadon/actions/runs/51563589704) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию после исправления проверки пустого массива.
