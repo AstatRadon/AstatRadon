@@ -5934,6 +5934,33 @@ try {
                         row.Children.Add(new TextBlock { Text = "Зацепка", Foreground = Brush(UiTokens.Accent), Margin = new Thickness(2, 0, 10, 0) });
                         row.Children.Add(selectedNode);
                         row.Children.Add(relatedLinks);
+                        var pathStart = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Начальный узел", MinWidth = 250 };
+                        var pathEnd = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Конечный узел", MinWidth = 250 };
+                        foreach (var node in displayedEntities)
+                        {
+                            pathStart.Items.Add(new ComboBoxItem { Content = EntityText(node, "label"), Tag = EntityId(node) });
+                            pathEnd.Items.Add(new ComboBoxItem { Content = EntityText(node, "label"), Tag = EntityId(node) });
+                        }
+                        var factsOnly = new CheckBox { Content = "Только принятые факты", IsChecked = true };
+                        var pathOutput = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) };
+                        row.Children.Add(pathStart); row.Children.Add(pathEnd); row.Children.Add(factsOnly);
+                        row.Children.Add(Button("Найти направленный путь", () =>
+                        {
+                            if (pathStart.SelectedItem is not ComboBoxItem { Tag: Guid start } || pathEnd.SelectedItem is not ComboBoxItem { Tag: Guid end })
+                            { pathOutput.Text = "Выберите оба узла."; return; }
+                            bool strict = factsOnly.IsChecked == true;
+                            var eligible = displayedEntities.Where(e => !strict || (EntityText(e, "classification") == "fact" && EntityText(e, "reviewStatus") == "accepted")).Select(EntityId).ToHashSet();
+                            var edges = graphEdges.Select(e => new MatrixConnection(EntityId(e.Link), e.From, e.To, EntityText(e.Link, "classification"), EntityText(e.Link, "reviewStatus"))).ToArray();
+                            var path = MatrixPathFinder.Find(eligible, edges, start, end, strict);
+                            if (path is null) { pathOutput.Text = "Подходящий путь в показанной части графа не найден."; FocusGraph(null); return; }
+                            pathOutput.Text = path.Count == 0 ? labels[start] : string.Join("\n", path.Select(e => $"{labels[e.From]} → {labels[e.To]}"));
+                            var pathIds = path.Select(e => e.Id).ToHashSet();
+                            foreach (var edge in graphEdges)
+                                foreach (var part in edge.Parts) part.Opacity = pathIds.Contains(EntityId(edge.Link)) ? 1 : 0.12;
+                            var pathNodes = path.SelectMany(e => new[] { e.From, e.To }).Append(start).ToHashSet();
+                            foreach (var node in graphNodes) node.Value.Opacity = pathNodes.Contains(node.Key) ? 1 : 0.3;
+                        }));
+                        row.Children.Add(pathOutput);
                         row.Children.Add(Button("Показать весь граф", () => { FocusGraph(null); selectedNode.Text = "Выберите узел графа для просмотра деталей."; }));
                         if (entities.Length > 60) row.Children.Add(new TextBlock { Text = $"Граф показывает первые 60 из {entities.Length} сущностей, чтобы сохранить отзывчивость интерфейса.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
                     }

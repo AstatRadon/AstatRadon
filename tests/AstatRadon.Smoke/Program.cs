@@ -1462,6 +1462,20 @@ Check(trainingHashMatch && !trainingHashMismatch &&
       mainWindowSource.Contains("(\"Вариант B\", \"Training-only-Radon-42!\")", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Учебная фраза: Training-only-Radon-42!", StringComparison.Ordinal),
     "Credential hash lab verifies a selected fixed synthetic PBKDF2 candidate locally without accepting free-form credentials");
+var matrixA = Guid.NewGuid(); var matrixB = Guid.NewGuid(); var matrixC = Guid.NewGuid(); var matrixD = Guid.NewGuid();
+MatrixConnection[] matrixEdges = [
+    new(Guid.NewGuid(), matrixA, matrixB, "fact", "accepted"),
+    new(Guid.NewGuid(), matrixB, matrixC, "hypothesis", "accepted"),
+    new(Guid.NewGuid(), matrixA, matrixC, "fact", "pending"),
+    new(Guid.NewGuid(), matrixC, matrixA, "fact", "accepted")
+];
+Guid[] matrixNodes = [matrixA, matrixB, matrixC, matrixD];
+Check(MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixA, matrixC, false)?.Count == 1 &&
+      MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixA, matrixC, true) is null &&
+      MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixC, matrixB, true)?.Count == 2 &&
+      MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixB, matrixD, false) is null &&
+      MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixA, matrixA, true)?.Count == 0,
+    "Target Matrix finds directed paths, handles cycles and excludes unreviewed facts in strict mode");
 var captureGraph = CaptureConnectionGraph.Build([
     new("TCP", "a:1", "b:2", 4), new("UDP", "b:2", "a:1", 2), new("TCP", "ignored", "x", 0)
 ]);

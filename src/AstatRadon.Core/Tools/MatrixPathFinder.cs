@@ -1,0 +1,35 @@
+namespace AstatRadon.Core.Tools;
+
+public sealed record MatrixConnection(Guid Id, Guid From, Guid To, string Classification, string ReviewStatus);
+public static class MatrixPathFinder
+{
+    // Directed shortest path through the currently loaded graph. Hypotheses are opt-in.
+    public static IReadOnlyList<MatrixConnection>? Find(IReadOnlyCollection<Guid> nodes,
+        IReadOnlyCollection<MatrixConnection> edges, Guid start, Guid end, bool reviewedFactsOnly)
+    {
+        if (!nodes.Contains(start) || !nodes.Contains(end)) return null;
+        if (start == end) return Array.Empty<MatrixConnection>();
+        var adjacency = edges.Where(e => nodes.Contains(e.From) && nodes.Contains(e.To) &&
+                (!reviewedFactsOnly || (e.Classification == "fact" && e.ReviewStatus == "accepted")))
+            .ToLookup(e => e.From);
+        var previous = new Dictionary<Guid, MatrixConnection>();
+        var visited = new HashSet<Guid> { start };
+        var queue = new Queue<Guid>(); queue.Enqueue(start);
+        while (queue.TryDequeue(out var current))
+        {
+            foreach (var edge in adjacency[current])
+            {
+                if (!visited.Add(edge.To)) continue;
+                previous[edge.To] = edge;
+                if (edge.To == end)
+                {
+                    var path = new List<MatrixConnection>();
+                    for (var node = end; node != start; node = previous[node].From) path.Add(previous[node]);
+                    path.Reverse(); return path;
+                }
+                queue.Enqueue(edge.To);
+            }
+        }
+        return null;
+    }
+}
