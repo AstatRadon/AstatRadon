@@ -8,6 +8,7 @@ public static class ToolAvailabilityDisplayText
         "API Required" => "Требуется API-ключ",
         "api_required" => "Требуется API-ключ",
         "Coming Soon" => "Запланировано",
+        "nmap_oem_required" => "Nmap не включён · требуется отдельное OEM-разрешение; Npcap не включается в поставку",
         "Ready" or "ready" => "Доступно",
         "unknown" => "Статус неизвестен",
         null or "" => "Статус неизвестен",

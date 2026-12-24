@@ -2302,3 +2302,7 @@ SPECTRE теперь локально собирает непрерывный п
 ## ASTAT BLACK OPS — CI Tool Engine parameter validation · 2026-12-24
 
 GitHub Quality [#1520](https://github.com/AstatRadon/AstatRadon/actions/runs/51480054924) прошёл Windows Release, ServerChecks, Desktop Smoke, legal/site regressions и полную PostgreSQL-интеграцию. Portable package и локальные проверки описаны выше. Production сайт и API не развёртывались.
+
+## ASTAT BLACK OPS — Nmap integration blocker documented · 2026-12-24
+
+Проверено наличие Nmap в локальной среде: исполняемый файл отсутствует. По официальным условиям Nmap, перераспространение Windows-пакета с Npcap требует отдельного разрешения, а условия встраивания технологии Nmap требуют проверки NPSL/OEM. Поэтому установка и включение в portable не выполнялись. Arsenal показывает отдельный недоступный пункт Nmap с причиной; существующая ограниченная проверка TCP connect на .NET не представлена как Nmap. RU/EN описание GitHub и публичные страницы сайта уточнены; добавлена регрессия этих заявлений. Следующий шаг по Nmap зависит от отдельного разрешения на распространение/встраивание и проверки лицензии. Production не изменялся.

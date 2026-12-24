@@ -780,6 +780,9 @@ var invalidToolInputs = new[]
 Check(validToolInput.IsValid && invalidToolInputs.All(item => !item.IsValid) &&
       ToolEngine.ValidateInput("uuid", "").IsValid && ToolEngine.Execute("uuid", "").Length == 36,
     "Shared Tool Engine validates required input, size limits and supported formats before execution");
+Check(ToolAvailabilityDisplayText.Label("nmap_oem_required").Contains("OEM-разрешение", StringComparison.Ordinal) &&
+      ToolAvailabilityDisplayText.Label("nmap_oem_required").Contains("Npcap не включается", StringComparison.Ordinal),
+    "Arsenal reports the exact Nmap OEM/Npcap distribution blocker instead of exposing an unavailable scanner as runnable");
 
 var structuredResult = ToolEngine.ExecuteStructured("base64.encode", "input-secret-canary");
 var structuredJson = JsonSerializer.Serialize(structuredResult);
