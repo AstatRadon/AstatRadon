@@ -3209,6 +3209,17 @@ try
     Check(await reopened.GetSettingAsync("smoke") == "saved", "SQLite setting persistence");
     var persistedNotes = await reopened.SearchNotesAsync();
     Check(persistedNotes.Count == 3 && persistedNotes.Single(n => n.Id == "case-1") is { Kind: "Case", Status: "Active", Priority: "High", Tags: "osint, dns" }, "SQLite note and case metadata persistence");
+    var batchNote = new Note("batch-new", "Timeline", "Source", false, false, DateTimeOffset.UtcNow);
+    bool batchRejected = false;
+    try { await store.SaveNewNotesAsync([batchNote, batchNote]); }
+    catch (Microsoft.Data.Sqlite.SqliteException) { batchRejected = true; }
+    Check(batchRejected && !(await store.SearchNotesAsync()).Any(n => n.Id == batchNote.Id),
+        "Batch note insert rolls back every row on an ID conflict");
+    await store.SaveNewNotesAsync([batchNote, batchNote with { Id = "batch-second" }]);
+    Check((await store.SearchNotesAsync()).Count == 5, "Batch note insert commits all rows");
+    // Keep the existing backup fixture independent of the batch.
+    await store.DeleteNoteAsync("batch-new");
+    await store.DeleteNoteAsync("batch-second");
     var backupPath = Path.Combine(directory.FullName, "backup.db");
     await reopened.BackupAsync(backupPath);
     var targetPath = Path.Combine(directory.FullName, "target.db");

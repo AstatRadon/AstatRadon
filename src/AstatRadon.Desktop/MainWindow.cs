@@ -1493,8 +1493,9 @@ public sealed class MainWindow : Window
                 var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = $"Импорт событий · {imported.Count}", Content = preview,
                     PrimaryButtonText = "Сохранить локально", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
                 if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
-                foreach (var item in imported)
-                    await store.SaveNoteAsync(new Note(Guid.NewGuid().ToString("N"), $"Timeline · {item.EventTime:O} · {item.Summary}", item.Details, false, false, DateTimeOffset.UtcNow));
+                var notes = imported.Select(item => new Note(Guid.NewGuid().ToString("N"),
+                    $"Timeline · {item.EventTime:O} · {item.Summary}", item.Details, false, false, DateTimeOffset.UtcNow)).ToArray();
+                await store.SaveNewNotesAsync(notes);
                 await BuildLocalTimelineAsync(store);
                 status.Text = $"Импортировано событий: {imported.Count}. Даты и источники требуют проверки.";
             }

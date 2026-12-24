@@ -159,6 +159,38 @@ public sealed class LocalStore(string path)
 		});
 	}
 
+	public Task SaveNewNotesAsync(IReadOnlyList<Note> notes)
+	{
+		ArgumentNullException.ThrowIfNull(notes);
+		var snapshot = notes.ToArray();
+		if (snapshot.Length is < 1 or > 500) throw new ArgumentException("Допустимо 1–500 записей.", nameof(notes));
+		foreach (var note in snapshot) ValidateNote(note);
+		return WithConnection(db =>
+		{
+			using var transaction = db.BeginTransaction();
+			using var command = db.CreateCommand();
+			command.Transaction = transaction;
+			command.CommandText = "INSERT INTO notes(id,title,content,pinned,favorite,updated,kind,status,priority,tags) VALUES($id,$title,$content,$pin,$fav,$updated,$kind,$status,$priority,$tags)";
+			foreach (var note in snapshot)
+			{
+				command.Parameters.Clear();
+				command.Parameters.AddWithValue("$id", note.Id);
+				command.Parameters.AddWithValue("$title", note.Title);
+				command.Parameters.AddWithValue("$content", note.Content);
+				command.Parameters.AddWithValue("$pin", note.Pinned);
+				command.Parameters.AddWithValue("$fav", note.Favorite);
+				command.Parameters.AddWithValue("$updated", note.UpdatedAt.ToString("O", CultureInfo.InvariantCulture));
+				command.Parameters.AddWithValue("$kind", note.Kind);
+				command.Parameters.AddWithValue("$status", note.Status);
+				command.Parameters.AddWithValue("$priority", note.Priority);
+				command.Parameters.AddWithValue("$tags", note.Tags);
+				command.ExecuteNonQuery();
+			}
+			transaction.Commit();
+			return snapshot.Length;
+		});
+	}
+
 	public Task DeleteNoteAsync(string id)
 	{
 		return WithConnection((SqliteConnection db) =>

@@ -1690,3 +1690,7 @@ GitHub Quality [#1658](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Проверка ссылок отмечает незакрытые скобки и обрывы перед следующей ссылкой или переносом строки. Предупреждение остаётся доступным в редакторе отчёта. Release, Smoke и ServerChecks прошли. Portable x64 r73 SHA-256 545A8A15B7B53264708432E57CFE791A9F05A84CA0595864F1E5F57CD28D7A3E. Production не изменялся.
 
 GitHub Quality [#1660](https://github.com/AstatRadon/AstatRadon/actions/runs/51657668476) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — атомарный импорт временной шкалы · 2026-12-24
+
+Локальный импорт сохраняет события одной транзакцией SQLite. Конфликт ID откатывает всю пачку без перезаписи существующих записей. Smoke проверяет откат и успешную запись. Release и ServerChecks прошли. Portable x64 r74 SHA-256 26D619ED53345DF5A2C906A7EC48329078A76AD16369F6C02729743CA65175EB. Production не изменялся.
