@@ -34,6 +34,16 @@ Check(ReportContentIntegrity.Verify(reportText, reportHash.ToLowerInvariant()) &
     !ReportContentIntegrity.Verify(reportText, new string('Z', 64)) &&
     !ReportContentIntegrity.Verify(reportText, null), "Report content integrity validates UTF-8 and rejects tampering");
 
+var capturedText = await BoundedTextCapture.ReadAsync(new StringReader(new string('x', 10000)), 10);
+Check(capturedText.StartsWith(new string('x', 10) + "\n") && capturedText.Contains("вывод сокращён"), "Process output capture retains a bounded prefix");
+Check(await BoundedTextCapture.ReadAsync(new StringReader("abc"), 3) == "abc", "Process output at exact limit is not marked truncated");
+using (var captureCancellation = new CancellationTokenSource())
+{
+    captureCancellation.Cancel();
+    try { _ = await BoundedTextCapture.ReadAsync(new StringReader("abc"), 3, captureCancellation.Token); throw new InvalidOperationException("Cancellation ignored."); }
+    catch (OperationCanceledException) { }
+}
+
 var citationId = Guid.NewGuid().ToString("D");
 var citationCheck = AstatRadon.Core.Diagnostics.ReportCitationValidator.Validate(
     [$"[MATERIAL {citationId}]", "[EVENT 42] [TASK invalid]", "[EVENT 99]"],

@@ -68,10 +68,10 @@ public static class YaraStaticScanner
 
         using var process = new Process { StartInfo = start, EnableRaisingEvents = true };
         if (!process.Start()) throw new InvalidOperationException("Не удалось запустить локальный YARA.");
-        var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(MaximumRunTime);
+        var stdoutTask = BoundedTextCapture.ReadAsync(process.StandardOutput, 20_000, timeout.Token);
+        var stderrTask = BoundedTextCapture.ReadAsync(process.StandardError, 1_200, timeout.Token);
         try
         {
             await process.WaitForExitAsync(timeout.Token);
