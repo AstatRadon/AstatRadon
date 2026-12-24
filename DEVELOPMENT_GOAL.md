@@ -2581,3 +2581,7 @@ GitHub Quality [#1621](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Локальные операции общего Tool Engine запускаются через сессию с проверкой параметров, уведомлениями о стадиях и отменой. Специализированные операции сохраняют существующие обработчики. Release, Smoke и ServerChecks прошли. Portable x64 r55 SHA-256 DC51BB4E65A25672EF485A52161E0C410F314CDF715E1F29E5615AC292942E96. Production не изменялся.
 
 GitHub Quality [#1624](https://github.com/AstatRadon/AstatRadon/actions/runs/51628284296) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — подсказки ввода Tool Engine · 2026-12-24
+
+Карточки общего Tool Engine показывают описание ввода, предел и примеры для поддержанных форматов. Для специализированных обработчиков остаются собственные подсказки. Release, Smoke и ServerChecks прошли. Portable x64 r56 SHA-256 5EE3E89C912C1CF50E04761AA5F38B8A88022A326743FEA56A62178BEA98DF56. Production не изменялся.

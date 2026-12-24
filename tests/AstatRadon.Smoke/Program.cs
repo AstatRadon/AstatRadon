@@ -860,6 +860,10 @@ Check(ToolAvailabilityDisplayText.Label("nmap_oem_required").Contains("OEM-ра�
       ToolAvailabilityDisplayText.Label("nmap_oem_required").Contains("Npcap не включается", StringComparison.Ordinal),
     "Arsenal reports the exact Nmap OEM/Npcap distribution blocker instead of exposing an unavailable scanner as runnable");
 
+Check(ToolEngine.Operations.All(op => ToolInputGuides.For(op) is { MaximumCharacters: > 0 } guide &&
+      guide.Required == op.RequiresInput && !string.IsNullOrWhiteSpace(guide.Description)) &&
+      ToolInputGuides.For(ToolEngine.Operations.Single(op => op.Id == "hex.decode")).Example == "48656C6C6F",
+    "Every registered tool exposes a bounded input guide and specific formats include examples");
 var stages = new List<ToolRunStage>();
 var sessionResult = await ToolExecutionSession.RunAsync("hex.encode", "A", new InlineProgress<ToolRunProgress>(p => stages.Add(p.Stage)));
 Check(sessionResult.Result == "41" && stages.SequenceEqual(new[] { ToolRunStage.Validating, ToolRunStage.Running, ToolRunStage.Completed }),

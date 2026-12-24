@@ -3350,6 +3350,13 @@ public sealed class MainWindow : Window
                 statusLabel.Foreground = Brush(tuple.Item3.StartsWith("Установлено", StringComparison.Ordinal) ? UiTokens.Success : tuple.Item3.StartsWith("API Required", StringComparison.Ordinal) || tuple.Item3 == "nmap_oem_required" ? UiTokens.WarningBright : UiTokens.TextSlate);
                 toolDescription.Text = tuple.Item2 is null ? ToolAvailabilityDisplayText.Label(tuple.Item3) : toolDescriptions.GetValueOrDefault(tuple.Item2, "Инструмент обрабатывает данные в рамках выбранной категории.");
                 authorization.Visibility = RequiresAuthorization(tuple.Item2) ? Visibility.Visible : Visibility.Collapsed;
+                var engineOperation = ToolEngine.Operations.FirstOrDefault(item => item.Id == tuple.Item2);
+                if (engineOperation is not null)
+                {
+                    var guide = ToolInputGuides.For(engineOperation);
+                    toolDescription.Text += $" {guide.Description} Лимит {guide.MaximumCharacters:N0} символов." +
+                        (string.IsNullOrEmpty(guide.Example) ? "" : $" Пример: {guide.Example}");
+                }
                 input.PlaceholderText = tuple.Item2 switch
                 {
                     "http.inspect" => "HTTPS URL и разрешённый hostname, по одной строке",
