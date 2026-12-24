@@ -2794,3 +2794,5 @@ GitHub Quality [#1694](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — редактирование вариантов NEMESIS · 2026-12-24
 
 Удаление выполняется по индексу строки, поэтому одинаковые варианты не смешиваются. Незавершённое основание решения можно продолжить вводить после изменения списка. Проверка при сохранении сохраняется. Release, Smoke и ServerChecks прошли. Production не изменялся.
+
+GitHub Quality [#1696](https://github.com/AstatRadon/AstatRadon/actions/runs/51682048866) успешно завершил Windows Release/regression и PostgreSQL integration для 6fc4855. Portable x64 r89 SHA-256 78C955DF0AF34566C82AE5774E5CF84A77AA1F2E90930B8393BF849439A4BB78. Production не изменялся.
