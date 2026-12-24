@@ -2822,3 +2822,5 @@ GitHub Quality [#1698](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — членство при чтении сообщений и участников · 2026-12-24
 
 Выборки сообщений и списка участников повторно проверяют членство читателя в операции. При удалении членства между предварительной проверкой и выборкой данные не выдаются. Release, Smoke и ServerChecks прошли. Production не изменялся.
+
+GitHub Quality [#1707](https://github.com/AstatRadon/AstatRadon/actions/runs/51689744067) успешно завершил Windows и PostgreSQL для ebd136a. Portable x64 r94 SHA-256 F701A66A9C8416DF3032F08BA494AB47703B0ED5F4735D0BEB2AAF37AD02D0BE.
