@@ -2534,6 +2534,11 @@ Check(mainWindowSource.Contains("output.Text = \"\";", StringComparison.Ordinal)
       mainWindowSource.Contains("ToolExecutionErrorDisplayText.Describe(ex)", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Ошибка: \" + ex.GetType().Name", StringComparison.Ordinal),
     "Arsenal clears stale results before reruns and presents failures through the safe localized error mapper");
+Check(mainWindowSource.Contains("new ProgressBar { IsIndeterminate = true, Visibility = Visibility.Collapsed", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(runProgress, \"Выполняется операция Arsenal\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("runProgress.Visibility = Visibility.Visible;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("runProgress.Visibility = Visibility.Collapsed;", StringComparison.Ordinal),
+    "Arsenal exposes an accessible indeterminate activity indicator for operations without measurable percentage progress");
 Check(mainWindowSource.Contains("\"dns.lookup\" => \"Готово · системный DNS\"", StringComparison.Ordinal),
     "Arsenal labels DNS completion as a system resolver lookup, not local-only analysis");
 Check(mainWindowSource.Contains("\"source.verify\" => \"Готово · публичный HTTPS/TLS\"", StringComparison.Ordinal) &&

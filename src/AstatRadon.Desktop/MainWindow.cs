@@ -2923,6 +2923,9 @@ public sealed class MainWindow : Window
         body.Children.Add(authorization);
         var output = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Результат", AcceptsReturn = true, MinHeight = 120, IsReadOnly = true, TextWrapping = TextWrapping.Wrap }; body.Children.Add(output);
         ToolExecutionResult? latestStructuredResult = null;
+        var runProgress = new ProgressBar { IsIndeterminate = true, Visibility = Visibility.Collapsed, Height = 4, Margin = new Thickness(0, 4, 0, 2) };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(runProgress, "Выполняется операция Arsenal");
+        body.Children.Add(runProgress);
         var runIndicator = new TextBlock { Text = "● Выполняется…", Foreground = Brush(UiTokens.Info), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 4) };
         body.Children.Add(runIndicator);
         CancellationTokenSource? activeRun = null;
@@ -3309,6 +3312,7 @@ public sealed class MainWindow : Window
             latestYaraScan = null;
             latestYaraRulesName = null;
             shareYaraButton.Visibility = Visibility.Collapsed;
+            runProgress.Visibility = Visibility.Visible;
             runIndicator.Visibility = Visibility.Visible;
             cancelRun.Visibility = Visibility.Visible;
             status.Text = "Выполняется… Максимальное время — 2 минуты.";
@@ -3571,6 +3575,7 @@ public sealed class MainWindow : Window
             }
             finally
             {
+                runProgress.Visibility = Visibility.Collapsed;
                 runIndicator.Visibility = Visibility.Collapsed;
                 cancelRun.Visibility = Visibility.Collapsed;
                 activeRun?.Dispose();

@@ -137,4 +137,4 @@ Documented existing local protocol, IP address, and port filters consistently in
 Desktop can edit, import, and save bounded local synthetic tabletop scenarios as JSON. The JSON is never executed; scenarios are not synchronized to operation data.
 ## ASTAT BLACK OPS — Structured Tool Engine results · 2026-12-24
 
-Added JSON export for completed Arsenal operations with a schema version, operation ID, execution timestamps, submitted-text length, and result. Source input is excluded.
+Added JSON export for completed Arsenal operations with a schema version, operation ID, execution timestamps, submitted-text length, and result. Source input is excluded. An activity indicator appears during execution without inventing a percentage estimate.

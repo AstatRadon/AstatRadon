@@ -71,7 +71,7 @@ Owner-only assignment/revocation, history, Owner and target MFA requirements, Ow
 
 The bounded local YARA 4.6.0 scanner is already partially implemented in Arsenal; its scope and limits are described in module 10. Compatibility research for the remaining tools—Nmap, Wireshark/TShark, ExifTool, Ghidra, Volatility, Autopsy, CyberChef, OWASP ZAP, ClamAV, and Binwalk—remains planned. Listing a tool does not mean it is installed or supported. Before distribution, verify official provenance, versions, licences, redistribution terms, and secure update paths. Unknown executables must not be installed automatically.
 
-The ASTAT Tool Engine is partially implemented: its catalog includes shared local operations, and completed Arsenal operations that return a result can be exported as versioned JSON without the source input. The interface also provides cancellation and text export. Shared parameter and scope validation, unified authorization, observable progress, and structured results beyond Arsenal remain planned. A terminal for privilege escalation, covert data collection, or managing third-party systems is out of scope.
+The ASTAT Tool Engine is partially implemented: its catalog includes shared local operations, and completed Arsenal operations that return a result can be exported as versioned JSON without the source input. An activity indicator appears while an operation runs; cancellation and text export are also available. Measurable phase or percentage progress, shared parameter and scope validation, unified authorization, and structured results beyond Arsenal remain planned. A terminal for privilege escalation, covert data collection, or managing third-party systems is out of scope.
 
 ## Public and private information
 
