@@ -51,6 +51,10 @@ var citationCheck = AstatRadon.Core.Diagnostics.ReportCitationValidator.Validate
 Check(citationCheck.Unknown.SequenceEqual(new[] { "EVENT|99" }) && citationCheck.Malformed.Contains("[TASK invalid]"),
     "Report citations validate all sections and distinguish unknown and malformed references");
 
+var incompleteCitations = ReportCitationValidator.Validate(["[EVENT 42\n[TASK unfinished", "[ENTITY"], []);
+Check(incompleteCitations.Malformed.Count == 3 && incompleteCitations.Unknown.Count == 0,
+    "Report citations detect missing closing brackets across lines");
+
 var custodyMaterial = Guid.NewGuid();
 var custodyActor = Guid.NewGuid();
 var custodyAt = DateTimeOffset.FromUnixTimeMilliseconds(1700000000000);

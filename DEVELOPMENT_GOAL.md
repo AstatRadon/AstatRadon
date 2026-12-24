@@ -2683,3 +2683,7 @@ GitHub Quality [#1656](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Локальная формальная проверка требует текст с буквами или цифрами после каждого из пяти обязательных заголовков. Пустые разделы отмечаются как отсутствующие. Наличие текста не подтверждает качество или истинность утверждений. Release, Smoke и ServerChecks прошли. Portable x64 r72 SHA-256 391A792E8C915E06731E9918F658AACB9FD12694639B974462B52282E806EF7D. Production не изменялся.
 
 GitHub Quality [#1658](https://github.com/AstatRadon/AstatRadon/actions/runs/51656101309) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — ссылки Operation Report · 2026-12-24
+
+Проверка ссылок отмечает незакрытые скобки и обрывы перед следующей ссылкой или переносом строки. Предупреждение остаётся доступным в редакторе отчёта. Release, Smoke и ServerChecks прошли. Portable x64 r73 SHA-256 545A8A15B7B53264708432E57CFE791A9F05A84CA0595864F1E5F57CD28D7A3E. Production не изменялся.

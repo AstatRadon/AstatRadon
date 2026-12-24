@@ -9,6 +9,9 @@ public static class ReportCitationValidator
     private static readonly Regex Citation = new(@"\[(MATERIAL|TASK|ENTITY|ASSET|APPROVAL|EVENT)\b([^\]\r\n]*)\]",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
+    private static readonly Regex CitationStart = new(@"\[(MATERIAL|TASK|ENTITY|ASSET|APPROVAL|EVENT)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
     public static ReportCitationCheck Validate(IEnumerable<string> sections, IEnumerable<string> knownReferences)
     {
         ArgumentNullException.ThrowIfNull(sections);
@@ -19,6 +22,15 @@ public static class ReportCitationValidator
         foreach (var section in sections)
         {
             if (section.Length > 8000) throw new ArgumentException("Раздел отчёта превышает лимит.", nameof(sections));
+            // Report incomplete citations as well as closed citations with invalid IDs.
+            foreach (Match start in CitationStart.Matches(section))
+            {
+                var end = start.Index + start.Length;
+                while (end < section.Length && section[end] != ']' && section[end] != '[' &&
+                       section[end] != '\r' && section[end] != '\n') end++;
+                if (end == section.Length || section[end] != ']')
+                    malformed.Add(section.Substring(start.Index, Math.Min(end - start.Index, 100)));
+            }
             foreach (Match match in Citation.Matches(section))
             {
                 var kind = match.Groups[1].Value.ToUpperInvariant();
