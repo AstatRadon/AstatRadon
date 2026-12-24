@@ -1783,3 +1783,5 @@ GitHub Quality [#1690](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — IP-фрагменты SPECTRE · 2026-12-24
 
 Извлечение прикладных метаданных и сборка TCP больше не используют первые фрагменты IPv4/IPv6 с установленным признаком продолжения. Общая статистика пакетов сохраняет прежнюю обработку первых фрагментов. Добавлены проверки обоих форматов захвата. Release, Smoke и ServerChecks прошли. Production не изменялся.
+
+GitHub Quality [#1692](https://github.com/AstatRadon/AstatRadon/actions/runs/51679496759) успешно завершил Windows Release/regression и PostgreSQL integration для 629bf4f. Portable x64 r87 SHA-256 344796E80663A2C635B437E2A4F8BEED19B603B56F179CB64E20B033B816945E. Production не изменялся.
