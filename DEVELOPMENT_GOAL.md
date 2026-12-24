@@ -2527,3 +2527,5 @@ GitHub Quality [#1604](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## BLACK OPS — независимый REVIEW · 2026-12-24
 
 Для новых задач REVIEW шаблона division_handoff_v1 сервер сохраняет признак независимой проверки. Завершить её может только назначенный участник без роли руководителя. Desktop показывает требование. Интеграционный сценарий проверяет отказ руководителю в самостоятельном завершении и сохранение признака. Старые задачи автоматически не изменяются. Release, Smoke, ServerChecks и синтаксис сценария прошли. Portable x64 r44 SHA-256 CC0E82035C300D2A77F7D8E173BADCE3159279CFD3EB4BB26027A7F5BA60E636. Production не изменялся.
+
+GitHub Quality [#1606](https://github.com/AstatRadon/AstatRadon/actions/runs/51584298686) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
