@@ -5215,6 +5215,11 @@ try {
                             var taskDueAt = Timestamp(item, "dueAt");
                             var taskReference = item.TryGetProperty("id", out var taskIdValue) && taskIdValue.TryGetGuid(out var taskId) ? taskId.ToString("D") : "не указан";
                             report.AppendLine($"- [TASK {taskReference}] {Text(item, "title")} · статус: {Text(item, "status")} · приоритет: {(item.TryGetProperty("priority", out var taskPriority) ? taskPriority.ToString() : "—")} · срок UTC: {(taskDueAt == "—" ? "не задан" : taskDueAt)} · создано: {Timestamp(item, "createdAt")} · изменено: {Timestamp(item, "updatedAt")} — {Text(item, "description")}");
+                            report.AppendLine("  - Исполнитель: " + (string.IsNullOrWhiteSpace(Text(item, "assignee", "")) ? "не назначен" : Text(item, "assignee")));
+                            if (item.TryGetProperty("assignedTo", out var assignedId) && assignedId.TryGetGuid(out var assignedGuid))
+                                report.AppendLine("  - ID исполнителя: " + assignedGuid.ToString("D"));
+                            if (item.TryGetProperty("requiresIndependentReview", out var reviewRequired) && reviewRequired.ValueKind == JsonValueKind.True)
+                                report.AppendLine("  - Требуется независимая проверка. Решение и причина отражаются в журнале событий; завершение доступно назначенному участнику без роли руководителя.");
                             if (item.TryGetProperty("dependsOn", out var dependencyIds) && dependencyIds.ValueKind == JsonValueKind.Array && dependencyIds.GetArrayLength() > 0)
                             {
                                 var dependencyTitles = dependencyIds.EnumerateArray().Where(x => x.TryGetGuid(out _)).Select(x => tasks.FirstOrDefault(candidate => candidate.TryGetProperty("id", out var candidateId) && candidateId.TryGetGuid(out var candidateGuid) && candidateGuid == x.GetGuid())).Select(candidate => candidate.ValueKind == JsonValueKind.Object && candidate.TryGetProperty("title", out var candidateTitle) ? candidateTitle.GetString() ?? "Задача" : "Задача");
