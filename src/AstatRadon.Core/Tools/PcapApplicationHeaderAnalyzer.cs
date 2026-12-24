@@ -174,37 +174,54 @@ public static class PcapApplicationHeaderAnalyzer
 
     private static PcapApplicationMetadata? ReadTlsServerName(ReadOnlySpan<byte> data)
     {
-        if (data.Length < 9 || data[0] != 22 || data[1] != 3 || data[5] != 1) return null;
+        if (data.Length < 9 || data[0] != 22 || data[1] != 3 || data[2] > 4 || data[5] != 1) return null;
         var recordLength = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(3, 2));
         var handshakeLength = (data[6] << 16) | (data[7] << 8) | data[8];
-        if (recordLength > data.Length - 5 || handshakeLength > recordLength - 4 || data.Length < 44) return null;
-        var offset = 5 + 4 + 2 + 32;
-        var sessionLength = data[offset++];
+        if (recordLength < 4 || recordLength > 16384 || recordLength > data.Length - 5 ||
+            handshakeLength > recordLength - 4 || handshakeLength < 38) return null;
+        // Parse only the declared ClientHello body, excluding later records or handshakes.
+        var hello = data.Slice(9, handshakeLength);
+        if (hello[0] != 3) return null;
+        var offset = 34;
+        var sessionLength = hello[offset++];
+        if (sessionLength > 32 || sessionLength > hello.Length - offset) return null;
         offset += sessionLength;
-        if (offset + 2 > data.Length) return null;
-        var cipherLength = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset, 2)); offset += 2 + cipherLength;
-        if (offset >= data.Length) return null;
-        var compressionLength = data[offset++]; offset += compressionLength;
-        if (offset + 2 > data.Length) return null;
-        var extensionsLength = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset, 2)); offset += 2;
-        var extensionsEnd = Math.Min(data.Length, offset + extensionsLength);
-        while (offset + 4 <= extensionsEnd)
+        if (offset + 2 > hello.Length) return null;
+        var cipherLength = BinaryPrimitives.ReadUInt16BigEndian(hello.Slice(offset, 2)); offset += 2;
+        if (cipherLength < 2 || cipherLength % 2 != 0 || cipherLength > hello.Length - offset) return null;
+        offset += cipherLength;
+        if (offset >= hello.Length) return null;
+        var compressionLength = hello[offset++];
+        if (compressionLength == 0 || compressionLength > hello.Length - offset) return null;
+        offset += compressionLength;
+        if (offset + 2 > hello.Length) return null;
+        var extensionsLength = BinaryPrimitives.ReadUInt16BigEndian(hello.Slice(offset, 2)); offset += 2;
+        if (extensionsLength != hello.Length - offset) return null;
+        var extensionsEnd = offset + extensionsLength;
+        string? serverName = null;
+        bool seenSni = false;
+        while (offset < extensionsEnd)
         {
-            var type = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset, 2));
-            var length = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset + 2, 2)); offset += 4;
-            if (offset + length > extensionsEnd) return null;
-            if (type == 0 && length >= 5)
+            if (extensionsEnd - offset < 4) return null;
+            var type = BinaryPrimitives.ReadUInt16BigEndian(hello.Slice(offset, 2));
+            var length = BinaryPrimitives.ReadUInt16BigEndian(hello.Slice(offset + 2, 2)); offset += 4;
+            if (length > extensionsEnd - offset) return null;
+            if (type == 0)
             {
-                var listLength = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset, 2));
-                if (listLength + 2 > length || data[offset + 2] != 0) return null;
-                var hostLength = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset + 3, 2));
-                if (hostLength == 0 || hostLength + 5 > length) return null;
-                var host = Encoding.ASCII.GetString(data.Slice(offset + 5, hostLength));
-                return IsValidHost(host) ? new("TLS SNI", host.ToLowerInvariant()) : null;
+                if (seenSni || length < 5) return null;
+                seenSni = true;
+                var extension = hello.Slice(offset, length);
+                var listLength = BinaryPrimitives.ReadUInt16BigEndian(extension[..2]);
+                if (listLength != length - 2 || extension[2] != 0) return null;
+                var hostLength = BinaryPrimitives.ReadUInt16BigEndian(extension.Slice(3, 2));
+                if (hostLength == 0 || hostLength != length - 5) return null;
+                var host = Encoding.ASCII.GetString(extension.Slice(5, hostLength));
+                if (!IsValidHost(host)) return null;
+                serverName = host.ToLowerInvariant();
             }
             offset += length;
         }
-        return null;
+        return serverName is null ? null : new("TLS SNI", serverName);
     }
 
     private static int FindCrlf(ReadOnlySpan<byte> data)

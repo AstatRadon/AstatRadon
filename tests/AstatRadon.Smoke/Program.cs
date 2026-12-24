@@ -431,6 +431,15 @@ tlsBodyStream.Write(new byte[] { (byte)(tlsExts.Length >> 8), (byte)tlsExts.Leng
 var tlsPayload = new byte[5 + 4 + clientHelloBody.Length]; tlsPayload[0] = 22; tlsPayload[1] = 3; tlsPayload[2] = 1; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(tlsPayload.AsSpan(3, 2), (ushort)(tlsPayload.Length - 5));
 tlsPayload[5] = 1; tlsPayload[6] = (byte)(clientHelloBody.Length >> 16); tlsPayload[7] = (byte)(clientHelloBody.Length >> 8); tlsPayload[8] = (byte)clientHelloBody.Length; clientHelloBody.CopyTo(tlsPayload, 9);
 var tlsMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(tlsPayload, 443), 1);
+var tlsShortHandshake = tlsPayload.ToArray(); tlsShortHandshake[8] = 38;
+var tlsBadExtensions = tlsPayload.ToArray(); tlsBadExtensions[9 + 38 + 2 + 1]--;
+var tlsBadSniLength = tlsPayload.ToArray(); tlsBadSniLength[9 + 38 + 4 + 2 + 1]--;
+var tlsShortRecord = tlsPayload.ToArray(); tlsShortRecord[4]--;
+Check(PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(tlsShortHandshake, 443), 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(tlsBadExtensions, 443), 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(tlsBadSniLength, 443), 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(tlsShortRecord, 443), 1) is null,
+      "TLS SNI parsing respects record, handshake, extension and server-name lengths");
 var splitRequest = Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nHost: split.example\r\n\r\n");
 var splitPart1 = splitRequest[..20]; var splitPart2 = splitRequest[20..];
 var splitFrame1 = BuildEthernetTcpFrame(splitPart1, 80, 90_000);
