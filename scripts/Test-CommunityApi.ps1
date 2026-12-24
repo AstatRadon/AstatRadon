@@ -1116,7 +1116,19 @@ $probe$;
     $divisionEdgeCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND (task,depends_on) IN ($($divisionEdges -join ','))")
     $divisionAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action IN ('task_created','task_dependency_added') AND detail LIKE 'Template division_handoff_v1%'")
     if($divisionEdgeCount -ne 6 -or $divisionAuditCount -ne 13){throw 'Division workflow must persist six dependencies and thirteen audit events.'}
-    foreach($divisionTask in $divisionTasks){
+    foreach($divisionTask in $divisionTasks[0..1]){
+        foreach($state in @('in_progress','done')){
+            $stepResult=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status=$state;reason='Verify isolated division workflow prerequisites'}|ConvertTo-Json -Compress)
+            Assert-Status $stepResult 200 'Lead can resolve initial division workflow steps'
+        }
+    }
+    $reviewStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Start isolated independent review fixture"}'
+    Assert-Status $reviewStart 200 'Independent review can start after prerequisites'
+    $selfReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"done","reason":"Reject lead self review in fixture"}'
+    Assert-Status $selfReview 403 'Lead cannot complete the independent division review'
+    $independentFlag=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE id='$($divisionTasks[2].id)' AND requires_independent_review")
+    if($independentFlag -ne 1){throw 'Independent review flag must be persisted.'}
+    foreach($divisionTask in $divisionTasks[2..6]){
         $divisionCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated division workflow integration fixture'}|ConvertTo-Json -Compress)
         Assert-Status $divisionCancelled 200 'BLACK OPS lead can cancel a division workflow fixture task'
     }

@@ -481,6 +481,7 @@ if (args.Contains("--migrate"))
         CREATE INDEX IF NOT EXISTS black_ops_operation_tasks_list
             ON astatradon.black_ops_operation_tasks(operation,status,priority,created_at DESC);
         ALTER TABLE astatradon.black_ops_operation_tasks ADD COLUMN IF NOT EXISTS due_at timestamptz;
+        ALTER TABLE astatradon.black_ops_operation_tasks ADD COLUMN IF NOT EXISTS requires_independent_review boolean NOT NULL DEFAULT false;
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_task_dependencies (
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
             task uuid NOT NULL REFERENCES astatradon.black_ops_operation_tasks(id) ON DELETE CASCADE,
@@ -3976,7 +3977,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
     await using var command = db.CreateCommand("""
         SELECT t.id,t.title,t.description,t.priority,t.status,t.assigned_to,COALESCE(a.name,''),t.created_by,t.created_at,t.updated_at,t.due_at,
                COALESCE((SELECT array_agg(d.depends_on ORDER BY d.created_at) FROM astatradon.black_ops_operation_task_dependencies d WHERE d.operation=t.operation AND d.task=t.id),ARRAY[]::uuid[]),
-               COALESCE((member.member_role='lead' OR t.assigned_to=$2),false),(member.member_role='lead' AND o.status<>'closed')
+               COALESCE((member.member_role='lead' OR t.assigned_to=$2),false),(member.member_role='lead' AND o.status<>'closed'),t.requires_independent_review
         FROM astatradon.black_ops_operation_tasks t
         JOIN astatradon.black_ops_operations o ON o.id=t.operation
         JOIN astatradon.black_ops_operation_members member ON member.operation=t.operation AND member.account=$2
@@ -3992,7 +3993,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
         assignee = reader.GetString(6), createdBy = reader.GetGuid(7), createdAt = reader.GetDateTime(8), updatedAt = reader.GetDateTime(9),
         dueAt = reader.IsDBNull(10) ? (DateTime?)null : reader.GetDateTime(10),
         dependsOn = reader.GetFieldValue<Guid[]>(11),
-        canUpdateStatus = reader.GetBoolean(12), canAssign = reader.GetBoolean(13)
+        canUpdateStatus = reader.GetBoolean(12), canAssign = reader.GetBoolean(13), requiresIndependentReview = reader.GetBoolean(14)
     });
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(tasks);
@@ -4146,8 +4147,8 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
 
     for (var index = 0; index < steps.Length; index++) {
         var step = steps[index];
-        await using (var insert = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_tasks(id,operation,title,description,priority,created_by) VALUES($1,$2,$3,$4,$5,$6)", connection, transaction)) {
-            Add(insert, taskIds[index], operationId, step.Title, step.Description, step.Priority, accountId.Value);
+        await using (var insert = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_tasks(id,operation,title,description,priority,created_by,requires_independent_review) VALUES($1,$2,$3,$4,$5,$6,$7)", connection, transaction)) {
+            Add(insert, taskIds[index], operationId, step.Title, step.Description, step.Priority, accountId.Value, request.TemplateId == "division_handoff_v1" && index == 2);
             await insert.ExecuteNonQueryAsync(ct);
         }
         await using (var audit = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'task_created',$3)", connection, transaction)) {
@@ -4262,8 +4263,9 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status
     Guid? assignedTo;
     string? memberRole;
     string? operationStatus;
+    bool requiresIndependentReview;
     await using (var current = new NpgsqlCommand("""
-        SELECT t.status,t.assigned_to,m.member_role,o.status
+        SELECT t.status,t.assigned_to,m.member_role,o.status,t.requires_independent_review
         FROM astatradon.black_ops_operation_tasks t
         JOIN astatradon.black_ops_operations o ON o.id=t.operation
         JOIN astatradon.black_ops_operation_members m ON m.operation=t.operation AND m.account=$3
@@ -4276,9 +4278,12 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status
         assignedTo = reader.IsDBNull(1) ? null : reader.GetGuid(1);
         memberRole = reader.GetString(2);
         operationStatus = reader.GetString(3);
+        requiresIndependentReview = reader.GetBoolean(4);
     }
     if (memberRole != "lead" && assignedTo != accountId) return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (operationStatus == "closed") return Results.Conflict(new { error = "black_ops_operation_closed" });
+    if (requiresIndependentReview && nextStatus == "done" && (memberRole == "lead" || assignedTo != accountId))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
     if(nextStatus=="in_progress"){
         await using var prerequisites=new NpgsqlCommand("SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies d JOIN astatradon.black_ops_operation_tasks prerequisite ON prerequisite.operation=d.operation AND prerequisite.id=d.depends_on WHERE d.operation=$1 AND d.task=$2 AND prerequisite.status<>'done'",connection,transaction);
         Add(prerequisites,operationId,taskId);var blockedCount=Convert.ToInt32(await prerequisites.ExecuteScalarAsync(ct),System.Globalization.CultureInfo.InvariantCulture);

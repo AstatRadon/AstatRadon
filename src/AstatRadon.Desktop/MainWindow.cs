@@ -6760,6 +6760,8 @@ try {
                         var taskTitle = task.TryGetProperty("title", out var taskTitleValue) ? taskTitleValue.GetString() ?? "Задача" : "Задача";
                         var taskDescription = task.TryGetProperty("description", out var taskDescriptionValue) ? taskDescriptionValue.GetString() ?? "" : "";
                         var taskState = task.TryGetProperty("status", out var taskStateValue) ? taskStateValue.GetString() ?? "open" : "open";
+                        if (task.TryGetProperty("requiresIndependentReview", out var independentReview) && independentReview.ValueKind == JsonValueKind.True)
+                            taskRows.Children.Add(new TextBlock { Text = "Независимая проверка · завершает назначенный участник, который не является руководителем.", Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap });
                         var taskPriority = task.TryGetProperty("priority", out var taskPriorityValue) && taskPriorityValue.TryGetInt32(out var taskPriorityNumber) ? taskPriorityNumber : 2;
                         var assignee = task.TryGetProperty("assignee", out var assigneeValue) ? assigneeValue.GetString() ?? "" : "";
                         var dueLabel = task.TryGetProperty("dueAt", out var dueValue) && dueValue.ValueKind == JsonValueKind.String && dueValue.TryGetDateTimeOffset(out var dueAt)

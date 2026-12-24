@@ -1524,3 +1524,7 @@ GitHub Quality [#1602](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Добавлен серверный шаблон division_handoff_v1 и запуск из Desktop. Семь задач связывают INTELLIGENCE, TRANSFER, REVIEW, BLACK OPS, FORENSICS, RESPONSE и REPORT. Зависимости и создание записываются транзакционно в аудит. Это координация задач, независимые решения остаются за участниками. Добавлена PostgreSQL-интеграционная проверка шести связей и 13 событий аудита. Release, Smoke, ServerChecks и синтаксис интеграционного сценария проверены локально. Portable x64 r43 SHA-256 9099011FFA09348C1650FA707CDD979249C078EFA89DA686C40A7C99EBC5BB22. Production не изменялся.
 
 GitHub Quality [#1604](https://github.com/AstatRadon/AstatRadon/actions/runs/51582118037) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — независимый REVIEW · 2026-12-24
+
+Для новых задач REVIEW шаблона division_handoff_v1 сервер сохраняет признак независимой проверки. Завершить её может только назначенный участник без роли руководителя. Desktop показывает требование. Интеграционный сценарий проверяет отказ руководителю в самостоятельном завершении и сохранение признака. Старые задачи автоматически не изменяются. Release, Smoke, ServerChecks и синтаксис сценария прошли. Portable x64 r44 SHA-256 CC0E82035C300D2A77F7D8E173BADCE3159279CFD3EB4BB26027A7F5BA60E636. Production не изменялся.
