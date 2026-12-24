@@ -2494,3 +2494,7 @@ GitHub Quality [#1592](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 
 Парсер проверяет длины записи, ClientHello, списков шифров, расширений и SNI. Поддерживается ClientHello в одной TLS-записи. Повреждённые или разделённые между TLS-записями сообщения не классифицируются. Добавлены проверки повреждённых длин. Release, Smoke и ServerChecks прошли. Portable x64 r38 SHA-256 D2867DE1D73D30EB277C313C93B7314C8595FFED12EEFB1A16A786297DF21474. Production не изменялся.
 GitHub Quality [#1594](https://github.com/AstatRadon/AstatRadon/actions/runs/51572442185) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## ASTAT SPECTRE — проверка HTTP-заголовков · 2026-12-24
+
+Локальный разбор отклоняет неоднозначные дубли Host, свёрнутые заголовки и неизвестные версии HTTP/1.x. Ограничены длины строк и блока заголовков. Поддерживаются HTTP/1.0 и HTTP/1.1; тело не сохраняется. Добавлены Smoke-проверки. Release и ServerChecks прошли. Portable x64 r39 SHA-256 19FFBDE98A847B445BB791C683EB12E874C12E745ACE1C5E012024C04C3C7EC4. Production не изменялся.

@@ -149,27 +149,30 @@ public static class PcapApplicationHeaderAnalyzer
     private static PcapApplicationMetadata? ReadHttpHost(ReadOnlySpan<byte> data)
     {
         var headerEnd = FindCrlfCrlf(data);
-        if (headerEnd < 0) return null;
+        if (headerEnd < 0 || headerEnd > 16384) return null;
         var firstLineEnd = FindCrlf(data);
         if (firstLineEnd <= 0 || firstLineEnd > 128) return null;
         var firstLine = Encoding.ASCII.GetString(data[..firstLineEnd]);
-        var parts = firstLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length != 3 || !HttpMethods.Contains(parts[0]) || !parts[2].StartsWith("HTTP/1.", StringComparison.Ordinal)) return null;
+        var parts = firstLine.Split(' ');
+        if (parts.Length != 3 || !HttpMethods.Contains(parts[0]) || parts[1].Length == 0 ||
+            parts[2] is not ("HTTP/1.0" or "HTTP/1.1")) return null;
         var offset = firstLineEnd + 2;
+        string? host = null;
         while (offset < headerEnd)
         {
             var lineEnd = FindCrlf(data[offset..]);
-            if (lineEnd < 0 || lineEnd > 512) return null;
+            if (lineEnd <= 0 || lineEnd > 512 || offset + lineEnd > headerEnd) return null;
             var line = data.Slice(offset, lineEnd);
+            if (line[0] is 32 or 9) return null; // Obsolete folded headers are ambiguous.
             if (line.Length > 5 && IsHostHeader(line[..5]))
             {
-                var host = Encoding.ASCII.GetString(line[5..]).Trim();
+                if (host is not null) return null;
+                host = Encoding.ASCII.GetString(line[5..]).Trim();
                 if (!IsValidHost(host)) return null;
-                return new("HTTP request", $"{parts[0]} · {host.ToLowerInvariant()}");
             }
             offset += lineEnd + 2;
         }
-        return null;
+        return host is null ? null : new("HTTP request", $"{parts[0]} · {host.ToLowerInvariant()}");
     }
 
     private static PcapApplicationMetadata? ReadTlsServerName(ReadOnlySpan<byte> data)

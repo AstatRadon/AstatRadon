@@ -421,6 +421,10 @@ var dnsTcpPayload = new byte[2 + dnsQuestionBytes.Length]; System.Buffers.Binary
 var dnsTcpMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(dnsTcpPayload, 53), 1);
 var httpFrame = BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nhost: Example.com\r\n\r\n"), 80);
 var httpMetadata = PcapApplicationHeaderAnalyzer.Analyze(httpFrame, 1);
+Check(PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nHost: a.example\r\nHost: b.example\r\n\r\n"), 80), 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nHost: a.example\r\n folded\r\n\r\n"), 80), 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.invalid\r\nHost: a.example\r\n\r\n"), 80), 1) is null,
+      "HTTP metadata rejects duplicate Host, folded headers and invalid versions");
 using var tlsBodyStream = new MemoryStream();
 tlsBodyStream.Write(new byte[] { 3, 3 }); tlsBodyStream.Write(new byte[32]); tlsBodyStream.WriteByte(0); tlsBodyStream.Write(new byte[] { 0, 2, 0x13, 1, 1, 0 });
 var tlsHost = Encoding.ASCII.GetBytes("secure.example");
