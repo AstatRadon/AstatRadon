@@ -4846,7 +4846,7 @@ try {
         var responseImpact = ResponseField("Ожидаемое влияние");
         var responseRollback = ResponseField("Способ восстановления");
         var responseOwner = ResponseField("Ответственный");
-        ComboBox ResponseRating(string label) => new() { Header = label, ItemsSource = new[] { "0 · не оценено", "1 · низкая", "2 · средняя", "3 · высокая" }, SelectedIndex = 0 };
+        ComboBox ResponseRating(string label) => new() { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = label, ItemsSource = new[] { "0 · не оценено", "1 · низкая", "2 · средняя", "3 · высокая" }, SelectedIndex = 0 };
         var responseUrgency = ResponseRating("Срочность рассмотрения");
         var responseDisruption = ResponseRating("Ожидаемое нарушение работы");
         var responseAuthorized = new CheckBox { Content = "Полномочия подтверждены вручную" };
@@ -4858,6 +4858,22 @@ try {
         ResponseOption CurrentResponseOption() => new(responseAsset.Text, responseBasis.Text, responseAction.Text,
             responseImpact.Text, responseRollback.Text, responseOwner.Text,
             responseAuthorized.IsChecked == true, responseRecovery.IsChecked == true, responseUrgency.SelectedIndex, responseDisruption.SelectedIndex);
+        var decisionPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Решение ответственного", SelectedIndex = 0 };
+        var decisionReason = ResponseField("Основание выбора варианта");
+        decisionPicker.Items.Add("Решение не принято");
+        void RefreshDecisionOptions()
+        {
+            decisionPicker.Items.Clear();
+            decisionPicker.Items.Add("Решение не принято");
+            for (int i = 0; i < responseOptions.Count; i++)
+                decisionPicker.Items.Add($"№{i + 1} · {responseOptions[i].Asset}");
+            decisionPicker.SelectedIndex = 0;
+            decisionReason.Text = "";
+        }
+        ResponseDecision? CurrentDecision() => decisionPicker.SelectedIndex > 0
+            ? new ResponseDecision(decisionPicker.SelectedIndex - 1, decisionReason.Text)
+            : string.IsNullOrWhiteSpace(decisionReason.Text) ? null
+            : throw new ArgumentException("Выберите вариант для указанного основания.");
         bool HasResponseDraft() => new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner }
             .Any(field => !string.IsNullOrWhiteSpace(field.Text)) || responseAuthorized.IsChecked == true || responseRecovery.IsChecked == true || responseUrgency.SelectedIndex != 0 || responseDisruption.SelectedIndex != 0;
         string ResponseSummary()
@@ -4865,11 +4881,12 @@ try {
             if (responseOptions.Count > 0 && HasResponseDraft())
                 throw new ArgumentException("Добавьте текущий вариант в план или очистите поля перед проверкой и передачей.");
             return IncidentResponsePlan.Summarize(incidentName.Text,
-                responseOptions.Count == 0 ? [CurrentResponseOption()] : responseOptions);
+                responseOptions.Count == 0 ? [CurrentResponseOption()] : responseOptions, CurrentDecision());
         }
         void RenderResponseOptions()
         {
             optionList.Children.Clear();
+            RefreshDecisionOptions();
             foreach (var option in responseOptions.ToArray())
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -4913,13 +4930,15 @@ try {
             catch (ArgumentException ex) { status.Text = ex.Message; }
         }));
         body.Children.Add(optionList);
+        body.Children.Add(decisionPicker);
+        body.Children.Add(decisionReason);
         body.Children.Add(Button("Сохранить локальный план NEMESIS", async () =>
         {
             try
             {
                 _ = ResponseSummary();
                 var options = responseOptions.Count == 0 ? new[] { CurrentResponseOption() } : responseOptions.ToArray();
-                var json = IncidentResponsePlan.Export(new(1, incidentName.Text, options));
+                var json = IncidentResponsePlan.Export(new(1, incidentName.Text, options, CurrentDecision()));
                 var picker = new FileSavePicker { SuggestedFileName = "astat-nemesis-plan" };
                 picker.FileTypeChoices.Add("JSON", [".json"]);
                 InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
@@ -4956,7 +4975,8 @@ try {
                 responseAuthorized.IsChecked = false;
                 responseRecovery.IsChecked = false;
                 RenderResponseOptions();
-                status.Text = "Локальный план загружен. Подтверждения требуют повторной проверки ответственным.";
+                // Imported confirmations and decisions require a fresh human review.
+                status.Text = "Локальный план загружен. Подтверждения и решение требуют повторной проверки ответственным.";
             }
             catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
             { status.Text = "Не удалось загрузить план: " + ex.Message; }

@@ -8,7 +8,9 @@ public sealed record ResponseOption(string Asset, string OwnershipBasis, string 
 
 public sealed record ResponsePriority(int OptionIndex, int Urgency, int Disruption, bool Ready);
 
-public sealed record IncidentResponseDocument(int SchemaVersion, string Incident, IReadOnlyList<ResponseOption> Options);
+public sealed record ResponseDecision(int OptionIndex, string Rationale);
+public sealed record IncidentResponseDocument(int SchemaVersion, string Incident, IReadOnlyList<ResponseOption> Options,
+    ResponseDecision? Decision = null);
 
 /// <summary>Checks completeness of a human-authored response plan without executing actions.</summary>
 public static class IncidentResponsePlan
@@ -47,7 +49,7 @@ public static class IncidentResponsePlan
         ArgumentNullException.ThrowIfNull(document);
         if (document.SchemaVersion != 1 || document.Options is null)
             throw new ArgumentException("Неподдерживаемая версия плана.");
-        _ = Summarize(document.Incident, document.Options);
+        _ = Summarize(document.Incident, document.Options, document.Decision);
     }
 
     public static IReadOnlyList<ResponsePriority> Prioritize(IReadOnlyList<ResponseOption> options)
@@ -65,7 +67,7 @@ public static class IncidentResponsePlan
             .ThenBy(item => item.OptionIndex).ToArray();
     }
 
-    public static string Summarize(string incident, IReadOnlyList<ResponseOption> options)
+    public static string Summarize(string incident, IReadOnlyList<ResponseOption> options, ResponseDecision? decision = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         if (string.IsNullOrWhiteSpace(incident) || incident.Trim().Length > 120 || options.Count is < 1 or > 8)
@@ -84,6 +86,14 @@ public static class IncidentResponsePlan
         lines.Add("Порядок рассмотрения по ручным оценкам (готовность, срочность по убыванию, влияние по возрастанию): " +
             string.Join(", ", priorities.Select(item => $"№{item.OptionIndex + 1} ({item.Urgency}/{item.Disruption})")) +
             ". 0 — не оценено, 3 — максимум.");
+        if (decision is not null)
+        {
+            if (decision.OptionIndex < 0 || decision.OptionIndex >= options.Count ||
+                !options[decision.OptionIndex].Authorized || !options[decision.OptionIndex].RecoveryVerified ||
+                string.IsNullOrWhiteSpace(decision.Rationale) || decision.Rationale.Trim().Length > 300)
+                throw new ArgumentException("Для решения выберите готовый вариант и укажите основание до 300 символов.", nameof(decision));
+            lines.Add($"Ручной выбор: №{decision.OptionIndex + 1}. Основание: {decision.Rationale.Trim()}");
+        }
         lines.Add("Ручные сведения. Действия не выполнялись, полномочия независимо не проверены.");
         var summary = string.Join("\n\n", lines);
         if (summary.Length > 4000) throw new ArgumentException("Сводка превышает лимит 4000 символов.");

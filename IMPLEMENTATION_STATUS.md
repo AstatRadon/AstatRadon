@@ -1702,3 +1702,7 @@ GitHub Quality [#1662](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Для вариантов реагирования добавлены ручные оценки срочности и нарушения работы от 0 до 3. Сводка сортирует варианты по готовности, срочности и меньшему нарушению работы. Оценки не подтверждают полномочия и не запускают действия. Release, Smoke и ServerChecks прошли. Portable x64 r75 SHA-256 6163355CBF951C8D4D6A444157CB9C204F8FAA52D39702F1D159F8C840FA6250. Production не изменялся.
 
 GitHub Quality [#1664](https://github.com/AstatRadon/AstatRadon/actions/runs/51660554807) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — решение ответственного NEMESIS · 2026-12-24
+
+Пользователь может указать выбранный готовый вариант и основание решения. Сводка и JSON сохраняют выбор. Изменение вариантов и импорт сбрасывают решение для повторной проверки. Решение не запускает действий. Release, Smoke и ServerChecks прошли после исправления оформления элементов. Portable x64 r76 SHA-256 5796216E0C70625C145F4FEE0E401FC0668A7BAD9369318FA65E7CE8C24CFDA1. Production не изменялся.

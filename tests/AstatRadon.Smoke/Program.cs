@@ -1734,6 +1734,16 @@ Check(rankedResponse.Select(item => item.OptionIndex).SequenceEqual([2, 1, 0]),
     "NEMESIS ranks manually ready options by urgency and disruption");
 try { IncidentResponsePlan.Prioritize([responseOption with { Urgency = 4 }]); throw new InvalidOperationException("Invalid rating accepted."); }
 catch (ArgumentException) { }
+var decidedOptions = new[] { responseOption with { RecoveryVerified = true }, responseOption };
+var decision = new ResponseDecision(0, "Manual review completed");
+var decisionDocument = IncidentResponsePlan.Import(IncidentResponsePlan.Export(new(1, "Fixture incident", decidedOptions, decision)));
+Check(decisionDocument.Decision == decision &&
+    IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, decision).Contains("Manual review completed"),
+    "NEMESIS records a human decision and rationale");
+try { IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, new(1, "Not ready")); throw new InvalidOperationException("Unready decision accepted."); }
+catch (ArgumentException) { }
+try { IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, new(0, "")); throw new InvalidOperationException("Empty rationale accepted."); }
+catch (ArgumentException) { }
 var responseSummary = IncidentResponsePlan.Summarize("Fixture incident", [responseOption]);
 Check(responseSummary.Contains("Восстановление не проверено") && responseSummary.Contains("Owned workstation"), "NEMESIS identifies incomplete recovery verification");
 Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { Authorized = false }]).Contains("Нет подтверждения полномочий"), "NEMESIS flags unconfirmed authorization");
