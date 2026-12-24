@@ -3451,17 +3451,18 @@ app.MapPost("/black-ops/operations/{operationId:guid}/terminal-authorizations", 
         return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
-    await using (var membership = new NpgsqlCommand("SELECT o.id FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$1 AND o.status='active' FOR SHARE OF o,m", connection, transaction))
+    var fingerprint = requestedFingerprint.ToUpperInvariant();
+    var declaredLocalScope = $"local-folder-sha256:{fingerprint}";
+    await using (var membership = new NpgsqlCommand("SELECT o.id FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$1 AND o.status='active' AND EXISTS(SELECT 1 FROM regexp_split_to_table(o.authorized_scope,E'[,;\\n]+') AS scope_entries(scope_entry) WHERE lower(trim(scope_entry))=lower($3)) FOR SHARE OF o,m", connection, transaction))
     {
-        Add(membership, operationId, actor.Value);
+        Add(membership, operationId, actor.Value, declaredLocalScope);
         if (await membership.ExecuteScalarAsync(ct) is not Guid)
             return Results.StatusCode(StatusCodes.Status403Forbidden);
     }
     var commandKey = request.CommandKey;
-    var fingerprint = requestedFingerprint.ToUpperInvariant();
     await using (var audit = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'terminal_command_authorized',$3)", connection, transaction))
     {
-        Add(audit, operationId, actor.Value, $"Local read-only command {commandKey}; scope SHA-256 {fingerprint}. Server authorized the attempt; execution and results remain local.");
+        Add(audit, operationId, actor.Value, $"Local read-only command {commandKey}; approved scope token {declaredLocalScope}. Server authorized the attempt; execution and results remain local.");
         await audit.ExecuteNonQueryAsync(ct);
     }
     await transaction.CommitAsync(ct);

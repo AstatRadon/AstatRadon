@@ -6487,10 +6487,12 @@ try {
         }));
         body.Children.Add(Button("Обновить список операций", async () => { try { await LoadOperations(); } catch (Exception ex) { status.Text = Explain(ex); } }));
 
-        Card("ASTAT Terminal · локальная лаборатория", "Выберите активную операцию и одну папку. Перед каждой допустимой командой сервер повторно проверяет UseTools, членство и активный статус операции и записывает ключ команды с SHA-256 отпечатком папки в историю операции; путь, аргументы, содержимое и локальный вывод на сервер не отправляются. Доступны только help, pwd, ls, ограниченный UTF-8 cat и SHA-256. Shell, запуск процессов, изменение файлов, сеть и удалённые серверы недоступны. Локальный журнал результата ограничен 100 командами текущего сеанса.");
+        Card("ASTAT Terminal · локальная лаборатория", "Выберите активную одобренную операцию и одну папку. Включите точный токен local-folder-sha256:<SHA-256 пути папки> в утверждённый scope операции; Desktop показывает и копирует токен после выбора. Перед каждой командой сервер проверяет UseTools, членство, активный статус и точное совпадение токена и записывает только ключ команды и токен. Путь, аргументы, содержимое и локальный вывод на сервер не отправляются. Доступны только help, pwd, ls, ограниченный UTF-8 cat и SHA-256. Shell, запуск процессов, изменение файлов, сеть и удалённые серверы недоступны. Локальный журнал результата ограничен 100 командами текущего сеанса.");
         RestrictedLabTerminal? terminal = null;
+        string? terminalScopeToken = null;
         var terminalOperationPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Активная операция для серверной авторизации и аудита", PlaceholderText = "Выберите активную операцию", MinWidth = 320 };
         var terminalScope = new TextBlock { Text = "Папка лаборатории не выбрана.", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
+        var terminalScopeTokenText = new TextBlock { Text = "После выбора папки здесь появится токен для включения в утверждённую область операции.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap };
         var terminalCommand = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "help · pwd · ls [путь] · cat файл · sha256 файл", MaxLength = 1024, MinWidth = 340 };
         var terminalOutput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 120 };
         var terminalHistory = new TextBlock { Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap };
@@ -6499,6 +6501,7 @@ try {
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(terminalOperationPicker, "Активная операция ASTAT Terminal");
         body.Children.Add(terminalOperationPicker);
         body.Children.Add(terminalScope);
+        body.Children.Add(terminalScopeTokenText);
         body.Children.Add(terminalCommand);
         body.Children.Add(terminalOutput);
         body.Children.Add(terminalHistory);
@@ -6512,11 +6515,22 @@ try {
             try
             {
                 terminal = new RestrictedLabTerminal(folder.Path);
-                terminalScope.Text = $"Ограниченная область: {terminal.RootDirectory}";
+                var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(terminal.RootDirectory)));
+                terminalScopeToken = $"local-folder-sha256:{fingerprint}";
+                terminalScope.Text = "Выбрана локальная папка лаборатории.";
+                terminalScopeTokenText.Text = $"Добавьте в авторизованную область точный токен: {terminalScopeToken}";
                 terminalOutput.Text = "Введите help, чтобы увидеть безопасные команды.";
                 terminalHistory.Text = "Журнал текущего сеанса пуст.";
             }
             catch (Exception ex) { status.Text = "Папка не принята: " + ToolExecutionErrorDisplayText.Describe(ex); }
+        }));
+        body.Children.Add(Button("Копировать токен папки для области операции", () =>
+        {
+            if (terminalScopeToken is null) { status.Text = "Сначала выберите папку лаборатории."; return; }
+            var data = new DataPackage();
+            data.SetText(terminalScopeToken);
+            Clipboard.SetContent(data);
+            status.Text = "Токен папки скопирован. Добавьте его в scope операции до одобрения.";
         }));
         body.Children.Add(Button("Обновить активные операции", async () =>
         {
@@ -6539,7 +6553,8 @@ try {
                 if (terminalOperationPicker.SelectedItem is not ComboBoxItem { Tag: Guid operationId }) { status.Text = "Выберите активную операцию BLACK OPS для серверной проверки UseTools."; return; }
                 try
                 {
-                    var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(terminal.RootDirectory)));
+                    var fingerprint = terminalScopeToken?.Split(':', 2).LastOrDefault();
+                    if (fingerprint is null) { status.Text = "Сначала выберите папку лаборатории."; return; }
                     await account.AuthorizeBlackOperationsTerminalCommandAsync(operationId, new BlackOperationsTerminalAuthorizationRequest(commandKey, fingerprint));
                 }
                 catch (Exception ex) { status.Text = "Сервер не авторизовал команду; локальное выполнение не запускалось: " + Explain(ex); return; }

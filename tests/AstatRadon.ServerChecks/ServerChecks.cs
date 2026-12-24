@@ -485,6 +485,9 @@ internal static class ServerChecks
             !terminalAuthorizationSource.Contains("JOIN astatradon.black_ops_operation_members", StringComparison.Ordinal) ||
             !terminalAuthorizationSource.Contains("'terminal_command_authorized'", StringComparison.Ordinal) ||
             !terminalAuthorizationSource.Contains("FOR SHARE OF o,m", StringComparison.Ordinal) ||
+            !terminalAuthorizationSource.Contains("local-folder-sha256:{fingerprint}", StringComparison.Ordinal) ||
+            !terminalAuthorizationSource.Contains("regexp_split_to_table(o.authorized_scope", StringComparison.Ordinal) ||
+            !terminalAuthorizationSource.Contains("lower(trim(scope_entry))=lower($3)", StringComparison.Ordinal) ||
             !terminalAuthorizationSource.Contains("^[A-Fa-f0-9]{64}$", StringComparison.Ordinal) ||
             !terminalAuthorizationSource.Contains("request.CommandKey is not (\"help\" or \"pwd\" or \"ls\" or \"cat\" or \"sha256\")", StringComparison.Ordinal))
             throw new InvalidOperationException("ASTAT Terminal must require UseTools, current active-operation membership, a bounded command key and folder fingerprint, then append an operation audit event.");
