@@ -1378,3 +1378,5 @@ GitHub Quality [#1552](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## ASTAT BLACK OPS — независимая проверка экспорта цепочки · 2026-12-24
 
 Desktop проверяет экспорт JSON пересчётом каждого SHA-256 и последовательности, не доверяя флагу сервера. Проверка не подтверждает источник, подлинность или полноту полностью пересчитанной цепочки. ServerChecks проверяет корректный экспорт и изменение данных. Release и Smoke прошли. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-custody-verify-20261224-r20-win-x64.zip` содержит 825 элементов, один запускатель и манифест, без PDB. SHA-256 `887956AD1CC97FD5374B5FF28480B5BD91C9128A6467EB3CCFC4B612F041F72B`; `--inspect` прошёл. Production не развёртывался.
+
+GitHub Quality [#1554](https://github.com/AstatRadon/AstatRadon/actions/runs/51531451745) прошёл Windows Release/regression и PostgreSQL API-интеграцию.
