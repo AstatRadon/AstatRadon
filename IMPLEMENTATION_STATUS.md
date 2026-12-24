@@ -1558,3 +1558,5 @@ GitHub Quality [#1614](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## BLACK OPS — решения REVIEW · 2026-12-24
 
 Назначенный независимый участник выбирает одобрение или отклонение и указывает причину. Отклонение блокирует следующий этап и закрытие операции. Проверку можно открыть повторно. Решение отображается в отчёте и журнале. Старые завершённые проверки без решения требуют повторного рассмотрения. Release, Smoke, ServerChecks и синтаксис интеграционного сценария прошли. Portable x64 r51 SHA-256 01C959A2BFC56F0722BADB34770A820615493C0B1349960A0D505B5E1533EE64. Production не изменялся.
+
+GitHub Quality [#1617](https://github.com/AstatRadon/AstatRadon/actions/runs/51594890628) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию после исправления теста решения REVIEW.
