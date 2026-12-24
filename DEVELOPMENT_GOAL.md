@@ -2856,3 +2856,5 @@ GitHub Quality [#1716](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — параметры PCAP-NG · 2026-12-25
 
 SPECTRE отклоняет повторные и неверно сформированные параметры разрешения и смещения времени, а также неверную длину конца списка. Smoke прошёл. Portable r100 SHA-256 ED69F1CFB33B602B09F40D49D09016F10BB4C6808B7D02D73721791C8666C1AA. Production не изменялся.
+
+GitHub Quality [#1718](https://github.com/AstatRadon/AstatRadon/actions/runs/51696799376) успешно завершил Windows и PostgreSQL для 1531a3e.
