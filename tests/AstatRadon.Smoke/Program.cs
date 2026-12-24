@@ -2127,6 +2127,9 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("var displayedEntities = entities.Take(60).ToArray()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ClassificationColor(EntityText(link, \"classification\"))", StringComparison.Ordinal) &&
       mainWindowSource.Contains("void FocusGraph(Guid? selected)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var workflowGraph = new Canvas", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var dependencies = graphTasks.ToDictionary", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Предпосылки в графе", StringComparison.Ordinal) &&
       mainWindowSource.Contains("FocusGraph(EntityId(entity))", StringComparison.Ordinal) &&
       mainWindowSource.Contains("FocusGraph(null)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Источники узлов · {fromSource} / {toSource}", StringComparison.Ordinal) &&

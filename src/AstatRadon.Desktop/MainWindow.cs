@@ -6198,6 +6198,63 @@ try {
                 {
                     var tasks = await account.GetBlackOperationsTasksAsync(operation.Id);
                     if (tasks.Count == 0) taskRows.Children.Add(new TextBlock { Text = "Задач пока нет.", Foreground = Brush(UiTokens.MutedText) });
+                    else
+                    {
+                        Guid? TaskGraphId(JsonElement task) => task.TryGetProperty("id", out var id) && id.TryGetGuid(out var parsed) ? parsed : null;
+                        string TaskGraphText(JsonElement task, string key) => task.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+                        var graphTasks = tasks.Where(task => TaskGraphId(task) is not null).Take(60).ToArray();
+                        var graphIds = graphTasks.Select(task => TaskGraphId(task)!.Value).ToHashSet();
+                        var dependencies = graphTasks.ToDictionary(task => TaskGraphId(task)!.Value, task => task.TryGetProperty("dependsOn", out var deps) && deps.ValueKind == JsonValueKind.Array
+                            ? deps.EnumerateArray().Where(value => value.TryGetGuid(out _)).Select(value => value.GetGuid()).ToArray() : Array.Empty<Guid>());
+                        var levels = new Dictionary<Guid, int>();
+                        for (var pass = 0; pass < graphTasks.Length; pass++)
+                        {
+                            var progressed = false;
+                            foreach (var id in graphIds)
+                            {
+                                if (levels.ContainsKey(id)) continue;
+                                var prerequisites = dependencies[id].Where(graphIds.Contains).ToArray();
+                                if (prerequisites.Any(parent => !levels.ContainsKey(parent))) continue;
+                                levels[id] = prerequisites.Length == 0 ? 0 : prerequisites.Max(parent => levels[parent]) + 1;
+                                progressed = true;
+                            }
+                            if (!progressed) break;
+                        }
+                        var unresolved = graphIds.Where(id => !levels.ContainsKey(id)).ToArray();
+                        foreach (var id in unresolved) levels[id] = levels.Count == 0 ? 0 : levels.Values.Max() + 1;
+                        const double graphNodeWidth = 176, graphNodeHeight = 58, graphColumn = 206, graphRow = 76;
+                        var positions = new Dictionary<Guid, (double X, double Y)>();
+                        foreach (var group in graphTasks.GroupBy(task => levels[TaskGraphId(task)!.Value]))
+                        {
+                            var index = 0;
+                            foreach (var task in group) positions[TaskGraphId(task)!.Value] = (16 + group.Key * graphColumn, 16 + index++ * graphRow);
+                        }
+                        var workflowGraph = new Canvas { Width = Math.Max(240, positions.Values.Select(p => p.X + graphNodeWidth + 16).DefaultIfEmpty(240).Max()), Height = Math.Max(100, positions.Values.Select(p => p.Y + graphNodeHeight + 16).DefaultIfEmpty(100).Max()), Background = Brush(UiTokens.ContextSurface) };
+                        foreach (var (id, parents) in dependencies)
+                        foreach (var parent in parents)
+                        {
+                            if (!positions.TryGetValue(parent, out var start) || !positions.TryGetValue(id, out var end)) continue;
+                            workflowGraph.Children.Add(new Line { X1 = start.X + graphNodeWidth, Y1 = start.Y + graphNodeHeight / 2, X2 = end.X, Y2 = end.Y + graphNodeHeight / 2, Stroke = Brush(UiTokens.Accent), StrokeThickness = 2 });
+                        }
+                        var graphDetail = new TextBlock { Text = "Выберите задачу для просмотра зависимостей.", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
+                        foreach (var task in graphTasks)
+                        {
+                            var id = TaskGraphId(task)!.Value;
+                            var position = positions[id];
+                            var node = new Microsoft.UI.Xaml.Controls.Button { Width = graphNodeWidth, Height = graphNodeHeight, Content = new TextBlock { Text = TaskGraphText(task, "title"), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis }, BorderBrush = Brush(UiTokens.Accent), BorderThickness = new Thickness(1) };
+                            node.Click += (_, _) =>
+                            {
+                                var parentNames = graphTasks.Where(parent => dependencies[id].Contains(TaskGraphId(parent)!.Value)).Select(parent => TaskGraphText(parent, "title"));
+                                var childNames = graphTasks.Where(child => dependencies[TaskGraphId(child)!.Value].Contains(id)).Select(child => TaskGraphText(child, "title"));
+                                graphDetail.Text = $"{TaskGraphText(task, "title")} · {TaskGraphText(task, "status")}\nПредпосылки в графе · {string.Join(", ", parentNames.DefaultIfEmpty("нет"))}\nСледующие задачи в графе · {string.Join(", ", childNames.DefaultIfEmpty("нет"))}";
+                            };
+                            Canvas.SetLeft(node, position.X); Canvas.SetTop(node, position.Y); workflowGraph.Children.Add(node);
+                        }
+                        taskRows.Children.Add(new TextBlock { Text = "Operation Workflow · зависимости задач", Foreground = Brush(UiTokens.Accent) });
+                        taskRows.Children.Add(new ScrollViewer { Content = workflowGraph, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 420 });
+                        taskRows.Children.Add(graphDetail);
+                        if (tasks.Count > 60 || unresolved.Length > 0) taskRows.Children.Add(new TextBlock { Text = "Граф ограничен первыми 60 задачами. Неразрешённые зависимости остаются в списке задач.", Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap });
+                    }
                     foreach (var task in tasks)
                     {
                         var taskTitle = task.TryGetProperty("title", out var taskTitleValue) ? taskTitleValue.GetString() ?? "Задача" : "Задача";
