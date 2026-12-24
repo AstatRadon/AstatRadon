@@ -2503,3 +2503,5 @@ GitHub Quality [#1596](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## Tool Engine — проверка JSON-строк · 2026-12-24
 
 JSON Unescape принимает только строковые значения JSON. Добавлены проверки null, объектов, чисел, повреждённого JSON и обратного преобразования. Release, Smoke и ServerChecks прошли. Portable x64 r40 SHA-256 9F76FE41EC2D7D1AC8964E548E7AECF179D8BB63880C3753697AE765516A5172. Production не изменялся.
+
+GitHub Quality [#1598](https://github.com/AstatRadon/AstatRadon/actions/runs/51576095863) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
