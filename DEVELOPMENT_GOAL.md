@@ -2517,3 +2517,7 @@ GitHub Quality [#1600](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Вариант можно вернуть в форму для редактирования и повторного добавления. Проверка и передача останавливаются, если рядом с сохранёнными вариантами остался незавершённый ввод. Release, Smoke и ServerChecks прошли. Portable x64 r42 SHA-256 0D70FB0345A63C586CFF369B3288D7FFA9C3BCA1EB7601B26116DC479600D588. Production не изменялся.
 
 GitHub Quality [#1602](https://github.com/AstatRadon/AstatRadon/actions/runs/51579820875) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — последовательность подразделений · 2026-12-24
+
+Добавлен серверный шаблон division_handoff_v1 и запуск из Desktop. Семь задач связывают INTELLIGENCE, TRANSFER, REVIEW, BLACK OPS, FORENSICS, RESPONSE и REPORT. Зависимости и создание записываются транзакционно в аудит. Это координация задач, независимые решения остаются за участниками. Добавлена PostgreSQL-интеграционная проверка шести связей и 13 событий аудита. Release, Smoke, ServerChecks и синтаксис интеграционного сценария проверены локально. Portable x64 r43 SHA-256 9099011FFA09348C1650FA707CDD979249C078EFA89DA686C40A7C99EBC5BB22. Production не изменялся.

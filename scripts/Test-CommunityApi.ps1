@@ -1105,6 +1105,21 @@ $probe$;
         Assert-Status $malwareTaskCancelled 200 'BLACK OPS lead can resolve a malware static triage task in the integration fixture'
     }
     Write-Output 'PASS malware static triage template creates five bounded tasks, four dependency edges and nine audit events without sample execution'
+    $divisionTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"division_handoff_v1"}'
+    Assert-Status $divisionTemplate 201 'BLACK OPS lead can create the division handoff workflow'
+    $divisionTasks=@(($divisionTemplate.Content|ConvertFrom-Json).tasks)
+    if($divisionTasks.Count -ne 7 -or @($divisionTasks[0].dependsOn).Count -ne 0){throw 'Division workflow must begin with an unblocked task and contain seven steps.'}
+    for($divisionIndex=1;$divisionIndex -lt $divisionTasks.Count;$divisionIndex++){
+        if(@($divisionTasks[$divisionIndex].dependsOn).Count -ne 1 -or $divisionTasks[$divisionIndex].dependsOn[0] -ne $divisionTasks[$divisionIndex-1].id){throw "Division dependency invalid at step $($divisionIndex+1)."}
+    }
+    $divisionEdges=@(for($divisionIndex=1;$divisionIndex -lt $divisionTasks.Count;$divisionIndex++){"('$($divisionTasks[$divisionIndex].id)','$($divisionTasks[$divisionIndex-1].id)')"})
+    $divisionEdgeCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND (task,depends_on) IN ($($divisionEdges -join ','))")
+    $divisionAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action IN ('task_created','task_dependency_added') AND detail LIKE 'Template division_handoff_v1%'")
+    if($divisionEdgeCount -ne 6 -or $divisionAuditCount -ne 13){throw 'Division workflow must persist six dependencies and thirteen audit events.'}
+    foreach($divisionTask in $divisionTasks){
+        $divisionCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated division workflow integration fixture'}|ConvertTo-Json -Compress)
+        Assert-Status $divisionCancelled 200 'BLACK OPS lead can cancel a division workflow fixture task'
+    }
     $handoffTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"responsible_handoff_v1"}'
     Assert-Status $handoffTemplate 201 'BLACK OPS lead can create the responsible incident handoff template'
     $handoffTasks=@(($handoffTemplate.Content|ConvertFrom-Json).tasks)

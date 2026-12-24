@@ -6979,6 +6979,18 @@ try {
                         }
                         catch (Exception ex) { status.Text = "Не удалось подготовить NEMESIS: " + Explain(ex); }
                     }));
+                    row.Children.Add(Button("Связать этапы подразделений", async () =>
+                    {
+                        try
+                        {
+                            var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "division_handoff_v1");
+                            var count = created.TryGetProperty("tasks", out var tasks) && tasks.ValueKind == JsonValueKind.Array ? tasks.GetArrayLength() : 0;
+                            if (count != 7) throw new InvalidDataException("Сервер вернул неполную последовательность подразделений.");
+                            status.Text = "Созданы семь зависимых задач от разведки до отчёта. Решения и проверки выполняют ответственные участники.";
+                            await LoadOperations();
+                        }
+                        catch (Exception ex) { status.Text = "Не удалось создать процесс подразделений: " + Explain(ex); }
+                    }));
                     row.Children.Add(Button("Подготовить форензик-сбор", async () =>
                     {
                         try
