@@ -1564,3 +1564,5 @@ GitHub Quality [#1617](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## BLACK OPS — импорт временной шкалы · 2026-12-24
 
 Локальный импорт JSON v1 с предварительным просмотром, проверкой дат и ограничением 1 МиБ / 500 событий. Источники сохраняются без независимой проверки. Release, Smoke и ServerChecks прошли. Portable x64 r52 SHA-256 2E85A3E4A73194DF276D9DEFA78BE3072C3CC323740C066659ECFE62CD6A2546. Production не изменялся.
+
+GitHub Quality [#1619](https://github.com/AstatRadon/AstatRadon/actions/runs/51596933130) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
