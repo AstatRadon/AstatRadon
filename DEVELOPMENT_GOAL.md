@@ -2609,3 +2609,5 @@ GitHub Quality [#1632](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — локальная проверка цепочки в отчёте · 2026-12-24
 
 Operation Report пересчитывает цепочку Black Vault локально и показывает результат отдельно от отметки сервера. Проверка согласованности не подтверждает источник без независимого хеша. Release, Smoke и ServerChecks прошли. Portable x64 r60 SHA-256 C8903157412A65CF56B22DACFEB87064A19E81C5DB34A504B7690BAF1974B6DF. Production не изменялся.
+
+GitHub Quality [#1634](https://github.com/AstatRadon/AstatRadon/actions/runs/51636570281) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
