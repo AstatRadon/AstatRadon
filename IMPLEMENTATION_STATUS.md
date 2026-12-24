@@ -1676,3 +1676,5 @@ GitHub Quality [#1654](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — фокус графа Operation Workflow · 2026-12-24
 
 Граф задач поддерживает выбор центральной задачи. Сначала отображаются связанные задачи, затем остальные до лимита 60 узлов. Полный список остаётся доступен отдельно. Release, Smoke и ServerChecks прошли. Portable x64 r71 SHA-256 32E29D9F3CB80B5EC6E64C6BF95B99B778A37ADBEB13187847311ACD17DE7C7A. Production не изменялся.
+
+GitHub Quality [#1656](https://github.com/AstatRadon/AstatRadon/actions/runs/51654618725) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
