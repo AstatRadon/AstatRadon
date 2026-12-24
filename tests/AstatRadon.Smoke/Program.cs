@@ -1701,6 +1701,9 @@ var customHydraResult = HydraScenarioPlanner.Assess(customHydraDefinition, [
     RedTeamTabletopFinding.OutOfScope
 ]);
 var responseOption = new ResponseOption("Owned workstation", "Approved incident scope", "Operator isolation", "User offline", "Reconnect after review", "Duty officer", true, false);
+Check(mainWindowSource.Contains("restoreChoice == ContentDialogResult.Secondary", StringComparison.Ordinal) &&
+    mainWindowSource.Contains("opened.FileName, Convert.ToBase64String(content), opened.Sha256", StringComparison.Ordinal),
+    "Black Vault restore uploads verified content only after explicit confirmation");
 var responseDocument = new IncidentResponseDocument(1, "Fixture incident", [responseOption]);
 var responseRoundTrip = IncidentResponsePlan.Import(IncidentResponsePlan.Export(responseDocument));
 Check(responseRoundTrip.Incident == responseDocument.Incident && responseRoundTrip.Options.SequenceEqual(responseDocument.Options),

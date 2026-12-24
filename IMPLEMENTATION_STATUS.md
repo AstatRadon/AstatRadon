@@ -1660,3 +1660,7 @@ GitHub Quality [#1648](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Планы реагирования можно сохранять и загружать в версионированном JSON. Проверяются размер, структура, поля и количество вариантов. При импорте Desktop сбрасывает ручные отметки полномочий и восстановления. Действия не выполняются. Release, Smoke и ServerChecks прошли. Portable x64 r68 SHA-256 2C5632BDE1B238B879FDE72AEA060420F785D3EF6A69594D874FC27AD3A5972F. Production не изменялся.
 
 GitHub Quality [#1650](https://github.com/AstatRadon/AstatRadon/actions/runs/51650072752) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — восстановление вложения Black Vault · 2026-12-24
+
+После проверки пароля, SHA-256 и принадлежности копии операции руководитель может подтвердить загрузку отсутствующего вложения через существующий защищённый маршрут. Сервер проверяет право SubmitMaterials и членство, сверяет заявленный хеш и отклоняет существующее вложение. Загрузка записывается в цепочку хранения. Восстановление требует подходящего активного ключа. Release, Smoke и ServerChecks прошли. Portable x64 r69 SHA-256 856444119004984D537B9BDCA7A9DC78DE5A37F30F073068F71548221AE21DDC. Production не изменялся.

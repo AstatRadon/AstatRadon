@@ -5799,8 +5799,20 @@ try {
                                                 content = opened.Content;
                                                 if (opened.Operation != operation.Id || opened.Material != materialId)
                                                 { status.Text = "Копия относится к другой операции или материалу."; return; }
-                                                var restore = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Копия проверена", Content = $"SHA-256: {opened.Sha256}\nСохранить расшифрованный файл локально?", PrimaryButtonText = "Сохранить", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
-                                                if (await restore.ShowAsync() == ContentDialogResult.Primary)
+                                                var restore = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Копия проверена", Content = $"SHA-256: {opened.Sha256}\nМожно сохранить файл локально или восстановить отсутствующее вложение на сервере. Существующее вложение не перезаписывается.", PrimaryButtonText = "Сохранить локально", SecondaryButtonText = "Восстановить на сервере", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                                                var restoreChoice = await restore.ShowAsync();
+                                                if (restoreChoice == ContentDialogResult.Secondary)
+                                                {
+                                                    var approval = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Восстановить вложение?",
+                                                        Content = "Проверенная копия будет отправлена в текущую операцию. Сервер отклонит запрос, если вложение уже существует.",
+                                                        PrimaryButtonText = "Восстановить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                                                    if (await approval.ShowAsync() != ContentDialogResult.Primary) return;
+                                                    await account.UploadBlackOperationsMaterialFileAsync(operation.Id, materialId,
+                                                        opened.FileName, Convert.ToBase64String(content), opened.Sha256);
+                                                    status.Text = "Вложение восстановлено на сервере. SHA-256: " + opened.Sha256;
+                                                    return;
+                                                }
+                                                if (restoreChoice == ContentDialogResult.Primary)
                                                 {
                                                     var destination = new FileSavePicker { SuggestedFileName = "restored-evidence" };
                                                     destination.FileTypeChoices.Add("Файл", [".bin"]);
