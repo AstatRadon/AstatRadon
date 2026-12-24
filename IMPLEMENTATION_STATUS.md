@@ -1606,3 +1606,7 @@ GitHub Quality [#1630](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Проверка экспорта цепочки хранения принимает независимо сохранённый конечный SHA-256 и обнаруживает несовпадение или усечение цепочки. Без доверенной суммы проверяется только внутренняя согласованность. Чтение ограничено 8 МБ во время потока. Release, Smoke и ServerChecks прошли. Portable x64 r59 SHA-256 9D7434A4BC069479CC9E43E4C54E014AD036EE36E1A23DBCB5B448BBF62462E7. Production не изменялся.
 
 GitHub Quality [#1632](https://github.com/AstatRadon/AstatRadon/actions/runs/51635117351) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — локальная проверка цепочки в отчёте · 2026-12-24
+
+Operation Report пересчитывает цепочку Black Vault локально и показывает результат отдельно от отметки сервера. Проверка согласованности не подтверждает источник без независимого хеша. Release, Smoke и ServerChecks прошли. Portable x64 r60 SHA-256 C8903157412A65CF56B22DACFEB87064A19E81C5DB34A504B7690BAF1974B6DF. Production не изменялся.

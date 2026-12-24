@@ -5281,7 +5281,15 @@ try {
                                     var verified = custody.TryGetProperty("verified", out var verifiedValue) && verifiedValue.ValueKind == JsonValueKind.True;
                                     var custodyEvents = custody.TryGetProperty("events", out var custodyArray) && custodyArray.ValueKind == JsonValueKind.Array ? custodyArray.EnumerateArray().ToArray() : Array.Empty<JsonElement>();
                                     var finalHash = custodyEvents.Length > 0 ? Text(custodyEvents[^1], "eventHash", "—") : "—";
-                                    report.AppendLine($"  - Цепочка хранения SHA-256: {(verified ? "проверена" : "проверка не пройдена")} · событий: {custodyEvents.Length} · последний хеш: {finalHash}");
+                                    var localChain = JsonSerializer.SerializeToElement(new
+                                    {
+                                        format = "astatradon-black-vault-custody-v1",
+                                        materialId = reportMaterialId,
+                                        events = custodyEvents
+                                    });
+                                    var locallyConsistent = AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(localChain, out var chainMessage);
+                                    report.AppendLine($"  - Цепочка хранения SHA-256: сервер {(verified ? "подтвердил" : "не подтвердил")} · локальная проверка {(locallyConsistent ? "пройдена" : "не пройдена")} · событий: {custodyEvents.Length} · последний хеш: {finalHash}");
+                                    report.AppendLine("  - " + chainMessage);
                                 }
                                 catch (Exception) { report.AppendLine("  - Цепочка хранения SHA-256: недоступна; серверную проверку не удалось получить."); }
                             }
