@@ -2788,3 +2788,5 @@ GitHub Quality [#1692](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — сохранение решения NEMESIS · 2026-12-24
 
 При добавлении или удалении другого варианта решение ответственного сохраняется с корректным номером. Изменение выбранного варианта сбрасывает решение для повторной проверки. Release, Smoke и ServerChecks прошли. Production не изменялся.
+
+GitHub Quality [#1694](https://github.com/AstatRadon/AstatRadon/actions/runs/51680788393) успешно завершил Windows Release/regression и PostgreSQL integration для 1dcc8ac. Portable x64 r88 SHA-256 C6D5FF60439BB7652CBB95BE17C89D85369A9616CB5E1C042642E408D10BD75F. Production не изменялся.
