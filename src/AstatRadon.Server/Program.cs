@@ -4136,6 +4136,54 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/depend
     await transaction.CommitAsync(ct);ctx.Response.Headers.CacheControl="no-store";return Results.Created($"/black-ops/operations/{operationId:D}/tasks/{taskId:D}/dependencies",new{taskId,dependsOn=request.DependsOn});
 });
 
+app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/dependencies/{dependsOn:guid}/remove", async (
+    Guid operationId, Guid taskId, Guid dependsOn, HttpContext ctx, BlackOperationsTaskDependencyRequest request, CancellationToken ct) =>
+{
+    if (db is null) return Results.StatusCode(503);
+    var reason = request.Reason?.Trim();
+    if (dependsOn == Guid.Empty || dependsOn != request.DependsOn || reason is null || reason.Length is < 8 or > 500)
+        return Results.BadRequest(new { error = "invalid_dependency_removal" });
+    var actor = await SignedInAccountId(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (!await BlackOperationsPermissions.HasAsync(db, ctx, actor.Value, "ManageTasks", ct)) return Results.StatusCode(403);
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    await using (var operation = new NpgsqlCommand("""
+        SELECT o.status FROM astatradon.black_ops_operations o
+        JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 AND m.member_role='lead'
+        WHERE o.id=$1 FOR UPDATE OF o
+        """, connection, transaction)) {
+        Add(operation, operationId, actor.Value);
+        var state = await operation.ExecuteScalarAsync(ct) as string;
+        if (state is null) return Results.StatusCode(403);
+        if (state == "closed") return Results.Conflict(new { error = "black_ops_operation_closed" });
+    }
+    await using (var target = new NpgsqlCommand("""
+        SELECT status FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND id=$2 FOR UPDATE
+        """, connection, transaction)) {
+        Add(target, operationId, taskId);
+        if (await target.ExecuteScalarAsync(ct) as string != "open")
+            return Results.Conflict(new { error = "black_ops_task_dependency_target_must_be_open" });
+    }
+    await using (var remove = new NpgsqlCommand("""
+        DELETE FROM astatradon.black_ops_operation_task_dependencies
+        WHERE operation=$1 AND task=$2 AND depends_on=$3
+        """, connection, transaction)) {
+        Add(remove, operationId, taskId, dependsOn);
+        if (await remove.ExecuteNonQueryAsync(ct) != 1) return Results.NotFound();
+    }
+    await using (var audit = new NpgsqlCommand("""
+        INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail)
+        VALUES($1,$2,'task_dependency_removed',$3)
+        """, connection, transaction)) {
+        Add(audit, operationId, actor.Value, $"Task {taskId:D} no longer depends on {dependsOn:D}: {reason}");
+        await audit.ExecuteNonQueryAsync(ct);
+    }
+    await transaction.CommitAsync(ct);
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(new { taskId, dependsOn });
+});
+
 app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status", async (Guid operationId, Guid taskId, HttpContext ctx, BlackOperationsTaskStatusRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var authorization = ctx.Request.Headers.Authorization.ToString();

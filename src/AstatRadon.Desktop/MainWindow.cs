@@ -6619,6 +6619,23 @@ try {
                                     dependencySelector.Items.Add(new ComboBoxItem { Content = candidateLabel, Tag = candidateId });
                                 }
                                 var dependencyReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Причина, минимум 8 символов", MaxLength = 500 };
+                                foreach (var existingId in existingDependencyIds)
+                                {
+                                    var existingTask = tasks.FirstOrDefault(t => t.TryGetProperty("id", out var id) && id.TryGetGuid(out var parsed) && parsed == existingId);
+                                    var existingTitle = existingTask.ValueKind == JsonValueKind.Object && existingTask.TryGetProperty("title", out var titleValue)
+                                        ? titleValue.GetString() ?? existingId.ToString() : existingId.ToString();
+                                    taskRows.Children.Add(Button($"Удалить предпосылку · {existingTitle}", async () =>
+                                    {
+                                        var reason = await Prompt("Причина удаления предпосылки (минимум 8 символов)");
+                                        if (reason is null) return;
+                                        if (reason.Trim().Length < 8) { status.Text = "Укажите причину не короче 8 символов."; return; }
+                                        try {
+                                            await account.RemoveBlackOperationsTaskDependencyAsync(operation.Id, assignTaskId, existingId, reason.Trim());
+                                            status.Text = "Предпосылка удалена, изменение записано в журнал.";
+                                            await LoadOperations();
+                                        } catch (Exception ex) { status.Text = "Не удалось удалить предпосылку: " + Explain(ex); }
+                                    }));
+                                }
                                 if (dependencySelector.Items.Count > 0)
                                 {
                                     taskRows.Children.Add(dependencySelector);

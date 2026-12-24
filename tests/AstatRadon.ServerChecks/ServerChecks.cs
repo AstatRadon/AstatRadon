@@ -376,6 +376,15 @@ internal static class ServerChecks
             !programSource.Contains("'task_due_date_changed'", StringComparison.Ordinal) ||
             !programSource.Contains("black_ops_task_due_date_unchanged", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS task deadlines must be migrated compatibly, returned to members, and stored as UTC timestamps.");
+        var removalStart = programSource.IndexOf("/dependencies/{dependsOn:guid}/remove", StringComparison.Ordinal);
+        var removalEnd = removalStart < 0 ? -1 : programSource.IndexOf("/tasks/{taskId:guid}/status", removalStart, StringComparison.Ordinal);
+        var removal = removalEnd > removalStart ? programSource[removalStart..removalEnd] : "";
+        if (!removal.Contains("ManageTasks", StringComparison.Ordinal) || !removal.Contains("FOR UPDATE OF o", StringComparison.Ordinal) ||
+            !removal.Contains("black_ops_task_dependency_target_must_be_open", StringComparison.Ordinal) ||
+            !removal.Contains("DELETE FROM astatradon.black_ops_operation_task_dependencies", StringComparison.Ordinal) ||
+            !removal.Contains("'task_dependency_removed'", StringComparison.Ordinal))
+            throw new InvalidOperationException("Dependency removal must be authorized, restricted to open tasks and audited.");
+        Console.WriteLine("PASS BLACK OPS dependency removal is scoped and audited");
         var transferStart = programSource.IndexOf("/materials/{materialId:guid}/transfer", StringComparison.Ordinal);
         var transferEnd = transferStart < 0 ? -1 : programSource.IndexOf("/materials/{materialId:guid}/review", transferStart, StringComparison.Ordinal);
         var transferRoute = transferEnd > transferStart ? programSource[transferStart..transferEnd] : "";

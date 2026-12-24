@@ -1430,3 +1430,9 @@ Desktop ищет кратчайший направленный путь в по�
 
 Portable x64 `artifacts/AstatRadon-0.5.0-blackops-matrix-path-20261224-r27-win-x64.zip` собран. SHA-256 `AFD6993740802030FCFF7D06EFFC3321A5205A395AA4476EF7F77EBDE1B64CF3`. Production не изменялся.
 GitHub Quality [#1571](https://github.com/AstatRadon/AstatRadon/actions/runs/51550475999) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## ASTAT BLACK OPS — зависимости Workflow · 2026-12-24
+
+Руководитель с ManageTasks может удалить предпосылку открытой задачи с причиной. Сервер блокирует изменения закрытых операций и записывает действие в журнал. Release, Smoke, ServerChecks и перечень маршрутов прошли.
+
+Portable x64 `artifacts/AstatRadon-0.5.0-blackops-workflow-removal-20261224-r28-win-x64.zip` собран. SHA-256 `52048F1039B8524F2E70ABE109F2AB5FE9DD1D15DE6D1260870D9F9A60188EC5`. Production не изменялся.
