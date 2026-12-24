@@ -917,7 +917,7 @@ $probe$;
     if(@($linkedRows|Where-Object{$_.id -eq $linkedId -and $_.surfaceAssetId -eq $foreignCpeAssetId}).Count -ne 1){throw 'Material asset link was not returned.'}
     $assetPage=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials?assetId=$foreignCpeAssetId&offset=0") -SkipCertificateCheck -Headers $otherHeaders)
     if($assetPage.Count -ne 1 -or $assetPage[0].id -ne $linkedId){throw 'Asset-filtered materials did not return the expected record.'}
-    $nextAssetPage=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials?assetId=$foreignCpeAssetId&offset=1") -SkipCertificateCheck -Headers $otherHeaders)
+    $nextAssetPage=(Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials?assetId=$foreignCpeAssetId&offset=1") -SkipCertificateCheck -Headers $otherHeaders).Content | ConvertFrom-Json -NoEnumerate
     if($nextAssetPage.Count -ne 0){throw 'Asset pagination offset was ignored.'}
     $foreignAssetPage=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/materials?assetId=$foreignCpeAssetId&offset=0") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
     Assert-Status $foreignAssetPage 403 'Asset material filter cannot read a different operation'
