@@ -24,6 +24,7 @@ public sealed record PcapMetadataReport(
     public string? AppliedAddressFilter { get; init; }
     public ushort? AppliedPortFilter { get; init; }
     public int SummaryPacketCount { get; init; }
+    public bool DistinctSummaryLimitReached { get; init; }
 }
 
 /// <summary>Reads classic PCAP record headers and bounded packet prefixes. Packet payloads are never retained.</summary>
@@ -67,6 +68,7 @@ public static class PcapMetadataAnalyzer
         var endpoints = new Dictionary<string, int>(StringComparer.Ordinal);
         var connections = new Dictionary<(string Protocol, string Source, string Destination), int>();
         var applicationMetadata = new Dictionary<(string Kind, string Value), int>();
+        var limits = new PcapSummaryLimits();
         var tcpStreams = new PcapTcpStreamAssembler();
         var packets = 0;
         var truncated = 0;
@@ -120,7 +122,7 @@ public static class PcapMetadataAnalyzer
                 if (packet.Value.Endpoints.Length == 2)
                 {
                     var connection = (packet.Value.Protocol, packet.Value.Endpoints[0], packet.Value.Endpoints[1]);
-                    connections[connection] = connections.GetValueOrDefault(connection) + 1;
+                    limits.Increment(connections, connection);
                 }
             }
             if (filter is null || packet is not null && filter.Matches(packet.Value.Protocol, packet.Value.Endpoints))
@@ -130,7 +132,7 @@ public static class PcapMetadataAnalyzer
                 if (metadata is not null)
                 {
                     var key = (metadata.Kind, metadata.Value);
-                    applicationMetadata[key] = applicationMetadata.GetValueOrDefault(key) + 1;
+                    limits.Increment(applicationMetadata, key);
                 }
             }
             first ??= timestamp;
@@ -149,7 +151,7 @@ public static class PcapMetadataAnalyzer
                 .ThenBy(x => x.Key.Value, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapApplicationMetadata(x.Key.Kind, $"{x.Key.Value} · {x.Value:N0} пак.")).ToArray(),
             "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов; извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI. Для TCP собираются только непрерывные префиксы до 16 КиБ в пределах до 256 потоков; при пропуске сегмента поток отбрасывается. IPv6 extension headers и фильтры ограничены. Payload и другие HTTP-заголовки не сохраняются в отчёте. Метаданные не доказывают атрибуцию или событие.")
-        { AppliedProtocolFilter = filter?.Protocol, AppliedAddressFilter = filter?.Address, AppliedPortFilter = filter?.Port, SummaryPacketCount = summaryPackets };
+        { AppliedProtocolFilter = filter?.Protocol, AppliedAddressFilter = filter?.Address, AppliedPortFilter = filter?.Port, SummaryPacketCount = summaryPackets, DistinctSummaryLimitReached = limits.Reached };
     }
 
     internal static (string Protocol, string[] Endpoints)? ClassifyPacket(ReadOnlySpan<byte> frame, uint linkType)

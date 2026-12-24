@@ -428,6 +428,17 @@ var gapFrame = BuildEthernetTcpFrame(splitPart2, 80, 90_001u + (uint)splitPart1.
 var gappedTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, gapFrame)));
 var unrelatedTcpFrames = Enumerable.Range(1000, 257).Select(port => BuildEthernetTcpFrame([0x78], (ushort)port, (uint)port * 100)).ToArray();
 var unrelatedTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, [.. unrelatedTcpFrames, splitFrame1, splitFrame2])));
+var distinctFrames = Enumerable.Range(0, 20_001).Select(n =>
+{
+    var frame = BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nHost: h" + n + ".example\r\n\r\n"), 80);
+    frame[26] = 10; frame[27] = (byte)(n >> 16); frame[28] = (byte)(n >> 8); frame[29] = (byte)n;
+    return frame;
+}).ToArray();
+var distinctClassic = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, distinctFrames)));
+var distinctNg = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets(distinctFrames)));
+Check(distinctClassic.DistinctSummaryLimitReached && distinctNg.DistinctSummaryLimitReached &&
+      distinctClassic.PacketCount == 20_001 && distinctNg.PacketCount == 20_001,
+      "PCAP and PCAP-NG bound distinct summary keys and disclose truncation");
 var pcapMainWindowSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
 var pcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(pcapFixture));
 var udpFilteredReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length)), filter: new PcapPacketFilter("UDP"));
