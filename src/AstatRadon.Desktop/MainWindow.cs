@@ -2948,7 +2948,7 @@ public sealed class MainWindow : Window
         }));
         resultActions.Children.Add(Button("Экспорт JSON…", async () =>
         {
-            if (latestStructuredResult is null) { status.Text = "JSON-экспорт доступен после завершения общей локальной операции Tool Engine."; return; }
+            if (latestStructuredResult is null) { status.Text = "JSON-экспорт доступен после завершения Arsenal-операции с результатом."; return; }
             var picker = new FileSavePicker(); picker.SuggestedFileName = $"astatradon-{latestStructuredResult.OperationId}-result"; picker.FileTypeChoices.Add("JSON", [".json"]);
             InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
             var file = await picker.PickSaveFileAsync();
@@ -3303,6 +3303,7 @@ public sealed class MainWindow : Window
             if (entry.Item2 is "case.manager" or "research.notes" or "evidence.vault") { page = "Investigations"; RenderPage(); status.Text = entry.Item2 == "evidence.vault" ? "Локальный Evidence Vault: добавьте доказательство, чтобы сохранить копию и контрольную сумму." : "Открыты локальные кейсы и исследовательские заметки."; return; }
             activeRun = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             var runToken = activeRun.Token;
+            var runStartedAt = DateTimeOffset.UtcNow;
             output.Text = "";
             latestStructuredResult = null;
             latestYaraScan = null;
@@ -3552,6 +3553,8 @@ public sealed class MainWindow : Window
                     output.Text = latestStructuredResult.Result;
                 }
                 runToken.ThrowIfCancellationRequested();
+                if (latestStructuredResult is null && !string.IsNullOrWhiteSpace(output.Text))
+                    latestStructuredResult = ToolExecutionResult.FromResult(entry.Item2, input.Text.Length, output.Text, runStartedAt);
                 if (historyEnabled)
                 {
                     var key = Key(entry); recent.Remove(key); recent.Insert(0, key); if (recent.Count > 20) recent.RemoveRange(20, recent.Count - 20);

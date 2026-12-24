@@ -145,7 +145,7 @@ public static partial class ToolEngine
 		var startedAt = DateTimeOffset.UtcNow;
 		var result = Execute(operation, input, cancellation);
 		cancellation.ThrowIfCancellationRequested();
-		return new ToolExecutionResult(1, operation, startedAt, DateTimeOffset.UtcNow, input.Length, result.Length, result);
+		return ToolExecutionResult.FromResult(operation, input.Length, result, startedAt);
 	}
 
 	private static int ParseLength(string text)

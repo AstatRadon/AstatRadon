@@ -767,13 +767,16 @@ Check(ToolEngine.Execute("sha256", "abc").Contains(
 
 var structuredResult = ToolEngine.ExecuteStructured("base64.encode", "input-secret-canary");
 var structuredJson = JsonSerializer.Serialize(structuredResult);
+var specializedArsenalResult = ToolExecutionResult.FromResult("dns.lookup", 23, "DNS response", DateTimeOffset.UtcNow.AddSeconds(-1));
 Check(structuredResult.SchemaVersion == 1 && structuredResult.OperationId == "base64.encode" &&
       structuredResult.Result == Convert.ToBase64String(Encoding.UTF8.GetBytes("input-secret-canary")) &&
-      structuredResult.InputCharacters == "input-secret-canary".Length &&
+      structuredResult.SubmittedTextCharacters == "input-secret-canary".Length &&
       structuredResult.ResultCharacters == structuredResult.Result.Length &&
       structuredResult.CompletedAtUtc >= structuredResult.StartedAtUtc &&
-      !structuredJson.Contains("input-secret-canary", StringComparison.Ordinal),
-    "Tool Engine structured result is versioned, records execution metadata, and excludes the source input");
+      !structuredJson.Contains("input-secret-canary", StringComparison.Ordinal) &&
+      specializedArsenalResult.OperationId == "dns.lookup" && specializedArsenalResult.Result == "DNS response" &&
+      specializedArsenalResult.ResultCharacters == "DNS response".Length,
+    "Arsenal structured results are versioned, record execution metadata, and exclude source input across local and specialized operations");
 
 var formattedJson = ToolEngine.Execute("json.pretty", "{\"ok\":true,\"items\":[1,2]}");
 using (var parsedJson = JsonDocument.Parse(formattedJson))
