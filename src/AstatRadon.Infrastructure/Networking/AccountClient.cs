@@ -709,6 +709,14 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 
+	public async Task<IReadOnlyList<JsonElement>> GetOlderBlackOperationsReportVersionsAsync(Guid operationId, int before, CancellationToken ct = default)
+	{
+		ArgumentOutOfRangeException.ThrowIfNegativeOrZero(before);
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get,
+			$"black-ops/operations/{operationId:D}/report-versions?before={before.ToString(System.Globalization.CultureInfo.InvariantCulture)}", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
 	public async Task<JsonElement> CreateBlackOperationsReportVersionAsync(Guid operationId, string content, string reason,
 		CancellationToken ct = default)
 	{

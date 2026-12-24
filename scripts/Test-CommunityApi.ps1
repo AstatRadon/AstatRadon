@@ -1199,6 +1199,15 @@ $probe$;
         $actualReportVersions=$reportVersions|ConvertTo-Json -Depth 4 -Compress
         throw "Operation member did not receive both immutable report snapshots in reverse version order with intact content/hash. Actual=$actualReportVersions; ExpectedHashes=$expectedReportHashTwo,$expectedReportHash; Count=$($reportVersions.Count)"
     }
+    $olderReports=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions?before=2") -SkipCertificateCheck -Headers $outsiderHeaders
+    $olderItems=@($olderReports.Content|ConvertFrom-Json)
+    if($olderItems.Count -ne 1 -or $olderItems[0].version -ne 1 -or !$olderItems[0].integrityVerified){throw 'Report cursor did not return the verified older version.'}
+    $emptyReports=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions?before=1") -SkipCertificateCheck -Headers $outsiderHeaders
+    if($emptyReports.Content.Trim() -ne '[]'){throw 'Report cursor did not terminate.'}
+    $invalidCursor=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions?before=0") -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
+    Assert-Status $invalidCursor 400 'Report history rejects invalid cursor'
+    $foreignCursor=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions?before=2") -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $foreignCursor 403 'Report history cursor preserves membership isolation'
     $escapedReportContent=$reportContent.Replace("'","''")
     Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='tampered' WHERE operation='$operationId' AND version=1;"
     try{

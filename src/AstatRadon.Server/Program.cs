@@ -4649,8 +4649,9 @@ app.MapGet("/black-ops/operations/{operationId:guid}/history", async (Guid opera
     return Results.Ok(history);
 });
 
-app.MapGet("/black-ops/operations/{operationId:guid}/report-versions", async (Guid operationId, HttpContext ctx, CancellationToken ct) => {
+app.MapGet("/black-ops/operations/{operationId:guid}/report-versions", async (Guid operationId, int? before, HttpContext ctx, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    if (before is <= 0) return Results.BadRequest(new { error = "invalid_report_version_cursor" });
     var accountId = await SignedInAccountId(db, ctx, ct);
     if (accountId is null) return Results.Unauthorized();
     if (!await BlackOperationsPermissions.HasAsync(db, ctx, accountId.Value, "ViewOperations", ct)) return Results.StatusCode(403);
@@ -4663,9 +4664,10 @@ app.MapGet("/black-ops/operations/{operationId:guid}/report-versions", async (Gu
         FROM astatradon.black_ops_operation_report_versions v
         JOIN astatradon.black_ops_operation_members m ON m.operation=v.operation AND m.account=$2
         LEFT JOIN astatradon.accounts a ON a.id=v.created_by
-        WHERE v.operation=$1 ORDER BY v.version DESC LIMIT 20
+        WHERE v.operation=$1 AND ($3::integer IS NULL OR v.version < $3) ORDER BY v.version DESC LIMIT 20
         """);
     Add(command, operationId, accountId.Value);
+    command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Integer, Value = (object?)before ?? DBNull.Value });
     await using var reader = await command.ExecuteReaderAsync(ct);
     var versions = new List<object>();
     var integrityFailure = false;

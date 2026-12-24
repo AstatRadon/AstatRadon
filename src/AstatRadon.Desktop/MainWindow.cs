@@ -5453,10 +5453,15 @@ try {
                 {
                     try
                     {
-                        var versions = await account.GetBlackOperationsReportVersionsAsync(operation.Id);
+                        var versions = (await account.GetBlackOperationsReportVersionsAsync(operation.Id)).ToList();
                         var versionsPanel = new StackPanel { Spacing = 8 };
-                        versionsPanel.Children.Add(new TextBlock { Text = "Показаны последние 20 серверных версий. SHA-256 идентифицирует сохранённый текст, но не подтверждает полноту или юридическую силу отчёта.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
+                        versionsPanel.Children.Add(new TextBlock { Text = "История загружается по 20 серверных версий. SHA-256 идентифицирует сохранённый текст, но не подтверждает полноту или юридическую силу отчёта.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
                         if (versions.Count == 0) versionsPanel.Children.Add(new TextBlock { Text = "Серверные версии пока не сохранены.", Foreground = Brush(UiTokens.MutedText) });
+                        bool historyEnded = false;
+                        void RenderVersions()
+                        {
+                            while (versionsPanel.Children.Count > 1) versionsPanel.Children.RemoveAt(1);
+                            if (versions.Count == 0) versionsPanel.Children.Add(new TextBlock { Text = "Серверные версии пока не сохранены.", Foreground = Brush(UiTokens.MutedText) });
                         foreach (var version in versions)
                         {
                             var versionNumber = version.GetProperty("version").GetInt32();
@@ -5514,6 +5519,24 @@ try {
                             }));
                             versionsPanel.Children.Add(diffText);
                         }
+                            if (!historyEnded && versions.Count > 0 && versions.Count % 20 == 0)
+                            {
+                                versionsPanel.Children.Add(Button("Загрузить предыдущие версии", async () =>
+                                {
+                                    try
+                                    {
+                                        var cursor = versions.Min(v => v.GetProperty("version").GetInt32());
+                                        var older = await account.GetOlderBlackOperationsReportVersionsAsync(operation.Id, cursor);
+                                        versions.AddRange(older);
+                                        historyEnded = older.Count < 20;
+                                        RenderVersions();
+                                        if (older.Count == 0) status.Text = "Предыдущих версий нет.";
+                                    }
+                                    catch (Exception ex) { status.Text = "Не удалось загрузить версии: " + Explain(ex); }
+                                }));
+                            }
+                        }
+                        RenderVersions();
                         var versionsDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Серверные версии отчёта", Content = new ScrollViewer { Content = versionsPanel, MaxHeight = 560 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
                         await versionsDialog.ShowAsync();
                     }
