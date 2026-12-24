@@ -19,6 +19,13 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+var reportText = "Отчёт\nEvidence";
+var reportHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reportText)));
+Check(ReportContentIntegrity.Verify(reportText, reportHash.ToLowerInvariant()) &&
+    !ReportContentIntegrity.Verify(reportText + "!", reportHash) &&
+    !ReportContentIntegrity.Verify(reportText, new string('Z', 64)) &&
+    !ReportContentIntegrity.Verify(reportText, null), "Report content integrity validates UTF-8 and rejects tampering");
+
 var citationId = Guid.NewGuid().ToString("D");
 var citationCheck = AstatRadon.Core.Diagnostics.ReportCitationValidator.Validate(
     [$"[MATERIAL {citationId}]", "[EVENT 42] [TASK invalid]", "[EVENT 99]"],

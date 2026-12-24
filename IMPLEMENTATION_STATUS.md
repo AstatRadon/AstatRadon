@@ -1624,3 +1624,7 @@ GitHub Quality [#1636](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Ссылки проверяются во всех трёх аналитических разделах. Проверяются формат идентификаторов и наличие записей в выгрузке. Неизвестные и некорректные ссылки отмечаются перед сохранением. Release, Smoke и ServerChecks прошли. Portable x64 r62 SHA-256 CF685B6574EE91D887B088D1FD9508C4142BE3F2851AA5891DD0765B8891F60A. Production не изменялся.
 
 GitHub Quality [#1638](https://github.com/AstatRadon/AstatRadon/actions/runs/51639925096) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — локальная целостность версий отчёта · 2026-12-24
+
+Клиент повторно вычисляет SHA-256 текста версии перед просмотром и экспортом. При несовпадении действия отключены. Проверка не подтверждает авторство. Release, Smoke и ServerChecks прошли. Portable x64 r63 SHA-256 C3C0DC450D0177108124551533D7F678D2A4AF5CE84B48EE797EF375DF6E1CE1. Production не изменялся.

@@ -5462,6 +5462,11 @@ try {
                             var versionNumber = version.GetProperty("version").GetInt32();
                             var content = version.GetProperty("content").GetString() ?? string.Empty;
                             var hash = version.GetProperty("sha256").GetString() ?? "—";
+                            if (!AstatRadon.Core.Diagnostics.ReportContentIntegrity.Verify(content, hash))
+                            {
+                                versionsPanel.Children.Add(new TextBlock { Text = $"Версия {versionNumber} не прошла локальную проверку SHA-256. Просмотр и экспорт отключены.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
+                                continue;
+                            }
                             var createdAt = version.GetProperty("createdAt").GetDateTimeOffset().ToString("O");
                             versionsPanel.Children.Add(new TextBlock { Text = $"Версия {versionNumber} · {createdAt} · {version.GetProperty("createdBy").GetString()}\nSHA-256: {hash}\nПричина: {version.GetProperty("reason").GetString()}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) });
                             versionsPanel.Children.Add(Button($"Просмотреть версию {versionNumber}", async () =>
