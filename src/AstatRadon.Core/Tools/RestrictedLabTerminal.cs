@@ -41,6 +41,7 @@ public sealed class RestrictedLabTerminal
         var outcome = "rejected";
         try
         {
+            EnsureRootIsStillScoped();
             if (command.Length is 0 or > MaxCommandLength || command.Any(char.IsControl))
                 throw new ArgumentException("Команда пуста, слишком длинная или содержит управляющие символы.");
             var separator = command.IndexOf(' ');
@@ -116,6 +117,7 @@ public sealed class RestrictedLabTerminal
 
     private string Resolve(string relativePath)
     {
+        EnsureRootIsStillScoped();
         if (Path.IsPathRooted(relativePath) || relativePath.Contains(':')) throw new ArgumentException("Допускаются только относительные пути внутри выбранной папки.");
         var segments = relativePath.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (segments.Any(segment => segment is "." or ".."))
@@ -135,6 +137,14 @@ public sealed class RestrictedLabTerminal
                     throw new InvalidDataException("Переход через ссылку или точку повторной обработки запрещён.");
         }
         return current;
+    }
+
+    private void EnsureRootIsStillScoped()
+    {
+        if (!Directory.Exists(_root))
+            throw new DirectoryNotFoundException("Выбранная лабораторная папка больше не существует.");
+        if ((File.GetAttributes(_root) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("Корень лабораторной папки стал ссылкой или точкой повторной обработки; выберите папку заново.");
     }
 }
 

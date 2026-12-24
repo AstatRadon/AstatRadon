@@ -1652,6 +1652,12 @@ try
           mainWindowSource.Contains("Сервер не авторизовал команду; локальное выполнение не запускалось", StringComparison.Ordinal) &&
           mainWindowSource.Contains("terminalScopeToken?.Split(':', 2)", StringComparison.Ordinal),
         "ASTAT Terminal stays within the selected lab folder, requires its exact SHA-256 token in the approved operation scope, and records a bounded local session journal");
+    var detachedTerminalRoot = Path.Combine(yaraSmokeRoot, "detached-terminal-lab");
+    Directory.CreateDirectory(detachedTerminalRoot);
+    var detachedTerminal = new RestrictedLabTerminal(detachedTerminalRoot);
+    Directory.Delete(detachedTerminalRoot);
+    Check(detachedTerminal.Execute("pwd").Contains("больше не существует", StringComparison.Ordinal),
+        "ASTAT Terminal revalidates that its selected root still exists before each local command");
     var yaraRule = Path.Combine(yaraSmokeRoot, "smoke.yar");
     var yaraMatch = Path.Combine(yaraSmokeRoot, "match.bin");
     var yaraNoMatch = Path.Combine(yaraSmokeRoot, "no-match.bin");

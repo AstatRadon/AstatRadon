@@ -1,5 +1,11 @@
 # AstatRadon public changelog — English
 
+## ASTAT BLACK OPS — ASTAT Terminal revalidates the lab root · 2026-12-24
+
+Before each command, ASTAT Terminal now rechecks that the selected root folder still exists and has not become a reparse point after selection. If the directory disappears, command execution is rejected. This reduces the chance of root substitution between actions, but does not eliminate every possible local filesystem race or prove directory ownership.
+
+Verification: Release solution build had 0 warnings/errors; ServerChecks passed 124 checks; Desktop Smoke passed 241, including the missing-root case; all 12 available Website/site-tool regression scripts passed; `git diff --check` passed. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-terminal-root-recheck-20261224-r10-win-x64.zip`: 151,009,522 bytes, SHA-256 `A8B03E9C3C0F42F07B21A54A4B33BF3F9E03EFCF2AE6682C0AC2AFA39E20CEE9`; 825 entries, one launcher, one `files.tsv`, no PDB; `--inspect` exited 0. GitHub CI for this change is pending. Russian/English public page source and project docs are updated; nothing was deployed to production.
+
 ## ASTAT BLACK OPS — Black Vault custody log protection · 2026-12-23
 
 Black Vault now rejects direct changes to existing custody events. The server continues to verify the event hash chain before adding new events or serving protected files, and reports chain failures without exposing the attachment.
