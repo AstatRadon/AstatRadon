@@ -283,6 +283,8 @@ $probe$;
         @{method='Get';route='black-ops/operations'},
         @{method='Post';route='black-ops/operations';body='{"title":"Probe operation","objective":"Authorization boundary probe","authorizedScope":"Owned lab only; no external targets","authorizationBasis":"Owner-approved local test fixture","priority":2}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/history'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/draft-revisions'},
+        @{method='Put';route='black-ops/operations/00000000-0000-0000-0000-000000000001';body='{"title":"Probe edit","objective":"Authorization boundary probe","authorizedScope":"Owned lab only","authorizationBasis":"Owner-approved local fixture","priority":2,"reason":"Authorization boundary probe"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/report-versions'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/terminal-authorizations';body='{"commandKey":"sha256","scopeFingerprint":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/report-versions';body='{"content":"fixture report","reason":"Authorization probe reason"}'},
