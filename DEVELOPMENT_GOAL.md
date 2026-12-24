@@ -2711,3 +2711,5 @@ GitHub Quality [#1666](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — потоковый импорт NEMESIS · 2026-12-24
 
 Импорт ограничивает фактически прочитанные байты до 256 КиБ и отклоняет некорректный UTF-8. Smoke проверяет допустимый план, превышение лимита и неверную кодировку. Release, Smoke и ServerChecks прошли. Portable x64 r77 SHA-256 325D655AD9296086DB919DDD18B572EA637551026A449F78A17DA821C519CF25. Production не изменялся.
+
+GitHub Quality [#1668](https://github.com/AstatRadon/AstatRadon/actions/runs/51663495845) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
