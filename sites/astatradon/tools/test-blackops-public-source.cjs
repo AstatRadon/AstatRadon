@@ -80,3 +80,12 @@ if (!ru.includes('Проверка лицензий инструментов') |
 
 if (!ru.includes('официальный подписанный релиз VirusTotal') || !ru.includes('совпадение SHA-256 извлечённого исполняемого файла') || !en.includes('official signed VirusTotal release') || !en.includes('extracted executable match to the bundled binary')) throw new Error('Public YARA provenance disclosure is missing');
 console.log('PASS YARA signed-release and binary-match provenance disclosure');
+
+if (!ru.includes('Пользователь оценивает срочность и нарушение работы') ||
+    !ru.includes('При импорте подтверждения и решение сбрасываются') ||
+    !en.includes('records a ready option and rationale') ||
+    !en.includes('Import clears confirmations and decisions for fresh review') ||
+    !blackOpsRuDoc.includes('ручное ранжирование, выбор с основанием') ||
+    !blackOpsEnDoc.includes('manual ranking, a decision with rationale'))
+  throw new Error('NEMESIS public descriptions must disclose manual decisions and import limits');
+console.log('PASS NEMESIS manual decision and import disclosure');
