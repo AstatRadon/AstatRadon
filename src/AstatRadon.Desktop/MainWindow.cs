@@ -1431,6 +1431,40 @@ public sealed class MainWindow : Window
             await BuildLocalTimelineAsync(store);
             status.Text = "Событие сохранено локально с введённой временной меткой.";
         }));
+        body.Children.Add(Button("Импортировать временную шкалу JSON", async () =>
+        {
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSingleFileAsync();
+                if (file is null) return;
+                using var stream = await file.OpenStreamForReadAsync();
+                using var buffer = new MemoryStream();
+                var chunk = new byte[8192];
+                int read;
+                while ((read = await stream.ReadAsync(chunk)) > 0)
+                {
+                    if (buffer.Length + read > ForensicTimelineImport.MaximumBytes) throw new ArgumentException("JSON превышает 1 МиБ.");
+                    buffer.Write(chunk, 0, read);
+                }
+                var imported = ForensicTimelineImport.Parse(buffer.ToArray());
+                var preview = new ScrollViewer { MaxHeight = 300, Content = new TextBlock
+                {
+                    Text = string.Join("\n", imported.Select(item => $"{item.EventTime:O} · {item.Summary}")),
+                    TextWrapping = TextWrapping.Wrap
+                }};
+                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = $"Импорт событий · {imported.Count}", Content = preview,
+                    PrimaryButtonText = "Сохранить локально", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                foreach (var item in imported)
+                    await store.SaveNoteAsync(new Note(Guid.NewGuid().ToString("N"), $"Timeline · {item.EventTime:O} · {item.Summary}", item.Details, false, false, DateTimeOffset.UtcNow));
+                await BuildLocalTimelineAsync(store);
+                status.Text = $"Импортировано событий: {imported.Count}. Даты и источники требуют проверки.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось импортировать шкалу: " + Explain(ex); }
+        }));
         var events = new List<(DateTimeOffset Time, Note Note)>();
         foreach (var note in await store.SearchNotesAsync("Timeline · "))
         {

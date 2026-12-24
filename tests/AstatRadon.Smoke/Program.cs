@@ -19,6 +19,19 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+var timelineFixture = Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-02T00:00:00Z","summary":"Second","detailsAndSourceReference":"source B"},{"eventTimeAsEntered":"2026-01-01T00:00:00Z","summary":"First","detailsAndSourceReference":"source A"}]}""");
+var timelineEvents = ForensicTimelineImport.Parse(timelineFixture);
+Check(timelineEvents.Count == 2 && timelineEvents[0].Summary == "First" && timelineEvents[0].Details == "source A", "Timeline import preserves sources and sorts event times");
+bool timelineRejected = false;
+try { ForensicTimelineImport.Parse(new byte[ForensicTimelineImport.MaximumBytes + 1]); } catch (ArgumentException) { timelineRejected = true; }
+Check(timelineRejected, "Timeline import rejects oversized input");
+timelineRejected = false;
+try { ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes("""{"format":"other","events":[]}""")); } catch (ArgumentException) { timelineRejected = true; }
+Check(timelineRejected, "Timeline import rejects unknown formats");
+timelineRejected = false;
+try { ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"invalid","summary":"x","detailsAndSourceReference":""}]}""")); } catch (ArgumentException) { timelineRejected = true; }
+Check(timelineRejected, "Timeline import rejects invalid timestamps");
+
 var vaultFixture = Encoding.UTF8.GetBytes("Black Vault backup test");
 var vaultDigest = Convert.ToHexString(SHA256.HashData(vaultFixture));
 var vaultOperation = Guid.NewGuid();

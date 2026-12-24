@@ -1,0 +1,42 @@
+using System.Globalization;
+using System.Text.Json;
+
+namespace AstatRadon.Core.Tools;
+
+public sealed record ImportedTimelineEvent(DateTimeOffset EventTime, string Summary, string Details);
+
+public static class ForensicTimelineImport
+{
+    public const int MaximumBytes = 1_048_576;
+    public const int MaximumEvents = 500;
+
+    public static IReadOnlyList<ImportedTimelineEvent> Parse(ReadOnlyMemory<byte> bytes)
+    {
+        if (bytes.Length is 0 or > MaximumBytes)
+            throw new ArgumentException("Размер JSON должен быть от 1 байта до 1 МиБ.");
+        using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 12 });
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("format", out var format) || format.ValueKind != JsonValueKind.String ||
+            format.GetString() != "astatradon-local-forensic-timeline-v1" ||
+            !root.TryGetProperty("events", out var events) || events.ValueKind != JsonValueKind.Array ||
+            events.GetArrayLength() is < 1 or > MaximumEvents)
+            throw new ArgumentException("Ожидается временная шкала ASTAT с 1–500 событиями.");
+        var result = new List<ImportedTimelineEvent>();
+        foreach (var item in events.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object ||
+                !item.TryGetProperty("eventTimeAsEntered", out var time) || time.ValueKind != JsonValueKind.String ||
+                !time.TryGetDateTimeOffset(out var timestamp) ||
+                !item.TryGetProperty("summary", out var summary) || summary.ValueKind != JsonValueKind.String ||
+                !item.TryGetProperty("detailsAndSourceReference", out var details) || details.ValueKind != JsonValueKind.String)
+                throw new ArgumentException("Событие содержит неверную дату или поля.");
+            var title = summary.GetString()?.Trim() ?? "";
+            var content = details.GetString() ?? "";
+            if (title.Length is < 1 or > 160 || title.Any(char.IsControl) || content.Length > 4000)
+                throw new ArgumentException("Название или описание события превышает лимит либо содержит недопустимые символы.");
+            result.Add(new(timestamp, title, content));
+        }
+        return result.OrderBy(item => item.EventTime).ToArray();
+    }
+}
