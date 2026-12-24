@@ -1750,3 +1750,5 @@ GitHub Quality [#1678](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — подтверждённый CPE · 2026-12-24
 
 Запрос Vulnerability Hunter передаёт показанный пользователю CPE. Сервер сверяет его с текущим активом до обращения к внешним источникам и возвращает 409 при изменении. Desktop дополнительно сверяет CPE ответа перед сохранением. Release, Smoke и ServerChecks прошли. Проверки PostgreSQL добавлены в интеграционный сценарий. Production не изменялся.
+
+GitHub Quality [#1681](https://github.com/AstatRadon/AstatRadon/actions/runs/51672223815) успешно завершил Windows Release/regression и PostgreSQL integration для 8f80b06. Portable x64 r82 SHA-256 F6341FDE8582C74F42D303CC04951BD70FEF080727BB6438E00F02340F61D70F. Production не изменялся.
