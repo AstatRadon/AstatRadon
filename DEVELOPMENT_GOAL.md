@@ -2449,3 +2449,4 @@ GitHub Quality [#1575](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Desktop позволяет выбрать CVE из ответа NVD и сохранить каждую отдельной гипотезой операции. Сохраняются CPE, идентификатор актива в тексте, ссылка NVD и контекст EPSS/KEV. Применимость проверяется аналитиком вручную. Связь с активом пока хранится в тексте материала.
 
 Release, Smoke, ServerChecks и проверка публичных страниц прошли. Portable x64 r30 SHA-256 76F487DFE3F3A29D9B20654248B0640694C36BAC70A614EB77FEB4B85B4D429B. Production не изменялся.
+GitHub Quality [#1577](https://github.com/AstatRadon/AstatRadon/actions/runs/51556384979) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.

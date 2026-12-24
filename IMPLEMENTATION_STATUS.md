@@ -1450,3 +1450,4 @@ GitHub Quality [#1575](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Выбранные результаты NVD сохраняются отдельными гипотезами с CPE, идентификатором актива в тексте и ссылкой источника. Применимость требует ручной проверки. Release, Smoke, ServerChecks и проверка публичных страниц прошли.
 
 Portable x64 r30 SHA-256 76F487DFE3F3A29D9B20654248B0640694C36BAC70A614EB77FEB4B85B4D429B. Production не изменялся.
+GitHub Quality [#1577](https://github.com/AstatRadon/AstatRadon/actions/runs/51556384979) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
