@@ -6064,12 +6064,41 @@ try {
                 {
                     var surfaceAssets = await account.GetBlackOperationsSurfaceAssetsAsync(operation.Id);
                     if (surfaceAssets.Count == 0) row.Children.Add(new TextBlock { Text = "Инвентарь пуст. Сохранение доступно только для активной операции и элемента, область которого указана в разрешённом scope операции. Сканирование не запускается.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                    var linkedMaterials = new Dictionary<Guid, List<JsonElement>>();
+                    bool linkedMaterialsAvailable = false;
+                    try
+                    {
+                        var operationMaterials = await account.GetBlackOperationsMaterialsAsync(operation.Id);
+                        foreach (var material in operationMaterials)
+                        {
+                            if (!material.TryGetProperty("surfaceAssetId", out var linked) || !linked.TryGetGuid(out var assetId)) continue;
+                            if (!linkedMaterials.TryGetValue(assetId, out var items)) linkedMaterials[assetId] = items = new List<JsonElement>();
+                            items.Add(material);
+                        }
+                        linkedMaterialsAvailable = true;
+                    }
+                    catch (Exception) { /* Reading materials requires a separate permission. */ }
                     foreach (var asset in surfaceAssets)
                     {
                         string AssetText(string key) => asset.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
                         var score = asset.TryGetProperty("confidence", out var scoreValue) && scoreValue.TryGetInt32(out var parsedScore) ? parsedScore : 0;
                         row.Children.Add(new TextBlock { Text = $"{AssetText("assetType")} · {AssetText("identifier")} · {AssetText("classification")} · уверенность {score}/5\n{AssetText("details")}\nОбласть: {AssetText("scopeReference")} · источник: {AssetText("sourceReference")}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
                         var surfaceAssetId = asset.TryGetProperty("id", out var surfaceAssetIdValue) && surfaceAssetIdValue.TryGetGuid(out var parsedSurfaceAssetId) ? parsedSurfaceAssetId : Guid.Empty;
+                        if (linkedMaterialsAvailable && linkedMaterials.TryGetValue(surfaceAssetId, out var assetMaterials))
+                        {
+                            var pending = assetMaterials.Count(m => m.TryGetProperty("reviewStatus", out var r) && r.GetString() == "pending");
+                            row.Children.Add(new TextBlock { Text = $"Связанные материалы в загруженной выборке · {assetMaterials.Count}, ожидают проверки · {pending}", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                            row.Children.Add(Button("Материалы актива", async () =>
+                            {
+                                var panel = new StackPanel { Spacing = 10 };
+                                foreach (var item in assetMaterials)
+                                {
+                                    string Field(string key) => item.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+                                    panel.Children.Add(new TextBlock { Text = $"{Field("title")} · {Field("classification")} · {Field("reviewStatus")}\n{Field("sourceLabel")} · {Field("sourceReference")}\n{Field("summary")}", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = Brush(UiTokens.Text) });
+                                }
+                                await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Материалы актива", Content = new ScrollViewer { Content = panel, MaxHeight = 520 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                            }));
+                        }
                         if (operation.Status == "active" && surfaceAssetId != Guid.Empty)
                         {
                             row.Children.Add(Button("Исправить описание / оценку", async () =>
