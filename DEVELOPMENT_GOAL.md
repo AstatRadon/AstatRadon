@@ -2473,3 +2473,4 @@ GitHub Quality [#1584](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## ASTAT BLACK OPS — курсор материалов актива · 2026-12-24
 
 Desktop продолжает загрузку по паре времени и ID последней записи. Сервер проверяет курсор и сохраняет порядок при добавлении более новых материалов. Удаления и изменения данных могут влиять на состав выдачи. Release, Smoke и ServerChecks прошли. Portable x64 r34 SHA-256 4ABD98CF133DE70AF8E2A8FE383FC86F82873CEDB407827836CC7078C1264826. Production не изменялся.
+GitHub Quality [#1586](https://github.com/AstatRadon/AstatRadon/actions/runs/51565107184) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
