@@ -25,6 +25,8 @@ public sealed record PcapMetadataReport(
     public ushort? AppliedPortFilter { get; init; }
     public int SummaryPacketCount { get; init; }
     public bool DistinctSummaryLimitReached { get; init; }
+    public IReadOnlyList<PcapTrafficMinute> TrafficTimeline { get; init; } = [];
+    public bool TrafficTimelineTruncated { get; init; }
 }
 
 /// <summary>Reads classic PCAP record headers and bounded packet prefixes. Packet payloads are never retained.</summary>
@@ -69,6 +71,7 @@ public static class PcapMetadataAnalyzer
         var connections = new Dictionary<(string Protocol, string Source, string Destination), int>();
         var applicationMetadata = new Dictionary<(string Kind, string Value), int>();
         var limits = new PcapSummaryLimits();
+        var timeline = new PcapTrafficTimeline();
         var tcpStreams = new PcapTcpStreamAssembler();
         var packets = 0;
         var truncated = 0;
@@ -113,6 +116,7 @@ public static class PcapMetadataAnalyzer
             else if (filter is null || filter.Matches(packet.Value.Protocol, packet.Value.Endpoints))
             {
                 summaryPackets++;
+                timeline.Add(timestamp);
                 protocols[packet.Value.Protocol] = protocols.GetValueOrDefault(packet.Value.Protocol) + 1;
                 foreach (var endpoint in packet.Value.Endpoints)
                 {
@@ -151,7 +155,7 @@ public static class PcapMetadataAnalyzer
                 .ThenBy(x => x.Key.Value, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapApplicationMetadata(x.Key.Kind, $"{x.Key.Value} · {x.Value:N0} пак.")).ToArray(),
             "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов; извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI. Для TCP собираются только непрерывные префиксы до 16 КиБ в пределах до 256 потоков; при пропуске сегмента поток отбрасывается. IPv6 extension headers и фильтры ограничены. Payload и другие HTTP-заголовки не сохраняются в отчёте. Метаданные не доказывают атрибуцию или событие.")
-        { AppliedProtocolFilter = filter?.Protocol, AppliedAddressFilter = filter?.Address, AppliedPortFilter = filter?.Port, SummaryPacketCount = summaryPackets, DistinctSummaryLimitReached = limits.Reached };
+        { AppliedProtocolFilter = filter?.Protocol, AppliedAddressFilter = filter?.Address, AppliedPortFilter = filter?.Port, SummaryPacketCount = summaryPackets, DistinctSummaryLimitReached = limits.Reached, TrafficTimeline = timeline.Snapshot(), TrafficTimelineTruncated = timeline.Truncated };
     }
 
     internal static (string Protocol, string[] Endpoints)? ClassifyPacket(ReadOnlySpan<byte> frame, uint linkType)

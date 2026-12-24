@@ -633,6 +633,15 @@ var offsetReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(withOffset));
 var originalOffsetReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(offsetFixture));
 Check(offsetReport.FirstPacketUtc == originalOffsetReport.FirstPacketUtc?.AddSeconds(-60),
       "PCAPNG applies signed interface timestamp offsets");
+var timelineClassic = PcapMetadataAnalyzer.Analyze(new MemoryStream(reverseClassic), filter: new PcapPacketFilter("UDP"));
+var timelineNg = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([ethernetUdpFrame, ethernetUdpFrame], reverseTimes: true)));
+var timelineFiltered = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(ethernetUdpFrame)), filter: new PcapPacketFilter("TCP"));
+var timelineLimit = new PcapTrafficTimeline();
+for (var minute = 0; minute <= PcapTrafficTimeline.MaximumBuckets; minute++)
+    timelineLimit.Add(DateTimeOffset.UnixEpoch.AddMinutes(minute));
+Check(timelineClassic.TrafficTimeline.Sum(x => x.Packets) == 2 && timelineNg.TrafficTimeline.Sum(x => x.Packets) == 2 &&
+      timelineFiltered.TrafficTimeline.Count == 0 && timelineLimit.Truncated && timelineLimit.Snapshot().Count == PcapTrafficTimeline.MaximumBuckets,
+      "Capture timelines count filtered packets and bound distinct UTC minutes");
 var pcapNgFixture = BuildPcapNg(ethernetUdpFrame);
 var pcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(pcapNgFixture));
 var dnsPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(dnsFrame)));

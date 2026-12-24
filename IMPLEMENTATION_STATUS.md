@@ -1859,3 +1859,7 @@ GitHub Quality [#1716](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 SPECTRE отклоняет повторные и неверно сформированные параметры разрешения и смещения времени, а также неверную длину конца списка. Smoke прошёл. Portable r100 SHA-256 ED69F1CFB33B602B09F40D49D09016F10BB4C6808B7D02D73721791C8666C1AA. Production не изменялся.
 
 GitHub Quality [#1718](https://github.com/AstatRadon/AstatRadon/actions/runs/51696799376) успешно завершил Windows и PostgreSQL для 1531a3e.
+
+## BLACK OPS — временная сводка SPECTRE · 2026-12-25
+
+PCAP и PCAP-NG считают распознанные пакеты после фильтрации по минутам UTC. До 1440 уникальных минут, интерфейс показывает первые 60. Записи без времени исключены. Smoke прошёл. Portable r101 SHA-256 AD08FE56005F6A271B9BD0D5770C43E440A5C4EAE3BCC8EA3D1E1A4C4A8FBC42.
