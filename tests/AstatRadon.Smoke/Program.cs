@@ -765,6 +765,22 @@ Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");
 
+var validToolInput = ToolEngine.ValidateInput("bytes", "64");
+var invalidToolInputs = new[]
+{
+    ToolEngine.ValidateInput("bytes", "65537"),
+    ToolEngine.ValidateInput("base64.decode", "not base64!"),
+    ToolEngine.ValidateInput("hex.decode", "ABC"),
+    ToolEngine.ValidateInput("json.pretty", "{broken"),
+    ToolEngine.ValidateInput("xml.validate", "<root>"),
+    ToolEngine.ValidateInput("sha256", " "),
+    ToolEngine.ValidateInput("unknown.tool", "x"),
+    ToolEngine.ValidateInput("sha256", new string('x', ToolEngine.MaxInput + 1)),
+};
+Check(validToolInput.IsValid && invalidToolInputs.All(item => !item.IsValid) &&
+      ToolEngine.ValidateInput("uuid", "").IsValid && ToolEngine.Execute("uuid", "").Length == 36,
+    "Shared Tool Engine validates required input, size limits and supported formats before execution");
+
 var structuredResult = ToolEngine.ExecuteStructured("base64.encode", "input-secret-canary");
 var structuredJson = JsonSerializer.Serialize(structuredResult);
 var specializedArsenalResult = ToolExecutionResult.FromResult("dns.lookup", 23, "DNS response", DateTimeOffset.UtcNow.AddSeconds(-1));

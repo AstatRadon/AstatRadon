@@ -3286,6 +3286,17 @@ public sealed class MainWindow : Window
             if (tool.SelectedItem is not ComboBoxItem selected || selected.Tag is not ValueTuple<string, string?, string> entry) { status.Text = "Выберите инструмент из каталога."; return; }
             if (entry.Item2 is null) { status.Text = "Этот инструмент пока обозначен как «" + ToolAvailabilityDisplayText.Label(entry.Item3) + "»."; return; }
             if (entry.Item3 == "API Required") { status.Text = "Сохраните локальный ключ источника в разделе «Настройки», чтобы использовать этот инструмент."; return; }
+            if (ToolEngine.Operations.Any(operation => operation.Id == entry.Item2))
+            {
+                var validation = ToolEngine.ValidateInput(entry.Item2, entry.Item2 == "bytes" && string.IsNullOrWhiteSpace(input.Text) ? "32" : input.Text);
+                if (!validation.IsValid)
+                {
+                    input.StartBringIntoView();
+                    input.Focus(FocusState.Programmatic);
+                    status.Text = validation.Message;
+                    return;
+                }
+            }
             if (RequiresTextInput(entry.Item2) && string.IsNullOrWhiteSpace(input.Text))
             {
                 input.StartBringIntoView();

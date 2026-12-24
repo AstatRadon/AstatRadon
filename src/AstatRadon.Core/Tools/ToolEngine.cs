@@ -33,12 +33,12 @@ public static partial class ToolEngine
 		new ToolOperation("recon.email", "Разведка", "Проверка формата email"),
 		new ToolOperation("recon.phone", "Разведка", "Нормализация телефона"),
 		new ToolOperation("recon.username", "Разведка", "Проверка имени пользователя"),
-		new ToolOperation("network.interfaces", "Анализ", "Сетевые интерфейсы"),
+		new ToolOperation("network.interfaces", "Анализ", "Сетевые интерфейсы", RequiresInput: false),
 		new ToolOperation("security.http-headers", "Анализ", "HTTP-заголовки безопасности"),
 		new ToolOperation("security.tls-certificate", "Анализ", "TLS-сертификат"),
-		new ToolOperation("uuid", "Практика", "UUID"),
+		new ToolOperation("uuid", "Практика", "UUID", RequiresInput: false),
 		new ToolOperation("bytes", "Практика", "Случайные байты (длина во вводе)"),
-		new ToolOperation("sample.json", "Практика", "Тестовый JSON"),
+		new ToolOperation("sample.json", "Практика", "Тестовый JSON", RequiresInput: false),
 		new ToolOperation("sha256", "Анализ", "SHA-256"),
 		new ToolOperation("sha512", "Анализ", "SHA-512"),
 		new ToolOperation("sha1", "Анализ", "SHA-1 · устаревший"),
@@ -72,12 +72,69 @@ public static partial class ToolEngine
 		new ToolOperation("lower", "Кодинг", "Нижний регистр")
 	});
 
+	public static ToolInputValidationResult ValidateInput(string operation, string? input)
+	{
+		ToolOperation? definition = Operations.FirstOrDefault(item => item.Id == operation);
+		if (definition is null) return ToolInputValidationResult.Invalid("Инструмент отсутствует в общем каталоге.");
+		if (input is null) return ToolInputValidationResult.Invalid("Введите данные для выбранного инструмента.");
+		if (input.Length > Math.Min(MaxInput, definition.MaximumInputCharacters))
+			return ToolInputValidationResult.Invalid($"Ввод превышает лимит {Math.Min(MaxInput, definition.MaximumInputCharacters):N0} символов.");
+		if (definition.RequiresInput && string.IsNullOrWhiteSpace(input))
+			return ToolInputValidationResult.Invalid("Введите данные для выбранного инструмента.");
+
+		try
+		{
+			switch (operation)
+			{
+				case "bytes":
+					if (string.IsNullOrWhiteSpace(input)) break;
+					int length = int.Parse(input, NumberStyles.Integer, CultureInfo.InvariantCulture);
+					if (length is < 1 or > 65536) return ToolInputValidationResult.Invalid("Укажите длину от 1 до 65 536 байт.");
+					break;
+				case "base64.decode": _ = Convert.FromBase64String(input); break;
+				case "hex.decode": _ = Convert.FromHexString(input); break;
+				case "binary.decimal": _ = ParseBinary(input); break;
+				case "decimal.binary":
+				case "decimal.hex": _ = ParseNumber(input); break;
+				case "json.pretty":
+				case "json.minify":
+				case "json.validate":
+				case "json.sort": _ = JsonDocument.Parse(input); break;
+				case "xml.pretty":
+				case "xml.validate": _ = XDocument.Parse(input, LoadOptions.None); break;
+			}
+		}
+		catch (Exception exception) when (exception is FormatException or OverflowException or System.Text.Json.JsonException or XmlException)
+		{
+			return ToolInputValidationResult.Invalid(exception switch
+			{
+				System.Text.Json.JsonException => "Проверьте синтаксис JSON.",
+				XmlException => "Проверьте синтаксис XML.",
+				_ when operation == "bytes" => "Длина должна быть целым числом от 1 до 65 536.",
+				_ when operation == "binary.decimal" => "Введите только двоичные цифры 0 и 1.",
+				_ when operation is "decimal.binary" or "decimal.hex" => "Введите целое десятичное число в допустимом диапазоне.",
+				_ when operation == "hex.decode" => "Введите корректную Hex-строку чётной длины.",
+				_ => "Введите корректную строку Base64."
+			});
+		}
+		return ToolInputValidationResult.Valid;
+	}
+
 	public static string Execute(string operation, string input, CancellationToken cancellation = default(CancellationToken))
 	{
-		ArgumentNullException.ThrowIfNull(input, "input");
-		if (input.Length > 2000000)
+		ToolInputValidationResult validation = ValidateInput(operation, input);
+		if (!validation.IsValid)
 		{
-			throw new ArgumentException("Ввод превышает лимит 2 000 000 символов.");
+			if (operation is "json.pretty" or "json.minify" or "json.validate" or "json.sort")
+				using (JsonDocument.Parse(input)) { }
+			if (operation is "xml.pretty" or "xml.validate")
+				_ = XDocument.Parse(input, LoadOptions.None);
+			if (operation == "base64.decode") _ = Convert.FromBase64String(input);
+			if (operation == "hex.decode") _ = Convert.FromHexString(input);
+			if (operation == "binary.decimal") _ = ParseBinary(input);
+			if (operation is "decimal.binary" or "decimal.hex") _ = ParseNumber(input);
+			if (operation == "bytes") _ = ParseLength(input);
+			throw new ArgumentException(validation.Message, nameof(input));
 		}
 		cancellation.ThrowIfCancellationRequested();
 		byte[] bytes = Utf8.GetBytes(input);
