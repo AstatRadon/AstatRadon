@@ -2493,3 +2493,4 @@ GitHub Quality [#1592](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## ASTAT SPECTRE — границы TLS ClientHello · 2026-12-24
 
 Парсер проверяет длины записи, ClientHello, списков шифров, расширений и SNI. Поддерживается ClientHello в одной TLS-записи. Повреждённые или разделённые между TLS-записями сообщения не классифицируются. Добавлены проверки повреждённых длин. Release, Smoke и ServerChecks прошли. Portable x64 r38 SHA-256 D2867DE1D73D30EB277C313C93B7314C8595FFED12EEFB1A16A786297DF21474. Production не изменялся.
+GitHub Quality [#1594](https://github.com/AstatRadon/AstatRadon/actions/runs/51572442185) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
