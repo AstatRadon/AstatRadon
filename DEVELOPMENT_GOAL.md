@@ -2359,3 +2359,9 @@ Desktop сверяет ссылки MATERIAL, TASK, ENTITY, ASSET, APPROVAL и E
 Release прошёл без предупреждений и ошибок. Smoke проверяет восстановление, неверный пароль и изменение шифротекста. ServerChecks, 12 проверок сайта и проверка публичного описания прошли. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-vault-backup-20261224-r18-win-x64.zip` содержит 825 элементов, один запускатель и манифест, без PDB. SHA-256 `739B74A28E4E2B64DDC7022B86101043207B9709A5C5A5DD9AE7214EB37B80B3`; `--inspect` прошёл. PostgreSQL-интеграция проверяется в GitHub CI. Production не развёртывался.
 
 GitHub Quality [#1546](https://github.com/AstatRadon/AstatRadon/actions/runs/51524892399) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию после добавления классификации маршрутов.
+
+## ASTAT BLACK OPS — очередь пересмотров Black Vault · 2026-12-24
+
+В операции доступен список просроченных пересмотров материалов. Сервер проверяет право чтения и членство, исключает удержанные материалы, возвращает до 300 записей с отметкой об усечении. Автоматического удаления нет.
+
+Release прошёл без предупреждений и ошибок, Smoke, ServerChecks и проверка публичного описания прошли. Проверена классификация 141 маршрута Program и 86 Community. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-due-reviews-20261224-r19-win-x64.zip` содержит 825 элементов, один запускатель и манифест, без PDB. SHA-256 `954DA994597A7C17BA260A8AF3F1994146A3E5C7540EF9395146A7D61B865E4D`; `--inspect` прошёл. GitHub CI ожидается. Production не развёртывался.

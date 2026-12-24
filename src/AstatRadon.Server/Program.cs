@@ -3243,6 +3243,24 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
     await transaction.CommitAsync(ct);ctx.Response.Headers.CacheControl="no-store";return Results.Created($"/black-ops/operations/{operationId:D}/materials/{materialId:D}/comments",new{id=commentId,author=actor.Value,body,createdAt=DateTimeOffset.UtcNow});
 });
 
+app.MapGet("/black-ops/operations/{operationId:guid}/retention-reviews",async(Guid operationId,HttpContext ctx,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+    if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"ReadMaterials",ct))return Results.StatusCode(403);
+    await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){
+        Add(member,operationId,actor.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);
+    }
+    await using var query=db.CreateCommand("""
+        SELECT m.id,m.title,r.review_due_at,r.reason
+        FROM astatradon.black_ops_material_retention r
+        JOIN astatradon.black_ops_operation_materials m ON m.id=r.material
+        WHERE m.operation=$1 AND NOT r.legal_hold AND r.review_due_at<=now()
+        ORDER BY r.review_due_at,m.id LIMIT 301
+        """);
+    Add(query,operationId);await using var reader=await query.ExecuteReaderAsync(ct);
+    var items=new List<object>();while(await reader.ReadAsync(ct))items.Add(new{materialId=reader.GetGuid(0),title=reader.GetString(1),reviewDueAt=reader.GetFieldValue<DateTimeOffset>(2),reason=reader.GetString(3)});
+    ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{items=items.Take(300),truncated=items.Count>300});
+});
 app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/retention",async(Guid operationId,Guid materialId,HttpContext ctx,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();

@@ -298,6 +298,7 @@ $probe$;
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/comments'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/comments';body='{"body":"Authorization boundary probe"}'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/retention-reviews'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/retention'},
         @{method='Put';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/retention';body='{"reviewDueAt":"2020-01-01T00:00:00Z","legalHold":false,"reason":"Authorization boundary probe"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/custody'},
@@ -776,11 +777,17 @@ $probe$;
     Assert-Status $savedRetention 200 'Lead schedules retention review'
     $dueRetention=Invoke-RestMethod $retentionUrl -SkipCertificateCheck -Headers $outsiderHeaders
     if(!$dueRetention.reviewDue -or $dueRetention.legalHold){throw 'Due retention review not reported.'}
+    $dueList=Invoke-RestMethod ($base+"black-ops/operations/$operationId/retention-reviews") -SkipCertificateCheck -Headers $outsiderHeaders
+    if(@($dueList.items|Where-Object{$_.materialId -eq $materialId}).Count -ne 1){throw 'Due review missing from operation list.'}
+    $foreignDue=Invoke-WebRequest ($base+"black-ops/operations/$operationId/retention-reviews") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    Assert-Status $foreignDue 403 'Nonmembers cannot list due reviews'
     $holdBody=@{reviewDueAt='2020-01-01T00:00:00Z';legalHold=$true;reason='Preserve for legal review'}|ConvertTo-Json -Compress
     $heldRetention=Invoke-WebRequest $retentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $holdBody
     Assert-Status $heldRetention 200 'Lead records retention hold'
     $held=Invoke-RestMethod $retentionUrl -SkipCertificateCheck -Headers $outsiderHeaders
     if(!$held.legalHold -or $held.reviewDue){throw 'Retention hold not reflected.'}
+    $heldList=Invoke-RestMethod ($base+"black-ops/operations/$operationId/retention-reviews") -SkipCertificateCheck -Headers $outsiderHeaders
+    if(@($heldList.items|Where-Object{$_.materialId -eq $materialId}).Count -ne 0){throw 'Held material appeared in due reviews.'}
     if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='material_retention_updated'") -ne '2'){throw 'Retention changes were not audited.'}
     Write-Output 'PASS Black Vault retention scheduling, hold and authorization'
     $nonLeadRekey=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file/rekey") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{reason='Unauthorized nonlead key rotation probe'}|ConvertTo-Json -Compress)
@@ -1571,7 +1578,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 140){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 141){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'

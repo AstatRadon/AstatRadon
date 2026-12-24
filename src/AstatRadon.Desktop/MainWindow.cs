@@ -5213,6 +5213,22 @@ try {
                         catch (Exception ex) { status.Text = "Не удалось запросить одобрение: " + Explain(ex); }
                     }));
                 }
+                row.Children.Add(Button("Материалы к пересмотру", async () =>
+                {
+                    try
+                    {
+                        var reviews = await account.GetBlackVaultDueReviewsAsync(operation.Id);
+                        var entries = reviews.GetProperty("items").EnumerateArray().ToArray();
+                        var panel = new StackPanel { Spacing = 8 };
+                        if (entries.Length == 0) panel.Children.Add(new TextBlock { Text = "Материалов с наступившим сроком нет." });
+                        foreach (var entry in entries)
+                            panel.Children.Add(new TextBlock { Text = $"{entry.GetProperty("title").GetString()} · {entry.GetProperty("materialId").GetGuid():D}\n{entry.GetProperty("reviewDueAt").GetDateTimeOffset().ToLocalTime():g} · {entry.GetProperty("reason").GetString()}", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+                        if (reviews.GetProperty("truncated").GetBoolean()) panel.Children.Add(new TextBlock { Text = "Показаны первые 300 записей." });
+                        var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Просроченный пересмотр", Content = new ScrollViewer { Content = panel, MaxHeight = 500 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                        await dialog.ShowAsync();
+                    }
+                    catch (Exception ex) { status.Text = "Не удалось загрузить сроки: " + Explain(ex); }
+                }));
                 var materialRows = new StackPanel { Spacing = 5 };
                 try
                 {

@@ -479,6 +479,11 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task<JsonElement> GetBlackVaultDueReviewsAsync(Guid operationId, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/retention-reviews", null, ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
 	public async Task<JsonElement> GetBlackVaultRetentionAsync(Guid operationId, Guid materialId, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/materials/{materialId:D}/retention", null, ct);

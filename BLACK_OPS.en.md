@@ -107,3 +107,5 @@ Official channels: [website](https://astatradon.online/) and [repository](https:
 Members can view a material's review date and hold status. Operation leads with ReviewMaterials permission can update the plan with a reason recorded in the operation audit. A hold suppresses the due indicator. No automatic deletion or legal enforcement is implemented.
 
 Desktop leads can export an individual verified attachment to a password-protected AES-GCM backup, then verify and restore its content locally. Keep the password separately. This is not a full database backup.
+
+The operation view lists overdue retention reviews, excluding held materials. Results are limited to 300 and indicate truncation.
