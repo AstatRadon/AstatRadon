@@ -100,6 +100,11 @@ public static partial class ToolEngine
 				case "json.minify":
 				case "json.validate":
 				case "json.sort": _ = JsonDocument.Parse(input); break;
+				case "json.unescape":
+					using (JsonDocument document = JsonDocument.Parse(input))
+						if (document.RootElement.ValueKind != JsonValueKind.String)
+							return ToolInputValidationResult.Invalid("Ожидается JSON-строка.");
+					break;
 				case "xml.pretty":
 				case "xml.validate": _ = XDocument.Parse(input, LoadOptions.None); break;
 			}

@@ -860,6 +860,11 @@ Check(structuredResult.SchemaVersion == 1 && structuredResult.OperationId == "ba
       specializedArsenalResult.ResultCharacters == "DNS response".Length,
     "Arsenal structured results are versioned, record execution metadata, and exclude source input across local and specialized operations");
 
+Check(ToolEngine.ValidateInput("json.unescape", "\"\"").IsValid &&
+      ToolEngine.Execute("json.unescape", ToolEngine.Execute("json.escape", "Привет\nмир")) == "Привет\nмир" &&
+      new[] { "null", "{}", "42", "{broken" }.All(value => !ToolEngine.ValidateInput("json.unescape", value).IsValid),
+    "JSON unescape accepts strings and rejects other JSON values and malformed input");
+
 var formattedJson = ToolEngine.Execute("json.pretty", "{\"ok\":true,\"items\":[1,2]}");
 using (var parsedJson = JsonDocument.Parse(formattedJson))
 {

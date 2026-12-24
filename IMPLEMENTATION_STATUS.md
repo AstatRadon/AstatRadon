@@ -1500,3 +1500,7 @@ GitHub Quality [#1594](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 
 Локальный разбор отклоняет неоднозначные дубли Host, свёрнутые заголовки и неизвестные версии HTTP/1.x. Ограничены длины строк и блока заголовков. Поддерживаются HTTP/1.0 и HTTP/1.1; тело не сохраняется. Добавлены Smoke-проверки. Release и ServerChecks прошли. Portable x64 r39 SHA-256 19FFBDE98A847B445BB791C683EB12E874C12E745ACE1C5E012024C04C3C7EC4. Production не изменялся.
 GitHub Quality [#1596](https://github.com/AstatRadon/AstatRadon/actions/runs/51574098262) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## Tool Engine — проверка JSON-строк · 2026-12-24
+
+JSON Unescape принимает только строковые значения JSON. Добавлены проверки null, объектов, чисел, повреждённого JSON и обратного преобразования. Release, Smoke и ServerChecks прошли. Portable x64 r40 SHA-256 9F76FE41EC2D7D1AC8964E548E7AECF179D8BB63880C3753697AE765516A5172. Production не изменялся.
