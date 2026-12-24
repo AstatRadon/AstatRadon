@@ -1122,6 +1122,8 @@ $probe$;
             Assert-Status $stepResult 200 'Lead can resolve initial division workflow steps'
         }
     }
+    $reviewDependencyRemoval=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[3].id)/dependencies/$($divisionTasks[2].id)/remove") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dependsOn=$divisionTasks[2].id;reason='Reject bypass of independent review fixture'}|ConvertTo-Json -Compress)
+    Assert-Status $reviewDependencyRemoval 409 'Independent review prerequisite cannot be removed'
     $reviewLeadAssignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$otherFixtureId;reason='Reject lead assignment to independent review'}|ConvertTo-Json -Compress)
     Assert-Status $reviewLeadAssignment 400 'Independent review cannot be assigned to operation lead'
     $reviewStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Start isolated independent review fixture"}'

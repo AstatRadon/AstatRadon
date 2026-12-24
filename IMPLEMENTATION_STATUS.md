@@ -1542,3 +1542,7 @@ GitHub Quality [#1608](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Экспорт отчёта операции показывает исполнителя задачи, его ID и требование независимой проверки. Причины изменений статуса доступны в разделе журнала событий. Release, Smoke и ServerChecks прошли. Portable x64 r46 SHA-256 EA16732241E5ED58FEABA8933D303D776EBA26204430F9624A6A13D49719D95F. Production не изменялся.
 
 GitHub Quality [#1610](https://github.com/AstatRadon/AstatRadon/actions/runs/51588097844) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — обязательная зависимость REVIEW · 2026-12-24
+
+Удаление зависимости от задачи независимого REVIEW или из самой такой задачи отклоняется сервером. PostgreSQL-сценарий проверяет отказ удаления обязательной связи. Release, Smoke, ServerChecks и синтаксис сценария прошли. Portable x64 r47 SHA-256 5302E0C8CDC03AF6835A5CCDC269835DEDB84BA1CB67CF99BDF22341326E89F8. Production не изменялся.

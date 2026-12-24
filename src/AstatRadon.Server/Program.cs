@@ -4213,11 +4213,18 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/depend
         if (state == "closed") return Results.Conflict(new { error = "black_ops_operation_closed" });
     }
     await using (var target = new NpgsqlCommand("""
-        SELECT status FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND id=$2 FOR UPDATE
+        SELECT status, EXISTS(
+            SELECT 1 FROM astatradon.black_ops_operation_tasks prerequisite
+            WHERE prerequisite.operation=$1 AND prerequisite.id=$3 AND prerequisite.requires_independent_review)
+        FROM astatradon.black_ops_operation_tasks
+        WHERE operation=$1 AND id=$2 AND NOT requires_independent_review FOR UPDATE
         """, connection, transaction)) {
-        Add(target, operationId, taskId);
-        if (await target.ExecuteScalarAsync(ct) as string != "open")
+        Add(target, operationId, taskId, dependsOn);
+        await using var reader = await target.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct) || reader.GetString(0) != "open")
             return Results.Conflict(new { error = "black_ops_task_dependency_target_must_be_open" });
+        if (reader.GetBoolean(1))
+            return Results.Conflict(new { error = "black_ops_independent_review_dependency_required" });
     }
     await using (var remove = new NpgsqlCommand("""
         DELETE FROM astatradon.black_ops_operation_task_dependencies
