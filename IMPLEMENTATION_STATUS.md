@@ -1738,3 +1738,8 @@ Desktop связывает результат поиска с исходным I
 
 ### IOC query binding — verification
 GitHub Actions run 51668863542 for commit 3487119 completed successfully on Windows and PostgreSQL. Local Release build and smoke checks passed. Portable r80 SHA-256: 41F9A9DCB1C390C5B5CFECA0A89B35F09FE3403F89C8B132028AECF93A5442AF. Production deployment was not performed.
+
+
+## BLACK OPS — оценки CVSS из NVD · 2026-12-24
+
+Поиск CVE и проверка CPE используют общий разбор CVSS. Поддержаны версии 4.0, 3.1, 3.0 и 2.0, приоритет Primary и уровень серьёзности из внешнего поля v2. Некорректные оценки пропускаются. ServerChecks прошли. Production не изменялся.

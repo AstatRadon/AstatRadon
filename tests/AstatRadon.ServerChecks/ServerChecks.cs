@@ -637,7 +637,21 @@ internal static class ServerChecks
         await Task.Delay(50);
         if (!expiringLimiter.TryAcquire("expiry", 1, TimeSpan.FromMilliseconds(30)))
             throw new InvalidOperationException("Rate limiter did not reset after the configured window.");
-        Console.WriteLine("PASS rate limiter resets after its fixed time window");        foreach (var (total, size, expected) in new[] { (0, 12, 0), (12, 12, 0), (13, 12, 1), (42, 12, 30), (8, 8, 0), (20, 8, 12) })
+        Console.WriteLine("PASS rate limiter resets after its fixed time window");
+        foreach (var (json, expectedScore, expectedSeverity) in new (string, double?, string?)[]
+        {
+            ("""{"metrics": {"cvssMetricV2": [{"baseSeverity": "HIGH", "cvssData": {"baseScore": 7.5}}]}}""", 7.5, "HIGH"),
+            ("""{"metrics": {"cvssMetricV31": [{"type": "Secondary", "cvssData": {"baseScore": 2, "baseSeverity": "LOW"}}, {"type": "Primary", "cvssData": {"baseScore": 9.8, "baseSeverity": "CRITICAL"}}]}}""", 9.8, "CRITICAL"),
+            ("""{"metrics": {"cvssMetricV40": [{"cvssData": {"baseScore": 8.1, "baseSeverity": "HIGH"}}]}}""", 8.1, "HIGH"),
+            ("""{"metrics": {"cvssMetricV31": [null, {"cvssData": {"baseScore": "bad"}}]}}""", null, null)
+        })
+        {
+            using var document = JsonDocument.Parse(json);
+            if (NvdCvss.Read(document.RootElement) != (expectedScore, expectedSeverity))
+                throw new InvalidOperationException("NVD CVSS mapping mismatch.");
+        }
+        Console.WriteLine("PASS NVD CVSS version, primary metric and v2 severity mapping");
+        foreach (var (total, size, expected) in new[] { (0, 12, 0), (12, 12, 0), (13, 12, 1), (42, 12, 30), (8, 8, 0), (20, 8, 12) })
             if (NvdResultWindow.StartIndex(total, size) != expected)
                 throw new InvalidOperationException($"NVD latest-result window mismatch for total={total}, pageSize={size}.");
         if (!ThrowsArgumentOutOfRange(() => NvdResultWindow.StartIndex(-1, 12)) ||
