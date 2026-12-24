@@ -3684,6 +3684,8 @@ app.MapPost("/black-ops/operations/{operationId:guid}/surface/{assetId:guid}/cpe
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"UseTools",ct))return Results.StatusCode(403);if(!request.ConfirmedExternalLookup)return Results.BadRequest(new{error="external_lookup_confirmation_required"});
     string? cpe=null;await using(var asset=db.CreateCommand("SELECT a.identifier FROM astatradon.black_ops_surface_assets a JOIN astatradon.black_ops_operations o ON o.id=a.operation AND o.status='active' JOIN astatradon.black_ops_operation_members m ON m.operation=a.operation AND m.account=$3 WHERE a.id=$1 AND a.operation=$2 AND a.asset_type='technology' AND EXISTS(SELECT 1 FROM regexp_split_to_table(o.authorized_scope,E'[,;\\n]+') AS scope_entries(scope_entry) WHERE lower(trim(scope_entry))=lower(a.scope_reference))")){Add(asset,assetId,operationId,actor.Value);var value=await asset.ExecuteScalarAsync(ct);if(value is string storedCpe)cpe=storedCpe;}
     if(cpe is null)return Results.StatusCode(403);if(!NvdCpeName.TryNormalize(cpe,out var normalizedCpe))return Results.BadRequest(new{error="surface_asset_requires_exact_cpe"});
+    if(!NvdCpeName.TryNormalize(request.ExpectedCpe,out var expectedCpe))return Results.BadRequest(new{error="expected_exact_cpe_required"});
+    if(!string.Equals(normalizedCpe,expectedCpe,StringComparison.OrdinalIgnoreCase))return Results.Conflict(new{error="surface_asset_cpe_changed"});
     try{
         JsonElement payload;var cacheKey="nvd-cpe:"+normalizedCpe;
         if(!cache.TryGetValue<JsonElement>(cacheKey,out payload)){
@@ -5909,7 +5911,7 @@ record BlackOperationsEntityLinkRequest(Guid FromEntity,Guid ToEntity,string? Re
 record BlackOperationsSurfaceAssetRequest(string? AssetType,string? Identifier,string? Details,string? ScopeReference,string? Classification,int Confidence,string? SourceReference);
 record BlackOperationsShadowDnsRequest(string? Domain,string? Type,bool ConfirmedExternalLookup);
 record BlackOperationsShadowCertificateRequest(string? Domain,bool ConfirmedExternalLookup);
-record BlackOperationsScopedCpeRequest(bool ConfirmedExternalLookup);
+record BlackOperationsScopedCpeRequest(bool ConfirmedExternalLookup, string? ExpectedCpe);
 record BlackOperationsReconDnsRequest(string? Domain,string? Type);
 record BlackOperationsScopedIocRequest(string? Ioc,bool ConfirmedExternalLookup);
 record BlackOperationsReconDomainRequest(string? Domain);

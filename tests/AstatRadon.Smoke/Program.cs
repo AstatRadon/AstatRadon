@@ -2491,7 +2491,7 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("Переупаковать под активный ключ", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Проверить точный CPE через NVD", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранить как гипотезу", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("LookupBlackOperationsSurfaceCpeAsync(operation.Id, surfaceAssetId)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LookupBlackOperationsSurfaceCpeAsync(operation.Id, surfaceAssetId, cpe)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Внешние запросы NVD, FIRST EPSS и CISA", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Причина переупаковки ключа", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetBlackOperationsMaterialCustodyAsync(operation.Id, reportMaterialId)", StringComparison.Ordinal) &&
@@ -3306,6 +3306,13 @@ finally
 {
     Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
     directory.Delete(recursive: true);
+}
+
+
+{
+    var desktopSource = File.ReadAllText(Path.Combine(repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
+    Check(desktopSource.Contains("string.Equals(returnedCpe.GetString(), cpe.Trim(), StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal),
+        "Scoped CPE results must be bound to the displayed inventory identifier.");
 }
 
 sealed class SmokeAccount(SessionResponse? initialSession) : IAccountGateway

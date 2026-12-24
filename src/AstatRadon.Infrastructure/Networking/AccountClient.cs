@@ -615,9 +615,9 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 
-	public async Task<JsonElement> LookupBlackOperationsSurfaceCpeAsync(Guid operationId, Guid assetId, CancellationToken ct = default)
+	public async Task<JsonElement> LookupBlackOperationsSurfaceCpeAsync(Guid operationId, Guid assetId, string expectedCpe, CancellationToken ct = default)
 	{
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, $"black-ops/operations/{operationId:D}/surface/{assetId:D}/cpe-vulnerabilities", JsonContent.Create(new { confirmedExternalLookup = true }), ct);
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, $"black-ops/operations/{operationId:D}/surface/{assetId:D}/cpe-vulnerabilities", JsonContent.Create(new { confirmedExternalLookup = true, expectedCpe }), ct);
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 

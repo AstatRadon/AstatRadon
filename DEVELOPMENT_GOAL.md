@@ -2744,3 +2744,8 @@ GitHub Actions run 51668863542 for commit 3487119 completed successfully on Wind
 Поиск CVE и проверка CPE используют общий разбор CVSS. Поддержаны версии 4.0, 3.1, 3.0 и 2.0, приоритет Primary и уровень серьёзности из внешнего поля v2. Некорректные оценки пропускаются. ServerChecks прошли. Production не изменялся.
 
 GitHub Quality [#1678](https://github.com/AstatRadon/AstatRadon/actions/runs/51670458636) успешно завершил Windows Release/regression и PostgreSQL integration для cc772a0. Portable x64 r81 SHA-256 E58A38344F9D04C9B77EAA4A7E28C6F62871BBE34247682B1BE543B681D376FA. Исправление разбора CVSS находится на сервере и требует обновления API для применения.
+
+
+## BLACK OPS — подтверждённый CPE · 2026-12-24
+
+Запрос Vulnerability Hunter передаёт показанный пользователю CPE. Сервер сверяет его с текущим активом до обращения к внешним источникам и возвращает 409 при изменении. Desktop дополнительно сверяет CPE ответа перед сохранением. Release, Smoke и ServerChecks прошли. Проверки PostgreSQL добавлены в интеграционный сценарий. Production не изменялся.

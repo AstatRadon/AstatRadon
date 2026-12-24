@@ -6481,7 +6481,14 @@ try {
                                 {
                                     var consent = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Внешние запросы NVD, FIRST EPSS и CISA", Content = $"Точный CPE {cpe} будет передан в NIST NVD. Возвращённые CVE ID будут проверены по FIRST EPSS и публичному каталогу CISA KEV. Все три источника получат запрос; действие будет записано в аудит операции. Отсутствие CVE в KEV не доказывает безопасность. Продолжить?", PrimaryButtonText = "Отправить запросы", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
                                     if (await consent.ShowAsync() != ContentDialogResult.Primary) return;
-                                    var lookup = await account.LookupBlackOperationsSurfaceCpeAsync(operation.Id, surfaceAssetId);
+                                    var lookup = await account.LookupBlackOperationsSurfaceCpeAsync(operation.Id, surfaceAssetId, cpe);
+                                    if (!lookup.TryGetProperty("cpe", out var returnedCpe) ||
+                                        returnedCpe.ValueKind != JsonValueKind.String ||
+                                        !string.Equals(returnedCpe.GetString(), cpe.Trim(), StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        status.Text = "CPE актива изменился. Обновите список и повторите проверку.";
+                                        return;
+                                    }
                                     var rows = lookup.TryGetProperty("results", out var resultRows) && resultRows.ValueKind == JsonValueKind.Array ? resultRows.EnumerateArray().ToArray() : Array.Empty<JsonElement>();
                                     var total = lookup.TryGetProperty("totalResults", out var totalValue) && totalValue.TryGetInt32(out var parsedTotal) ? parsedTotal : rows.Length;
                                     var report = new StringBuilder();

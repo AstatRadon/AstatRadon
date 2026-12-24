@@ -911,6 +911,10 @@ $probe$;
     $foreignCpeAssetResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $foreignCpeAssetBody
     Assert-Status $foreignCpeAssetResponse 201 'BLACK OPS member can create a valid exact-CPE asset in the owning operation'
     $foreignCpeAssetId=[string]($foreignCpeAssetResponse.Content|ConvertFrom-Json).id
+    $changedCpeLookup=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface/$foreignCpeAssetId/cpe-vulnerabilities") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"confirmedExternalLookup":true,"expectedCpe":"cpe:2.3:a:apache:tomcat:9.0.71:*:*:*:*:*:*:*"}'
+    Assert-Status $changedCpeLookup 409 'Scoped NVD lookup rejects changed inventory before contacting external sources'
+    $missingCpeLookup=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface/$foreignCpeAssetId/cpe-vulnerabilities") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"confirmedExternalLookup":true}'
+    Assert-Status $missingCpeLookup 400 'Scoped NVD lookup requires the exact CPE approved by the user' 
     $foreignCpeCrossOperationRevision=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/surface/$foreignCpeAssetId") -Method Patch -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $surfaceRevisionBody
     Assert-Status $foreignCpeCrossOperationRevision 403 'A valid technology asset from another operation cannot be revised through the current operation URL'
     $foreignCpeCrossOperationHistory=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/surface/$foreignCpeAssetId/revisions") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders

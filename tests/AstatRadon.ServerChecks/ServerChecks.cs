@@ -1451,6 +1451,7 @@ internal static class ServerChecks
             !programSource.Contains("CreateClient(\"FirstEpss\")", StringComparison.Ordinal) ||
             !programSource.Contains("CreateClient(\"CisaKev\")", StringComparison.Ordinal) ||
             !programSource.Contains("cisaKevStatus", StringComparison.Ordinal) ||
+            !programSource.Contains("surface_asset_cpe_changed", StringComparison.Ordinal) ||
             !programSource.Contains("MatchCveIds(catalog,cveIds)", StringComparison.Ordinal) ||
             !accountClientSource.Contains("surface/{assetId:D}/cpe-vulnerabilities", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS CPE lookup must be asset-scoped, disclose NVD/EPSS/CISA, project bounded risk context, and use the operation-scoped API client.");
