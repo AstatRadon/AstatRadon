@@ -2695,3 +2695,7 @@ GitHub Quality [#1660](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Локальный импорт сохраняет события одной транзакцией SQLite. Конфликт ID откатывает всю пачку без перезаписи существующих записей. Smoke проверяет откат и успешную запись. Release и ServerChecks прошли. Portable x64 r74 SHA-256 26D619ED53345DF5A2C906A7EC48329078A76AD16369F6C02729743CA65175EB. Production не изменялся.
 
 GitHub Quality [#1662](https://github.com/AstatRadon/AstatRadon/actions/runs/51659063333) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — приоритеты NEMESIS · 2026-12-24
+
+Для вариантов реагирования добавлены ручные оценки срочности и нарушения работы от 0 до 3. Сводка сортирует варианты по готовности, срочности и меньшему нарушению работы. Оценки не подтверждают полномочия и не запускают действия. Release, Smoke и ServerChecks прошли. Portable x64 r75 SHA-256 6163355CBF951C8D4D6A444157CB9C204F8FAA52D39702F1D159F8C840FA6250. Production не изменялся.

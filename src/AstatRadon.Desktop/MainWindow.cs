@@ -4846,17 +4846,20 @@ try {
         var responseImpact = ResponseField("Ожидаемое влияние");
         var responseRollback = ResponseField("Способ восстановления");
         var responseOwner = ResponseField("Ответственный");
+        ComboBox ResponseRating(string label) => new() { Header = label, ItemsSource = new[] { "0 · не оценено", "1 · низкая", "2 · средняя", "3 · высокая" }, SelectedIndex = 0 };
+        var responseUrgency = ResponseRating("Срочность рассмотрения");
+        var responseDisruption = ResponseRating("Ожидаемое нарушение работы");
         var responseAuthorized = new CheckBox { Content = "Полномочия подтверждены вручную" };
         var responseRecovery = new CheckBox { Content = "Способ восстановления проверен вручную" };
-        foreach (var field in new UIElement[] { incidentName, responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner, responseAuthorized, responseRecovery })
+        foreach (var field in new UIElement[] { incidentName, responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner, responseUrgency, responseDisruption, responseAuthorized, responseRecovery })
             body.Children.Add(field);
         var responseOptions = new List<ResponseOption>();
         var optionList = new StackPanel { Spacing = 6 };
         ResponseOption CurrentResponseOption() => new(responseAsset.Text, responseBasis.Text, responseAction.Text,
             responseImpact.Text, responseRollback.Text, responseOwner.Text,
-            responseAuthorized.IsChecked == true, responseRecovery.IsChecked == true);
+            responseAuthorized.IsChecked == true, responseRecovery.IsChecked == true, responseUrgency.SelectedIndex, responseDisruption.SelectedIndex);
         bool HasResponseDraft() => new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner }
-            .Any(field => !string.IsNullOrWhiteSpace(field.Text)) || responseAuthorized.IsChecked == true || responseRecovery.IsChecked == true;
+            .Any(field => !string.IsNullOrWhiteSpace(field.Text)) || responseAuthorized.IsChecked == true || responseRecovery.IsChecked == true || responseUrgency.SelectedIndex != 0 || responseDisruption.SelectedIndex != 0;
         string ResponseSummary()
         {
             if (responseOptions.Count > 0 && HasResponseDraft())
@@ -4880,6 +4883,8 @@ try {
                     responseImpact.Text = option.Impact;
                     responseRollback.Text = option.Rollback;
                     responseOwner.Text = option.Owner;
+                    responseUrgency.SelectedIndex = option.Urgency;
+                    responseDisruption.SelectedIndex = option.Disruption;
                     responseAuthorized.IsChecked = option.Authorized;
                     responseRecovery.IsChecked = option.RecoveryVerified;
                     responseOptions.Remove(option);
@@ -4898,6 +4903,8 @@ try {
                 _ = IncidentResponsePlan.Summarize(incidentName.Text, responseOptions.Append(option).ToArray());
                 responseOptions.Add(option);
                 foreach (var field in new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner }) field.Text = "";
+                responseUrgency.SelectedIndex = 0;
+                responseDisruption.SelectedIndex = 0;
                 responseAuthorized.IsChecked = false;
                 responseRecovery.IsChecked = false;
                 RenderResponseOptions();
@@ -4944,6 +4951,8 @@ try {
                 responseOptions.Clear();
                 responseOptions.AddRange(document.Options.Select(option => option with { Authorized = false, RecoveryVerified = false }));
                 foreach (var field in new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner }) field.Text = "";
+                responseUrgency.SelectedIndex = 0;
+                responseDisruption.SelectedIndex = 0;
                 responseAuthorized.IsChecked = false;
                 responseRecovery.IsChecked = false;
                 RenderResponseOptions();

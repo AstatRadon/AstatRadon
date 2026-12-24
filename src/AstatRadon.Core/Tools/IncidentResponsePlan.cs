@@ -3,7 +3,10 @@ using System.Text.Json;
 namespace AstatRadon.Core.Tools;
 
 public sealed record ResponseOption(string Asset, string OwnershipBasis, string Action, string Impact,
-    string Rollback, string Owner, bool Authorized, bool RecoveryVerified);
+    string Rollback, string Owner, bool Authorized, bool RecoveryVerified,
+    int Urgency = 0, int Disruption = 0);
+
+public sealed record ResponsePriority(int OptionIndex, int Urgency, int Disruption, bool Ready);
 
 public sealed record IncidentResponseDocument(int SchemaVersion, string Incident, IReadOnlyList<ResponseOption> Options);
 
@@ -47,11 +50,27 @@ public static class IncidentResponsePlan
         _ = Summarize(document.Incident, document.Options);
     }
 
+    public static IReadOnlyList<ResponsePriority> Prioritize(IReadOnlyList<ResponseOption> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (options.Count is < 1 or > 8) throw new ArgumentException("Укажите 1–8 вариантов.", nameof(options));
+        foreach (var option in options)
+            if (option is null || option.Urgency is < 0 or > 3 || option.Disruption is < 0 or > 3)
+                throw new ArgumentException("Срочность и влияние должны быть от 0 до 3.", nameof(options));
+        return options.Select((option, index) => new ResponsePriority(index, option.Urgency, option.Disruption,
+                option.Authorized && option.RecoveryVerified))
+            .OrderByDescending(item => item.Ready)
+            .ThenByDescending(item => item.Urgency)
+            .ThenBy(item => item.Disruption)
+            .ThenBy(item => item.OptionIndex).ToArray();
+    }
+
     public static string Summarize(string incident, IReadOnlyList<ResponseOption> options)
     {
         ArgumentNullException.ThrowIfNull(options);
         if (string.IsNullOrWhiteSpace(incident) || incident.Trim().Length > 120 || options.Count is < 1 or > 8)
             throw new ArgumentException("Укажите название инцидента и от 1 до 8 вариантов.");
+        var priorities = Prioritize(options);
         var lines = new List<string> { "NEMESIS · " + incident.Trim() };
         foreach (var option in options)
         {
@@ -62,6 +81,9 @@ public static class IncidentResponsePlan
                 !option.RecoveryVerified ? "Восстановление не проверено" : "Готово к отдельному решению ответственного";
             lines.Add($"Объект: {option.Asset.Trim()}\nОснование: {option.OwnershipBasis.Trim()}\nВариант: {option.Action.Trim()}\nВлияние: {option.Impact.Trim()}\nОткат: {option.Rollback.Trim()}\nОтветственный: {option.Owner.Trim()}\n{readiness}");
         }
+        lines.Add("Порядок рассмотрения по ручным оценкам (готовность, срочность по убыванию, влияние по возрастанию): " +
+            string.Join(", ", priorities.Select(item => $"№{item.OptionIndex + 1} ({item.Urgency}/{item.Disruption})")) +
+            ". 0 — не оценено, 3 — максимум.");
         lines.Add("Ручные сведения. Действия не выполнялись, полномочия независимо не проверены.");
         var summary = string.Join("\n\n", lines);
         if (summary.Length > 4000) throw new ArgumentException("Сводка превышает лимит 4000 символов.");

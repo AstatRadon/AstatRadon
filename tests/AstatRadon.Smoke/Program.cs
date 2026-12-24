@@ -1726,6 +1726,14 @@ try { _ = IncidentResponsePlan.Import("""{"schemaVersion":2,"incident":"test","o
 catch (ArgumentException) { }
 try { _ = IncidentResponsePlan.Import("""{"schemaVersion":1,"incident":"test","options":[],"unexpected":true}"""); throw new InvalidOperationException("Unknown plan property accepted."); }
 catch (ArgumentException) { }
+var rankedResponse = IncidentResponsePlan.Prioritize([
+    responseOption with { Urgency = 3, Disruption = 0 },
+    responseOption with { RecoveryVerified = true, Urgency = 1, Disruption = 2 },
+    responseOption with { RecoveryVerified = true, Urgency = 1, Disruption = 1 }]);
+Check(rankedResponse.Select(item => item.OptionIndex).SequenceEqual([2, 1, 0]),
+    "NEMESIS ranks manually ready options by urgency and disruption");
+try { IncidentResponsePlan.Prioritize([responseOption with { Urgency = 4 }]); throw new InvalidOperationException("Invalid rating accepted."); }
+catch (ArgumentException) { }
 var responseSummary = IncidentResponsePlan.Summarize("Fixture incident", [responseOption]);
 Check(responseSummary.Contains("Восстановление не проверено") && responseSummary.Contains("Owned workstation"), "NEMESIS identifies incomplete recovery verification");
 Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { Authorized = false }]).Contains("Нет подтверждения полномочий"), "NEMESIS flags unconfirmed authorization");
