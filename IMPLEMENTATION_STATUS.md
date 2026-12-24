@@ -1552,3 +1552,5 @@ GitHub Quality [#1612](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## BLACK OPS — обязательное начало REVIEW · 2026-12-24
 
 Назначенный независимый участник должен начать и завершить REVIEW. Отмена запрещена, закрытие операции требует завершённого REVIEW даже для ранее отменённых задач с этим признаком. Интеграционный сценарий проверяет начало и завершение разными ролями. Release, Smoke, ServerChecks и синтаксис сценария прошли. Portable x64 r49 SHA-256 DD63E696026928AE23769A9C56606E9163DBFCD2DA14216A9F0D074414A75542. Production не изменялся.
+
+GitHub Quality [#1614](https://github.com/AstatRadon/AstatRadon/actions/runs/51591565394) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
