@@ -5486,6 +5486,34 @@ try {
                                 status.Text = $"Серверная версия отчёта {versionNumber} экспортирована. SHA-256: {hash}";
                             }));
                         }
+                        var verifiedVersions = versions.Select(v => (
+                            Number: v.GetProperty("version").GetInt32(),
+                            Content: v.GetProperty("content").GetString() ?? string.Empty,
+                            Hash: v.GetProperty("sha256").GetString()))
+                            .Where(v => AstatRadon.Core.Diagnostics.ReportContentIntegrity.Verify(v.Content, v.Hash)).ToArray();
+                        if (verifiedVersions.Length >= 2)
+                        {
+                            var from = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Исходная версия" };
+                            var to = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Сравниваемая версия" };
+                            foreach (var v in verifiedVersions.OrderBy(v => v.Number)) { from.Items.Add(v.Number.ToString()); to.Items.Add(v.Number.ToString()); }
+                            from.SelectedIndex = 0;
+                            to.SelectedIndex = verifiedVersions.Length - 1;
+                            var diffText = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = Brush(UiTokens.Text) };
+                            versionsPanel.Children.Add(from);
+                            versionsPanel.Children.Add(to);
+                            versionsPanel.Children.Add(Button("Сравнить версии", () =>
+                            {
+                                if (from.SelectedItem is not string a || to.SelectedItem is not string b) return;
+                                var before = verifiedVersions.Single(v => v.Number.ToString() == a).Content;
+                                var after = verifiedVersions.Single(v => v.Number.ToString() == b).Content;
+                                var diff = AstatRadon.Core.Diagnostics.ReportVersionComparison.Compare(before, after);
+                                var lines = diff.Removed.Select(l => "− " + l).Concat(diff.Added.Select(l => "+ " + l)).ToArray();
+                                diffText.Text = lines.Length == 0 ? "Изменений нет." :
+                                    $"Изменённый диапазон с строки {diff.FirstChangedLine}\n" + string.Join("\n", lines.Take(200)) +
+                                    (lines.Length > 200 ? "\nПоказаны первые 200 строк изменений." : "");
+                            }));
+                            versionsPanel.Children.Add(diffText);
+                        }
                         var versionsDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Серверные версии отчёта", Content = new ScrollViewer { Content = versionsPanel, MaxHeight = 560 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
                         await versionsDialog.ShowAsync();
                     }

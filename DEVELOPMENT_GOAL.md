@@ -2629,3 +2629,7 @@ GitHub Quality [#1638](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Клиент повторно вычисляет SHA-256 текста версии перед просмотром и экспортом. При несовпадении действия отключены. Проверка не подтверждает авторство. Release, Smoke и ServerChecks прошли. Portable x64 r63 SHA-256 C3C0DC450D0177108124551533D7F678D2A4AF5CE84B48EE797EF375DF6E1CE1. Production не изменялся.
 
 GitHub Quality [#1640](https://github.com/AstatRadon/AstatRadon/actions/runs/51641299752) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — сравнение версий отчёта · 2026-12-24
+
+Desktop сравнивает две из последних 20 версий с проверенным SHA-256. Показывается единый изменённый диапазон до 200 строк с нормализацией переводов строк. Несколько раздельных изменений могут отображаться одним диапазоном. Release, Smoke и ServerChecks прошли. Portable x64 r64 SHA-256 87F1770BD3593B1A356AA737CEC169844B5F512BD832B95AB1CE3891448BAE9C. Production не изменялся.

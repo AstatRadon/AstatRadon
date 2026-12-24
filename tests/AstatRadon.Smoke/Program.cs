@@ -19,6 +19,14 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+var difference = ReportVersionComparison.Compare("a\r\nb\r\nc", "a\nx\nc");
+Check(difference.FirstChangedLine == 2 && difference.Removed.SequenceEqual(new[] { "b" }) &&
+    difference.Added.SequenceEqual(new[] { "x" }), "Report version comparison identifies changed lines");
+var identical = ReportVersionComparison.Compare("a\r\nb", "a\nb");
+Check(identical.Removed.Count == 0 && identical.Added.Count == 0, "Report comparison normalizes line endings");
+var appended = ReportVersionComparison.Compare("a", "a\nb");
+Check(appended.FirstChangedLine == 2 && appended.Removed.Count == 0 && appended.Added.Single() == "b", "Report comparison detects appended lines");
+
 var reportText = "Отчёт\nEvidence";
 var reportHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reportText)));
 Check(ReportContentIntegrity.Verify(reportText, reportHash.ToLowerInvariant()) &&
