@@ -1801,3 +1801,5 @@ GitHub Quality [#1696](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — ограничение подготовки CERBERUS · 2026-12-24
 
 Подготовка профиля ограничивает фактически прочитанные байты при хешировании и копировании. Размер и SHA-256 копии сверяются с исходным потоком. Незавершённая созданная копия удаляется при ошибке. Проверены превышение лимита и отмена. Release, Smoke и ServerChecks прошли. Sandbox и образец не запускались. Production не изменялся.
+
+GitHub Quality [#1698](https://github.com/AstatRadon/AstatRadon/actions/runs/51683349289) успешно завершил Windows Release/regression и PostgreSQL integration для 71ebf56. Portable x64 r90 SHA-256 8B7007B14CAA49F8A90B56F3E16871A8A7856ED624C8E0E8D2B50F4090C68312. Production не изменялся.
