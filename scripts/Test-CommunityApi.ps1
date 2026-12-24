@@ -728,7 +728,7 @@ $probe$;
     Invoke-Sql "INSERT INTO astatradon.black_ops_shadow_ct_targets(id,operation,domain) VALUES('$shadowTargetId','$operationId','example.org'); INSERT INTO astatradon.black_ops_shadow_ct_observations(target,operation,actor,content_hash,records,change_kind) VALUES('$shadowTargetId','$operationId','$otherFixtureId',repeat('A',64),'$shadowFixtureJson'::jsonb,'baseline')"
     $ctHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/shadow/history?domain=example.org&type=CT") -SkipCertificateCheck -Headers $outsiderHeaders)
     if($ctHistory.Count -ne 1 -or $ctHistory[0].records.Count -ne 1){throw 'CT history did not return the saved record.'}
-    $ctRecord=$ctHistory[0].records[0]|ConvertFrom-Json
+    $ctRecord=@($ctHistory[0].records)[0]|ConvertFrom-Json
     if($ctRecord.issuer -ne 'Fixture CA' -or $ctRecord.names[0] -ne 'example.org'){throw 'CT history lost certificate identity fields.'}
     Write-Output 'PASS SHADOW CT history preserves certificate issuer and names'
 
