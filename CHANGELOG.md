@@ -2,10 +2,7 @@
 
 ## ASTAT BLACK OPS — ASTAT Terminal повторно проверяет корень лаборатории · 2026-12-24
 
-ASTAT Terminal теперь перед каждой командой перепроверяет, что выбранная корневая папка существует и не стала ссылкой/reparse point после выбора. Если каталог исчез, выполнение команды отклоняется. Это уменьшает риск подмены корня между действиями, но не устраняет все возможные локальные гонки файловой системы и не доказывает владение каталогом.
-
-Проверки: Release solution build — 0 предупреждений и ошибок; ServerChecks — 124; Desktop Smoke — 241, включая исчезнувший корень; все 12 доступных Website/site-tool regression scripts прошли; `git diff --check` прошёл. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-terminal-root-recheck-20261224-r10-win-x64.zip`: 151 009 522 байта, SHA-256 `A8B03E9C3C0F42F07B21A54A4B33BF3F9E03EFCF2AE6682C0AC2AFA39E20CEE9`; 825 элементов, один запускатель, один `files.tsv`, PDB нет; `--inspect` завершился с кодом 0. GitHub CI для этого изменения ещё ожидается. Обновлены публичные русская/английская страницы и документация в исходниках; production не развёртывался.
-
+ASTAT Terminal перед каждой локальной командой перепроверяет, что выбранная корневая папка существует и не стала ссылкой. Если папка исчезла или стала ссылкой, команда отклоняется. Это снижает риск подмены корня после выбора, но не исключает все возможные локальные гонки файловой системы и не доказывает владение каталогом.
 ## ASTAT BLACK OPS — Tactical Review response structure check · 2026-12-23
 
 Added a bounded local check for a manually pasted Tactical Review response. Users select the allowed record IDs; the check reports missing required sections and cited IDs outside that set. It does not assess factual accuracy, evidence quality, or send/store the response.
