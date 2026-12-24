@@ -2828,3 +2828,5 @@ GitHub Quality [#1707](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — доступ к материалам и комментариям · 2026-12-25
 
 Выборки материалов и комментариев повторно проверяют членство читателя в операции. Серверная сборка и ServerChecks прошли. Portable r95 SHA-256 DD416276DE7327FD5AB196522CB8EF275A37325C4A0C807BBB6416B5C4EC8228. Production не изменялся.
+
+GitHub Quality [#1709](https://github.com/AstatRadon/AstatRadon/actions/runs/51690649636) успешно завершил Windows и PostgreSQL для de05c21. Production не изменялся.
