@@ -1366,3 +1366,5 @@ GitHub Quality [#1546](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 В операции доступен список просроченных пересмотров материалов. Сервер проверяет право чтения и членство, исключает удержанные материалы, возвращает до 300 записей с отметкой об усечении. Автоматического удаления нет.
 
 Release прошёл без предупреждений и ошибок, Smoke, ServerChecks и проверка публичного описания прошли. Проверена классификация 141 маршрута Program и 86 Community. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-due-reviews-20261224-r19-win-x64.zip` содержит 825 элементов, один запускатель и манифест, без PDB. SHA-256 `954DA994597A7C17BA260A8AF3F1994146A3E5C7540EF9395146A7D61B865E4D`; `--inspect` прошёл. GitHub CI ожидается. Production не развёртывался.
+
+GitHub Quality [#1548](https://github.com/AstatRadon/AstatRadon/actions/runs/51527015729) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
