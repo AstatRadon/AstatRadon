@@ -1530,6 +1530,12 @@ var customHydraResult = HydraScenarioPlanner.Assess(customHydraDefinition, [
     RedTeamTabletopFinding.NotReviewed,
     RedTeamTabletopFinding.OutOfScope
 ]);
+var hydraShareSummary = HydraScenarioPlanner.CreateReviewSummary(customHydraDefinition, [
+    RedTeamTabletopFinding.Observed, RedTeamTabletopFinding.NotObserved,
+    RedTeamTabletopFinding.NotReviewed, RedTeamTabletopFinding.OutOfScope]);
+Check(hydraShareSummary.Contains("Synthetic cloud review") && hydraShareSummary.Contains("T1078") &&
+      hydraShareSummary.Contains("телеметрия не проверялись") && hydraShareSummary.Length <= 4000,
+    "HYDRA prepares bounded review material with manual findings and explicit limits");
 Check(customHydraDefinition.Name == "Synthetic cloud review" && customHydraResult.Nodes.Count == 4 && customHydraResult.Edges.Count == 3 &&
       customHydraResult.Nodes[3].TechniqueId == "T1041" && customHydraResult.Priorities.Select(node => node.TechniqueId).SequenceEqual(["T1078", "T1059"]),
     "ASTAT HYDRA validates, edits, and assesses bounded multi-step synthetic scenarios with deterministic graph links");

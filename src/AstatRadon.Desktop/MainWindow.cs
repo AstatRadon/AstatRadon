@@ -4689,6 +4689,35 @@ try {
         }));
         body.Children.Add(tabletopResult);
         body.Children.Add(hydraGraph);
+        var shareHydra = Button("Передать итог HYDRA в операцию", async () =>
+        {
+            try
+            {
+                var findings = tabletopFindings.Select(item => item.SelectedItem is ComboBoxItem selected && selected.Tag is RedTeamTabletopFinding value ? value : RedTeamTabletopFinding.NotReviewed).ToArray();
+
+                if (findings.All(finding => finding == RedTeamTabletopFinding.NotReviewed))
+                { status.Text = "Сначала оцените хотя бы один шаг."; return; }
+                var api = App.Services.GetRequiredService<AccountClient>();
+                var operations = (await api.GetBlackOperationsAsync()).Where(item => item.Status == "active").ToArray();
+                if (operations.Length == 0) { status.Text = "Нет доступных активных операций."; return; }
+                var picker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Операция", HorizontalAlignment = HorizontalAlignment.Stretch };
+                foreach (var operation in operations) picker.Items.Add(new ComboBoxItem { Content = operation.Title, Tag = operation.Id });
+                picker.SelectedIndex = 0;
+                var summary = HydraScenarioPlanner.CreateReviewSummary(hydraDefinition, findings);
+                var panel = new StackPanel { Spacing = 8 };
+                panel.Children.Add(new TextBlock { Text = "Будет передан текст сценария и ручных оценок без локальных файлов. Материал ожидает проверки руководителем.", TextWrapping = TextWrapping.Wrap });
+                panel.Children.Add(picker);
+                panel.Children.Add(new ScrollViewer { MaxHeight = 300, Content = new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap } });
+                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Передать итог HYDRA?", Content = panel, PrimaryButtonText = "Передать", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary || (picker.SelectedItem as ComboBoxItem)?.Tag is not Guid id) return;
+                await api.SubmitBlackOperationsMaterialAsync(id, new BlackOperationsMaterialCreateRequest(
+                    "HYDRA · " + hydraDefinition.Name, "Локальное синтетическое обсуждение", "ASTAT HYDRA tabletop",
+                    summary, 1, "hypothesis", null));
+                status.Text = "Итог передан как гипотеза и ожидает проверки.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось передать итог HYDRA: " + Explain(ex); }
+        });
+        body.Children.Add(shareHydra);
         Card("Credential Security Lab · локальная проверка", "Проверяйте только собственный пароль. Анализ выполняется на этом устройстве: значение не отправляется по сети, не записывается в файл и очищается из поля после проверки. Это ограниченная проверка шаблонов, а не поиск по утёкшим базам и не гарантия стойкости.");
         var credentialInput = new PasswordBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Собственный пароль для локальной проверки", PlaceholderText = "Не вводите чужой или повторно используемый пароль", MaxLength = 256 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(credentialInput, "Собственный пароль для локальной проверки Credential Security Lab");

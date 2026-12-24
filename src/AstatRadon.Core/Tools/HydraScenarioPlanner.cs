@@ -17,6 +17,16 @@ public sealed record HydraScenarioAssessment(
 /// <summary>Builds a deterministic defensive graph from the fixed synthetic tabletop; it never models a real target.</summary>
 public static class HydraScenarioPlanner
 {
+    public static string CreateReviewSummary(HydraScenarioDefinition definition, IReadOnlyList<RedTeamTabletopFinding> findings)
+    {
+        var validated = HydraScenarioDefinition.Validate(definition);
+        var assessment = Assess(validated, findings);
+        var summary = "Синтетическое обсуждение HYDRA: " + validated.Name + "\n" +
+            string.Join("\n", assessment.Nodes.Select(node => $"{node.TechniqueId} · {node.TechniqueName} · {node.DefensivePriority}")) +
+            "\nРучные отметки. Реальные системы и телеметрия не проверялись.";
+        if (summary.Length > 4000) throw new ArgumentException("Итог превышает лимит материала 4000 символов.", nameof(definition));
+        return summary;
+    }
     public static HydraScenarioAssessment Assess(IReadOnlyList<RedTeamTabletopFinding> findings)
         => Assess(new HydraScenarioDefinition("Synthetic ATT&CK tabletop", RedTeamTabletopSimulator.GetScenario()), findings);
 

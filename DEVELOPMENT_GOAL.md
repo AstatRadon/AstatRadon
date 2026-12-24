@@ -2379,3 +2379,9 @@ GitHub Quality [#1552](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Desktop проверяет экспорт JSON пересчётом каждого SHA-256 и последовательности, не доверяя флагу сервера. Проверка не подтверждает источник, подлинность или полноту полностью пересчитанной цепочки. ServerChecks проверяет корректный экспорт и изменение данных. Release и Smoke прошли. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-custody-verify-20261224-r20-win-x64.zip` содержит 825 элементов, один запускатель и манифест, без PDB. SHA-256 `887956AD1CC97FD5374B5FF28480B5BD91C9128A6467EB3CCFC4B612F041F72B`; `--inspect` прошёл. Production не развёртывался.
 
 GitHub Quality [#1554](https://github.com/AstatRadon/AstatRadon/actions/runs/51531451745) прошёл Windows Release/regression и PostgreSQL API-интеграцию.
+
+## ASTAT BLACK OPS — передача оценки HYDRA · 2026-12-24
+
+Desktop позволяет после предварительного просмотра передать сводку ручных оценок HYDRA в активную операцию как гипотезу. Сервер применяет обычные разрешения добавления материалов. Передача не включает телеметрию и не подтверждает риск инфраструктуры. Полная синхронизация сценариев отсутствует.
+
+Release, Smoke, ServerChecks и проверка публичного описания прошли. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-hydra-transfer-20261224-r21-win-x64.zip` содержит 825 элементов, один запускатель и манифест, без PDB. SHA-256 `1AB6268642F5B37115D6F03094B66EACC88110255157B76BCED2D7284AA9FBCB`; `--inspect` прошёл. GitHub CI ожидается. Production не развёртывался.

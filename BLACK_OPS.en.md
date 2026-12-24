@@ -113,3 +113,5 @@ The operation view lists overdue retention reviews, excluding held materials. Re
 Desktop independently recomputes custody export hashes. An unsigned export cannot authenticate its origin or detect a fully recomputed chain.
 
 Desktop independently recomputes exported custody hashes. Unsigned exports cannot authenticate origin. Retention reviews and protected individual backups are available.
+
+ Desktop can explicitly submit a bounded summary of manual HYDRA assessments to an active operation as a hypothesis after preview. It does not submit telemetry or verify infrastructure risk.
