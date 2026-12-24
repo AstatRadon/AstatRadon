@@ -5089,7 +5089,46 @@ try {
                         var limitationsInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ограничения и методика", PlaceholderText = "Недостающие данные, метод, временные и технические ограничения", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 85 };
                         var reportDraftFields = new StackPanel { Spacing = 10, Children = { summaryInput, findingsInput, limitationsInput } };
                         var reportDraftDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Аналитическая часть отчёта", Content = new ScrollViewer { Content = reportDraftFields, MaxHeight = 560 }, PrimaryButtonText = "Продолжить к сохранению", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
-                        if (await reportDraftDialog.ShowAsync() != ContentDialogResult.Primary) return;
+                        var knownCitations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        void RegisterCitations(IEnumerable<JsonElement> records, string kind, bool numericId = false)
+                        {
+                            foreach (var record in records)
+                            {
+                                if (!record.TryGetProperty("id", out var recordId)) continue;
+                                var value = numericId
+                                    ? recordId.TryGetInt64(out var number) ? number.ToString(System.Globalization.CultureInfo.InvariantCulture) : ""
+                                    : recordId.TryGetGuid(out var guid) ? guid.ToString("D") : "";
+                                if (!string.IsNullOrWhiteSpace(value)) knownCitations.Add($"{kind}|{value}");
+                            }
+                        }
+                        RegisterCitations(materials, "MATERIAL");
+                        RegisterCitations(tasks, "TASK");
+                        RegisterCitations(matrixEntities, "ENTITY");
+                        RegisterCitations(surfaceAssets, "ASSET");
+                        RegisterCitations(approvals, "APPROVAL");
+                        RegisterCitations(history, "EVENT", numericId: true);
+                        while (true)
+                        {
+                            if (await reportDraftDialog.ShowAsync() != ContentDialogResult.Primary) return;
+                            var unknownCitations = System.Text.RegularExpressions.Regex.Matches(findingsInput.Text, @"\[(MATERIAL|TASK|ENTITY|ASSET|APPROVAL|EVENT)\s+([^\]\r\n]+)\]", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                                .Select(match => $"{match.Groups[1].Value.ToUpperInvariant()}|{match.Groups[2].Value.Trim()}")
+                                .Where(reference => !knownCitations.Contains(reference))
+                                .Distinct(StringComparer.OrdinalIgnoreCase)
+                                .ToArray();
+                            if (unknownCitations.Length == 0) break;
+                            var citationWarning = new ContentDialog
+                            {
+                                RequestedTheme = ElementTheme.Dark,
+                                Title = "Ссылки требуют проверки",
+                                Content = $"Эти ссылки не найдены среди записей выгрузки: {string.Join(", ", unknownCitations.Take(10))}. Всего: {unknownCitations.Length}. Можно вернуться к выводам или продолжить. Ссылки не подтверждают достоверность выводов.",
+                                PrimaryButtonText = "Продолжить",
+                                CloseButtonText = "Исправить",
+                                DefaultButton = ContentDialogButton.Close,
+                                XamlRoot = Content.XamlRoot
+                            };
+                            if (await citationWarning.ShowAsync() != ContentDialogResult.Primary) continue;
+                            break;
+                        }
                         report.AppendLine("## Краткое резюме");
                         report.AppendLine(string.IsNullOrWhiteSpace(summaryInput.Text) ? "Не заполнено." : summaryInput.Text.Trim());
                         report.AppendLine();
