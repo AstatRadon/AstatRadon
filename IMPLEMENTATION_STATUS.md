@@ -1825,3 +1825,7 @@ GitHub Quality [#1698](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Выборки сообщений и списка участников повторно проверяют членство читателя в операции. При удалении членства между предварительной проверкой и выборкой данные не выдаются. Release, Smoke и ServerChecks прошли. Production не изменялся.
 
 GitHub Quality [#1707](https://github.com/AstatRadon/AstatRadon/actions/runs/51689744067) успешно завершил Windows и PostgreSQL для ebd136a. Portable x64 r94 SHA-256 F701A66A9C8416DF3032F08BA494AB47703B0ED5F4735D0BEB2AAF37AD02D0BE.
+
+## BLACK OPS — доступ к материалам и комментариям · 2026-12-25
+
+Выборки материалов и комментариев повторно проверяют членство читателя в операции. Серверная сборка и ServerChecks прошли. Portable r95 SHA-256 DD416276DE7327FD5AB196522CB8EF275A37325C4A0C807BBB6416B5C4EC8228. Production не изменялся.

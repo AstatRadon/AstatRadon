@@ -3259,7 +3259,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials", async (Guid ope
           (SELECT link.asset FROM astatradon.black_ops_material_assets link
            JOIN astatradon.black_ops_surface_assets asset ON asset.id=link.asset AND asset.operation=material.operation
            WHERE link.material=material.id)
-        FROM astatradon.black_ops_operation_materials material LEFT JOIN astatradon.accounts submitter ON submitter.id=material.submitted_by LEFT JOIN astatradon.accounts reviewer ON reviewer.id=material.reviewed_by
+        FROM astatradon.black_ops_operation_materials material JOIN astatradon.black_ops_operation_members viewer ON viewer.operation=material.operation AND viewer.account=$2 LEFT JOIN astatradon.accounts submitter ON submitter.id=material.submitted_by LEFT JOIN astatradon.accounts reviewer ON reviewer.id=material.reviewed_by
         WHERE material.operation=$1 AND ($3::uuid IS NULL OR EXISTS(
           SELECT 1 FROM astatradon.black_ops_material_assets filter_link WHERE filter_link.material=material.id AND filter_link.asset=$3))
         AND ($5::timestamptz IS NULL OR material.submitted_at<$5 OR (material.submitted_at=$5 AND material.id>$6))
@@ -3275,12 +3275,13 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
     await using var command=db.CreateCommand("""
         SELECT c.id,COALESCE(a.name,c.author::text,'Former member'),c.body,c.created_at
         FROM astatradon.black_ops_material_comments c
+        JOIN astatradon.black_ops_operation_members viewer ON viewer.operation=c.operation AND viewer.account=$3
         LEFT JOIN astatradon.accounts a ON a.id=c.author
         WHERE c.operation=$1 AND c.material=$2
         ORDER BY c.created_at,c.id LIMIT 200
-        """);Add(command,operationId,materialId);await using var reader=await command.ExecuteReaderAsync(ct);var rows=new List<object>();
+        """);Add(command,operationId,materialId,actor.Value);await using var reader=await command.ExecuteReaderAsync(ct);var rows=new List<object>();
     while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetGuid(0),author=reader.GetString(1),body=reader.GetString(2),createdAt=reader.GetDateTime(3)});
-    await reader.DisposeAsync();await using(var check=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_materials WHERE operation=$1 AND id=$2)")){Add(check,operationId,materialId);if(await check.ExecuteScalarAsync(ct) is not true)return Results.NotFound();}
+    await reader.DisposeAsync();await using(var check=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_materials m JOIN astatradon.black_ops_operation_members viewer ON viewer.operation=m.operation AND viewer.account=$3 WHERE m.operation=$1 AND m.id=$2)")){Add(check,operationId,materialId,actor.Value);if(await check.ExecuteScalarAsync(ct) is not true)return Results.NotFound();}
     ctx.Response.Headers.CacheControl="no-store";return Results.Ok(rows);
 });
 
