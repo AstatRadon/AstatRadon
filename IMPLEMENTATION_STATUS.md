@@ -1640,3 +1640,5 @@ GitHub Quality [#1642](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — постраничная история отчётов · 2026-12-24
 
 Сервер выдаёт до 20 версий перед указанным номером с проверкой членства и SHA-256. Desktop загружает предыдущие страницы для просмотра, сравнения и экспорта. Добавлены интеграционные проверки курсора и доступа. Release, Smoke, ServerChecks и синтаксис API-теста прошли. Portable x64 r65 SHA-256 660F0C59266E94A31A217D72903BDA89FCF558C398957073D6762A3197083749. Production не изменялся.
+
+GitHub Quality [#1644](https://github.com/AstatRadon/AstatRadon/actions/runs/51645043530) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию, включая проверки курсора.
