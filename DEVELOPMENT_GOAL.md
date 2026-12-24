@@ -2651,3 +2651,5 @@ GitHub Quality [#1646](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — разветвлённые сценарии HYDRA · 2026-12-24
 
 Локальный JSON сценария поддерживает необязательные links с полями from и to. Проверяются известные идентификаторы, повторы и циклы. Без links используется прежняя последовательность. Desktop показывает связи, итог для операции включает их. Сценарий остаётся синтетическим и не выполняет действий. Release, Smoke и ServerChecks прошли. Portable x64 r67 SHA-256 696E265E31DCD57DD2C8F5DDDB4708EE7BAEFB2F3F61CBBB0A061450BAEA9F21. Production не изменялся.
+
+GitHub Quality [#1648](https://github.com/AstatRadon/AstatRadon/actions/runs/51648481282) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
