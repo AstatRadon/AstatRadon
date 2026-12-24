@@ -6152,8 +6152,45 @@ try {
                                         report.AppendLine($"\n{cveId} · {severity} · {cvss}{epss}{kev}\n{description}");
                                     }
                                     if (rows.Length == 0) report.AppendLine("NVD не вернул совпадений для этой страницы запроса.");
-                                    var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "NVD · проверка CPE", Content = new ScrollViewer { Content = new TextBlock { Text = report.ToString(), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) }, MaxHeight = 520 }, PrimaryButtonText = "Сохранить как гипотезу", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
-                                    if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                                    var choices = new StackPanel { Spacing = 6 };
+                                    var selectedCves = new List<(string Id, JsonElement Row, CheckBox Box)>();
+                                    foreach (var item in rows)
+                                    {
+                                        var id = item.TryGetProperty("id", out var value) ? value.GetString() ?? "" : "";
+                                        if (!System.Text.RegularExpressions.Regex.IsMatch(id, @"^CVE-[0-9]{4}-[0-9]{4,}$") || selectedCves.Any(x => x.Id == id)) continue;
+                                        var box = new CheckBox { Content = id, RequestedTheme = ElementTheme.Dark };
+                                        selectedCves.Add((id, item, box));
+                                        choices.Children.Add(box);
+                                    }
+                                    var dialogContent = new StackPanel { Spacing = 10 };
+                                    dialogContent.Children.Add(new TextBlock { Text = report.ToString(), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) });
+                                    if (selectedCves.Count > 0) dialogContent.Children.Add(choices);
+                                    var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "NVD · проверка CPE", Content = new ScrollViewer { Content = dialogContent, MaxHeight = 520 }, PrimaryButtonText = "Сохранить как гипотезу", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                                    if (selectedCves.Count > 0) dialog.SecondaryButtonText = "Сохранить выбранные CVE";
+                                    var result = await dialog.ShowAsync();
+                                    if (result == ContentDialogResult.Secondary)
+                                    {
+                                        var selected = selectedCves.Where(x => x.Box.IsChecked == true).ToArray();
+                                        if (selected.Length == 0) { status.Text = "CVE не выбраны. Повторите проверку для выбора."; return; }
+                                        var saved = 0;
+                                        try
+                                        {
+                                            foreach (var entry in selected)
+                                            {
+                                                var detail = entry.Row.GetRawText();
+                                                if (detail.Length > 3300) detail = detail[..3300] + " [truncated]";
+                                                var cveSummary = $"CPE: {cpe}\nInventory asset: {surfaceAssetId}\nNVD lookup UTC: {DateTimeOffset.UtcNow:O}\nEPSS: {epssStatus}; CISA KEV: {kevStatus}\nSource data: {detail}\nPotential applicability only. Verify installed version and configuration manually.";
+                                                await account.SubmitBlackOperationsMaterialAsync(operation.Id, new BlackOperationsMaterialCreateRequest(
+                                                    $"{entry.Id} · CPE applicability", "NIST NVD / FIRST / CISA", $"https://nvd.nist.gov/vuln/detail/{entry.Id}", cveSummary, 2, "hypothesis"));
+                                                saved++;
+                                            }
+                                            status.Text = $"Сохранено гипотез CVE: {saved}. Требуется ручная проверка.";
+                                        }
+                                        catch (Exception ex) { status.Text = $"Сохранено гипотез: {saved} из {selected.Length}. Ошибка: " + Explain(ex); }
+                                        await LoadOperations();
+                                        return;
+                                    }
+                                    if (result != ContentDialogResult.Primary) return;
                                     var materialSummary = new StringBuilder();
                                     materialSummary.AppendLine($"NIST NVD exact CPE applicability lookup for {cpe}.");
                                     materialSummary.AppendLine($"NVD reported {total} result(s); this response contains {rows.Length}. Source timestamp: {(lookup.TryGetProperty("updatedAt", out var updatedValue) ? updatedValue.GetString() : "not provided")}.");

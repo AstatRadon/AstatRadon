@@ -2443,3 +2443,9 @@ Desktop сравнивает отображаемые записи и хеши �
 
 Portable x64 `artifacts/AstatRadon-0.5.0-blackops-shadow-diff-20261224-r29-win-x64.zip` собран. SHA-256 `5C45FA64400F03C8B700EF20744050D6BC7E872EC3EF6AF82A87590A1AFD2127`. Production не изменялся.
 GitHub Quality [#1575](https://github.com/AstatRadon/AstatRadon/actions/runs/51554039018) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## ASTAT BLACK OPS — отдельные гипотезы CVE · 2026-12-24
+
+Desktop позволяет выбрать CVE из ответа NVD и сохранить каждую отдельной гипотезой операции. Сохраняются CPE, идентификатор актива в тексте, ссылка NVD и контекст EPSS/KEV. Применимость проверяется аналитиком вручную. Связь с активом пока хранится в тексте материала.
+
+Release, Smoke, ServerChecks и проверка публичных страниц прошли. Portable x64 r30 SHA-256 76F487DFE3F3A29D9B20654248B0640694C36BAC70A614EB77FEB4B85B4D429B. Production не изменялся.
