@@ -4893,12 +4893,17 @@ try {
             return IncidentResponsePlan.Summarize(incidentName.Text,
                 responseOptions.Count == 0 ? [CurrentResponseOption()] : responseOptions, CurrentDecision());
         }
+        ResponseDecision? PendingDecision() => decisionPicker.SelectedIndex > 0
+            ? new ResponseDecision(decisionPicker.SelectedIndex - 1, decisionReason.Text)
+            : null;
         void RenderResponseOptions(ResponseDecision? preserved = null)
         {
             optionList.Children.Clear();
             RefreshDecisionOptions(preserved);
-            foreach (var option in responseOptions.ToArray())
+            for (var index = 0; index < responseOptions.Count; index++)
             {
+                var optionIndex = index;
+                var option = responseOptions[optionIndex];
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
                 row.Children.Add(new TextBlock { Text = option.Asset + " · " + option.Action, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
                 row.Children.Add(Button("Редактировать", () =>
@@ -4914,15 +4919,15 @@ try {
                     responseDisruption.SelectedIndex = option.Disruption;
                     responseAuthorized.IsChecked = option.Authorized;
                     responseRecovery.IsChecked = option.RecoveryVerified;
-                    var preserved = IncidentResponsePlan.AfterOptionRemoved(CurrentDecision(), responseOptions.IndexOf(option));
-                    responseOptions.Remove(option);
+                    var preserved = IncidentResponsePlan.AfterOptionRemoved(PendingDecision(), optionIndex);
+                    responseOptions.RemoveAt(optionIndex);
                     RenderResponseOptions(preserved);
                     responseAsset.StartBringIntoView();
                 }));
                 row.Children.Add(Button("Убрать", () =>
                 {
-                    var preserved = IncidentResponsePlan.AfterOptionRemoved(CurrentDecision(), responseOptions.IndexOf(option));
-                    responseOptions.Remove(option);
+                    var preserved = IncidentResponsePlan.AfterOptionRemoved(PendingDecision(), optionIndex);
+                    responseOptions.RemoveAt(optionIndex);
                     RenderResponseOptions(preserved);
                 }));
                 optionList.Children.Add(row);
@@ -4934,7 +4939,7 @@ try {
             {
                 var option = CurrentResponseOption();
                 _ = IncidentResponsePlan.Summarize(incidentName.Text, responseOptions.Append(option).ToArray());
-                var preserved = CurrentDecision();
+                var preserved = PendingDecision();
                 responseOptions.Add(option);
                 foreach (var field in new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner }) field.Text = "";
                 responseUrgency.SelectedIndex = 0;
