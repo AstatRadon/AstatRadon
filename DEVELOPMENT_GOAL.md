@@ -2733,3 +2733,7 @@ GitHub Quality [#1674](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — привязка IOC к результату · 2026-12-24
 
 Desktop связывает результат поиска с исходным IOC и провайдером. Изменение полей сбрасывает согласие и скрывает сохранение; устаревшие ответы не отображаются. Добавлена проверка исходников интерфейса. Release, Smoke и ServerChecks прошли. Portable x64 r80 SHA-256 41F9A9DCB1C390C5B5CFECA0A89B35F09FE3403F89C8B132028AECF93A5442AF. Production не изменялся.
+
+
+### IOC query binding — verification
+GitHub Actions run 51668863542 for commit 3487119 completed successfully on Windows and PostgreSQL. Local Release build and smoke checks passed. Portable r80 SHA-256: 41F9A9DCB1C390C5B5CFECA0A89B35F09FE3403F89C8B132028AECF93A5442AF. Production deployment was not performed.
