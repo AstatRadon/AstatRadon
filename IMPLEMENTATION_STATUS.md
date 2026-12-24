@@ -1851,3 +1851,5 @@ GitHub Quality [#1714](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — смещение времени SPECTRE · 2026-12-25
 
 PCAP-NG учитывает знаковое смещение времени интерфейса (if_tsoffset) и проверяет переполнение. Smoke проверяет отрицательное смещение. Portable r99 SHA-256 85B3E33C9B3274A27E45D6541C8F7081783E7F571151B0B770DAA7B9C03DF332. Production не изменялся.
+
+GitHub Quality [#1716](https://github.com/AstatRadon/AstatRadon/actions/runs/51695509527) успешно завершил Windows и PostgreSQL для da7b5ed.
