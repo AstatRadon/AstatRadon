@@ -1124,16 +1124,20 @@ $probe$;
     }
     $reviewDependencyRemoval=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[3].id)/dependencies/$($divisionTasks[2].id)/remove") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dependsOn=$divisionTasks[2].id;reason='Reject bypass of independent review fixture'}|ConvertTo-Json -Compress)
     Assert-Status $reviewDependencyRemoval 409 'Independent review prerequisite cannot be removed'
+    $reviewCancel=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"cancelled","reason":"Reject cancellation of mandatory review"}'
+    Assert-Status $reviewCancel 409 'Mandatory independent review cannot be cancelled'
     $reviewLeadAssignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$otherFixtureId;reason='Reject lead assignment to independent review'}|ConvertTo-Json -Compress)
     Assert-Status $reviewLeadAssignment 400 'Independent review cannot be assigned to operation lead'
-    $reviewStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Start isolated independent review fixture"}'
+    $leadReviewStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Reject lead starting independent review"}'
+    Assert-Status $leadReviewStart 403 'Lead cannot start independent review'
+    $reviewAssignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/assignee") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$outsiderFixtureId;reason='Assign independent review to analyst fixture'}|ConvertTo-Json -Compress)
+    Assert-Status $reviewAssignment 200 'Independent review can be assigned to a nonlead member'
+    $reviewStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Start isolated independent review fixture"}'
     Assert-Status $reviewStart 200 'Independent review can start after prerequisites'
     $selfReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"done","reason":"Reject lead self review in fixture"}'
     Assert-Status $selfReview 403 'Lead cannot complete the independent division review'
     $independentFlag=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE id='$($divisionTasks[2].id)' AND requires_independent_review")
     if($independentFlag -ne 1){throw 'Independent review flag must be persisted.'}
-    $reviewAssignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/assignee") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$outsiderFixtureId;reason='Assign independent review to analyst fixture'}|ConvertTo-Json -Compress)
-    Assert-Status $reviewAssignment 200 'Independent review can be assigned to a nonlead member'
     $reviewComplete=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"done","reason":"Independent analyst completes review fixture"}'
     Assert-Status $reviewComplete 200 'Assigned nonlead can complete independent review'
     $reviewReassign=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$null;reason='Reject reassignment of completed review'}|ConvertTo-Json -Compress)

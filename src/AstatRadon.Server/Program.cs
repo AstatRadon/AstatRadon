@@ -4289,6 +4289,10 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status
     }
     if (memberRole != "lead" && assignedTo != accountId) return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (operationStatus == "closed") return Results.Conflict(new { error = "black_ops_operation_closed" });
+    if (requiresIndependentReview && nextStatus == "in_progress" && (memberRole == "lead" || assignedTo != accountId))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (requiresIndependentReview && nextStatus == "cancelled")
+        return Results.Conflict(new { error = "black_ops_independent_review_cannot_be_cancelled" });
     if (requiresIndependentReview && nextStatus == "done" && (memberRole == "lead" || assignedTo != accountId))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
     if(nextStatus=="in_progress"){
@@ -4796,6 +4800,10 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
     if (!allowedTransition) return Results.Conflict(new { error = "invalid_black_ops_status_transition", currentStatus });
     if (nextStatus == "closed") {
         await using var unfinished = new NpgsqlCommand("SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND status NOT IN ('done','cancelled')", connection, transaction);
+        await using var missingReview = new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND requires_independent_review AND status<>'done')", connection, transaction);
+        Add(missingReview, operationId);
+        if (await missingReview.ExecuteScalarAsync(ct) is true)
+            return Results.Conflict(new { error = "black_ops_independent_review_required" });
         Add(unfinished, operationId);
         var unfinishedCount = Convert.ToInt32(await unfinished.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
         if (unfinishedCount > 0) return Results.Conflict(new { error = "black_ops_tasks_not_resolved", unfinishedTaskCount = unfinishedCount });
