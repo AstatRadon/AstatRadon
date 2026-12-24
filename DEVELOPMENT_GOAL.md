@@ -2765,3 +2765,8 @@ GitHub Quality [#1683](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 История CT возвращает сохранённые поля сертификата, включая издателя и имена. Сравнение различает изменения этих полей при одинаковом ID и сроке действия. Desktop показывает основные поля. PostgreSQL интеграционный сценарий проверяет сохранённые поля. Release без предупреждений, Smoke и ServerChecks прошли. Production не изменялся.
 
 GitHub Quality [#1686](https://github.com/AstatRadon/AstatRadon/actions/runs/51675670349) успешно завершил Windows Release/regression и PostgreSQL integration для 99e88dd. После исправления обработки одиночной строки PowerShell проверка CT прошла. Portable x64 r84 SHA-256 6DD714E9178243E89AD5618E884FD5A32518B259F1574AB639691D88F7899725. Production не изменялся.
+
+
+## BLACK OPS — фильтр графа SPECTRE · 2026-12-24
+
+Граф связей PCAP поддерживает совместный фильтр узла и протокола. Отображаются направленные связи и сообщение при отсутствии совпадений. Экспорт сохраняет полный ограниченный граф. Release без предупреждений, Smoke и ServerChecks прошли. Production не изменялся.

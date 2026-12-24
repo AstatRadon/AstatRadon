@@ -6,6 +6,15 @@ public sealed record CaptureGraph(IReadOnlyList<CaptureGraphNode> Nodes, IReadOn
 
 public static class CaptureConnectionGraph
 {
+    public static IReadOnlyList<CaptureGraphEdge> Filter(CaptureGraph graph, int? nodeIndex, string? protocol)
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        if (nodeIndex is < 0 || nodeIndex >= graph.Nodes.Count) throw new ArgumentOutOfRangeException(nameof(nodeIndex));
+        return graph.Edges.Where(edge =>
+            (nodeIndex is null || edge.SourceIndex == nodeIndex || edge.DestinationIndex == nodeIndex) &&
+            (protocol is null || string.Equals(edge.Protocol, protocol, StringComparison.OrdinalIgnoreCase))).ToArray();
+    }
+
     // Layout is deterministic and bounded by the report's most frequent directed connections.
     public static CaptureGraph Build(IReadOnlyList<PcapConnectionSummary> connections)
     {

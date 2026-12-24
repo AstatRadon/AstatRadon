@@ -1398,13 +1398,21 @@ public sealed class MainWindow : Window
         selection.Items.Add("Все узлы");
         foreach (var node in graph.Nodes) selection.Items.Add(node.Endpoint);
         selection.SelectedIndex = 0;
-        body.Children.Add(selection);
+        var protocolFilter = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.TextPrimary), BorderBrush = Brush(UiTokens.CardBorder), Header = "Протокол", MinWidth = 160 };
+        protocolFilter.Items.Add("Все протоколы");
+        foreach (var protocol in graph.Edges.Select(e => e.Protocol).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
+            protocolFilter.Items.Add(protocol);
+        protocolFilter.SelectedIndex = 0;
+        var filters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        filters.Children.Add(selection); filters.Children.Add(protocolFilter);
+        body.Children.Add(filters);
         body.Children.Add(graphView);
         void DrawGraph(int selected)
         {
             graphView.Children.Clear();
             var canvas = new Canvas { Width = 900, Height = Math.Max(100, 40 + Math.Ceiling(graph.Nodes.Count / 4.0) * 64), Background = Brush(UiTokens.Rail) };
-            var edges = graph.Edges.Where(e => selected < 0 || e.SourceIndex == selected || e.DestinationIndex == selected).ToArray();
+            var protocol = protocolFilter.SelectedIndex > 0 ? protocolFilter.SelectedItem as string : null;
+            var edges = CaptureConnectionGraph.Filter(graph, selected < 0 ? null : selected, protocol);
             foreach (var edge in edges)
             {
                 var a = graph.Nodes[edge.SourceIndex]; var b = graph.Nodes[edge.DestinationIndex];
@@ -1419,10 +1427,12 @@ public sealed class MainWindow : Window
                 Canvas.SetLeft(box, node.X); Canvas.SetTop(box, node.Y); canvas.Children.Add(box);
             }
             graphView.Children.Add(new ScrollViewer { Content = canvas, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 620 });
+            if (edges.Count == 0) graphView.Children.Add(new TextBlock { Text = "Связей для выбранных фильтров нет.", Foreground = Brush(UiTokens.TextSecondary) });
             foreach (var edge in edges)
                 graphView.Children.Add(new TextBlock { Text = $"{graph.Nodes[edge.SourceIndex].Endpoint} → {graph.Nodes[edge.DestinationIndex].Endpoint} · {edge.Protocol} · {edge.Packets} пак.", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
         }
         selection.SelectionChanged += (_, _) => DrawGraph(selection.SelectedIndex - 1);
+        protocolFilter.SelectionChanged += (_, _) => DrawGraph(selection.SelectedIndex - 1);
         DrawGraph(-1);
         body.Children.Add(Button("Экспортировать граф JSON", async () =>
         {

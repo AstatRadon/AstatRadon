@@ -1656,6 +1656,15 @@ Check(captureGraph.Nodes.Count == 2 && captureGraph.Edges.Count == 2 &&
       CaptureConnectionGraph.Build([]).Nodes.Count == 0 &&
       CaptureConnectionGraph.Build(Enumerable.Range(1, 50).Select(i => new PcapConnectionSummary("TCP", $"a{i}", $"b{i}", i)).ToArray()).Edges.Count == 20,
     "Capture graph preserves directed endpoints, excludes empty counts and bounds the view");
+Check(CaptureConnectionGraph.Filter(captureGraph, 0, "tcp").Count == 1 &&
+      CaptureConnectionGraph.Filter(captureGraph, null, "UDP").Count == 1 &&
+      CaptureConnectionGraph.Filter(captureGraph, null, "ICMPv4").Count == 0 &&
+      CaptureConnectionGraph.Filter(captureGraph, null, null).Count == 2,
+    "Capture graph combines endpoint and protocol filters without altering direction");
+var invalidGraphNodeRejected = false;
+try { CaptureConnectionGraph.Filter(captureGraph, 99, null); }
+catch (ArgumentOutOfRangeException) { invalidGraphNodeRejected = true; }
+Check(invalidGraphNodeRejected, "Capture graph rejects invalid node filters");
 var webSimulatorScenarios = Enum.GetValues<WebAttackSimulatorScenario>();
 var webSimulatorMatrixValid = webSimulatorScenarios.Length == 5 && webSimulatorScenarios.All(scenario =>
 {
