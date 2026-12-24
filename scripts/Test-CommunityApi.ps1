@@ -709,6 +709,15 @@ $probe$;
     Assert-Status $outOfScopeShadowCertificate 403 'ASTAT SHADOW denies CT targets outside the active operation scope before a provider request'
     $nonmemberShadowHistory=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $nonmemberShadowHistory 403 'ASTAT SHADOW history is limited to assigned operation members'
+    $invalidShadowType=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history?type=INVALID") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    Assert-Status $invalidShadowType 400 'ASTAT SHADOW rejects unsupported history types'
+    $invalidShadowDomain=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history?domain=invalid%2Fname") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    Assert-Status $invalidShadowDomain 400 'ASTAT SHADOW rejects invalid history domains'
+    $filteredShadowHistory=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history?domain=missing.example.org&type=CT") -SkipCertificateCheck -Headers $outsiderHeaders
+    if($filteredShadowHistory.Content.Trim() -ne '[]'){throw 'Filtered SHADOW history returned unrelated records.'}
+    $filteredForeignShadow=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history?type=CT") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    Assert-Status $filteredForeignShadow 403 'Filtered SHADOW history preserves operation membership'
+
     $outOfScopeThreatFox=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/threatfox") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"198.51.100.10","confirmedExternalLookup":true}'
     Assert-Status $outOfScopeThreatFox 403 'BLACK OPS scoped IOC lookup denies an indicator outside the active operation scope before making a provider request'
     $outOfScopeUrlhaus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/urlhaus") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"https://example.org/sample","confirmedExternalLookup":true}'

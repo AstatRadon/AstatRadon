@@ -6586,8 +6586,14 @@ try {
                         {
                             try
                             {
-                                var history = await account.GetBlackOperationsShadowHistoryAsync(operation.Id);
-                                shadowOutput.Text = history.Count == 0 ? "История ASTAT SHADOW пока пуста." : string.Join("\n\n", history.Take(8).Select(item =>
+                                var domain = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Домен (необязательно)", MaxLength = 253 };
+                                var type = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Тип записи" };
+                                foreach (var value in new[] { "Все", "A", "AAAA", "CNAME", "MX", "NS", "TXT", "CT" }) type.Items.Add(value);
+                                type.SelectedIndex = 0;
+                                var filter = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Фильтр истории SHADOW", Content = new StackPanel { Spacing = 8, Children = { domain, type } }, PrimaryButtonText = "Загрузить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                                if (await filter.ShowAsync() != ContentDialogResult.Primary) return;
+                                var history = await account.GetFilteredBlackOperationsShadowHistoryAsync(operation.Id, domain.Text.Trim(), type.SelectedIndex == 0 ? null : type.SelectedItem as string);
+                                shadowOutput.Text = history.Count == 0 ? "История ASTAT SHADOW пока пуста." : string.Join("\n\n", history.Select(item =>
                                 {
                                     var domain = item.TryGetProperty("domain", out var d) ? d.GetString() : "?";
                                     var type = item.TryGetProperty("type", out var t) ? t.GetString() : "?";
