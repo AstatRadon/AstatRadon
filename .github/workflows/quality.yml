@@ -47,18 +47,24 @@ jobs:
         run: |
           sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -exec sh -c 'grep -q "packages.microsoft.com" "$1" && mv "$1" "$1.disabled" || true' _ {} \;
           sudo apt-get update
-          sudo apt-get install --yes postgresql-client-16
+          sudo apt-get install --yes postgresql-client
 
       - name: Verify encrypted PostgreSQL backup and isolated restore
         env:
           ASTAT_BACKUP_TEST: '1'
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
           PGHOST: 127.0.0.1
           PGPORT: '5432'
           PGUSER: postgres
           PGPASSWORD: astat-test-only
         run: |
           sudo apt-get install --yes age
-          bash scripts/Test-PostgresBackup.sh
+          mkdir -p "$RUNNER_TEMP/astat-pg16"
+          for tool in pg_dump pg_restore psql createdb dropdb; do
+            printf '#!/usr/bin/env bash\nexec docker exec -i -e PGUSER=postgres "$POSTGRES_CONTAINER" %s "$@"\n' "$tool" > "$RUNNER_TEMP/astat-pg16/$tool"
+            chmod +x "$RUNNER_TEMP/astat-pg16/$tool"
+          done
+          PATH="$RUNNER_TEMP/astat-pg16:$PATH" bash scripts/Test-PostgresBackup.sh
       - name: Build server
         run: dotnet build src/AstatRadon.Server/AstatRadon.Server.csproj -c Release
 
