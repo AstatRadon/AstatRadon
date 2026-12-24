@@ -49,6 +49,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
 
+      - name: Verify encrypted PostgreSQL backup and isolated restore
+        env:
+          ASTAT_BACKUP_TEST: '1'
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGPASSWORD: astat-test-only
+        run: |
+          sudo apt-get install --yes age
+          bash scripts/Test-PostgresBackup.sh
       - name: Build server
         run: dotnet build src/AstatRadon.Server/AstatRadon.Server.csproj -c Release
 

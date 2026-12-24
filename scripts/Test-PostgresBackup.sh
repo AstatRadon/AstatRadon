@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+[[ ${ASTAT_BACKUP_TEST:-} == 1 ]] || { echo "Disposable test environment required" >&2; exit 64; }
+tmp=$(mktemp -d)
+source_db="astat_backup_$$_$RANDOM"
+restore_db="astat_restore_$$_$RANDOM"
+source_created=0
+restore_created=0
+cleanup() {
+  if (( source_created )); then dropdb --if-exists "$source_db" || true; fi
+  if (( restore_created )); then dropdb --if-exists "$restore_db" || true; fi
+  rm -rf -- "$tmp"
+}
+trap cleanup EXIT
+age-keygen -o "$tmp/identity" 2>/dev/null
+recipient=$(age-keygen -y "$tmp/identity")
+createdb "$source_db"
+source_created=1
+psql -v ON_ERROR_STOP=1 -d "$source_db" -c "CREATE TABLE evidence(id integer PRIMARY KEY, value text); INSERT INTO evidence VALUES (1,'fixture');"
+python3 scripts/Backup-Postgres.py --database "$source_db" --recipient "$recipient" --identity "$tmp/identity" --output "$tmp/backup.age"
+(cd "$tmp" && sha256sum -c backup.age.sha256)
+if python3 scripts/Backup-Postgres.py --database "$source_db" --recipient "$recipient" --identity "$tmp/identity" --output "$tmp/backup.age"; then
+  echo "Existing archive was unexpectedly overwritten" >&2
+  exit 1
+fi
+createdb "$restore_db"
+restore_created=1
+age --decrypt --identity "$tmp/identity" "$tmp/backup.age" | pg_restore --exit-on-error --no-owner --no-acl --dbname "$restore_db"
+[[ $(psql -At -d "$restore_db" -c 'SELECT value FROM evidence WHERE id=1') == fixture ]]
+echo 'Encrypted PostgreSQL backup and isolated restore verified'
