@@ -2814,3 +2814,7 @@ GitHub Quality [#1698](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — проверка набора Tactical Review · 2026-12-24
 
 Запрос требует уникальных непустых ID независимо принятых записей. Смешанные и повторяющиеся наборы отклоняются. Чтение списка ID ограничено. Release и Smoke прошли в отдельной копии на C, ServerChecks прошли. GitHub Quality [#1703](https://github.com/AstatRadon/AstatRadon/actions/runs/51687209263) успешно завершил Windows и PostgreSQL. Portable x64 r92 на C, SHA-256 08C4A70310B6E30667CF815BC5C8F9C37AA1D97992ECEEB592EB6919D05CE2F6. Production не изменялся.
+
+## BLACK OPS — членство при чтении сроков · 2026-12-24
+
+Запрос просроченных пересмотров Black Vault повторно проверяет членство непосредственно при выборке материалов. Это предотвращает выдачу записей при удалении членства между предварительной проверкой и запросом. Release, Smoke и ServerChecks прошли. GitHub Quality [#1705](https://github.com/AstatRadon/AstatRadon/actions/runs/51688471598) успешно завершил Windows и PostgreSQL. Portable x64 r93 на C, SHA-256 8A23E286D9E987162F41552D72FCFA8ED71AFF281C379A3CD5E782773CC6FC6D. Production не изменялся.
