@@ -439,6 +439,11 @@ var distinctNg = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPack
 Check(distinctClassic.DistinctSummaryLimitReached && distinctNg.DistinctSummaryLimitReached &&
       distinctClassic.PacketCount == 20_001 && distinctNg.PacketCount == 20_001,
       "PCAP and PCAP-NG bound distinct summary keys and disclose truncation");
+Check(new PcapPacketFilter(Address: "2001:db8::1", Port: 443).Matches("TCP", ["[2001:db8::1]:443", "[2001:db8::2]:1234"]) &&
+      new PcapPacketFilter(Address: "2001:db8::1").Matches("ICMPv6", ["2001:db8::1 (ICMPv6)"]) &&
+      !new PcapPacketFilter(Address: "2001:db8::1", Port: 443).Matches("TCP", ["[2001:db8::1]:80", "[2001:db8::2]:443"]) &&
+      new PcapPacketFilter(Address: "192.0.2.1", Port: 53).Matches("UDP", ["192.0.2.1:53"]),
+      "PCAP filters distinguish IPv6 addresses and bracketed ports on the same endpoint");
 var pcapMainWindowSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
 var pcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(pcapFixture));
 var udpFilteredReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length)), filter: new PcapPacketFilter("UDP"));
@@ -485,7 +490,7 @@ Check(pcapReport is { Format: "Classic PCAP 2.4", LinkType: "Ethernet", PacketCo
       pcapReport.TopConnections.Any(x => x is { Protocol: "UDP", Source: "192.0.2.10:5353", Destination: "198.51.100.20:53", Packets: 1 }) &&
       dnsPcapReport.ApplicationMetadata.Any(x => x is { Kind: "DNS question", Value: "www.example.com · A · 1 пак." }) &&
       ipv6ExtensionDnsReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 &&
-      ipv6ExtensionDnsReport.TopEndpoints.Any(x => x.Endpoint == "2001:db8::10:51000") &&
+      ipv6ExtensionDnsReport.TopEndpoints.Any(x => x.Endpoint == "[2001:db8::10]:51000") &&
       ipv6ExtensionDnsMetadata is { Kind: "DNS question", Value: "www.example.com · A" } && nonInitialFragmentReport.UnclassifiedPacketCount == 1 &&
       nonInitialIpv4FragmentReport.UnclassifiedPacketCount == 1 && PcapApplicationHeaderAnalyzer.Analyze(nonInitialIpv4Fragment, 1) is null &&
       shortDeclaredIpv4Report.UnclassifiedPacketCount == 1 && PcapApplicationHeaderAnalyzer.Analyze(shortDeclaredIpv4Packet, 1) is null &&

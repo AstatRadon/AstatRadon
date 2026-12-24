@@ -2479,3 +2479,7 @@ GitHub Quality [#1586](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 
 Classic PCAP и PCAP-NG ограничивают отдельные сводки соединений и полей приложений 20 000 уникальных ключей каждая. Повторные значения продолжают учитываться, новые сверх лимита пропускаются. Desktop предупреждает о неполной сводке. Добавлены проверки обоих форматов на синтетических данных. Release, Smoke и ServerChecks прошли. Portable x64 r35 SHA-256 B23A07B2B66038B18403AD9187D7263C13A07BB158307E3C028D629913A6625A. Production не изменялся.
 GitHub Quality [#1588](https://github.com/AstatRadon/AstatRadon/actions/runs/51567105261) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## ASTAT SPECTRE — IPv6 endpoints · 2026-12-24
+
+IPv6 с портом отображается в квадратных скобках. Фильтр корректно сравнивает адрес и порт одного конца соединения и поддерживает IPv6 без порта. Release, Smoke и ServerChecks прошли. Portable x64 r36 SHA-256 EF2A3A00B04770C9BB1F6F940ED67406109EEC9597A34D192D2C3738ED6D555A. Production не изменялся.

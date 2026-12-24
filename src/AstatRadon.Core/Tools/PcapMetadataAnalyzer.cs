@@ -256,7 +256,8 @@ public static class PcapMetadataAnalyzer
             }
             var sourcePort = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset, 2));
             var destinationPort = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset + 2, 2));
-            return (label, [$"{source}:{sourcePort}", $"{destination}:{destinationPort}"]);
+            static string Endpoint(string address, ushort port) => address.Contains(':') ? $"[{address}]:{port}" : $"{address}:{port}";
+            return (label, [Endpoint(source, sourcePort), Endpoint(destination, destinationPort)]);
         }
         if (protocol is 1 or 58) return (label, [$"{source} ({label})", $"{destination} ({label})"]);
         return (label, [$"{source} ({label})", $"{destination} ({label})"]);
