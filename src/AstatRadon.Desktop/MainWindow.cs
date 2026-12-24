@@ -4871,14 +4871,14 @@ try {
         var decisionPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Решение ответственного", SelectedIndex = 0 };
         var decisionReason = ResponseField("Основание выбора варианта");
         decisionPicker.Items.Add("Решение не принято");
-        void RefreshDecisionOptions()
+        void RefreshDecisionOptions(ResponseDecision? preserved = null)
         {
             decisionPicker.Items.Clear();
             decisionPicker.Items.Add("Решение не принято");
             for (int i = 0; i < responseOptions.Count; i++)
                 decisionPicker.Items.Add($"№{i + 1} · {responseOptions[i].Asset}");
-            decisionPicker.SelectedIndex = 0;
-            decisionReason.Text = "";
+            decisionPicker.SelectedIndex = preserved is null ? 0 : preserved.OptionIndex + 1;
+            decisionReason.Text = preserved?.Rationale ?? "";
         }
         ResponseDecision? CurrentDecision() => decisionPicker.SelectedIndex > 0
             ? new ResponseDecision(decisionPicker.SelectedIndex - 1, decisionReason.Text)
@@ -4893,10 +4893,10 @@ try {
             return IncidentResponsePlan.Summarize(incidentName.Text,
                 responseOptions.Count == 0 ? [CurrentResponseOption()] : responseOptions, CurrentDecision());
         }
-        void RenderResponseOptions()
+        void RenderResponseOptions(ResponseDecision? preserved = null)
         {
             optionList.Children.Clear();
-            RefreshDecisionOptions();
+            RefreshDecisionOptions(preserved);
             foreach (var option in responseOptions.ToArray())
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -4914,11 +4914,17 @@ try {
                     responseDisruption.SelectedIndex = option.Disruption;
                     responseAuthorized.IsChecked = option.Authorized;
                     responseRecovery.IsChecked = option.RecoveryVerified;
+                    var preserved = IncidentResponsePlan.AfterOptionRemoved(CurrentDecision(), responseOptions.IndexOf(option));
                     responseOptions.Remove(option);
-                    RenderResponseOptions();
+                    RenderResponseOptions(preserved);
                     responseAsset.StartBringIntoView();
                 }));
-                row.Children.Add(Button("Убрать", () => { responseOptions.Remove(option); RenderResponseOptions(); }));
+                row.Children.Add(Button("Убрать", () =>
+                {
+                    var preserved = IncidentResponsePlan.AfterOptionRemoved(CurrentDecision(), responseOptions.IndexOf(option));
+                    responseOptions.Remove(option);
+                    RenderResponseOptions(preserved);
+                }));
                 optionList.Children.Add(row);
             }
         }
@@ -4928,13 +4934,14 @@ try {
             {
                 var option = CurrentResponseOption();
                 _ = IncidentResponsePlan.Summarize(incidentName.Text, responseOptions.Append(option).ToArray());
+                var preserved = CurrentDecision();
                 responseOptions.Add(option);
                 foreach (var field in new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner }) field.Text = "";
                 responseUrgency.SelectedIndex = 0;
                 responseDisruption.SelectedIndex = 0;
                 responseAuthorized.IsChecked = false;
                 responseRecovery.IsChecked = false;
-                RenderResponseOptions();
+                RenderResponseOptions(preserved);
                 status.Text = "Вариант добавлен в локальный план.";
             }
             catch (ArgumentException ex) { status.Text = ex.Message; }

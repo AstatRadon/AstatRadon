@@ -74,6 +74,14 @@ public static class IncidentResponsePlan
         _ = Summarize(document.Incident, document.Options, document.Decision);
     }
 
+    /// <summary>Preserves a decision when an unrelated option is removed. Editing the chosen option requires a new decision.</summary>
+    public static ResponseDecision? AfterOptionRemoved(ResponseDecision? decision, int removedIndex)
+    {
+        if (removedIndex < 0) throw new ArgumentOutOfRangeException(nameof(removedIndex));
+        if (decision is null || decision.OptionIndex == removedIndex) return null;
+        return decision.OptionIndex > removedIndex ? decision with { OptionIndex = decision.OptionIndex - 1 } : decision;
+    }
+
     public static IReadOnlyList<ResponsePriority> Prioritize(IReadOnlyList<ResponseOption> options)
     {
         ArgumentNullException.ThrowIfNull(options);

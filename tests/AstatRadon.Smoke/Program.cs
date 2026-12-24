@@ -1804,6 +1804,10 @@ using (var invalidPlan = new MemoryStream(new byte[] { 0xff }))
 }
 var decidedOptions = new[] { responseOption with { RecoveryVerified = true }, responseOption };
 var decision = new ResponseDecision(0, "Manual review completed");
+Check(IncidentResponsePlan.AfterOptionRemoved(new(2, "review"), 0) == new ResponseDecision(1, "review") &&
+      IncidentResponsePlan.AfterOptionRemoved(new(1, "review"), 2) == new ResponseDecision(1, "review") &&
+      IncidentResponsePlan.AfterOptionRemoved(new(1, "review"), 1) is null,
+    "NEMESIS preserves decisions for unrelated changes and invalidates the removed choice");
 var decisionDocument = IncidentResponsePlan.Import(IncidentResponsePlan.Export(new(1, "Fixture incident", decidedOptions, decision)));
 Check(decisionDocument.Decision == decision &&
     IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, decision).Contains("Manual review completed"),
