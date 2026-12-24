@@ -1759,3 +1759,8 @@ GitHub Quality [#1681](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 История DNS и CT поддерживает смещение с ограничением и стабильной сортировкой по времени, ID и типу. Desktop загружает следующие страницы, сравнение рассматривает до 1000 последних снимков. При новых снимках между запросами смещение может сдвигаться. Release, Smoke, ServerChecks и синтаксис интеграционного сценария прошли. Production не изменялся.
 
 GitHub Quality [#1683](https://github.com/AstatRadon/AstatRadon/actions/runs/51673600493) успешно завершил Windows Release/regression и PostgreSQL integration для 5b22d47. Portable x64 r83 SHA-256 05E5C05063BF2C11E4156AE26F1A04A920B9A0565AFA0A63A8DD78CA38A71570. Production не изменялся.
+
+
+## BLACK OPS — полные записи CT в истории SHADOW · 2026-12-24
+
+История CT возвращает сохранённые поля сертификата, включая издателя и имена. Сравнение различает изменения этих полей при одинаковом ID и сроке действия. Desktop показывает основные поля. PostgreSQL интеграционный сценарий проверяет сохранённые поля. Release без предупреждений, Smoke и ServerChecks прошли. Production не изменялся.

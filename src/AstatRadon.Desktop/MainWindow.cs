@@ -6692,6 +6692,20 @@ try {
                                 var filter = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Фильтр истории SHADOW", Content = new StackPanel { Spacing = 8, Children = { domain, type } }, PrimaryButtonText = "Загрузить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
                                 if (await filter.ShowAsync() != ContentDialogResult.Primary) return;
                                 var history = await account.GetFilteredBlackOperationsShadowHistoryAsync(operation.Id, domain.Text.Trim(), type.SelectedIndex == 0 ? null : type.SelectedItem as string);
+                                static string FormatShadowRecord(string recordType, string record)
+                                {
+                                    if (recordType != "CT") return record;
+                                    try
+                                    {
+                                        using var document = JsonDocument.Parse(record);
+                                        var root = document.RootElement;
+                                        string Field(string name) => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "—";
+                                        var names = root.TryGetProperty("names", out var array) && array.ValueKind == JsonValueKind.Array
+                                            ? string.Join(", ", array.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString())) : "—";
+                                        return $"CT {Field("id")} · {Field("issuer")} · до {Field("notAfter")} · {names}";
+                                    }
+                                    catch (JsonException) { return record; }
+                                }
                                 string FormatSnapshot(JsonElement item)
                                 {
                                     var snapshotDomain = item.TryGetProperty("domain", out var d) ? d.GetString() : "?";
@@ -6699,7 +6713,9 @@ try {
                                     var change = item.TryGetProperty("changeKind", out var c) ? c.GetString() : "?";
                                     var time = item.TryGetProperty("observedAt", out var at) && at.TryGetDateTimeOffset(out var when) ? when.ToLocalTime().ToString("g") : "время неизвестно";
                                     var hash = item.TryGetProperty("contentHash", out var h) ? h.GetString() : "";
-                                    var records = item.TryGetProperty("records", out var r) && r.ValueKind == JsonValueKind.Array ? string.Join(", ", r.EnumerateArray().Select(x => x.GetString()).Where(x => !string.IsNullOrWhiteSpace(x))) : "записей нет";
+                                    var records = item.TryGetProperty("records", out var r) && r.ValueKind == JsonValueKind.Array
+                                        ? string.Join("\n", r.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => FormatShadowRecord(snapshotType ?? "", x.GetString() ?? "")))
+                                        : "записей нет";
                                     return $"{time} · {snapshotDomain} · {snapshotType} · {change}\n{records}\nSHA-256: {hash}";
                                 }
                                 var filterDomain = domain.Text.Trim();

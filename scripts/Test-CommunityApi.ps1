@@ -723,6 +723,16 @@ $probe$;
     $filteredForeignShadow=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history?type=CT") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $filteredForeignShadow 403 'Filtered SHADOW history preserves operation membership'
 
+    $shadowTargetId=[guid]::NewGuid().ToString()
+    $shadowFixtureJson='[{"id":"123","issuer":"Fixture CA","names":["example.org"],"notAfter":"2027-01-01"}]'
+    Invoke-Sql "INSERT INTO astatradon.black_ops_shadow_ct_targets(id,operation,domain) VALUES('$shadowTargetId','$operationId','example.org'); INSERT INTO astatradon.black_ops_shadow_ct_observations(target,operation,actor,content_hash,records,change_kind) VALUES('$shadowTargetId','$operationId','$otherFixtureId',repeat('A',64),'$shadowFixtureJson'::jsonb,'baseline')"
+    $ctHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/shadow/history?domain=example.org&type=CT") -SkipCertificateCheck -Headers $outsiderHeaders)
+    if($ctHistory.Count -ne 1 -or $ctHistory[0].records.Count -ne 1){throw 'CT history did not return the saved record.'}
+    $ctRecord=$ctHistory[0].records[0]|ConvertFrom-Json
+    if($ctRecord.issuer -ne 'Fixture CA' -or $ctRecord.names[0] -ne 'example.org'){throw 'CT history lost certificate identity fields.'}
+    Write-Output 'PASS SHADOW CT history preserves certificate issuer and names'
+
+
     $outOfScopeThreatFox=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/threatfox") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"198.51.100.10","confirmedExternalLookup":true}'
     Assert-Status $outOfScopeThreatFox 403 'BLACK OPS scoped IOC lookup denies an indicator outside the active operation scope before making a provider request'
     $outOfScopeUrlhaus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/urlhaus") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"https://example.org/sample","confirmedExternalLookup":true}'
