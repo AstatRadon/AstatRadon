@@ -5546,6 +5546,8 @@ try {
                         var displayedEntities = entities.Take(60).ToArray();
                         var nodePositions = displayedEntities.Select((entity, index) => (Entity: entity, Index: index, X: left + (index % columns) * columnGap, Y: top + (index / columns) * rowGap)).ToDictionary(x => EntityId(x.Entity));
                         var graph = new Canvas { Width = 990, Height = Math.Max(150, top * 2 + ((displayedEntities.Length + columns - 1) / columns) * rowGap), Background = Brush(UiTokens.ContextSurface) };
+                        var graphEdges = new List<(Guid From, Guid To, List<UIElement> Parts, JsonElement Link)>();
+                        var graphNodes = new Dictionary<Guid, Microsoft.UI.Xaml.Controls.Button>();
                         foreach (var link in links)
                         {
                             var fromId = link.TryGetProperty("fromEntity", out var fromValue) && fromValue.TryGetGuid(out var parsedFrom) ? parsedFrom : Guid.Empty;
@@ -5562,12 +5564,39 @@ try {
                             var endX = centerToX - unitX * toEdge; var endY = centerToY - unitY * toEdge;
                             var color = ClassificationColor(EntityText(link, "classification"));
                             var edge = new Line { X1 = startX, Y1 = startY, X2 = endX, Y2 = endY, Stroke = Brush(color), StrokeThickness = 2, Opacity = 0.8 };
+                            var edgeParts = new List<UIElement> { edge };
                             graph.Children.Add(edge);
-                            foreach (var side in new[] { -1d, 1d }) graph.Children.Add(new Line { X1 = endX, Y1 = endY, X2 = endX - unitX * 11 + side * -unitY * 5, Y2 = endY - unitY * 11 + side * unitX * 5, Stroke = Brush(color), StrokeThickness = 2 });
+                            foreach (var side in new[] { -1d, 1d })
+                            {
+                                var arrow = new Line { X1 = endX, Y1 = endY, X2 = endX - unitX * 11 + side * -unitY * 5, Y2 = endY - unitY * 11 + side * unitX * 5, Stroke = Brush(color), StrokeThickness = 2 };
+                                edgeParts.Add(arrow); graph.Children.Add(arrow);
+                            }
                             var relation = new Border { Background = Brush(UiTokens.Canvas), Padding = new Thickness(3, 1, 3, 1), Child = new TextBlock { Text = EntityText(link, "relation"), Foreground = Brush(color), FontSize = 10, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 140 } };
                             Canvas.SetLeft(relation, (startX + endX) / 2 - 60); Canvas.SetTop(relation, (startY + endY) / 2 - 10); graph.Children.Add(relation);
+                            edgeParts.Add(relation);
+                            graphEdges.Add((fromId, toId, edgeParts, link));
                         }
                         var selectedNode = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 8), Text = "Выберите узел графа для просмотра деталей." };
+                        var relatedLinks = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
+                        void FocusGraph(Guid? selected)
+                        {
+                            var neighbors = new HashSet<Guid>();
+                            var descriptions = new List<string>();
+                            foreach (var edge in graphEdges)
+                            {
+                                var related = selected is null || edge.From == selected || edge.To == selected;
+                                foreach (var part in edge.Parts) part.Opacity = related ? 1 : 0.12;
+                                if (selected is not null && related)
+                                {
+                                    neighbors.Add(edge.From); neighbors.Add(edge.To);
+                                    var fromSource = EntityText(nodePositions[edge.From].Entity, "sourceReference", "не указан");
+                                    var toSource = EntityText(nodePositions[edge.To].Entity, "sourceReference", "не указан");
+                                    descriptions.Add($"{labels[edge.From]} → {labels[edge.To]} · {EntityText(edge.Link, "relation")} · {EntityText(edge.Link, "classification")} · проверка {EntityText(edge.Link, "reviewStatus")}\n{EntityText(edge.Link, "explanation", "Пояснение не указано")}\nИсточники узлов · {fromSource} / {toSource}");
+                                }
+                            }
+                            foreach (var node in graphNodes) node.Value.Opacity = selected is null || node.Key == selected || neighbors.Contains(node.Key) ? 1 : 0.3;
+                            relatedLinks.Text = selected is null ? "" : descriptions.Count == 0 ? "В показанной части графа связей нет." : string.Join("\n", descriptions);
+                        }
                         foreach (var node in nodePositions.Values.OrderBy(x => x.Index))
                         {
                             var entity = node.Entity;
@@ -5585,9 +5614,11 @@ try {
                             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(nodeButton, $"{EntityText(entity, "label")} · {classification}");
                             nodeButton.Click += (_, _) =>
                             {
+                                FocusGraph(EntityId(entity));
                                 var confidence = entity.TryGetProperty("confidence", out var confidenceValue) && confidenceValue.TryGetInt32(out var score) ? score : 0;
                                 selectedNode.Text = $"{EntityText(entity, "label")} · {EntityText(entity, "kind")} · {classification} · уверенность {confidence}/5\n{EntityText(entity, "summary")}\nИсточник: {EntityText(entity, "sourceReference", "не указан")}";
                             };
+                            graphNodes[EntityId(entity)] = nodeButton;
                             Canvas.SetLeft(nodeButton, node.X); Canvas.SetTop(nodeButton, node.Y); graph.Children.Add(nodeButton);
                         }
                         row.Children.Add(new ScrollViewer { Content = graph, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 520, Margin = new Thickness(0, 6, 0, 4) });
@@ -5595,6 +5626,8 @@ try {
                         row.Children.Add(new TextBlock { Text = "Гипотеза", Foreground = Brush(UiTokens.WarningBright), Margin = new Thickness(2, 0, 10, 0) });
                         row.Children.Add(new TextBlock { Text = "Зацепка", Foreground = Brush(UiTokens.Accent), Margin = new Thickness(2, 0, 10, 0) });
                         row.Children.Add(selectedNode);
+                        row.Children.Add(relatedLinks);
+                        row.Children.Add(Button("Показать весь граф", () => { FocusGraph(null); selectedNode.Text = "Выберите узел графа для просмотра деталей."; }));
                         if (entities.Length > 60) row.Children.Add(new TextBlock { Text = $"Граф показывает первые 60 из {entities.Length} сущностей, чтобы сохранить отзывчивость интерфейса.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
                     }
                     foreach (var entity in entities)

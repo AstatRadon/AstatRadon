@@ -2126,6 +2126,10 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       accountClientSource.Contains("GetBlackOperationsMatrixAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var displayedEntities = entities.Take(60).ToArray()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ClassificationColor(EntityText(link, \"classification\"))", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("void FocusGraph(Guid? selected)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("FocusGraph(EntityId(entity))", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("FocusGraph(null)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Источники узлов · {fromSource} / {toSource}", StringComparison.Ordinal) &&
       mainWindowSource.Contains("foreach (var side in new[] { -1d, 1d })", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Выберите узел графа для просмотра деталей.", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetName(nodeButton", StringComparison.Ordinal) &&
