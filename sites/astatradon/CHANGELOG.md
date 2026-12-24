@@ -419,3 +419,5 @@ Desktop can edit, import, and save bounded local synthetic tabletop scenarios as
 ## ASTAT BLACK OPS — Nmap integration blocker documented · 2026-12-24
 
 Проверено наличие Nmap в локальной среде: исполняемый файл отсутствует. По официальным условиям Nmap, перераспространение Windows-пакета с Npcap требует отдельного разрешения, а условия встраивания технологии Nmap требуют проверки NPSL/OEM. Поэтому установка и включение в portable не выполнялись. Arsenal показывает отдельный недоступный пункт Nmap с причиной; существующая ограниченная проверка TCP connect на .NET не представлена как Nmap. RU/EN описание GitHub и публичные страницы сайта уточнены; добавлена регрессия этих заявлений. Следующий шаг по Nmap зависит от отдельного разрешения на распространение/встраивание и проверки лицензии. Production не изменялся.
+
+GitHub Quality [#1522](https://github.com/AstatRadon/AstatRadon/actions/runs/51484071316) прошёл Windows Release/regressions и полную PostgreSQL-интеграцию. Коммит `da7172c5be1001b1c370ec661b33eae73f5cc70f` опубликован в GitHub; production сайт и API не развёртывались.
