@@ -1386,3 +1386,5 @@ GitHub Quality [#1554](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Desktop позволяет после предварительного просмотра передать сводку ручных оценок HYDRA в активную операцию как гипотезу. Сервер применяет обычные разрешения добавления материалов. Передача не включает телеметрию и не подтверждает риск инфраструктуры. Полная синхронизация сценариев отсутствует.
 
 Release, Smoke, ServerChecks и проверка публичного описания прошли. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-hydra-transfer-20261224-r21-win-x64.zip` содержит 825 элементов, один запускатель и манифест, без PDB. SHA-256 `1AB6268642F5B37115D6F03094B66EACC88110255157B76BCED2D7284AA9FBCB`; `--inspect` прошёл. GitHub CI ожидается. Production не развёртывался.
+
+GitHub Quality [#1557](https://github.com/AstatRadon/AstatRadon/actions/runs/51534925561) успешно прошёл Windows и PostgreSQL.
