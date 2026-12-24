@@ -1,5 +1,10 @@
 # AstatRadon public changelog — English
 
+## ASTAT BLACK OPS — ASTAT Terminal enforces streaming read limits · 2026-12-24
+
+cat and SHA-256 now cap bytes actually read at 64 KiB and 100 MiB respectively. Excess data is rejected during the read.
+
+
 ## ASTAT BLACK OPS — ASTAT Terminal revalidates the lab root · 2026-12-24
 
 Before each command, ASTAT Terminal now rechecks that the selected root folder still exists and has not become a reparse point after selection. If the directory disappears, command execution is rejected. This reduces the chance of root substitution between actions, but does not eliminate every possible local filesystem race or prove directory ownership.

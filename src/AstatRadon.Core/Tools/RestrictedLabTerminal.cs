@@ -91,9 +91,8 @@ public sealed class RestrictedLabTerminal
     private string ReadTextFile(string relativePath)
     {
         var path = ResolveRequiredFile(relativePath);
-        var info = new FileInfo(path);
-        if (info.Length > MaxTextBytes) throw new InvalidDataException("Текстовый файл превышает лимит 64 КиБ.");
-        var bytes = File.ReadAllBytes(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 8192, FileOptions.SequentialScan);
+        var bytes = ReadBounded(stream, MaxTextBytes, "Текстовый файл превышает лимит 64 КиБ.");
         if (bytes.Contains((byte)0)) throw new InvalidDataException("Двоичные файлы нельзя выводить как текст.");
         return StrictUtf8.GetString(bytes);
     }
@@ -101,10 +100,34 @@ public sealed class RestrictedLabTerminal
     private string HashFile(string relativePath)
     {
         var path = ResolveRequiredFile(relativePath);
-        var info = new FileInfo(path);
-        if (info.Length > MaxHashBytes) throw new InvalidDataException("Файл превышает лимит хеширования 100 МиБ.");
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, FileOptions.SequentialScan);
-        return $"SHA-256  {Convert.ToHexString(SHA256.HashData(stream))}  {Path.GetRelativePath(_root, path)}  {stream.Length:N0} байт";
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[64 * 1024];
+        long length = 0;
+        while (true)
+        {
+            var allowed = (int)Math.Min(buffer.Length, MaxHashBytes - length + 1);
+            var read = stream.Read(buffer, 0, allowed);
+            if (read == 0) break;
+            if (read > MaxHashBytes - length) throw new InvalidDataException("Файл превышает лимит хеширования 100 МиБ.");
+            hash.AppendData(buffer, 0, read);
+            length += read;
+        }
+        return $"SHA-256  {Convert.ToHexString(hash.GetHashAndReset())}  {Path.GetRelativePath(_root, path)}  {length:N0} байт";
+    }
+
+    private static byte[] ReadBounded(Stream stream, int maximumBytes, string error)
+    {
+        using var result = new MemoryStream(Math.Min(maximumBytes, 8192));
+        var buffer = new byte[8192];
+        while (true)
+        {
+            var remainingWithProbeByte = maximumBytes - (int)result.Length + 1;
+            var read = stream.Read(buffer, 0, Math.Min(buffer.Length, remainingWithProbeByte));
+            if (read == 0) return result.ToArray();
+            if (read > maximumBytes - result.Length) throw new InvalidDataException(error);
+            result.Write(buffer, 0, read);
+        }
     }
 
     private string ResolveRequiredFile(string relativePath)

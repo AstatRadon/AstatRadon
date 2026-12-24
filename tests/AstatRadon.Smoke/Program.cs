@@ -1658,6 +1658,14 @@ try
     Directory.Delete(detachedTerminalRoot);
     Check(detachedTerminal.Execute("pwd").Contains("больше не существует", StringComparison.Ordinal),
         "ASTAT Terminal revalidates that its selected root still exists before each local command");
+    var terminalBoundaryPath = Path.Combine(terminalRoot, "terminal-text-boundary.txt");
+    await File.WriteAllBytesAsync(terminalBoundaryPath, Enumerable.Repeat((byte)'A', 64 * 1024).ToArray());
+    var terminalExactTextLimit = terminal.Execute("cat terminal-text-boundary.txt");
+    await File.WriteAllBytesAsync(terminalBoundaryPath, Enumerable.Repeat((byte)'A', 64 * 1024 + 1).ToArray());
+    var terminalBeyondTextLimit = terminal.Execute("cat terminal-text-boundary.txt");
+    Check(terminalExactTextLimit.Contains("вывод ограничен", StringComparison.Ordinal) &&
+          terminalBeyondTextLimit.Contains("превышает лимит 64 КиБ", StringComparison.Ordinal),
+        "ASTAT Terminal allows the exact UTF-8 byte limit and rejects an additional byte during bounded reads");
     var yaraRule = Path.Combine(yaraSmokeRoot, "smoke.yar");
     var yaraMatch = Path.Combine(yaraSmokeRoot, "match.bin");
     var yaraNoMatch = Path.Combine(yaraSmokeRoot, "no-match.bin");

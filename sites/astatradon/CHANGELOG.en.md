@@ -1,5 +1,10 @@
 ## ASTAT BLACK OPS — ASTAT Terminal approved folder scope · 2026-12-24
 
+## ASTAT BLACK OPS — ASTAT Terminal streaming read limits · 2026-12-24
+
+cat and SHA-256 now enforce limits against bytes actually read: 64 KiB for text and 100 MiB for hashes. Reads stop at the boundary, and large files are not loaded entirely into memory.
+
+
 ## ASTAT BLACK OPS — ASTAT Terminal revalidates the lab root · 2026-12-24
 
 Before each command, ASTAT Terminal now rechecks that the selected root folder still exists and has not become a reparse point after selection. If the directory disappears, command execution is rejected. This reduces the chance of root substitution between actions, but does not eliminate every possible local filesystem race or prove directory ownership.
