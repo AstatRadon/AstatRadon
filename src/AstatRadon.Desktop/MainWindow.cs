@@ -4768,8 +4768,15 @@ try {
         ResponseOption CurrentResponseOption() => new(responseAsset.Text, responseBasis.Text, responseAction.Text,
             responseImpact.Text, responseRollback.Text, responseOwner.Text,
             responseAuthorized.IsChecked == true, responseRecovery.IsChecked == true);
-        string ResponseSummary() => IncidentResponsePlan.Summarize(incidentName.Text,
-            responseOptions.Count == 0 ? [CurrentResponseOption()] : responseOptions);
+        bool HasResponseDraft() => new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner }
+            .Any(field => !string.IsNullOrWhiteSpace(field.Text)) || responseAuthorized.IsChecked == true || responseRecovery.IsChecked == true;
+        string ResponseSummary()
+        {
+            if (responseOptions.Count > 0 && HasResponseDraft())
+                throw new ArgumentException("Добавьте текущий вариант в план или очистите поля перед проверкой и передачей.");
+            return IncidentResponsePlan.Summarize(incidentName.Text,
+                responseOptions.Count == 0 ? [CurrentResponseOption()] : responseOptions);
+        }
         void RenderResponseOptions()
         {
             optionList.Children.Clear();
@@ -4777,6 +4784,21 @@ try {
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
                 row.Children.Add(new TextBlock { Text = option.Asset + " · " + option.Action, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(Button("Редактировать", () =>
+                {
+                    if (HasResponseDraft()) { status.Text = "Сначала добавьте или очистите текущий вариант."; return; }
+                    responseAsset.Text = option.Asset;
+                    responseBasis.Text = option.OwnershipBasis;
+                    responseAction.Text = option.Action;
+                    responseImpact.Text = option.Impact;
+                    responseRollback.Text = option.Rollback;
+                    responseOwner.Text = option.Owner;
+                    responseAuthorized.IsChecked = option.Authorized;
+                    responseRecovery.IsChecked = option.RecoveryVerified;
+                    responseOptions.Remove(option);
+                    RenderResponseOptions();
+                    responseAsset.StartBringIntoView();
+                }));
                 row.Children.Add(Button("Убрать", () => { responseOptions.Remove(option); RenderResponseOptions(); }));
                 optionList.Children.Add(row);
             }

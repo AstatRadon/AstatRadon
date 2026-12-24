@@ -2511,3 +2511,7 @@ GitHub Quality [#1598](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Desktop позволяет добавить до восьми вариантов реагирования и убрать отдельный вариант перед проверкой и передачей. Варианты проверяются на полноту и общий лимит сводки. Передача остаётся ручной, как гипотеза для проверки. Действия над инфраструктурой не выполняются. Release, Smoke и ServerChecks прошли. Portable x64 r41 SHA-256 FC30BA067C97F7ABD179657F94E842A3CD63C688C46D20B2EF8FA3EB3C8573E5. Production не изменялся.
 
 GitHub Quality [#1600](https://github.com/AstatRadon/AstatRadon/actions/runs/51578185385) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## ASTAT NEMESIS — редактирование вариантов · 2026-12-24
+
+Вариант можно вернуть в форму для редактирования и повторного добавления. Проверка и передача останавливаются, если рядом с сохранёнными вариантами остался незавершённый ввод. Release, Smoke и ServerChecks прошли. Portable x64 r42 SHA-256 0D70FB0345A63C586CFF369B3288D7FFA9C3BCA1EB7601B26116DC479600D588. Production не изменялся.
