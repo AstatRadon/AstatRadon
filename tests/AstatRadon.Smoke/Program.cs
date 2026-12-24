@@ -2060,6 +2060,22 @@ try
           CerberusSandboxMonitorScript.Content.Contains("HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce", StringComparison.Ordinal) &&
           !CerberusSandboxMonitorScript.Content.Contains("Invoke-WebRequest", StringComparison.OrdinalIgnoreCase),
         "CERBERUS prepares a hash-verified read-only sample and bounded, guest-only monitor with explicit RUN confirmation and networking disabled");
+    var boundedFixture = Path.Combine(yaraSmokeRoot, "bounded-fixture.bin");
+    using (var fixture = new FileStream(boundedFixture, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+    {
+        fixture.SetLength(CerberusSandboxProfileBuilder.MaximumSampleBytes + 1);
+        fixture.Position = 0;
+        var rejected = false;
+        try { await CerberusSandboxProfileBuilder.CopyAndHashAsync(fixture); }
+        catch (InvalidDataException) { rejected = true; }
+        Check(rejected, "CERBERUS bounds actual stream bytes even without a length precheck");
+    }
+    using (var cancelled = new CancellationTokenSource())
+    {
+        cancelled.Cancel();
+        try { await CerberusSandboxProfileBuilder.CopyAndHashAsync(new MemoryStream([1]), cancellationToken: cancelled.Token); throw new InvalidOperationException("Cancellation ignored."); }
+        catch (OperationCanceledException) { }
+    }
     var rejectedCerberusProfile = false;
     try { await CerberusSandboxProfileBuilder.PrepareAsync(yaraMatch, Path.Combine(yaraSmokeRoot, "unsafe.txt"), Path.Combine(yaraSmokeRoot, "cerberus-stage"), CancellationToken.None); }
     catch (ArgumentException) { rejectedCerberusProfile = true; }

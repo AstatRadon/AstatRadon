@@ -10,6 +10,33 @@ public static class CerberusSandboxProfileBuilder
 {
     public const long MaximumSampleBytes = 100L * 1024 * 1024;
 
+    // Bound actual reads, including streams whose length changes after the initial check.
+    public static async Task<(long Bytes, byte[] Digest)> CopyAndHashAsync(
+        Stream source, Stream? destination = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[81920];
+        long count = 0;
+        try
+        {
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var read = await source.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, MaximumSampleBytes - count + 1)), cancellationToken).ConfigureAwait(false);
+                if (read == 0) break;
+                if (count + read > MaximumSampleBytes)
+                    throw new InvalidDataException("Файл превысил лимит 100 МиБ.");
+                hash.AppendData(buffer, 0, read);
+                if (destination is not null)
+                    await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                count += read;
+            }
+            return (count, hash.GetHashAndReset());
+        }
+        finally { CryptographicOperations.ZeroMemory(buffer); }
+    }
+
     public static async Task<CerberusSandboxProfile> PrepareAsync(
         string samplePath,
         string profilePath,
@@ -41,9 +68,8 @@ public static class CerberusSandboxProfileBuilder
         await using var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920,
             FileOptions.Asynchronous | FileOptions.SequentialScan);
         if (source.Length > MaximumSampleBytes) throw new InvalidDataException("Файл превысил лимит 100 МиБ.");
-        var hashBytes = await SHA256.HashDataAsync(source, cancellationToken).ConfigureAwait(false);
+        var (sampleBytes, hashBytes) = await CopyAndHashAsync(source, cancellationToken: cancellationToken).ConfigureAwait(false);
         var digest = Convert.ToHexString(hashBytes);
-        var sampleBytes = source.Length;
         if (Directory.Exists(stagingPath) && (File.GetAttributes(stagingPath) & FileAttributes.ReparsePoint) != 0)
             throw new InvalidDataException("Папка CERBERUS staging не должна быть символической ссылкой.");
         Directory.CreateDirectory(stagingPath);
@@ -61,21 +87,35 @@ public static class CerberusSandboxProfileBuilder
                 throw new InvalidDataException("CERBERUS обнаружил конфликт staging-копии; исходный образец не запускался.");
             await using var existing = new FileStream(stagedSample, FileMode.Open, FileAccess.Read, FileShare.Read, 81920,
                 FileOptions.Asynchronous | FileOptions.SequentialScan);
-            var existingHash = await SHA256.HashDataAsync(existing, cancellationToken).ConfigureAwait(false);
-            if (!CryptographicOperations.FixedTimeEquals(hashBytes, existingHash))
+            var (existingBytes, existingHash) = await CopyAndHashAsync(existing, cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (existingBytes != sampleBytes || !CryptographicOperations.FixedTimeEquals(hashBytes, existingHash))
                 throw new InvalidDataException("SHA-256 staging-копии не совпал; существующая копия сохранена без изменений.");
         }
         else
         {
             source.Position = 0;
-            await using (var destination = new FileStream(stagedSample, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920,
-                             FileOptions.Asynchronous | FileOptions.WriteThrough))
-                await source.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
-            await using var verification = new FileStream(stagedSample, FileMode.Open, FileAccess.Read, FileShare.Read, 81920,
-                FileOptions.Asynchronous | FileOptions.SequentialScan);
-            var stagedHash = await SHA256.HashDataAsync(verification, cancellationToken).ConfigureAwait(false);
-            if (verification.Length != sampleBytes || !CryptographicOperations.FixedTimeEquals(hashBytes, stagedHash))
-                throw new InvalidDataException("SHA-256 staging-копии не совпал; профиль не создан.");
+            var created = false;
+            try
+            {
+                await using (var destination = new FileStream(stagedSample, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920,
+                                 FileOptions.Asynchronous | FileOptions.WriteThrough))
+                {
+                    created = true;
+                    var (copiedBytes, copiedHash) = await CopyAndHashAsync(source, destination, cancellationToken).ConfigureAwait(false);
+                    if (copiedBytes != sampleBytes || !CryptographicOperations.FixedTimeEquals(hashBytes, copiedHash))
+                        throw new InvalidDataException("Исходный образец изменился во время копирования.");
+                }
+                await using var verification = new FileStream(stagedSample, FileMode.Open, FileAccess.Read, FileShare.Read, 81920,
+                    FileOptions.Asynchronous | FileOptions.SequentialScan);
+                var (verifiedBytes, stagedHash) = await CopyAndHashAsync(verification, cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (verifiedBytes != sampleBytes || !CryptographicOperations.FixedTimeEquals(hashBytes, stagedHash))
+                    throw new InvalidDataException("SHA-256 staging-копии не совпал; профиль не создан.");
+            }
+            catch
+            {
+                if (created) File.Delete(stagedSample);
+                throw;
+            }
         }
 
         var monitorContent = CerberusSandboxMonitorScript.Content;
