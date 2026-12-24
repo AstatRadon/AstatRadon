@@ -2401,3 +2401,4 @@ GitHub Quality [#1559](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Добавлена проверка прогноза для пяти встроенных сценариев в защищённом и уязвимом режимах. Проверены все сочетания вариантов и прогнозов. Модель работает в памяти без исполнения запросов или скриптов. Полноценная изолированная веб-среда остаётся незавершённой.
 
 Release, Smoke, ServerChecks и публичная проверка прошли. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-web-lab-20261224-r23-win-x64.zip`. SHA-256 `BAAE60A9356A756DB2E2876DA98EDC9D8FF6D7640095A0168BF0CC7501AD104A`. Production не изменялся.
+GitHub Quality [#1561](https://github.com/AstatRadon/AstatRadon/actions/runs/51539050013) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
