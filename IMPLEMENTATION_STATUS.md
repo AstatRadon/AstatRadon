@@ -1394,3 +1394,5 @@ GitHub Quality [#1557](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Desktop собирает ручной план реагирования с объектом, основанием полномочий, влиянием, восстановлением и ответственным. Проверка отмечает неподтверждённые полномочия и восстановление. Просмотренный план можно передать как гипотезу в активную операцию. Изоляция, блокировка и передача внешним адресатам автоматически не выполняются.
 
 Release, Smoke, ServerChecks и публичная проверка прошли. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-nemesis-plan-20261224-r22-win-x64.zip` содержит 825 элементов, один запускатель и манифест, без PDB. SHA-256 `7C53AA74B35E6004DDF03299D79C8ABE2E217D72CB41666E726D0CFA8E8226D5`; `--inspect` прошёл. GitHub CI ожидается. Production не изменялся.
+
+GitHub Quality [#1559](https://github.com/AstatRadon/AstatRadon/actions/runs/51536921338) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
