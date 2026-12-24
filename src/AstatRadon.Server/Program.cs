@@ -482,6 +482,9 @@ if (args.Contains("--migrate"))
             ON astatradon.black_ops_operation_tasks(operation,status,priority,created_at DESC);
         ALTER TABLE astatradon.black_ops_operation_tasks ADD COLUMN IF NOT EXISTS due_at timestamptz;
         ALTER TABLE astatradon.black_ops_operation_tasks ADD COLUMN IF NOT EXISTS requires_independent_review boolean NOT NULL DEFAULT false;
+        ALTER TABLE astatradon.black_ops_operation_tasks ADD COLUMN IF NOT EXISTS review_decision text
+            CHECK (review_decision IN ('approved','rejected'));
+
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_task_dependencies (
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
             task uuid NOT NULL REFERENCES astatradon.black_ops_operation_tasks(id) ON DELETE CASCADE,
@@ -3977,7 +3980,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
     await using var command = db.CreateCommand("""
         SELECT t.id,t.title,t.description,t.priority,t.status,t.assigned_to,COALESCE(a.name,''),t.created_by,t.created_at,t.updated_at,t.due_at,
                COALESCE((SELECT array_agg(d.depends_on ORDER BY d.created_at) FROM astatradon.black_ops_operation_task_dependencies d WHERE d.operation=t.operation AND d.task=t.id),ARRAY[]::uuid[]),
-               COALESCE((member.member_role='lead' OR t.assigned_to=$2),false),(member.member_role='lead' AND o.status<>'closed'),t.requires_independent_review
+               COALESCE((member.member_role='lead' OR t.assigned_to=$2),false),(member.member_role='lead' AND o.status<>'closed'),t.requires_independent_review,t.review_decision
         FROM astatradon.black_ops_operation_tasks t
         JOIN astatradon.black_ops_operations o ON o.id=t.operation
         JOIN astatradon.black_ops_operation_members member ON member.operation=t.operation AND member.account=$2
@@ -3993,7 +3996,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
         assignee = reader.GetString(6), createdBy = reader.GetGuid(7), createdAt = reader.GetDateTime(8), updatedAt = reader.GetDateTime(9),
         dueAt = reader.IsDBNull(10) ? (DateTime?)null : reader.GetDateTime(10),
         dependsOn = reader.GetFieldValue<Guid[]>(11),
-        canUpdateStatus = reader.GetBoolean(12), canAssign = reader.GetBoolean(13), requiresIndependentReview = reader.GetBoolean(14)
+        canUpdateStatus = reader.GetBoolean(12), canAssign = reader.GetBoolean(13), requiresIndependentReview = reader.GetBoolean(14), reviewDecision = reader.IsDBNull(15) ? null : reader.GetString(15)
     });
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(tasks);
@@ -4289,6 +4292,11 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status
     }
     if (memberRole != "lead" && assignedTo != accountId) return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (operationStatus == "closed") return Results.Conflict(new { error = "black_ops_operation_closed" });
+    var reviewDecision = request.ReviewDecision?.Trim().ToLowerInvariant();
+    if (requiresIndependentReview && nextStatus == "done" && reviewDecision is not ("approved" or "rejected"))
+        return Results.BadRequest(new { error = "black_ops_review_decision_required" });
+    if (reviewDecision is not null && (!requiresIndependentReview || nextStatus != "done"))
+        return Results.BadRequest(new { error = "unexpected_black_ops_review_decision" });
     if (requiresIndependentReview && nextStatus == "in_progress" && (memberRole == "lead" || assignedTo != accountId))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (requiresIndependentReview && nextStatus == "cancelled")
@@ -4296,23 +4304,25 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status
     if (requiresIndependentReview && nextStatus == "done" && (memberRole == "lead" || assignedTo != accountId))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
     if(nextStatus=="in_progress"){
-        await using var prerequisites=new NpgsqlCommand("SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies d JOIN astatradon.black_ops_operation_tasks prerequisite ON prerequisite.operation=d.operation AND prerequisite.id=d.depends_on WHERE d.operation=$1 AND d.task=$2 AND prerequisite.status<>'done'",connection,transaction);
+        await using var prerequisites=new NpgsqlCommand("SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies d JOIN astatradon.black_ops_operation_tasks prerequisite ON prerequisite.operation=d.operation AND prerequisite.id=d.depends_on WHERE d.operation=$1 AND d.task=$2 AND (prerequisite.status<>'done' OR (prerequisite.requires_independent_review AND prerequisite.review_decision IS DISTINCT FROM 'approved'))",connection,transaction);
         Add(prerequisites,operationId,taskId);var blockedCount=Convert.ToInt32(await prerequisites.ExecuteScalarAsync(ct),System.Globalization.CultureInfo.InvariantCulture);
         if(blockedCount>0)return Results.Conflict(new{error="black_ops_task_prerequisites_unresolved",unresolvedPrerequisiteCount=blockedCount});
     }
-    var allowedTransition = (currentStatus, nextStatus) is
+    if (requiresIndependentReview && nextStatus == "open" && (memberRole == "lead" || assignedTo != accountId))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var allowedTransition = (requiresIndependentReview && currentStatus == "done" && nextStatus == "open") || (currentStatus, nextStatus) is
         ("open", "in_progress") or ("open", "cancelled") or
         ("in_progress", "open") or ("in_progress", "done") or ("in_progress", "cancelled");
     if (!allowedTransition) return Results.Conflict(new { error = "invalid_black_ops_task_status_transition", currentStatus });
-    await using (var update = new NpgsqlCommand("UPDATE astatradon.black_ops_operation_tasks SET status=$2,updated_at=now() WHERE id=$1", connection, transaction)) {
-        Add(update, taskId, nextStatus);
+    await using (var update = new NpgsqlCommand("UPDATE astatradon.black_ops_operation_tasks SET status=$2,review_decision=$3,updated_at=now() WHERE id=$1", connection, transaction)) {
+        Add(update, taskId, nextStatus, (object?)reviewDecision ?? DBNull.Value);
         await update.ExecuteNonQueryAsync(ct);
     }
     await using (var audit = new NpgsqlCommand("""
         INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail)
         VALUES($1,$2,'task_status_changed',$3)
         """, connection, transaction)) {
-        Add(audit, operationId, accountId.Value, $"Task {taskId:D}: {currentStatus} -> {nextStatus}: {reason}");
+        Add(audit, operationId, accountId.Value, $"Task {taskId:D}: {currentStatus} -> {nextStatus}{(reviewDecision is null ? "" : " · review=" + reviewDecision)}: {reason}");
         await audit.ExecuteNonQueryAsync(ct);
     }
     await transaction.CommitAsync(ct);
@@ -4800,7 +4810,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
     if (!allowedTransition) return Results.Conflict(new { error = "invalid_black_ops_status_transition", currentStatus });
     if (nextStatus == "closed") {
         await using var unfinished = new NpgsqlCommand("SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND status NOT IN ('done','cancelled')", connection, transaction);
-        await using var missingReview = new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND requires_independent_review AND status<>'done')", connection, transaction);
+        await using var missingReview = new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND requires_independent_review AND (status<>'done' OR review_decision IS DISTINCT FROM 'approved'))", connection, transaction);
         Add(missingReview, operationId);
         if (await missingReview.ExecuteScalarAsync(ct) is true)
             return Results.Conflict(new { error = "black_ops_independent_review_required" });
@@ -5871,7 +5881,7 @@ record BlackOperationsReportVersionRequest(string? Content,string? Reason);
 record BlackOperationsMessageRequest(string? Body,string? Room);
 record BlackOperationsMemberRequest(string? AccountIdentifier,string? Role,string? Reason);
 record BlackOperationsTaskRequest(string? Title,string? Description,int Priority,Guid? AssignedTo,DateTimeOffset? DueAt);
-record BlackOperationsTaskStatusRequest(string? Status,string? Reason);
+record BlackOperationsTaskStatusRequest(string? Status,string? Reason,string? ReviewDecision = null);
 record BlackOperationsTaskAssigneeRequest(Guid? AssignedTo,string? Reason);
 record BlackOperationsTaskDueDateRequest(DateTimeOffset? DueAt,string? Reason);
 record BlackOperationsTaskDependencyRequest(Guid DependsOn,string? Reason);

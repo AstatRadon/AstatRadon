@@ -1138,7 +1138,17 @@ $probe$;
     Assert-Status $selfReview 403 'Lead cannot complete the independent division review'
     $independentFlag=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE id='$($divisionTasks[2].id)' AND requires_independent_review")
     if($independentFlag -ne 1){throw 'Independent review flag must be persisted.'}
-    $reviewComplete=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"done","reason":"Independent analyst completes review fixture"}'
+    $missingDecision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"done","reason":"Missing decision fixture"}'
+    Assert-Status $missingDecision 400 'Review completion requires an explicit decision'
+    $rejectedReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"done","reason":"Independent review found missing evidence","reviewDecision":"rejected"}'
+    Assert-Status $rejectedReview 200 'Independent analyst can reject review'
+    $blockedAnalysis=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[3].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Reject downstream bypass fixture"}'
+    Assert-Status $blockedAnalysis 409 'Rejected review blocks downstream work'
+    $reopenedReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"open","reason":"Request another independent review"}'
+    Assert-Status $reopenedReview 200 'Independent analyst can reopen rejected review'
+    $restartedReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Recheck independent review fixture"}'
+    Assert-Status $restartedReview 200 'Independent analyst can restart review'
+    $reviewComplete=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"done","reason":"Independent analyst completes review fixture","reviewDecision":"approved"}'
     Assert-Status $reviewComplete 200 'Assigned nonlead can complete independent review'
     $reviewReassign=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$null;reason='Reject reassignment of completed review'}|ConvertTo-Json -Compress)
     Assert-Status $reviewReassign 409 'Completed independent review cannot be reassigned'

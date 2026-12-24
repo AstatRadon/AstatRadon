@@ -5219,7 +5219,7 @@ try {
                             if (item.TryGetProperty("assignedTo", out var assignedId) && assignedId.TryGetGuid(out var assignedGuid))
                                 report.AppendLine("  - ID исполнителя: " + assignedGuid.ToString("D"));
                             if (item.TryGetProperty("requiresIndependentReview", out var reviewRequired) && reviewRequired.ValueKind == JsonValueKind.True)
-                                report.AppendLine("  - Требуется независимая проверка. Решение и причина отражаются в журнале событий; завершение доступно назначенному участнику без роли руководителя.");
+                                report.AppendLine("  - Независимая проверка · решение: " + Text(item, "reviewDecision", "не принято") + ". Причина отражается в журнале событий.");
                             if (item.TryGetProperty("dependsOn", out var dependencyIds) && dependencyIds.ValueKind == JsonValueKind.Array && dependencyIds.GetArrayLength() > 0)
                             {
                                 var dependencyTitles = dependencyIds.EnumerateArray().Where(x => x.TryGetGuid(out _)).Select(x => tasks.FirstOrDefault(candidate => candidate.TryGetProperty("id", out var candidateId) && candidateId.TryGetGuid(out var candidateGuid) && candidateGuid == x.GetGuid())).Select(candidate => candidate.ValueKind == JsonValueKind.Object && candidate.TryGetProperty("title", out var candidateTitle) ? candidateTitle.GetString() ?? "Задача" : "Задача");
@@ -6877,12 +6877,21 @@ try {
                         if (canUpdateTask && operation.Status != "closed" && task.TryGetProperty("id", out var taskIdValue) && taskIdValue.TryGetGuid(out var taskId))
                         {
                             var taskNextStatus = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Статус задачи", MinWidth = 160 };
+                            var requiresReviewDecision = task.TryGetProperty("requiresIndependentReview", out var reviewFlag) && reviewFlag.ValueKind == JsonValueKind.True;
+                            var decisionPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Решение независимой проверки", Visibility = requiresReviewDecision ? Visibility.Visible : Visibility.Collapsed };
+                            decisionPicker.Items.Add(new ComboBoxItem { Content = "Одобрено", Tag = "approved" });
+                            decisionPicker.Items.Add(new ComboBoxItem { Content = "Отклонено", Tag = "rejected" });
+                            if (requiresReviewDecision) taskRows.Children.Add(decisionPicker);
+                            if (requiresReviewDecision && task.TryGetProperty("reviewDecision", out var decisionValue) && decisionValue.ValueKind == JsonValueKind.String)
+                                taskRows.Children.Add(new TextBlock { Text = "Решение REVIEW · " + (decisionValue.GetString() == "approved" ? "Одобрено" : "Отклонено") });
                             var taskTransitions = taskState switch
                             {
                                 "open" => new[] { ("in_progress", "В работе"), ("cancelled", "Отменена") },
                                 "in_progress" => new[] { ("open", "Вернуть в очередь"), ("done", "Готово"), ("cancelled", "Отменена") },
                                 _ => Array.Empty<(string, string)>()
                             };
+                            if (requiresReviewDecision)
+                                taskTransitions = taskTransitions.Where(transition => transition.Item1 != "cancelled").ToArray();
                             foreach (var transition in taskTransitions) taskNextStatus.Items.Add(new ComboBoxItem { Content = transition.Item2, Tag = transition.Item1 });
                             if (taskTransitions.Length > 0)
                             {
@@ -6896,7 +6905,10 @@ try {
                                     { status.Text = "Выберите статус и укажите причину не короче 8 символов."; return; }
                                     try
                                     {
-                                        await account.SetBlackOperationsTaskStatusAsync(operation.Id, taskId, taskStatusKey, taskStatusReason.Text.Trim());
+                                        var decision = requiresReviewDecision && taskStatusKey == "done" ? (decisionPicker.SelectedItem as ComboBoxItem)?.Tag as string : null;
+                                        if (requiresReviewDecision && taskStatusKey == "done" && decision is null)
+                                        { status.Text = "Выберите решение независимой проверки."; return; }
+                                        await account.SetBlackOperationsTaskStatusAsync(operation.Id, taskId, taskStatusKey, taskStatusReason.Text.Trim(), reviewDecision: decision);
                                         status.Text = "Статус задачи обновлён и сохранён в истории операции.";
                                         await LoadOperations();
                                     }
