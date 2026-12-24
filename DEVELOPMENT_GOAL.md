@@ -2483,3 +2483,4 @@ GitHub Quality [#1588](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## ASTAT SPECTRE — IPv6 endpoints · 2026-12-24
 
 IPv6 с портом отображается в квадратных скобках. Фильтр корректно сравнивает адрес и порт одного конца соединения и поддерживает IPv6 без порта. Release, Smoke и ServerChecks прошли. Portable x64 r36 SHA-256 EF2A3A00B04770C9BB1F6F940ED67406109EEC9597A34D192D2C3738ED6D555A. Production не изменялся.
+GitHub Quality [#1590](https://github.com/AstatRadon/AstatRadon/actions/runs/51569144326) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
