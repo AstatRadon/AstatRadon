@@ -2681,3 +2681,5 @@ GitHub Quality [#1656](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — содержимое разделов Tactical Review · 2026-12-24
 
 Локальная формальная проверка требует текст с буквами или цифрами после каждого из пяти обязательных заголовков. Пустые разделы отмечаются как отсутствующие. Наличие текста не подтверждает качество или истинность утверждений. Release, Smoke и ServerChecks прошли. Portable x64 r72 SHA-256 391A792E8C915E06731E9918F658AACB9FD12694639B974462B52282E806EF7D. Production не изменялся.
+
+GitHub Quality [#1658](https://github.com/AstatRadon/AstatRadon/actions/runs/51656101309) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
