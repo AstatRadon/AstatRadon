@@ -2456,3 +2456,4 @@ GitHub Quality [#1577](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Выбранные гипотезы CVE получают связь с активом в PostgreSQL. Сервер проверяет принадлежность активу операции и действующую область исследования. При отказе транзакция откатывается. Desktop показывает идентификатор связи. Добавлены интеграционные проверки межоперационного доступа.
 
 Release, Smoke и ServerChecks прошли. Portable x64 r31 SHA-256 23F56289FC5E3BA4587B8BCCE5EE3B103A8745B2DB112962A8FB6B5B023FF5B6. Production не изменялся.
+GitHub Quality [#1579](https://github.com/AstatRadon/AstatRadon/actions/runs/51558460968) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.

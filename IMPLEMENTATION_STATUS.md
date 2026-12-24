@@ -1457,3 +1457,4 @@ GitHub Quality [#1577](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Материалы могут ссылаться на актив той же активной операции. Сервер проверяет область исследования и откатывает запись при отказе. Desktop показывает связь. Добавлены API-проверки.
 
 Release, Smoke и ServerChecks прошли. Portable x64 r31 SHA-256 23F56289FC5E3BA4587B8BCCE5EE3B103A8745B2DB112962A8FB6B5B023FF5B6. Production не изменялся.
+GitHub Quality [#1579](https://github.com/AstatRadon/AstatRadon/actions/runs/51558460968) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
