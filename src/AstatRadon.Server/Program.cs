@@ -519,6 +519,15 @@ if (args.Contains("--migrate"))
             reviewed_at timestamptz,
             CHECK ((review_status='pending' AND reviewed_by IS NULL AND reviewed_at IS NULL) OR
                    (review_status<>'pending' AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)));
+        CREATE TABLE IF NOT EXISTS astatradon.black_ops_material_transfers (
+            destination_material uuid PRIMARY KEY REFERENCES astatradon.black_ops_operation_materials(id),
+            source_material uuid NOT NULL REFERENCES astatradon.black_ops_operation_materials(id),
+            source_operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id),
+            destination_operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id),
+            transferred_by uuid NOT NULL REFERENCES astatradon.accounts(id),
+            reason text NOT NULL CHECK(length(reason) BETWEEN 8 AND 500),
+            created_at timestamptz NOT NULL DEFAULT now(),
+            UNIQUE(source_material,destination_operation));
         CREATE INDEX IF NOT EXISTS black_ops_operation_materials_list
             ON astatradon.black_ops_operation_materials(operation,review_status,submitted_at DESC);
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_material_retention (
@@ -3212,11 +3221,16 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials", async (Guid ope
         SELECT material.id,material.title,material.source_label,material.source_reference,material.summary,material.confidence,material.classification,material.sha256,material.review_status,material.submitted_at,COALESCE(submitter.name,material.submitted_by::text),material.review_reason,material.reviewed_at,COALESCE(reviewer.name,material.reviewed_by::text),
           (material.review_status='pending' AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members lead WHERE lead.operation=material.operation AND lead.account=$2 AND lead.member_role='lead' AND lead.account<>material.submitted_by)),
           EXISTS(SELECT 1 FROM astatradon.black_ops_material_files attached WHERE attached.material=material.id),
-          (SELECT attached.key_id FROM astatradon.black_ops_material_files attached WHERE attached.material=material.id)
+          (SELECT attached.key_id FROM astatradon.black_ops_material_files attached WHERE attached.material=material.id),
+          EXISTS(SELECT 1 FROM astatradon.black_ops_material_transfers t WHERE t.destination_material=material.id),
+          (SELECT jsonb_build_object('operationId',t.source_operation,'materialId',t.source_material,'reason',t.reason)::text
+           FROM astatradon.black_ops_material_transfers t
+           JOIN astatradon.black_ops_operation_members source_member ON source_member.operation=t.source_operation AND source_member.account=$2
+           WHERE t.destination_material=material.id)
         FROM astatradon.black_ops_operation_materials material LEFT JOIN astatradon.accounts submitter ON submitter.id=material.submitted_by LEFT JOIN astatradon.accounts reviewer ON reviewer.id=material.reviewed_by
         WHERE material.operation=$1 ORDER BY material.submitted_at DESC,material.id LIMIT 200
         """);Add(command,operationId,actorId.Value);await using var reader=await command.ExecuteReaderAsync(ct);var rows=new List<object>();
-    while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetGuid(0),title=reader.GetString(1),sourceLabel=reader.GetString(2),sourceReference=reader.GetString(3),summary=reader.GetString(4),confidence=reader.GetInt16(5),classification=reader.GetString(6),sha256=reader.IsDBNull(7)?null:reader.GetString(7),reviewStatus=reader.GetString(8),submittedAt=reader.GetDateTime(9),submittedBy=reader.GetString(10),reviewReason=reader.IsDBNull(11)?null:reader.GetString(11),reviewedAt=reader.IsDBNull(12)?(DateTime?)null:reader.GetDateTime(12),reviewer=reader.IsDBNull(13)?null:reader.GetString(13),canReview=reader.GetBoolean(14),hasFile=reader.GetBoolean(15),fileEncryptionKeyId=reader.IsDBNull(16)?null:reader.GetString(16)});
+    while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetGuid(0),title=reader.GetString(1),sourceLabel=reader.GetString(2),sourceReference=reader.GetString(3),summary=reader.GetString(4),confidence=reader.GetInt16(5),classification=reader.GetString(6),sha256=reader.IsDBNull(7)?null:reader.GetString(7),reviewStatus=reader.GetString(8),submittedAt=reader.GetDateTime(9),submittedBy=reader.GetString(10),reviewReason=reader.IsDBNull(11)?null:reader.GetString(11),reviewedAt=reader.IsDBNull(12)?(DateTime?)null:reader.GetDateTime(12),reviewer=reader.IsDBNull(13)?null:reader.GetString(13),canReview=reader.GetBoolean(14),hasFile=reader.GetBoolean(15),fileEncryptionKeyId=reader.IsDBNull(16)?null:reader.GetString(16),transferred=reader.GetBoolean(17),sourceTransfer=reader.IsDBNull(18)?null:reader.GetString(18)});
     ctx.Response.Headers.CacheControl="no-store";return Results.Ok(rows);
 });
 
@@ -3435,6 +3449,68 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials",async(Guid oper
     await using(var insert=new NpgsqlCommand(""" INSERT INTO astatradon.black_ops_operation_materials(id,operation,title,source_label,source_reference,summary,confidence,classification,sha256,submitted_by) SELECT $1,o.id,$3,$4,$5,$6,$7,$8,$9,$2 FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$10 AND o.status<>'closed' """,connection,transaction)){Add(insert,newMaterialId,actorId.Value,title,source,reference,summary,request.Confidence,classification,(object?)hash??DBNull.Value,operationId);if(await insert.ExecuteNonQueryAsync(ct)!=1)return Results.StatusCode(403);}
     var submittedAt=DateTimeOffset.UtcNow;var custodyDetail=$"{classification} · confidence {request.Confidence} · source {source} · supplied sha256 {hash?.ToUpperInvariant()??"none"}";await BlackVaultCustody.AppendAsync(connection,transaction,newMaterialId,"submitted",actorId.Value,custodyDetail,submittedAt,ct);
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'material_submitted',$3)",connection,transaction)){Add(audit,operationId,actorId.Value,$"{newMaterialId:D} · {classification} · confidence {request.Confidence} · source {source}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Created($"/black-ops/operations/{operationId:D}/materials",new{id=newMaterialId,reviewStatus="pending",custody="recorded"});
+});
+
+app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/transfer", async (
+    Guid operationId, Guid materialId, HttpContext ctx, BlackOperationsTransferRequest request, CancellationToken ct) =>
+{
+    if (db is null) return Results.StatusCode(503);
+    var reason = request.Reason?.Trim();
+    if (request.DestinationOperation == Guid.Empty || request.DestinationOperation == operationId ||
+        reason is null || reason.Length is < 8 or > 500) return Results.BadRequest(new { error = "invalid_transfer" });
+    var actor = await SignedInAccountId(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (!await BlackOperationsPermissions.HasAsync(db, ctx, actor.Value, "ReadMaterials", ct) ||
+        !await BlackOperationsPermissions.HasAsync(db, ctx, actor.Value, "SubmitMaterials", ct)) return Results.StatusCode(403);
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    // Lock operations in a stable order to serialize transfers with lifecycle changes.
+    await using (var membership = new NpgsqlCommand("""
+        SELECT o.id,o.status FROM astatradon.black_ops_operations o
+        JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$3
+        WHERE o.id IN ($1,$2) ORDER BY o.id FOR SHARE OF o,m
+        """, connection, transaction)) {
+        Add(membership, operationId, request.DestinationOperation, actor.Value);
+        await using var reader = await membership.ExecuteReaderAsync(ct);
+        var count = 0; var destinationOpen = false;
+        while (await reader.ReadAsync(ct)) {
+            count++;
+            if (reader.GetGuid(0) == request.DestinationOperation) destinationOpen = reader.GetString(1) != "closed";
+        }
+        if (count != 2 || !destinationOpen) return Results.StatusCode(403);
+    }
+    var destination = Guid.NewGuid();
+    await using (var insert = new NpgsqlCommand("""
+        INSERT INTO astatradon.black_ops_operation_materials
+            (id,operation,title,source_label,source_reference,summary,confidence,classification,sha256,submitted_by)
+        SELECT $1,$2,title,source_label,source_reference,summary,confidence,classification,sha256,$3
+        FROM astatradon.black_ops_operation_materials
+        WHERE id=$4 AND operation=$5 AND review_status='accepted'
+        ON CONFLICT DO NOTHING
+        """, connection, transaction)) {
+        Add(insert, destination, request.DestinationOperation, actor.Value, materialId, operationId);
+        if (await insert.ExecuteNonQueryAsync(ct) != 1) return Results.Conflict(new { error = "accepted_source_required" });
+    }
+    await using (var link = new NpgsqlCommand("""
+        INSERT INTO astatradon.black_ops_material_transfers
+          (destination_material,source_material,source_operation,destination_operation,transferred_by,reason)
+        VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(source_material,destination_operation) DO NOTHING
+        """, connection, transaction)) {
+        Add(link, destination, materialId, operationId, request.DestinationOperation, actor.Value, reason);
+        if (await link.ExecuteNonQueryAsync(ct) != 1) return Results.Conflict(new { error = "transfer_already_exists" });
+    }
+    await BlackVaultCustody.AppendAsync(connection, transaction, destination, "submitted", actor.Value,
+        $"Transferred from operation {operationId:D}, material {materialId:D}; metadata only. {reason}", DateTimeOffset.UtcNow, ct);
+    await using (var audit = new NpgsqlCommand("""
+        INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail)
+        VALUES($1,$3,'material_transferred',$4),($2,$3,'material_received',$4)
+        """, connection, transaction)) {
+        Add(audit, operationId, request.DestinationOperation, actor.Value, $"{materialId:D} -> {destination:D} · {reason}");
+        await audit.ExecuteNonQueryAsync(ct);
+    }
+    await transaction.CommitAsync(ct);
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Created($"/black-ops/operations/{request.DestinationOperation:D}/materials", new { id=destination, reviewStatus="pending" });
 });
 
 app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/review",async(Guid operationId,Guid materialId,HttpContext ctx,BlackOperationsMaterialReviewRequest request,CancellationToken ct)=>{
@@ -5704,3 +5780,5 @@ record DeviceTrustLoginRequest(Guid ChallengeId,Guid DeviceId,string? TrustToken
 public partial class Program { }
 
 record BlackOperationsEditRequest(string? Title,string? Objective,string? AuthorizedScope,string? AuthorizationBasis,int Priority,string? Reason);
+
+record BlackOperationsTransferRequest(Guid DestinationOperation,string? Reason);

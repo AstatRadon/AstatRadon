@@ -284,6 +284,7 @@ $probe$;
         @{method='Post';route='black-ops/operations';body='{"title":"Probe operation","objective":"Authorization boundary probe","authorizedScope":"Owned lab only; no external targets","authorizationBasis":"Owner-approved local test fixture","priority":2}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/history'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/draft-revisions'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/transfer';body='{"destinationOperation":"00000000-0000-0000-0000-000000000003","reason":"Authorization boundary probe"}'},
         @{method='Put';route='black-ops/operations/00000000-0000-0000-0000-000000000001';body='{"title":"Probe edit","objective":"Authorization boundary probe","authorizedScope":"Owned lab only","authorizationBasis":"Owner-approved local fixture","priority":2,"reason":"Authorization boundary probe"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/report-versions'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/terminal-authorizations';body='{"commandKey":"sha256","scopeFingerprint":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}'},
@@ -1580,7 +1581,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 143){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 144){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'

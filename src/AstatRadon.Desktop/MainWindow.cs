@@ -5429,6 +5429,36 @@ try {
                         materialRows.Children.Add(new TextBlock { Text = $"{materialTitle} · {classification} · уверенность {confidence}/5 · проверка: {reviewStatus}\nИсточник: {sourceLabel}{(string.IsNullOrWhiteSpace(sourceReference) ? "" : " · " + sourceReference)}\n{summary}{(string.IsNullOrWhiteSpace(sha256) ? "" : "\nSHA-256: " + sha256)}{(hasFile && !string.IsNullOrWhiteSpace(fileEncryptionKeyId) ? "\nКлюч шифрования вложения: " + fileEncryptionKeyId : "")}{(string.IsNullOrWhiteSpace(reviewReason) ? "" : "\nРешение: " + reviewReason)}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
                         if (materialId != Guid.Empty)
                         {
+                            if (material.TryGetProperty("transferred", out var transferred) && transferred.ValueKind == JsonValueKind.True)
+                            {
+                                var origin = ReadText("sourceTransfer");
+                                materialRows.Children.Add(new TextBlock { Text = string.IsNullOrEmpty(origin)
+                                    ? "Получено из другой операции. Подробности источника ограничены доступом."
+                                    : "Происхождение передачи · " + origin, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) });
+                            }
+                            if (reviewStatus == "accepted")
+                            {
+                                materialRows.Children.Add(Button("Передать в другую операцию", async () =>
+                                {
+                                    try {
+                                        var destinations = (await account.GetBlackOperationsAsync()).Where(o => o.Id != operation.Id && o.Status != "closed").ToArray();
+                                        var picker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Операция назначения", MinWidth = 280 };
+                                        foreach (var target in destinations) picker.Items.Add(new ComboBoxItem { Content = target.Title, Tag = target.Id });
+                                        var reason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина передачи", MaxLength = 500 };
+                                        var panel = new StackPanel { Spacing = 8 };
+                                        panel.Children.Add(picker); panel.Children.Add(reason);
+                                        panel.Children.Add(new TextBlock { Text = "Передаются метаданные. Вложение и обсуждение остаются в исходной операции.", TextWrapping = TextWrapping.Wrap });
+                                        var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Передача материала", Content = panel,
+                                            PrimaryButtonText = "Передать", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                                        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                                        if (picker.SelectedItem is not ComboBoxItem { Tag: Guid targetId } || reason.Text.Trim().Length < 8)
+                                        { status.Text = "Выберите операцию и укажите причину от 8 символов."; return; }
+                                        await account.TransferBlackOperationsMaterialAsync(operation.Id, materialId, targetId, reason.Text.Trim());
+                                        status.Text = "Материал передан на повторную проверку в операции назначения.";
+                                        await LoadOperations();
+                                    } catch (Exception ex) { status.Text = "Передача не выполнена: " + Explain(ex); }
+                                }));
+                            }
                             materialRows.Children.Add(Button("Обсуждение материала", async () =>
                             {
                                 try

@@ -1416,3 +1416,9 @@ GitHub Quality [#1563](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 
 Portable x64 `artifacts/AstatRadon-0.5.0-blackops-draft-edit-20261224-r25-win-x64.zip` собран. SHA-256 `E2CB84AD825537A651C53CFBCDC2A6E7B9109C7D318C7C28EB7ACEFD1BDC5CE8`. Production не изменялся.
 GitHub Quality [#1567](https://github.com/AstatRadon/AstatRadon/actions/runs/51546143489) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## ASTAT BLACK OPS — передача материалов · 2026-12-24
+
+Принятые метаданные передаются между операциями при наличии ReadMaterials, SubmitMaterials и членства в обеих. Передача записывается в обе истории, новая запись ожидает проверки. Файлы и обсуждения остаются в источнике. Детали происхождения доступны участникам исходной операции. Release, Smoke, ServerChecks и перечень маршрутов прошли.
+
+Portable x64 `artifacts/AstatRadon-0.5.0-blackops-transfer-20261224-r26-win-x64.zip` собран. SHA-256 `300F94353BD3DDE33054EA337A735A148A4B681F2FF707AA65B5AAF4CE3B285B`. Production не изменялся.

@@ -376,6 +376,17 @@ internal static class ServerChecks
             !programSource.Contains("'task_due_date_changed'", StringComparison.Ordinal) ||
             !programSource.Contains("black_ops_task_due_date_unchanged", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS task deadlines must be migrated compatibly, returned to members, and stored as UTC timestamps.");
+        var transferStart = programSource.IndexOf("/materials/{materialId:guid}/transfer", StringComparison.Ordinal);
+        var transferEnd = transferStart < 0 ? -1 : programSource.IndexOf("/materials/{materialId:guid}/review", transferStart, StringComparison.Ordinal);
+        var transferRoute = transferEnd > transferStart ? programSource[transferStart..transferEnd] : "";
+        if (!transferRoute.Contains("ReadMaterials", StringComparison.Ordinal) ||
+            !transferRoute.Contains("SubmitMaterials", StringComparison.Ordinal) ||
+            !transferRoute.Contains("FOR SHARE OF o,m", StringComparison.Ordinal) ||
+            !transferRoute.Contains("review_status='accepted'", StringComparison.Ordinal) ||
+            !transferRoute.Contains("BlackVaultCustody.AppendAsync", StringComparison.Ordinal) ||
+            !transferRoute.Contains("'material_received'", StringComparison.Ordinal))
+            throw new InvalidOperationException("Material transfers must require accepted sources, membership in both operations and auditable provenance.");
+        Console.WriteLine("PASS BLACK OPS transfer checks both memberships and records provenance");
         var editStart = programSource.IndexOf("app.MapPut(\"/black-ops/operations/{operationId:guid}\"", StringComparison.Ordinal);
         var editEnd = editStart < 0 ? -1 : programSource.IndexOf("app.MapGet(\"/black-ops/operations/{operationId:guid}/history\"", editStart, StringComparison.Ordinal);
         var editRoute = editEnd > editStart ? programSource[editStart..editEnd] : "";
