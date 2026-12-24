@@ -2571,3 +2571,7 @@ GitHub Quality [#1619](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Граф соединений из локальной сводки PCAP/PCAPNG можно экспортировать в JSON с направленными связями, количеством пакетов и условными координатами. Отображается до 20 связей. Release, Smoke и ServerChecks прошли. Portable x64 r53 SHA-256 A43BF82308521143A5D3FECFACCB2ABE329515B0C79939B53BE3498DABCC06AB. Production не изменялся.
 
 GitHub Quality [#1621](https://github.com/AstatRadon/AstatRadon/actions/runs/51599003689) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — SPECTRE: фильтр узла · 2026-12-24
+
+Граф захвата позволяет выбрать узел и просмотреть его входящие и исходящие связи среди отображаемых 20 связей. Экспорт сохраняет полный граф сводки. Release, Smoke и ServerChecks прошли. Portable x64 r54 SHA-256 0D509F809E4CA52464E85CCC15E798B301993B7F035B07BDA94C41F79E88A8AE. Production не изменялся.

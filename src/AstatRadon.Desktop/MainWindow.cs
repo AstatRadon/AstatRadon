@@ -1393,22 +1393,37 @@ public sealed class MainWindow : Window
         body.Children.Clear();
         body.Children.Add(new TextBlock { Text = "SPECTRE · граф соединений", FontSize = 28, Foreground = Brush(UiTokens.TextPrimary) });
         Card("Предоставленный захват", "Направление соединений указано в списке под графом. Показаны до 20 наиболее частых связей; координаты служат только для отображения.");
-        var canvas = new Canvas { Width = 900, Height = Math.Max(100, 40 + Math.Ceiling(graph.Nodes.Count / 4.0) * 64), Background = Brush(UiTokens.Rail) };
-        foreach (var edge in graph.Edges)
+        var graphView = new StackPanel { Spacing = 8 };
+        var selection = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.TextPrimary), BorderBrush = Brush(UiTokens.CardBorder), Header = "Показать связи узла", MinWidth = 240 };
+        selection.Items.Add("Все узлы");
+        foreach (var node in graph.Nodes) selection.Items.Add(node.Endpoint);
+        selection.SelectedIndex = 0;
+        body.Children.Add(selection);
+        body.Children.Add(graphView);
+        void DrawGraph(int selected)
         {
-            var a = graph.Nodes[edge.SourceIndex]; var b = graph.Nodes[edge.DestinationIndex];
-            canvas.Children.Add(new Line { X1 = a.X + 100, Y1 = a.Y + 20, X2 = b.X + 100, Y2 = b.Y + 20,
-                Stroke = Brush(UiTokens.Accent), StrokeThickness = Math.Min(5, 1 + Math.Log10(edge.Packets)), Opacity = 0.65 });
+            graphView.Children.Clear();
+            var canvas = new Canvas { Width = 900, Height = Math.Max(100, 40 + Math.Ceiling(graph.Nodes.Count / 4.0) * 64), Background = Brush(UiTokens.Rail) };
+            var edges = graph.Edges.Where(e => selected < 0 || e.SourceIndex == selected || e.DestinationIndex == selected).ToArray();
+            foreach (var edge in edges)
+            {
+                var a = graph.Nodes[edge.SourceIndex]; var b = graph.Nodes[edge.DestinationIndex];
+                canvas.Children.Add(new Line { X1 = a.X + 100, Y1 = a.Y + 20, X2 = b.X + 100, Y2 = b.Y + 20,
+                    Stroke = Brush(UiTokens.Accent), StrokeThickness = Math.Min(5, 1 + Math.Log10(edge.Packets)), Opacity = 0.65 });
+            }
+            for (int i = 0; i < graph.Nodes.Count; i++)
+            {
+                var node = graph.Nodes[i];
+                var box = new Border { Width = 200, Height = 40, Background = Brush(UiTokens.ForumCard), BorderBrush = Brush(i == selected ? UiTokens.Accent : UiTokens.ForumBorder),
+                    BorderThickness = new Thickness(i == selected ? 2 : 1), Child = new TextBlock { Text = node.Endpoint, Foreground = Brush(UiTokens.TextPrimary), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center } };
+                Canvas.SetLeft(box, node.X); Canvas.SetTop(box, node.Y); canvas.Children.Add(box);
+            }
+            graphView.Children.Add(new ScrollViewer { Content = canvas, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 620 });
+            foreach (var edge in edges)
+                graphView.Children.Add(new TextBlock { Text = $"{graph.Nodes[edge.SourceIndex].Endpoint} → {graph.Nodes[edge.DestinationIndex].Endpoint} · {edge.Protocol} · {edge.Packets} пак.", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
         }
-        foreach (var node in graph.Nodes)
-        {
-            var box = new Border { Width = 200, Height = 40, Background = Brush(UiTokens.ForumCard), BorderBrush = Brush(UiTokens.ForumBorder),
-                BorderThickness = new Thickness(1), Child = new TextBlock { Text = node.Endpoint, Foreground = Brush(UiTokens.TextPrimary), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center } };
-            Canvas.SetLeft(box, node.X); Canvas.SetTop(box, node.Y); canvas.Children.Add(box);
-        }
-        body.Children.Add(new ScrollViewer { Content = canvas, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 620 });
-        foreach (var edge in graph.Edges)
-            body.Children.Add(new TextBlock { Text = $"{graph.Nodes[edge.SourceIndex].Endpoint} → {graph.Nodes[edge.DestinationIndex].Endpoint} · {edge.Protocol} · {edge.Packets} пак.", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+        selection.SelectionChanged += (_, _) => DrawGraph(selection.SelectedIndex - 1);
+        DrawGraph(-1);
         body.Children.Add(Button("Экспортировать граф JSON", async () =>
         {
             try
