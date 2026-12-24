@@ -5429,7 +5429,9 @@ try {
                         materialRows.Children.Add(new TextBlock { Text = $"{materialTitle} · {classification} · уверенность {confidence}/5 · проверка: {reviewStatus}\nИсточник: {sourceLabel}{(string.IsNullOrWhiteSpace(sourceReference) ? "" : " · " + sourceReference)}\n{summary}{(string.IsNullOrWhiteSpace(sha256) ? "" : "\nSHA-256: " + sha256)}{(hasFile && !string.IsNullOrWhiteSpace(fileEncryptionKeyId) ? "\nКлюч шифрования вложения: " + fileEncryptionKeyId : "")}{(string.IsNullOrWhiteSpace(reviewReason) ? "" : "\nРешение: " + reviewReason)}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
                         if (materialId != Guid.Empty)
                         {
-                            if (material.TryGetProperty("transferred", out var transferred) && transferred.ValueKind == JsonValueKind.True)
+                            if (material.TryGetProperty("surfaceAssetId", out var linkedAsset) && linkedAsset.ValueKind == JsonValueKind.String)
+                            materialRows.Children.Add(new TextBlock { Text = $"Связанный актив: {linkedAsset.GetString()}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        if (material.TryGetProperty("transferred", out var transferred) && transferred.ValueKind == JsonValueKind.True)
                             {
                                 var origin = ReadText("sourceTransfer");
                                 materialRows.Children.Add(new TextBlock { Text = string.IsNullOrEmpty(origin)
@@ -6181,7 +6183,7 @@ try {
                                                 if (detail.Length > 3300) detail = detail[..3300] + " [truncated]";
                                                 var cveSummary = $"CPE: {cpe}\nInventory asset: {surfaceAssetId}\nNVD lookup UTC: {DateTimeOffset.UtcNow:O}\nEPSS: {epssStatus}; CISA KEV: {kevStatus}\nSource data: {detail}\nPotential applicability only. Verify installed version and configuration manually.";
                                                 await account.SubmitBlackOperationsMaterialAsync(operation.Id, new BlackOperationsMaterialCreateRequest(
-                                                    $"{entry.Id} · CPE applicability", "NIST NVD / FIRST / CISA", $"https://nvd.nist.gov/vuln/detail/{entry.Id}", cveSummary, 2, "hypothesis"));
+                                                    $"{entry.Id} · CPE applicability", "NIST NVD / FIRST / CISA", $"https://nvd.nist.gov/vuln/detail/{entry.Id}", cveSummary, 2, "hypothesis", SurfaceAssetId: surfaceAssetId));
                                                 saved++;
                                             }
                                             status.Text = $"Сохранено гипотез CVE: {saved}. Требуется ручная проверка.";

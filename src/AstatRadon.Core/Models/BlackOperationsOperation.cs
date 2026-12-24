@@ -24,7 +24,7 @@ public sealed record BlackOperationsCreateRequest(
 public sealed record BlackOperationsTerminalAuthorizationRequest(string CommandKey, string ScopeFingerprint);
 
 public sealed record BlackOperationsTaskCreateRequest(string Title, string Description, int Priority, Guid? AssignedTo = null, DateTimeOffset? DueAt = null);
-public sealed record BlackOperationsMaterialCreateRequest(string Title, string SourceLabel, string SourceReference, string Summary, int Confidence, string Classification, string? Sha256 = null);
+public sealed record BlackOperationsMaterialCreateRequest(string Title, string SourceLabel, string SourceReference, string Summary, int Confidence, string Classification, string? Sha256 = null, Guid? SurfaceAssetId = null);
 public sealed record BlackOperationsEntityCreateRequest(string Label, string Kind, string Summary, string Classification, int Confidence, string SourceReference = "");
 public sealed record BlackOperationsEntityLinkCreateRequest(Guid FromEntity, Guid ToEntity, string Relation, string Explanation, string Classification, int Confidence);
 public sealed record BlackOperationsSurfaceAssetCreateRequest(string AssetType, string Identifier, string Details, string ScopeReference, string Classification, int Confidence, string SourceReference = "");

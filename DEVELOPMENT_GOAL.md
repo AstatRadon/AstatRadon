@@ -2450,3 +2450,9 @@ Desktop позволяет выбрать CVE из ответа NVD и сохр�
 
 Release, Smoke, ServerChecks и проверка публичных страниц прошли. Portable x64 r30 SHA-256 76F487DFE3F3A29D9B20654248B0640694C36BAC70A614EB77FEB4B85B4D429B. Production не изменялся.
 GitHub Quality [#1577](https://github.com/AstatRadon/AstatRadon/actions/runs/51556384979) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## ASTAT BLACK OPS — серверная связь материалов с активами · 2026-12-24
+
+Выбранные гипотезы CVE получают связь с активом в PostgreSQL. Сервер проверяет принадлежность активу операции и действующую область исследования. При отказе транзакция откатывается. Desktop показывает идентификатор связи. Добавлены интеграционные проверки межоперационного доступа.
+
+Release, Smoke и ServerChecks прошли. Portable x64 r31 SHA-256 23F56289FC5E3BA4587B8BCCE5EE3B103A8745B2DB112962A8FB6B5B023FF5B6. Production не изменялся.

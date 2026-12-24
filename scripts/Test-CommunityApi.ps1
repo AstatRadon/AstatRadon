@@ -909,6 +909,16 @@ $probe$;
     $foreignCpeCrossOperationLookup=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/surface/$foreignCpeAssetId/cpe-vulnerabilities") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"confirmedExternalLookup":true}'
     Assert-Status $foreignCpeCrossOperationLookup 403 'A valid exact-CPE asset from another operation cannot be used for a scoped NVD lookup'
     if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_surface_assets WHERE operation='$operationId' AND id='$foreignCpeAssetId' AND identifier='cpe:2.3:a:apache:tomcat:9.0.70:*:*:*:*:*:*:*' AND classification='fact' AND confidence=3") -ne '1' -or (Read-Sql "SELECT count(*) FROM astatradon.black_ops_surface_asset_revisions WHERE operation='$operationId' AND asset='$foreignCpeAssetId'") -ne '0'){throw 'Cross-operation Attack Surface probes changed the valid foreign CPE asset or created revision history.'}
+    $linkedMaterialBody=@{title='Scoped CVE hypothesis';sourceLabel='NIST NVD';sourceReference='fixture:nvd';summary='Potential applicability requires independent verification.';confidence=2;classification='hypothesis';surfaceAssetId=$foreignCpeAssetId}|ConvertTo-Json -Compress
+    $linkedMaterial=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $linkedMaterialBody
+    Assert-Status $linkedMaterial 201 'Scoped material links to an asset in the same operation'
+    $linkedId=[string]($linkedMaterial.Content|ConvertFrom-Json).id
+    $linkedRows=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials") -SkipCertificateCheck -Headers $otherHeaders)
+    if(@($linkedRows|Where-Object{$_.id -eq $linkedId -and $_.surfaceAssetId -eq $foreignCpeAssetId}).Count -ne 1){throw 'Material asset link was not returned.'}
+    $crossLinkBody=@{title='Foreign asset hypothesis';sourceLabel='NIST NVD';sourceReference='fixture:nvd';summary='This cross-operation link must be rejected.';confidence=2;classification='hypothesis';surfaceAssetId=$foreignCpeAssetId}|ConvertTo-Json -Compress
+    $crossLink=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/materials") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $crossLinkBody
+    Assert-Status $crossLink 403 'Material cannot link an asset from another operation'
+    if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_materials WHERE operation='$secondOperationId' AND title='Foreign asset hypothesis'") -ne '0'){throw 'Rejected asset link left a material behind.'}
     Write-Output 'PASS valid foreign technology assets cannot be revised, inspected, or queried through another operation URL'
     Write-Output 'PASS Attack Surface inventory is operation-scoped, active-operation-only, restricted to the declared scope, source-labelled, classified, revisioned and audited; no network scanning is performed'
     $taskDueAt=[DateTimeOffset]::UtcNow.AddDays(2).ToString('O')
