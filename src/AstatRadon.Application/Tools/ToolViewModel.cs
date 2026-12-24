@@ -25,11 +25,19 @@ public partial class ToolViewModel : ObservableObject
 	[ObservableProperty]
 	private ToolOperation selectedOperation = ToolEngine.Operations[0];
 
-	public event Action<ToolOperation>? OperationCompleted;
+	[ObservableProperty]
+    private ToolRunStage? runStage;
+
+    [ObservableProperty]
+    private ToolExecutionResult? structuredResult;
+
+    public event Action<ToolOperation>? OperationCompleted;
 
 	public void RecordExternalResult(string output)
 	{
-		Output = output;
+		StructuredResult = null;
+        RunStage = null;
+        Output = output;
 		Message = "Проверка завершена. Выполнен один запрос без чтения тела ответа.";
 		OperationCompleted?.Invoke(SelectedOperation);
 	}
@@ -38,6 +46,9 @@ public partial class ToolViewModel : ObservableObject
 	private async Task RunAsync(CancellationToken ct)
 	{
 		Message = "";
+        Output = "";
+        StructuredResult = null;
+        RunStage = null;
 		if ((object)SelectedOperation == null)
 		{
 			Message = "Выберите операцию.";
@@ -48,17 +59,36 @@ public partial class ToolViewModel : ObservableObject
 		string operation = selected.Id;
 		try
 		{
-			Output = await Task.Run(() => ToolEngine.Execute(operation, source, ct), ct);
+			bool finished = false;
+            var progress = new Progress<ToolRunProgress>(step =>
+            {
+                if (!finished && !ct.IsCancellationRequested)
+                {
+                    RunStage = step.Stage;
+                    Message = step.Message;
+                }
+            });
+            ToolExecutionResult result;
+            try { result = await ToolExecutionSession.RunAsync(operation, source, progress, ct); }
+            finally { finished = true; }
+            ct.ThrowIfCancellationRequested();
+            StructuredResult = result;
+            Output = result.Result;
+            RunStage = ToolRunStage.Completed;
 			Message = "Готово.";
 			OperationCompleted?.Invoke(selected);
 		}
 		catch (OperationCanceledException)
 		{
-			Message = "Операция отменена.";
+			RunStage = null;
+            StructuredResult = null;
+            Message = "Операция отменена.";
 		}
 		catch (Exception ex2) when ((ex2 is ArgumentException || ex2 is FormatException || ex2 is JsonException || ex2 is XmlException || ex2 is RegexMatchTimeoutException) ? true : false)
 		{
-			Message = ex2.Message;
+			RunStage = null;
+            StructuredResult = null;
+            Message = ex2.Message;
 		}
 	}
 
@@ -66,6 +96,8 @@ public partial class ToolViewModel : ObservableObject
 	private void Clear()
 	{
 		RunCommand.Cancel();
+        RunStage = null;
+        StructuredResult = null;
 		Input = "";
 		Output = "";
 		Message = "";
@@ -80,4 +112,3 @@ public partial class ToolViewModel : ObservableObject
 		Output = text2;
 	}
 }
-

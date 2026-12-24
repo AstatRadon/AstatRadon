@@ -1278,6 +1278,12 @@ var model = new ToolViewModel
 };
 await model.RunCommand.ExecuteAsync(null);
 Check(model.Output == "QXN0YXRSYWRvbg==", "MVVM Base64 command");
+Check(model.StructuredResult?.OperationId == "base64.encode" && model.RunStage == ToolRunStage.Completed,
+    "MVVM exposes structured execution results and completion stage");
+model.ClearCommand.Execute(null);
+Check(model.StructuredResult is null && model.RunStage is null && model.Output == "",
+    "Clearing the tool model also clears execution metadata");
+
 
 var passwords = PasswordGenerator.Generate(new PasswordOptions(24, 3));
 Check(passwords.Length == 3 && passwords.All(password => password.Length == 24),
