@@ -1546,3 +1546,5 @@ GitHub Quality [#1610](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## BLACK OPS — обязательная зависимость REVIEW · 2026-12-24
 
 Удаление зависимости от задачи независимого REVIEW или из самой такой задачи отклоняется сервером. PostgreSQL-сценарий проверяет отказ удаления обязательной связи. Release, Smoke, ServerChecks и синтаксис сценария прошли. Portable x64 r47 SHA-256 5302E0C8CDC03AF6835A5CCDC269835DEDB84BA1CB67CF99BDF22341326E89F8. Production не изменялся.
+
+GitHub Quality [#1612](https://github.com/AstatRadon/AstatRadon/actions/runs/51589550144) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
