@@ -2776,3 +2776,5 @@ GitHub Quality [#1688](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — перекрытия TCP в SPECTRE · 2026-12-24
 
 Сборка префикса TCP принимает совпадающие перекрывающиеся сегменты и прекращает анализ потока при конфликтующих байтах. Проверки PCAP и PCAP-NG прошли. Release без предупреждений, Smoke и ServerChecks прошли. Production не изменялся.
+
+GitHub Quality [#1690](https://github.com/AstatRadon/AstatRadon/actions/runs/51678309216) успешно завершил Windows Release/regression и PostgreSQL integration для 50938cb. Portable x64 r86 SHA-256 21C1DA9CB1CD968E91167E4D3CC9E7568C519C7FD3DA648CC1C1F5EEBBBF66DD. Production не изменялся.
