@@ -5330,6 +5330,41 @@ try {
                 }));
                 if (operation.MemberRole == "lead" && operation.Status == "draft")
                 {
+                    row.Children.Add(Button("История черновика", async () =>
+                    {
+                        try {
+                            var revisions = await account.GetBlackOperationsDraftRevisionsAsync(operation.Id);
+                            var lines = revisions.Select(r => $"{r.GetProperty("createdAt").GetDateTime():u} · {r.GetProperty("actor").GetString()} · {r.GetProperty("reason").GetString()}\n{r.GetProperty("previous").ToString()}");
+                            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Предыдущие версии черновика",
+                                Content = new ScrollViewer { MaxHeight = 500, Content = new TextBlock { Text = string.Join("\n\n", lines.DefaultIfEmpty("Изменений пока нет.")), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) } },
+                                CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                            await dialog.ShowAsync();
+                        } catch (Exception ex) { status.Text = "История недоступна: " + Explain(ex); }
+                    }));
+                    row.Children.Add(Button("Редактировать черновик", async () =>
+                    {
+                        var panel = new StackPanel { Spacing = 8 };
+                        TextBox Field(string label, string value, int limit) => new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = label, Text = value, MaxLength = limit };
+                        var editTitle = Field("Название", operation.Title, 160);
+                        var editObjective = Field("Цель", operation.Objective, 4000);
+                        var editScope = Field("Разрешённая область", operation.AuthorizedScope, 4000);
+                        var editBasis = Field("Основание", operation.AuthorizationBasis, 2000);
+                        var editPriority = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Приоритет" };
+                        foreach (var level in new[] { 1, 2, 3 }) editPriority.Items.Add(new ComboBoxItem { Content = level.ToString(), Tag = level });
+                        editPriority.SelectedIndex = operation.Priority - 1;
+                        var editReason = Field("Причина изменения", "", 500);
+                        foreach (var field in new UIElement[] { editTitle, editObjective, editScope, editBasis, editPriority, editReason }) panel.Children.Add(field);
+                        var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Редактирование черновика",
+                            Content = new ScrollViewer { Content = panel, MaxHeight = 500 }, PrimaryButtonText = "Сохранить",
+                            CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                        if (editPriority.SelectedItem is not ComboBoxItem { Tag: int priorityValue }) return;
+                        try {
+                            await account.EditBlackOperationsDraftAsync(operation.Id, new(editTitle.Text.Trim(), editObjective.Text.Trim(), editScope.Text.Trim(), editBasis.Text.Trim(), priorityValue), editReason.Text.Trim());
+                            status.Text = "Черновик сохранён. Прежние согласования аннулированы.";
+                            await LoadOperations();
+                        } catch (Exception ex) { status.Text = "Черновик не сохранён: " + Explain(ex); }
+                    }));
                     var approvalReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Обоснование запроса согласования", PlaceholderText = "Минимум 8 символов", MaxLength = 1000 };
                     row.Children.Add(approvalReason);
                     row.Children.Add(Button("Запросить одобрение участника", async () =>

@@ -430,6 +430,18 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+    public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsDraftRevisionsAsync(Guid operationId, CancellationToken ct = default)
+    {
+        using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/draft-revisions", null, ct);
+        return await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct) ?? [];
+    }
+
+    public async Task EditBlackOperationsDraftAsync(Guid operationId, BlackOperationsCreateRequest request, string reason, CancellationToken ct = default)
+    {
+        using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Put, $"black-ops/operations/{operationId:D}",
+            JsonContent.Create(new { request.Title, request.Objective, request.AuthorizedScope, request.AuthorizationBasis, request.Priority, reason }), ct);
+    }
+
 	public async Task<JsonElement> SetBlackOperationsStatusAsync(Guid operationId, string nextStatus, string reason, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post,
