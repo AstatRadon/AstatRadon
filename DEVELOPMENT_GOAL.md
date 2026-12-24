@@ -2645,3 +2645,5 @@ GitHub Quality [#1644](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — фильтр истории SHADOW · 2026-12-24
 
 История DNS и CT фильтруется на сервере по точному домену и типу до ограничения в 100 снимков. Desktop предлагает фильтр и показывает полученные записи. Проверки доступа сохранены, добавлены API-тесты недопустимых фильтров и чужого доступа. Release, Smoke, ServerChecks и синтаксис API-теста прошли. Portable x64 r66 SHA-256 38C09B6F35920B5863749D860E3F9E93630A005697D6C9A4326B675CF8801D74. Production не изменялся.
+
+GitHub Quality [#1646](https://github.com/AstatRadon/AstatRadon/actions/runs/51646584769) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
