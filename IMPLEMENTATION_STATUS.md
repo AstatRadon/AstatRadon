@@ -1586,3 +1586,5 @@ GitHub Quality [#1624](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — подсказки ввода Tool Engine · 2026-12-24
 
 Карточки общего Tool Engine показывают описание ввода, предел и примеры для поддержанных форматов. Для специализированных обработчиков остаются собственные подсказки. Release, Smoke и ServerChecks прошли. Portable x64 r56 SHA-256 5EE3E89C912C1CF50E04761AA5F38B8A88022A326743FEA56A62178BEA98DF56. Production не изменялся.
+
+GitHub Quality [#1626](https://github.com/AstatRadon/AstatRadon/actions/runs/51629837229) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
