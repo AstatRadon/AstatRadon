@@ -2442,3 +2442,4 @@ GitHub Quality [#1573](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 Desktop сравнивает отображаемые записи и хеши двух сохранённых снимков одного домена и типа. Показывает добавленные и удалённые значения. Новые внешние запросы не выполняются. Для CT сравнение ограничено полями истории. Release, Smoke и ServerChecks прошли.
 
 Portable x64 `artifacts/AstatRadon-0.5.0-blackops-shadow-diff-20261224-r29-win-x64.zip` собран. SHA-256 `5C45FA64400F03C8B700EF20744050D6BC7E872EC3EF6AF82A87590A1AFD2127`. Production не изменялся.
+GitHub Quality [#1575](https://github.com/AstatRadon/AstatRadon/actions/runs/51554039018) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
