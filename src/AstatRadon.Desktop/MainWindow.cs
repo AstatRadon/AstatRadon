@@ -6076,7 +6076,9 @@ try {
                             {
                                 var panel = new StackPanel { Spacing = 10 };
                                 var message = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) };
-                                int offset = 0, pending = 0;
+                                int loaded = 0, pending = 0;
+                                DateTime? beforeTime = null;
+                                Guid? beforeId = null;
                                 bool loading = false;
                                 Button? more = null;
                                 async Task LoadPage()
@@ -6085,15 +6087,20 @@ try {
                                     loading = true;
                                     try
                                     {
-                                        var page = await account.GetBlackOperationsAssetMaterialsAsync(operation.Id, surfaceAssetId, offset);
+                                        var page = await account.GetBlackOperationsAssetMaterialsAsync(operation.Id, surfaceAssetId, beforeTime, beforeId);
                                         foreach (var item in page)
                                         {
                                             string Field(string key) => item.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
                                             if (Field("reviewStatus") == "pending") pending++;
                                             panel.Children.Add(new TextBlock { Text = $"{Field("title")} · {Field("classification")} · {Field("reviewStatus")}\n{Field("sourceLabel")} · {Field("sourceReference")}\n{Field("summary")}", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = Brush(UiTokens.Text) });
                                         }
-                                        offset += page.Count;
-                                        message.Text = $"Загружено: {offset} · ожидают проверки среди загруженных: {pending}" + (page.Count < 200 ? " · конец списка" : "");
+                                        loaded += page.Count;
+                                        if (page.Count > 0)
+                                        {
+                                            beforeTime = page[^1].GetProperty("submittedAt").GetDateTime().ToUniversalTime();
+                                            beforeId = page[^1].GetProperty("id").GetGuid();
+                                        }
+                                        message.Text = $"Загружено: {loaded} · ожидают проверки среди загруженных: {pending}" + (page.Count < 200 ? " · конец списка" : "");
                                         if (more is not null) more.Visibility = page.Count == 200 ? Visibility.Visible : Visibility.Collapsed;
                                     }
                                     catch (Exception ex) { message.Text = "Не удалось загрузить материалы: " + Explain(ex); }

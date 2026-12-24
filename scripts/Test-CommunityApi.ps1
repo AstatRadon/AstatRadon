@@ -919,6 +919,13 @@ $probe$;
     if($assetPage.Count -ne 1 -or $assetPage[0].id -ne $linkedId){throw 'Asset-filtered materials did not return the expected record.'}
     $nextAssetPage=(Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials?assetId=$foreignCpeAssetId&offset=1") -SkipCertificateCheck -Headers $otherHeaders).Content | ConvertFrom-Json -NoEnumerate
     if($nextAssetPage.Count -ne 0){throw 'Asset pagination offset was ignored.'}
+    $cursorTime=[uri]::EscapeDataString(([DateTimeOffset]$assetPage[0].submittedAt).UtcDateTime.ToString('O'))
+    $cursorId=[string]$assetPage[0].id
+    $cursorResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials?assetId=$foreignCpeAssetId&beforeTime=$cursorTime&beforeId=$cursorId") -SkipCertificateCheck -Headers $otherHeaders
+    $cursorRows=$cursorResponse.Content|ConvertFrom-Json -NoEnumerate
+    if($cursorRows.Count -ne 0){throw 'Cursor did not exclude the boundary record.'}
+    $invalidCursor=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials?assetId=$foreignCpeAssetId&beforeId=$cursorId") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    Assert-Status $invalidCursor 400 'Incomplete material cursor is rejected'
     $foreignAssetPage=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/materials?assetId=$foreignCpeAssetId&offset=0") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
     Assert-Status $foreignAssetPage 403 'Asset material filter cannot read a different operation'
     $invalidAssetPage=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials?assetId=invalid&offset=-1") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders

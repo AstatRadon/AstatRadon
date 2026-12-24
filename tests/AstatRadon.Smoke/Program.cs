@@ -2175,7 +2175,7 @@ Check(mainWindowSource.Contains("GetSettingAsync(\"ui:reduced-motion\")", String
       mainWindowSource.Contains("if (gatewayScreen && !reducedMotion)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("constellationTimer.Stop()", StringComparison.Ordinal),
     "Desktop reduced-motion preference persists and stops Gateway animation");
-Check(mainWindowSource.Contains("GetBlackOperationsAssetMaterialsAsync(operation.Id, surfaceAssetId, offset)", StringComparison.Ordinal) &&
+Check(mainWindowSource.Contains("GetBlackOperationsAssetMaterialsAsync(operation.Id, surfaceAssetId, beforeTime, beforeId)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Материалы актива", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Загрузить ещё", StringComparison.Ordinal),
     "Attack Surface loads linked materials by asset with pagination");

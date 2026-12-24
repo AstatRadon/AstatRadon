@@ -473,11 +473,14 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 
-    public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsAssetMaterialsAsync(Guid operationId, Guid assetId, int offset, CancellationToken ct = default)
+    public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsAssetMaterialsAsync(Guid operationId, Guid assetId, DateTime? beforeTime, Guid? beforeId, CancellationToken ct = default)
     {
-        if (offset < 0 || offset > 1_000_000) throw new ArgumentOutOfRangeException(nameof(offset));
+        if (beforeTime.HasValue != beforeId.HasValue) throw new ArgumentException("Both cursor fields are required.");
+        var cursor = beforeTime.HasValue
+            ? $"&beforeTime={Uri.EscapeDataString(beforeTime.Value.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture))}&beforeId={beforeId:D}"
+            : "";
         using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get,
-            $"black-ops/operations/{operationId:D}/materials?assetId={assetId:D}&offset={offset}", null, ct);
+            $"black-ops/operations/{operationId:D}/materials?assetId={assetId:D}{cursor}", null, ct);
         return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
     }
 
