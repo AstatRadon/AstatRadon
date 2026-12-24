@@ -2539,3 +2539,5 @@ GitHub Quality [#1608](https://github.com/AstatRadon/AstatRadon/actions/runs/515
 ## BLACK OPS — отчёт о задачах REVIEW · 2026-12-24
 
 Экспорт отчёта операции показывает исполнителя задачи, его ID и требование независимой проверки. Причины изменений статуса доступны в разделе журнала событий. Release, Smoke и ServerChecks прошли. Portable x64 r46 SHA-256 EA16732241E5ED58FEABA8933D303D776EBA26204430F9624A6A13D49719D95F. Production не изменялся.
+
+GitHub Quality [#1610](https://github.com/AstatRadon/AstatRadon/actions/runs/51588097844) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
