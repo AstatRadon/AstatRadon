@@ -111,3 +111,5 @@ Desktop leads can export an individual verified attachment to a password-protect
 The operation view lists overdue retention reviews, excluding held materials. Results are limited to 300 and indicate truncation.
 
 Desktop independently recomputes custody export hashes. An unsigned export cannot authenticate its origin or detect a fully recomputed chain.
+
+Desktop independently recomputes exported custody hashes. Unsigned exports cannot authenticate origin. Retention reviews and protected individual backups are available.
