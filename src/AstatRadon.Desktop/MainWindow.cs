@@ -5292,6 +5292,19 @@ try {
                                     report.AppendLine("  - " + chainMessage);
                                 }
                                 catch (Exception) { report.AppendLine("  - Цепочка хранения SHA-256: недоступна; серверную проверку не удалось получить."); }
+                                try
+                                {
+                                    var retention = await account.GetBlackVaultRetentionAsync(operation.Id, reportMaterialId);
+                                    if (retention.TryGetProperty("configured", out var configured) && configured.ValueKind == JsonValueKind.True)
+                                    {
+                                        var hold = retention.TryGetProperty("legalHold", out var held) && held.ValueKind == JsonValueKind.True;
+                                        var due = retention.TryGetProperty("reviewDue", out var dueValue) && dueValue.ValueKind == JsonValueKind.True;
+                                        report.AppendLine($"  - Пересмотр хранения UTC: {Timestamp(retention, "reviewDueAt")} · юридическое удержание: {(hold ? "да" : "нет")} · пересмотр наступил: {(due ? "да" : "нет")}");
+                                        report.AppendLine($"  - Причина: {Text(retention, "reason")} · изменено: {Timestamp(retention, "updatedAt")}");
+                                    }
+                                    else report.AppendLine("  - План пересмотра хранения не задан.");
+                                }
+                                catch (Exception) { report.AppendLine("  - План пересмотра хранения недоступен."); }
                             }
                             var reviewReason = Text(item, "reviewReason", "");
                             if (!string.IsNullOrWhiteSpace(reviewReason)) report.AppendLine($"  - Проверил: {Text(item, "reviewer")} · время: {Timestamp(item, "reviewedAt")} · причина: {reviewReason}");
