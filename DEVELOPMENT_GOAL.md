@@ -2599,3 +2599,7 @@ GitHub Quality [#1628](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 При отказе создания зашифрованной копии существующий файл сохраняется. Очистка после ошибки выполняется только для созданного данной попыткой файла. Добавлена Windows-проверка. Release, Smoke и ServerChecks прошли. Portable x64 r58 SHA-256 1BC3B1637B0D4CB1CFCE7F8301A69872A0C59F52F5864AF37F9070B8B47F9BC7. Production не изменялся.
 
 GitHub Quality [#1630](https://github.com/AstatRadon/AstatRadon/actions/runs/51633561952) успешно завершил Windows Release/regression и PostgreSQL API-интеграцию.
+
+## BLACK OPS — проверка конечного хеша Black Vault · 2026-12-24
+
+Проверка экспорта цепочки хранения принимает независимо сохранённый конечный SHA-256 и обнаруживает несовпадение или усечение цепочки. Без доверенной суммы проверяется только внутренняя согласованность. Чтение ограничено 8 МБ во время потока. Release, Smoke и ServerChecks прошли. Portable x64 r59 SHA-256 9D7434A4BC069479CC9E43E4C54E014AD036EE36E1A23DBCB5B448BBF62462E7. Production не изменялся.

@@ -19,6 +19,26 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+var custodyMaterial = Guid.NewGuid();
+var custodyActor = Guid.NewGuid();
+var custodyAt = DateTimeOffset.FromUnixTimeMilliseconds(1700000000000);
+var custodyGenesis = new string('0', 64);
+var custodyCanonical = string.Join('\n', custodyGenesis, custodyMaterial.ToString("N"), "1", "submitted",
+    custodyActor.ToString("N"), custodyAt.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture), "source");
+var custodyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(custodyCanonical)));
+using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
+{
+    format = "astatradon-black-vault-custody-v1", materialId = custodyMaterial,
+    events = new[] { new { sequence = 1, action = "submitted", actorId = custodyActor, detail = "source",
+        occurredAt = custodyAt, previousHash = custodyGenesis, eventHash = custodyHash } }
+})))
+{
+    Check(AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, custodyHash, out _) &&
+          !AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, new string('0', 64), out _) &&
+          !AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, "invalid", out _),
+        "Custody verification checks independently recorded terminal hashes");
+}
+
 var timelineFixture = Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-02T00:00:00Z","summary":"Second","detailsAndSourceReference":"source B"},{"eventTimeAsEntered":"2026-01-01T00:00:00Z","summary":"First","detailsAndSourceReference":"source A"}]}""");
 var timelineEvents = ForensicTimelineImport.Parse(timelineFixture);
 Check(timelineEvents.Count == 2 && timelineEvents[0].Summary == "First" && timelineEvents[0].Details == "source A", "Timeline import preserves sources and sorts event times");

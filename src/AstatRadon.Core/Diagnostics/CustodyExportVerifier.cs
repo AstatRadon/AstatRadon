@@ -8,7 +8,12 @@ namespace AstatRadon.Core.Diagnostics;
 /// <summary>Verifies the exported Black Vault custody chain without trusting the server's verification flag.</summary>
 public static class CustodyExportVerifier
 {
-    public static bool Verify(JsonElement export, out string message)
+    public const int MaximumExportBytes = 8_000_000;
+
+    public static bool Verify(JsonElement export, out string message) => Verify(export, null, out message);
+
+    // An independently recorded terminal hash can detect truncation or a rewritten chain.
+    public static bool Verify(JsonElement export, string? expectedFinalHash, out string message)
     {
         message = "Некорректный формат экспорта.";
         try
@@ -34,6 +39,14 @@ public static class CustodyExportVerifier
                 if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(expected), Encoding.ASCII.GetBytes(actual)))
                 { message = $"Не совпадает SHA-256 события {sequence}."; return false; }
                 previous = actual;
+            }
+            if (expectedFinalHash is not null)
+            {
+                if (expectedFinalHash.Length != 64 || !expectedFinalHash.All(Uri.IsHexDigit) ||
+                    !string.Equals(previous, expectedFinalHash, StringComparison.OrdinalIgnoreCase))
+                { message = "Конечный SHA-256 не совпадает с доверенной контрольной суммой или имеет неверный формат."; return false; }
+                message = $"Проверено событий {sequence}. Конечный SHA-256 совпадает с указанной контрольной суммой.";
+                return true;
             }
             message = $"Проверено событий {sequence}. Конечный SHA-256 {previous}. Подпись и источник не подтверждены.";
             return true;
