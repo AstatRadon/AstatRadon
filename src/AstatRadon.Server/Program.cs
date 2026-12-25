@@ -4915,6 +4915,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (G
             SELECT 'MATERIAL|' || id::text FROM astatradon.black_ops_operation_materials WHERE operation=$1 AND lower('MATERIAL|' || id::text)=ANY($2)
             UNION ALL SELECT 'TASK|' || id::text FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND lower('TASK|' || id::text)=ANY($2)
             UNION ALL SELECT 'ENTITY|' || id::text FROM astatradon.black_ops_operation_entities WHERE operation=$1 AND lower('ENTITY|' || id::text)=ANY($2)
+            UNION ALL SELECT 'LINK|' || id::text FROM astatradon.black_ops_operation_entity_links WHERE operation=$1 AND lower('LINK|' || id::text)=ANY($2)
             UNION ALL SELECT 'ASSET|' || id::text FROM astatradon.black_ops_surface_assets WHERE operation=$1 AND lower('ASSET|' || id::text)=ANY($2)
             UNION ALL SELECT 'APPROVAL|' || id::text FROM astatradon.black_ops_operation_approvals WHERE operation=$1 AND lower('APPROVAL|' || id::text)=ANY($2)
             UNION ALL SELECT 'EVENT|' || id::text FROM astatradon.black_ops_operation_audit WHERE operation=$1 AND lower('EVENT|' || id::text)=ANY($2)

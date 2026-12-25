@@ -6,10 +6,10 @@ public sealed record ReportCitationCheck(IReadOnlyList<string> Unknown, IReadOnl
 
 public static class ReportCitationValidator
 {
-    private static readonly Regex Citation = new(@"\[(MATERIAL|TASK|ENTITY|ASSET|APPROVAL|EVENT)\b([^\]\r\n]*)\]",
+    private static readonly Regex Citation = new(@"\[(MATERIAL|TASK|ENTITY|LINK|ASSET|APPROVAL|EVENT)\b([^\]\r\n]*)\]",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
-    private static readonly Regex CitationStart = new(@"\[(MATERIAL|TASK|ENTITY|ASSET|APPROVAL|EVENT)\b",
+    private static readonly Regex CitationStart = new(@"\[(MATERIAL|TASK|ENTITY|LINK|ASSET|APPROVAL|EVENT)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     // Flag nonempty finding lines without a well-formed reference to this export.

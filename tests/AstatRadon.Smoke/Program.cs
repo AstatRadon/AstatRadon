@@ -124,6 +124,8 @@ using (var captureCancellation = new CancellationTokenSource())
 Check(ReportMarkdown.Inline("hello\r\n# forged [link](url)<tag>") == @"hello  \# forged \[link\]\(url\)\<tag\>", "Report record fields cannot introduce Markdown blocks or links");
 Check(ReportMarkdown.Inline(null) == "—" && ReportMarkdown.Inline("a\0b") == "ab", "Report record fields handle missing and control characters");
 
+var linkCitation = Guid.NewGuid().ToString("D");
+Check(ReportCitationValidator.ExtractReferences($"[LINK {linkCitation}]").Contains($"LINK|{linkCitation}"), "Report references support entity links");
 var citationId = Guid.NewGuid().ToString("D");
 var citationCheck = AstatRadon.Core.Diagnostics.ReportCitationValidator.Validate(
     [$"[MATERIAL {citationId}]", "[EVENT 42] [TASK invalid]", "[EVENT 99]"],

@@ -5787,7 +5787,10 @@ try {
                             report.AppendLine("Связи:");
                             if (links.GetArrayLength() == 0) report.AppendLine("Связи между сущностями не зарегистрированы.");
                             foreach (var item in links.EnumerateArray())
-                                report.AppendLine($"- {EntityReference(item, "fromEntity")} → {EntityReference(item, "toEntity")} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "relation"))} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "classification"))} · уверенность {(item.TryGetProperty("confidence", out var linkConfidence) ? linkConfidence.ToString() : "—")}/5 · время: {Timestamp(item, "createdAt")} — {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "explanation"))}");
+                            {
+                                var linkReference = item.TryGetProperty("id", out var linkIdValue) && linkIdValue.TryGetGuid(out var linkId) ? linkId.ToString("D") : "?";
+                                report.AppendLine($"- [LINK {linkReference}] {EntityReference(item, "fromEntity")} → {EntityReference(item, "toEntity")} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "relation"))} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "classification"))} · уверенность {(item.TryGetProperty("confidence", out var linkConfidence) ? linkConfidence.ToString() : "—")}/5 · время: {Timestamp(item, "createdAt")} — {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "explanation"))}");
+                            }
                         }
                         report.AppendLine();
                         report.AppendLine("## Ручной инвентарь поверхности атаки");
@@ -5835,6 +5838,8 @@ try {
                         RegisterCitations(materials, "MATERIAL");
                         RegisterCitations(tasks, "TASK");
                         RegisterCitations(matrixEntities, "ENTITY");
+                        if (matrix.TryGetProperty("links", out var citationLinks) && citationLinks.ValueKind == JsonValueKind.Array)
+                            RegisterCitations(citationLinks.EnumerateArray(), "LINK");
                         RegisterCitations(surfaceAssets, "ASSET");
                         RegisterCitations(approvals, "APPROVAL");
                         RegisterCitations(history, "EVENT", numericId: true);
