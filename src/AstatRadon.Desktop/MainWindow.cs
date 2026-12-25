@@ -5574,6 +5574,17 @@ try {
                 catch (Exception ex) { approvalRows.Children.Add(new TextBlock { Text = "Согласования недоступны: " + Explain(ex), Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap }); }
                 row.Children.Add(new TextBlock { Text = "Согласование запуска", Foreground = Brush(UiTokens.Accent), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
                 row.Children.Add(approvalRows);
+                if (operation.MemberRole == "lead" && operation.Status == "paused")
+                {
+                    var resumeReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Обоснование повторного согласования", MaxLength = 1000 };
+                    row.Children.Add(resumeReason);
+                    row.Children.Add(Button("Запросить согласование возобновления", async () =>
+                    {
+                        if (resumeReason.Text.Trim().Length < 8) { status.Text = "Укажите обоснование, минимум 8 символов."; return; }
+                        try { await account.RequestBlackOperationsApprovalAsync(operation.Id, resumeReason.Text.Trim()); status.Text = "Запрос повторного согласования отправлен."; await LoadOperations(); }
+                        catch (Exception ex) { status.Text = "Не удалось запросить согласование: " + Explain(ex); }
+                    }));
+                }
                 row.Children.Add(Button("Сформировать отчёт операции…", async () =>
                 {
                     try

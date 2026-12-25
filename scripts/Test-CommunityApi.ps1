@@ -630,7 +630,14 @@ $probe$;
         $resumeDenied=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Reviewer no longer authorized'}|ConvertTo-Json -Compress)
         Assert-Status $resumeDenied 409 'Resumption rejects revoked reviewer'
         if(($resumeDenied.Content|ConvertFrom-Json).error -ne 'approval_required'){throw 'Unexpected resume conflict.'}
-    } finally { Invoke-Sql "UPDATE astatradon.black_ops_access SET enabled=true WHERE account='$outsiderFixtureId'" }
+    } finally { Invoke-Sql "UPDATE astatradon.black_ops_access SET enabled=true,changed_at=clock_timestamp() WHERE account='$outsiderFixtureId'" }
+    $oldApprovalResume=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Old approval must remain invalid after access changes'}|ConvertTo-Json -Compress)
+    Assert-Status $oldApprovalResume 409 'Restoring access does not revive old approval'
+    $resumeApproval=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='Request fresh review before resumption'}|ConvertTo-Json -Compress)
+    Assert-Status $resumeApproval 201 'Paused operation accepts a fresh approval request'
+    $resumeApprovalId=[string]($resumeApproval.Content|ConvertFrom-Json).id
+    $resumeDecision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals/$resumeApprovalId/decision") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{decision='approved';reason='Review after access restoration completed'}|ConvertTo-Json -Compress)
+    Assert-Status $resumeDecision 200 'Reviewer can approve resumption'
     $resumedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Reviewer access restored for fixture'}|ConvertTo-Json -Compress)
     Assert-Status $resumedStatus 200 'Operation resumes with eligible reviewer'
     $terminalAuthorizationBody=@{commandKey='sha256';scopeFingerprint=$terminalFingerprint}|ConvertTo-Json -Compress
