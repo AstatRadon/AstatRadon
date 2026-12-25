@@ -1680,6 +1680,33 @@ public sealed class MainWindow : Window
             finally { batchCancellation = null; }
         }));
         body.Children.Add(Button("Отменить пакетную проверку", () => { batchCancellation?.Cancel(); }));
+        body.Children.Add(Button("Сравнить с предыдущим отчётом…", async () =>
+        {
+            if (batchReport is null) { status.Text = "Сначала выполните пакетную проверку."; return; }
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSingleFileAsync();
+                if (file is null) return;
+                await using var stream = await file.OpenStreamForReadAsync();
+                using var buffer = new MemoryStream();
+                var chunk = new byte[8192];
+                int read;
+                while ((read = await stream.ReadAsync(chunk)) > 0)
+                {
+                    if (buffer.Length + read > AstatRadon.Core.Diagnostics.EvidenceVerificationReport.MaximumBytes)
+                        throw new InvalidDataException("Отчёт превышает предел 8 МБ.");
+                    buffer.Write(chunk, 0, read);
+                }
+                var previous = AstatRadon.Core.Diagnostics.EvidenceVerificationReport.Parse(buffer.ToArray());
+                var current = AstatRadon.Core.Diagnostics.EvidenceVerificationReport.Parse(Encoding.UTF8.GetBytes(batchReport));
+                batchStatus.Text = AstatRadon.Core.Diagnostics.EvidenceVerificationReport.Compare(previous, current.Values.ToArray());
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
+            { status.Text = "Не удалось сравнить отчёты: " + Explain(ex); }
+        }));
         body.Children.Add(batchStatus);
         body.Children.Add(exportBatch);
         if (records.Length == 0) Card("Хранилище пусто", "Добавьте файл через Investigations → Добавить доказательство.");

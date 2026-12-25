@@ -19,6 +19,25 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+var reportFixture = JsonSerializer.SerializeToUtf8Bytes(new
+{
+    format = EvidenceVerificationReport.Format, total = 1, matched = 1,
+    results = new[] { new EvidenceVerificationResult("one", DateTimeOffset.UnixEpoch, true, "fixture") }
+});
+var parsedReport = EvidenceVerificationReport.Parse(reportFixture);
+Check(parsedReport.Count == 1 && EvidenceVerificationReport.Compare(parsedReport,
+    [new("one", DateTimeOffset.UnixEpoch, false, "changed"), new("two", DateTimeOffset.UnixEpoch, true, "new")])
+    .Contains("Изменился результат: 1"), "Evidence reports compare by record identity and outcome");
+try
+{
+    EvidenceVerificationReport.Parse(JsonSerializer.SerializeToUtf8Bytes(new
+    {
+        format = EvidenceVerificationReport.Format, total = 2, matched = 1,
+        results = new[] { new EvidenceVerificationResult("one", DateTimeOffset.UnixEpoch, true, "fixture") }
+    }));
+    throw new InvalidOperationException("Inconsistent report accepted");
+}
+catch (InvalidDataException) { }
 var batchResults = await EvidenceVerificationBatch.RunAsync(["match", "missing", "mismatch"], (id, _) =>
 {
     if (id == "missing") throw new IOException("fixture");

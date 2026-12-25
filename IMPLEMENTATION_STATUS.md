@@ -2031,3 +2031,7 @@ Desktop проверяет локальные копии последовате�
 ## BLACK OPS — отмена проверки Evidence Vault · 2026-12-25
 
 Пакетную проверку можно отменить во время потокового чтения. При отмене полный отчёт не создаётся. Desktop Release прошёл. Portable для этого изменения ожидает свободного места на диске. Production не изменялся.
+
+## BLACK OPS — сравнение отчётов Evidence Vault · 2026-12-25
+
+Desktop сравнивает результаты по идентификаторам записей, проверяет итоги и ограничивает размер импортируемого отчёта. Отчёт не удостоверяет происхождение. Desktop Release и Smoke прошли. Portable r133 SHA-256 426DF8D62FD0D23A22A6D26C226DE9A7159D75E1577962872EF51982B01331A2. GitHub Quality [#1778](https://github.com/AstatRadon/AstatRadon/actions/runs/51739424515) прошёл Windows и PostgreSQL. Production не изменялся.
