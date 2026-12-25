@@ -106,6 +106,8 @@ try {
         $refreshHash = Get-TokenDigest (New-TestToken)
         Invoke-Sql "INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until) VALUES(decode('$accessHash','hex'),decode('$refreshHash','hex'),'$($fixture.Id)',now()+interval '10 minutes',now()+interval '1 day')" | Out-Null
     }
+    $previousVaultKey = $env:Security__BlackVaultEncryptionKey
+    $env:Security__BlackVaultEncryptionKey = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
     $env:OwnerBootstrap__AccountId = $ownerId
     $handler = [System.Net.Http.HttpClientHandler]::new()
     $handler.ServerCertificateCustomValidationCallback = [System.Net.Http.HttpClientHandler]::DangerousAcceptAnyServerCertificateValidator
@@ -308,8 +310,45 @@ try {
     Assert-Status (Invoke-Api $ownerToken 'DELETE' "account/admin/community/channels/general/members/$ownerPublicId") 204 'Owner revokes self channel membership'
     Assert-Status (Invoke-Api $ownerToken 'POST' "community/messages/$messageId/pin" @{ pinned = $true }) 403 'Closed-channel pin requires channel membership'
     Write-Output 'PASS revoked membership blocks discovery, history, sends, edits, deletes, reactions, and reports'
+
+    $capabilities = "ARRAY['AccessBlackOperations','ViewOperations','ManageOperations','ReadMaterials','SubmitMaterials','ReviewMaterials']::text[]"
+    Invoke-Sql "INSERT INTO astatradon.account_mfa(account,enabled_at) VALUES('$ownerId',now()),('$memberId',now()),('$outsiderId',now()) ON CONFLICT(account) DO UPDATE SET enabled_at=now(); INSERT INTO astatradon.black_ops_access(account,granted_by,reason,permissions) VALUES('$ownerId','$ownerId','Integration fixture',$capabilities),('$memberId','$ownerId','Integration fixture',$capabilities),('$outsiderId','$ownerId','Integration fixture',$capabilities)" | Out-Null
+    $sourceOp = [Guid]::NewGuid().ToString()
+    $destOp = [Guid]::NewGuid().ToString()
+    Invoke-Sql "INSERT INTO astatradon.black_ops_operations(id,title,objective,authorized_scope,authorization_basis,created_by) VALUES('$sourceOp','Source fixture','Test source operation','Owned test fixture','Isolated test fixture','$ownerId'),('$destOp','Destination fixture','Test destination operation','Owned test fixture','Isolated test fixture','$ownerId'); INSERT INTO astatradon.black_ops_operation_members(operation,account,member_role,added_by) VALUES('$sourceOp','$ownerId','lead','$ownerId'),('$sourceOp','$memberId','analyst','$ownerId'),('$destOp','$ownerId','lead','$ownerId')" | Out-Null
+    $material = Invoke-Api $memberToken 'POST' "black-ops/operations/$sourceOp/materials" @{ title='Fixture evidence'; sourceLabel='Local fixture'; sourceReference='test'; summary='Synthetic test evidence'; confidence=1; classification='hypothesis' }
+    Assert-Status $material 201 'Submit source material'
+    $materialId = ($material.Content | ConvertFrom-Json).id
+    $bytes = [Text.Encoding]::UTF8.GetBytes('Synthetic attachment transfer fixture')
+    $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
+    $sourcePath = "black-ops/operations/$sourceOp/materials/$materialId"
+    Assert-Status (Invoke-Api $memberToken 'POST' "$sourcePath/file" @{ fileName='fixture.txt'; contentBase64=[Convert]::ToBase64String($bytes); sha256=$digest }) 201 'Attach source fixture'
+    Assert-Status (Invoke-Api $ownerToken 'POST' "$sourcePath/review" @{ decision='accepted'; reason='Independent fixture review' }) 200 'Accept source fixture'
+    $transfer = @{ destinationOperation=$destOp; reason='Transfer synthetic fixture'; includeAttachment=$true }
+    Assert-Status (Invoke-Api $memberToken 'POST' "$sourcePath/transfer" $transfer) 403 'Transfer requires destination membership'
+    Assert-Status (Invoke-Api $outsiderToken 'POST' "$sourcePath/transfer" $transfer) 403 'Transfer requires source membership'
+    $result = Invoke-Api $ownerToken 'POST' "$sourcePath/transfer" $transfer
+    Assert-Status $result 201 'Transfer encrypted attachment'
+    $newId = ($result.Content | ConvertFrom-Json).id
+    $destPath = "black-ops/operations/$destOp/materials/$newId"
+    $download = Invoke-Api $ownerToken 'GET' "$destPath/file"
+    Assert-Status $download 200 'Download transferred attachment'
+    $payload = $download.Content | ConvertFrom-Json
+    if ($payload.sha256 -ne $digest -or $payload.contentBase64 -ne [Convert]::ToBase64String($bytes) -or $payload.fileName -ne 'fixture.txt') { throw 'Transferred attachment differs.' }
+    Assert-Status (Invoke-Api $memberToken 'GET' "$destPath/file") 403 'Source member cannot download destination attachment'
+    Assert-Status (Invoke-Api $ownerToken 'POST' "$sourcePath/transfer" $transfer) 409 'Duplicate transfer rejected'
+    $stored = Invoke-Sql "SELECT count(*) FROM astatradon.black_ops_material_files WHERE material='$newId' AND plaintext_sha256='$digest' AND content_ciphertext<>decode('$digest','hex')"
+    if ([int]$stored -ne 1) { throw 'Transferred encrypted record missing.' }
+    Write-Output 'PASS BLACK OPS attachment transfer and authorization'
+
 }
 finally {
+    if ($sourceOp -and $destOp) {
+        try {
+            Invoke-Sql "DELETE FROM astatradon.black_ops_material_transfers WHERE source_operation IN ('$sourceOp','$destOp') OR destination_operation IN ('$sourceOp','$destOp'); DELETE FROM astatradon.black_ops_operations WHERE id IN ('$sourceOp','$destOp'); DELETE FROM astatradon.black_ops_access WHERE account IN ('$ownerId','$memberId','$outsiderId')" | Out-Null
+        } catch { Write-Warning 'BLACK OPS fixture cleanup failed in disposable database.' }
+    }
+    $env:Security__BlackVaultEncryptionKey = $previousVaultKey
     if ($null -ne $deviceKey) { $deviceKey.Dispose() }
     if ($null -ne $script:http) { $script:http.Dispose(); $handler.Dispose() }
     if ($null -ne $apiProcess -and -not $apiProcess.HasExited) { $apiProcess.Kill(); $apiProcess.WaitForExit() }
