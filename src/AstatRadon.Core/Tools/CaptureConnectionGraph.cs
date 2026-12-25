@@ -15,6 +15,26 @@ public static class CaptureConnectionGraph
             (protocol is null || string.Equals(edge.Protocol, protocol, StringComparison.OrdinalIgnoreCase))).ToArray();
     }
 
+    public static string ExportConnectionsCsv(IReadOnlyList<PcapConnectionSummary> connections)
+    {
+        ArgumentNullException.ThrowIfNull(connections);
+        if (connections.Count > 20000) throw new ArgumentException("Слишком много соединений.", nameof(connections));
+        static string Cell(string value)
+        {
+            // Prevent spreadsheet formula evaluation in externally supplied fields.
+            if (value.Length > 0 && "=+-@\t\r\n".Contains(value[0])) value = "'" + value;
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
+        }
+        var result = new System.Text.StringBuilder("protocol,source,destination,packets\n");
+        foreach (var item in connections)
+        {
+            if (item.Packets < 0) throw new ArgumentException("Недопустимое число пакетов.", nameof(connections));
+            result.Append(Cell(item.Protocol)).Append(',').Append(Cell(item.Source)).Append(',')
+                .Append(Cell(item.Destination)).Append(',').Append(item.Packets.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
+        }
+        return result.ToString();
+    }
+
     // Layout is deterministic and bounded by the report's most frequent directed connections.
     public static CaptureGraph Build(IReadOnlyList<PcapConnectionSummary> connections)
     {

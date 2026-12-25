@@ -3243,6 +3243,22 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось экспортировать хронологию: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("Экспорт соединений SPECTRE (CSV)", async () =>
+        {
+            if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте захват."; return; }
+            try
+            {
+                var csv = CaptureConnectionGraph.ExportConnectionsCsv(report.TopConnections);
+                var picker = new FileSavePicker { SuggestedFileName = "astatradon-spectre-connections" };
+                picker.FileTypeChoices.Add("CSV", [".csv"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return;
+                await FileIO.WriteTextAsync(file, csv);
+                status.Text = $"Экспортировано направленных соединений: {report.TopConnections.Count}.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось экспортировать соединения: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("SPECTRE в расследование", async () =>
         {
             if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте PCAP или PCAP-NG."; return; }

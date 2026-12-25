@@ -1832,6 +1832,9 @@ Check(MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixA, matrixC, false)?.
       MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixB, matrixD, false) is null &&
       MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixA, matrixA, true)?.Count == 0,
     "Target Matrix finds directed paths, handles cycles and excludes unreviewed facts in strict mode");
+var connectionCsv = CaptureConnectionGraph.ExportConnectionsCsv([new("TCP", "=formula", "a,b", 2)]);
+Check(connectionCsv.Contains("\"'=formula\",\"a,b\",2\n"), "Connection CSV escapes fields and spreadsheet formulas");
+
 var captureGraph = CaptureConnectionGraph.Build([
     new("TCP", "a:1", "b:2", 4), new("UDP", "b:2", "a:1", 2), new("TCP", "ignored", "x", 0)
 ]);
