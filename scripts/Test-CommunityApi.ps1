@@ -479,8 +479,14 @@ $probe$;
     $secondOperationResponse=Invoke-WebRequest ($base+'black-ops/operations') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $secondOperationBody
     Assert-Status $secondOperationResponse 201 'BLACK OPS lead can create a second isolation fixture operation'
     $secondOperationId=[string]($secondOperationResponse.Content|ConvertFrom-Json).id
-    $secondDraft=@(Invoke-RestMethod ($base+'black-ops/operations') -SkipCertificateCheck -Headers $otherHeaders | Where-Object {$_.id -eq $secondOperationId})[0]
-    $draftEditBody=@{title='Cross-operation isolation fixture';objective='Verify identifiers remain bound to their operation';authorizedScope='Loopback test container only; no external targets';authorizationBasis='Disposable automated integration fixture';priority=2;reason='Verify optimistic draft concurrency';expectedUpdatedAt=$secondDraft.updatedAt}
+    $operationsResponse=Invoke-WebRequest ($base+'black-ops/operations') -SkipCertificateCheck -Headers $otherHeaders
+    $operationsDocument=[System.Text.Json.JsonDocument]::Parse([string]$operationsResponse.Content)
+    try {
+        $secondDraft=@($operationsDocument.RootElement.EnumerateArray() | Where-Object { $_.GetProperty('id').GetString() -eq $secondOperationId })
+        if($secondDraft.Count -ne 1){throw 'Second draft was not found uniquely.'}
+        $secondDraftUpdatedAt=$secondDraft[0].GetProperty('updatedAt').GetString()
+    } finally { $operationsDocument.Dispose() }
+    $draftEditBody=@{title='Cross-operation isolation fixture';objective='Verify identifiers remain bound to their operation';authorizedScope='Loopback test container only; no external targets';authorizationBasis='Disposable automated integration fixture';priority=2;reason='Verify optimistic draft concurrency';expectedUpdatedAt=$secondDraftUpdatedAt}
     $draftEdit=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId") -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body ($draftEditBody|ConvertTo-Json -Compress)
     Assert-Status $draftEdit 200 'Current draft version can be edited'
     $staleDraftEdit=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId") -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body ($draftEditBody|ConvertTo-Json -Compress)
