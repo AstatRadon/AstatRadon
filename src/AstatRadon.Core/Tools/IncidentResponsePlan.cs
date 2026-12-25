@@ -41,6 +41,14 @@ public static class IncidentResponsePlan
             throw new ArgumentException("Укажите дату ISO 8601 с часовым поясом.", nameof(input));
         return value.ToUniversalTime();
     }
+    /// <summary>Evaluates a recorded review deadline against an explicit clock.</summary>
+    public static string ReviewStatus(ResponseDecision? decision, DateTimeOffset now)
+    {
+        if (decision?.ReviewAtUtc is not { } review) return "Не назначена";
+        if (review == default) throw new ArgumentException("Укажите корректный срок проверки.", nameof(decision));
+        var remaining = review.ToUniversalTime() - now.ToUniversalTime();
+        return remaining <= TimeSpan.Zero ? "Срок наступил" : "Ожидается";
+    }
     public const int MaximumImportBytes = 262_144;
 
     public static async Task<IncidentResponseDocument> ImportAsync(Stream stream, CancellationToken cancellation = default)

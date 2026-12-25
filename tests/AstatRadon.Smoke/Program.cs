@@ -1864,6 +1864,13 @@ foreach (var invalidReview in new[] { "2026-12-25T12:00:00", "2026-02-30T12:00:0
     try { IncidentResponsePlan.ParseReviewTime(invalidReview); throw new InvalidOperationException("Invalid review accepted."); }
     catch (ArgumentException) { }
 }
+var reviewClock = DateTimeOffset.Parse("2026-12-25T12:00:00Z");
+var reviewDecision = decision with { ReviewAtUtc = reviewClock };
+Check(IncidentResponsePlan.ReviewStatus(null, reviewClock) == "Не назначена" &&
+      IncidentResponsePlan.ReviewStatus(reviewDecision, reviewClock.AddSeconds(-1)) == "Ожидается" &&
+      IncidentResponsePlan.ReviewStatus(reviewDecision, reviewClock) == "Срок наступил" &&
+      IncidentResponsePlan.ReviewStatus(reviewDecision, reviewClock.AddSeconds(1)) == "Срок наступил",
+      "NEMESIS evaluates review deadlines against an explicit clock");
 var timedDecision = decision with { ReviewAtUtc = DateTimeOffset.Parse("2026-12-25T14:00:00+02:00") };
 Check(IncidentResponsePlan.Import(IncidentResponsePlan.Export(new(1, "Fixture incident", decidedOptions, timedDecision))).Decision == timedDecision &&
     IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, timedDecision).Contains("2026-12-25T12:00:00"), "NEMESIS preserves review time and displays UTC");

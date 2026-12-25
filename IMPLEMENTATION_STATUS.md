@@ -1907,3 +1907,7 @@ GitHub Quality [#1732](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 При загрузке плана решение, основание и срок отображаются для повторного рассмотрения. Подтверждения полномочий и восстановления сбрасываются. Desktop Release прошёл. Portable r108 SHA-256 B035F9472C0B24819EE3842A6B646A0956382113C28722029600CFECAA9E4464.
 
 GitHub Quality [#1734](https://github.com/AstatRadon/AstatRadon/actions/runs/51705951144) успешно завершил Windows и PostgreSQL для fad2c25.
+
+## BLACK OPS — состояние срока NEMESIS · 2026-12-25
+
+Форма показывает, наступил ли срок повторной проверки. Проверка выполняется при изменении решения и даты; автоматические действия не запускаются. Smoke и portable прошли. Portable r109 SHA-256 1C66E553A28DA025A7886473614EC77AD8309960FFC61641068D8FCC2B623E8A.

@@ -4995,6 +4995,20 @@ try {
         body.Children.Add(decisionPicker);
         body.Children.Add(decisionReason);
         body.Children.Add(decisionReview);
+        var reviewStatus = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
+        void UpdateReviewStatus()
+        {
+            try
+            {
+                var decision = CurrentDecision();
+                reviewStatus.Text = "Повторная проверка · " + IncidentResponsePlan.ReviewStatus(decision, DateTimeOffset.UtcNow);
+            }
+            catch (ArgumentException ex) { reviewStatus.Text = ex.Message; }
+        }
+        decisionReview.TextChanged += (_, _) => UpdateReviewStatus();
+        decisionPicker.SelectionChanged += (_, _) => UpdateReviewStatus();
+        body.Children.Add(reviewStatus);
+        UpdateReviewStatus();
         body.Children.Add(Button("Сохранить локальный план NEMESIS", async () =>
         {
             try
