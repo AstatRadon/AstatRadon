@@ -21,15 +21,24 @@ permissions. A checksum detects accidental changes and does not authenticate
 the archive independently. Copy the encrypted archive to a separate protected
 location and monitor backup failures and available space.
 
-For a recovery drill, verify the checksum and restore into a NEW isolated
-database with a compatible PostgreSQL version. For example
+For a recovery drill, use a separate PostgreSQL instance with a compatible
+version. Set PGHOST, PGPORT, PGUSER and the appropriate protected credential
+source for that instance before running the commands. Confirm the destination
+host independently. The helper does not identify production hosts.
 
-    sha256sum -c astatradon-20261224.age.sha256
-    createdb astatradon_restore_drill
-    age --decrypt --identity /secure/backup-identity.txt astatradon-20261224.age | pg_restore --exit-on-error --no-owner --no-acl --dbname astatradon_restore_drill
+    python3 scripts/Verify-PostgresBackup.py --archive /secure/backups/astatradon-20261224.age --identity /secure/backup-identity.txt
+    bash scripts/Restore-PostgresVerification.sh /secure/backups/astatradon-20261224.age /secure/backup-identity.txt astat_verify_drill
 
-Use a shell with pipefail enabled. Verify application-level record counts and
-Black Vault custody chains on the isolated copy. Recover required roles and
-encryption keys separately from approved secret storage. Never point a drill
-at production. Retention and deletion require an operator policy and are not
-performed by this helper.
+The restore helper verifies the checksum and decrypted archive format first.
+It creates a new database with the astat_verify_ prefix, refuses existing
+databases and restores in a single transaction. It prints a table count.
+On failure the newly created database remains for inspection. The helper
+never drops databases. Remove the drill database only after an operator
+confirms its identity and approves removal.
+
+A successful restore and table count do not establish application integrity.
+Compare expected table and record counts, verify Black Vault custody chains
+and test application reads against the isolated database. Recover required
+roles and application encryption keys separately from approved secret storage.
+Do not connect a production application to the drill database. Retention and
+deletion require an operator policy and are not performed by these helpers.
