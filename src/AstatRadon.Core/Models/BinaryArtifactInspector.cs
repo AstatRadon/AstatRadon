@@ -176,7 +176,11 @@ public static class BinaryArtifactInspector
         var imports = new List<string>();
         foreach (var section in entries.Where(x => x.Type == 6))
         {
-            if (section.Link >= entries.Count || section.EntrySize == 0 || section.Size / section.EntrySize > MaximumImports) continue;
+            // Dynamic entries contain two native words. Validate before reading either.
+            var dynamicEntrySize = is64Bit ? 16UL : 8UL;
+            if (section.EntrySize < dynamicEntrySize || section.Size % section.EntrySize != 0 ||
+                section.Link >= entries.Count || section.Size / section.EntrySize > MaximumImports)
+                return Invalid("ELF", "Таблица динамических записей повреждена или превышает лимит.", strings);
             var linkedStrings = entries[(int)section.Link];
             if (!TryRange(data.Length, linkedStrings.Offset, linkedStrings.Size, out var linkedOffset)) continue;
             var dynamicStrings = data.Slice(linkedOffset, checked((int)linkedStrings.Size));
