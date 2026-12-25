@@ -89,3 +89,7 @@ if (!ru.includes('Пользователь оценивает срочность
     !blackOpsEnDoc.includes('manual ranking, a decision with rationale'))
   throw new Error('NEMESIS public descriptions must disclose manual decisions and import limits');
 console.log('PASS NEMESIS manual decision and import disclosure');
+if (!ru.includes('Для решения нужны подтверждения полномочий и восстановления и ссылка на доказательство') ||
+    !en.includes('A decision requires authority and recovery confirmations and an evidence reference'))
+  throw new Error('NEMESIS public pages must disclose evidence requirements for decisions');
+console.log('PASS NEMESIS decision evidence disclosure');
