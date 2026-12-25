@@ -134,7 +134,7 @@ public static class IncidentResponsePlan
             if (option is null || option.Urgency is < 0 or > 3 || option.Disruption is < 0 or > 3)
                 throw new ArgumentException("Срочность и влияние должны быть от 0 до 3.", nameof(options));
         return options.Select((option, index) => new ResponsePriority(index, option.Urgency, option.Disruption,
-                option.Authorized && option.RecoveryVerified))
+                option.Authorized && option.RecoveryVerified && !string.IsNullOrWhiteSpace(option.EvidenceReference)))
             .OrderByDescending(item => item.Ready)
             .ThenByDescending(item => item.Urgency)
             .ThenBy(item => item.Disruption)
@@ -156,7 +156,8 @@ public static class IncidentResponsePlan
             if (option.EvidenceReference is { } evidence && (string.IsNullOrWhiteSpace(evidence) || evidence.Trim().Length > 300))
                 throw new ArgumentException("Ссылка на доказательство должна содержать до 300 символов.");
             var readiness = !option.Authorized ? "Нет подтверждения полномочий" :
-                !option.RecoveryVerified ? "Восстановление не проверено" : "Готово к отдельному решению ответственного";
+                !option.RecoveryVerified ? "Восстановление не проверено" :
+                string.IsNullOrWhiteSpace(option.EvidenceReference) ? "Нет ссылки на доказательство" : "Готово к отдельному решению ответственного";
             lines.Add($"Объект: {option.Asset.Trim()}\nОснование: {option.OwnershipBasis.Trim()}\nВариант: {option.Action.Trim()}\nВлияние: {option.Impact.Trim()}\nОткат: {option.Rollback.Trim()}\nОтветственный: {option.Owner.Trim()}\nИсточник: {option.EvidenceReference?.Trim() ?? "не указан"}\n{readiness}");
         }
         lines.Add("Порядок рассмотрения по ручным оценкам (готовность, срочность по убыванию, влияние по возрастанию): " +
@@ -166,8 +167,9 @@ public static class IncidentResponsePlan
         {
             if (decision.OptionIndex < 0 || decision.OptionIndex >= options.Count ||
                 !options[decision.OptionIndex].Authorized || !options[decision.OptionIndex].RecoveryVerified ||
+                string.IsNullOrWhiteSpace(options[decision.OptionIndex].EvidenceReference) ||
                 string.IsNullOrWhiteSpace(decision.Rationale) || decision.Rationale.Trim().Length > 300)
-                throw new ArgumentException("Для решения выберите готовый вариант и укажите основание до 300 символов.", nameof(decision));
+                throw new ArgumentException("Для решения выберите вариант с подтверждёнными полномочиями, восстановлением и ссылкой на доказательство. Укажите основание до 300 символов.", nameof(decision));
             if (decision.ReviewAtUtc is { } review && review == default) throw new ArgumentException("Укажите корректный срок проверки.", nameof(decision));
             lines.Add($"Ручной выбор: №{decision.OptionIndex + 1}. Основание: {decision.Rationale.Trim()}. Повторная проверка UTC: {decision.ReviewAtUtc?.ToUniversalTime().ToString("O") ?? "не назначена"}");
         }

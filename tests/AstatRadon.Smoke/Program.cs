@@ -1920,8 +1920,8 @@ try { _ = IncidentResponsePlan.Import("""{"schemaVersion":1,"incident":"test","o
 catch (ArgumentException) { }
 var rankedResponse = IncidentResponsePlan.Prioritize([
     responseOption with { Urgency = 3, Disruption = 0 },
-    responseOption with { RecoveryVerified = true, Urgency = 1, Disruption = 2 },
-    responseOption with { RecoveryVerified = true, Urgency = 1, Disruption = 1 }]);
+    responseOption with { RecoveryVerified = true, EvidenceReference = "fixture:evidence", Urgency = 1, Disruption = 2 },
+    responseOption with { RecoveryVerified = true, EvidenceReference = "fixture:evidence", Urgency = 1, Disruption = 1 }]);
 Check(rankedResponse.Select(item => item.OptionIndex).SequenceEqual([2, 1, 0]),
     "NEMESIS ranks manually ready options by urgency and disruption");
 try { IncidentResponsePlan.Prioritize([responseOption with { Urgency = 4 }]); throw new InvalidOperationException("Invalid rating accepted."); }
@@ -1938,8 +1938,10 @@ using (var invalidPlan = new MemoryStream(new byte[] { 0xff }))
     try { await IncidentResponsePlan.ImportAsync(invalidPlan); throw new InvalidOperationException("Invalid UTF-8 accepted."); }
     catch (ArgumentException) { }
 }
-var decidedOptions = new[] { responseOption with { RecoveryVerified = true }, responseOption };
+var decidedOptions = new[] { responseOption with { RecoveryVerified = true, EvidenceReference = "fixture:evidence" }, responseOption };
 var decision = new ResponseDecision(0, "Manual review completed");
+try { IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { RecoveryVerified = true }], decision); throw new InvalidOperationException("Decision without evidence accepted."); }
+catch (ArgumentException) { }
 Check(IncidentResponsePlan.ParseReviewTime("2026-12-25T14:00:00+02:00") == DateTimeOffset.Parse("2026-12-25T12:00:00Z") &&
       IncidentResponsePlan.ParseReviewTime("2026-12-25T12:00:00.123Z") == DateTimeOffset.Parse("2026-12-25T12:00:00.123Z") &&
       IncidentResponsePlan.ParseReviewTime(" ") is null, "NEMESIS parses explicitly zoned review times");
@@ -1990,7 +1992,7 @@ Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption, respon
     "NEMESIS preserves distinct response options and readiness in a combined plan");
 try { IncidentResponsePlan.Summarize("Fixture incident", Enumerable.Repeat(responseOption, 9).ToArray()); throw new InvalidOperationException("Too many options accepted"); }
 catch (ArgumentException) { }
-Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { RecoveryVerified = true }]).Contains("Готово к отдельному решению"), "NEMESIS keeps execution subject to separate human decision");
+Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { RecoveryVerified = true, EvidenceReference = "fixture:evidence" }]).Contains("Готово к отдельному решению"), "NEMESIS keeps execution subject to separate human decision");
 var branchedHydra = customHydraDefinition with { Links = [new(customHydraDefinition.Steps[1].TechniqueId, customHydraDefinition.Steps[0].TechniqueId)] };
 var branchedAssessment = HydraScenarioPlanner.Assess(branchedHydra, Enumerable.Repeat(RedTeamTabletopFinding.NotReviewed, branchedHydra.Steps.Count).ToArray());
 Check(branchedAssessment.Edges.Count == 1 && branchedAssessment.Edges[0].FromTechniqueId == customHydraDefinition.Steps[1].TechniqueId,
