@@ -1342,6 +1342,11 @@ $probe$;
     $raceTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$raceTaskId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Resolve isolated authorization race fixture'}|ConvertTo-Json -Compress)
     Assert-Status $raceTaskCancelled 200 'BLACK OPS lead can resolve the isolated access-revocation race task'
     Write-Output 'PASS BLACK OPS capability revocation serializes with an in-flight task mutation and denies after commit'
+    & (Join-Path $PSScriptRoot 'Test-BlackOpsLeaseOrdering.ps1') `
+        -Base $base -OperationId $operationId -MemberId $outsiderFixtureId `
+        -LeadHeaders $otherHeaders -MemberHeaders $outsiderHeaders -Psql $psql -PgPort $PgPort `
+        -TempDirectory $tempDirectory -OriginalPermissions @('ViewOperations','ManageOperations','ManageMembers','ReadMaterials','SubmitMaterials','ReviewMaterials','ReadMatrix','EditMatrix','ReviewMatrix','ReadSurface','EditSurface','ReadTasks','ManageTasks','UpdateAssignedTasks','ManageApprovals','UseTools','Communicate')
+    Write-Output 'PASS authorized mutation completes before a waiting capability revocation; later requests are denied'
     $nonmemberTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers -ContentType 'application/json' -Body (@{status='in_progress';reason='Nonmember status probe'}|ConvertTo-Json -Compress)
     Assert-Status $nonmemberTaskStatus 403 'A nonmember cannot change operation task status'
     $assigneeTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status='in_progress';reason='Begin the assigned verification'}|ConvertTo-Json -Compress)
