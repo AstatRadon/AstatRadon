@@ -1810,6 +1810,12 @@ var ctAfter = """{"id":"123","issuer":"Updated CA","names":["example.org"],"notA
 var ctDiff = ShadowSnapshotComparison.Compare("example.org", "CT", "a", [ctBefore], "example.org", "CT", "b", [ctAfter]);
 Check(ctDiff.Added.Contains(ctAfter) && ctDiff.Removed.Contains(ctBefore) && !ctDiff.HashEqual,
     "SHADOW CT comparisons retain issuer and name changes even when certificate ID and expiry match");
+var shadowExport = ShadowSnapshotComparison.ExportJson("example.org", "A", "old", "new", DateTimeOffset.UnixEpoch,
+    DateTimeOffset.UnixEpoch.AddMinutes(1), new ShadowDifference(["new-record"], ["old-record"], false));
+using (var exportedShadow = System.Text.Json.JsonDocument.Parse(shadowExport))
+    Check(exportedShadow.RootElement.GetProperty("schema").GetString() == "astatradon.shadow.comparison.v1" &&
+        exportedShadow.RootElement.GetProperty("difference").GetProperty("Added")[0].GetString() == "new-record",
+        "SHADOW comparison export includes provenance and changes");
 var shadowDiff = ShadowSnapshotComparison.Compare("example.org", "A", "1", ["old", "same"], "EXAMPLE.ORG", "a", "2", ["new", "same"]);
 var shadowMismatch = false;
 try { ShadowSnapshotComparison.Compare("example.org", "A", "1", [], "other.org", "A", "2", []); }

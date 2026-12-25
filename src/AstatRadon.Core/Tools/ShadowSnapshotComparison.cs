@@ -3,6 +3,18 @@ namespace AstatRadon.Core.Tools;
 public sealed record ShadowDifference(IReadOnlyList<string> Added, IReadOnlyList<string> Removed, bool HashEqual);
 public static class ShadowSnapshotComparison
 {
+    public static string ExportJson(string domain, string type, string beforeHash, string afterHash,
+        DateTimeOffset beforeTime, DateTimeOffset afterTime, ShadowDifference difference)
+    {
+        return System.Text.Json.JsonSerializer.Serialize(new
+        {
+            schema = "astatradon.shadow.comparison.v1",
+            domain, type, before = new { observedAtUtc = beforeTime.ToUniversalTime(), contentHash = beforeHash },
+            after = new { observedAtUtc = afterTime.ToUniversalTime(), contentHash = afterHash },
+            difference
+        }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+    }
+
     public static ShadowDifference Compare(string firstDomain, string firstType, string firstHash, IEnumerable<string> first,
         string secondDomain, string secondType, string secondHash, IEnumerable<string> second)
     {

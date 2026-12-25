@@ -7139,6 +7139,21 @@ try {
                                 var diff = ShadowSnapshotComparison.Compare(Field(first, "domain"), Field(first, "type"), Field(first, "contentHash"), Records(first),
                                     Field(second, "domain"), Field(second, "type"), Field(second, "contentHash"), Records(second));
                                 shadowOutput.Text = $"Хеши {(diff.HashEqual ? "совпадают" : "различаются")}\nДобавлено ({diff.Added.Count})\n{string.Join("\n", diff.Added)}\nУдалено ({diff.Removed.Count})\n{string.Join("\n", diff.Removed)}";
+                                var exportPanel = new StackPanel { Spacing = 8 };
+                                exportPanel.Children.Add(new TextBlock { Text = "Экспорт содержит домен, тип, время, хеши и различия выбранных снимков.", TextWrapping = TextWrapping.Wrap });
+                                var exportChoice = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение готово",
+                                    Content = exportPanel, PrimaryButtonText = "Экспорт JSON", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                                if (exportChoice == ContentDialogResult.Primary)
+                                {
+                                    var json = ShadowSnapshotComparison.ExportJson(Field(first, "domain"), Field(first, "type"),
+                                        Field(first, "contentHash"), Field(second, "contentHash"),
+                                        first.GetProperty("observedAt").GetDateTimeOffset(), second.GetProperty("observedAt").GetDateTimeOffset(), diff);
+                                    var picker = new FileSavePicker { SuggestedFileName = "astatradon-shadow-comparison" };
+                                    picker.FileTypeChoices.Add("JSON", [".json"]);
+                                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                    var file = await picker.PickSaveFileAsync();
+                                    if (file is not null) await FileIO.WriteTextAsync(file, json);
+                                }
                             }
                             catch (Exception ex) { shadowOutput.Text = "Сравнение недоступно: " + Explain(ex); }
                         }));
