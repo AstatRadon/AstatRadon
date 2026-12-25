@@ -420,7 +420,8 @@ internal static class ServerChecks
             !programSource.Contains("black_ops_task_prerequisites_unresolved", StringComparison.Ordinal) ||
             !programSource.Contains("d.depends_on ORDER BY d.created_at", StringComparison.Ordinal) ||
             !programSource.Contains("'task_dependency_added'", StringComparison.Ordinal) ||
-            !programSource.Contains("COALESCE((member.member_role='lead' OR t.assigned_to=$2),false)", StringComparison.Ordinal))
+            !programSource.Contains("THEN member.member_role<>'lead' AND t.assigned_to=$2", StringComparison.Ordinal) ||
+            !programSource.Contains("ELSE member.member_role='lead' OR t.assigned_to=$2 END),false)", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS task sequencing must reject cycles, gate execution on completed prerequisites, return dependencies, and audit changes.");
         var taskTemplateStart = programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/task-templates\"", StringComparison.Ordinal);
         var taskTemplateEnd = taskTemplateStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/dependencies\"", taskTemplateStart, StringComparison.Ordinal);
