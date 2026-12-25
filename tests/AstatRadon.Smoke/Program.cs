@@ -548,6 +548,15 @@ System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan
 System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x260, 8), 1);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x268, 8), 1);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0xc8, 8), 5);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(32, 8), 0x280);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(54, 2), 56);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(56, 2), 1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0x280, 4), 1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0x284, 4), 5);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x290, 8), 0x401000);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x298, 8), 16);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x2a0, 8), 16);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x2a8, 8), 32);
 var elfReport = BinaryArtifactInspector.Inspect(elfFixture);
 var malformedDynamicFixture = (byte[])elfFixture.Clone();
 System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(malformedDynamicFixture.AsSpan(0x160, 8), 1);
@@ -576,7 +585,7 @@ Check(peReport is { Format: "PE", Architecture: "x64" } && peReport.Sections.Any
       malformedPeReport is { Format: "PE", ParseNote: not null } && elfReport is { Format: "ELF 64-bit · little-endian", Architecture: "x64" } &&
       malformedDynamicReport is { Format: "ELF", ParseNote: not null } &&
       elfReport.Sections.Any(x => x.StartsWith(".shstrtab", StringComparison.Ordinal) && x.Contains(" H ", StringComparison.Ordinal)) && elfReport.Imports.Contains("libdemo.so", StringComparer.Ordinal) &&
-      elfReport.Metadata is { Count: 2 } && elfReport.Metadata.Any(x => x.Contains("Executable", StringComparison.Ordinal)) && elfReport.Metadata.Any(x => x.Contains("0x401000", StringComparison.Ordinal)) &&
+      elfReport.Metadata is { Count: >= 4 } && elfReport.Metadata.Any(x => x.Contains("LOAD 0") && x.Contains("R-X")) && elfReport.Metadata.Any(x => x.Contains("Executable", StringComparison.Ordinal)) && elfReport.Metadata.Any(x => x.Contains("0x401000", StringComparison.Ordinal)) &&
       startupWindowSource.Contains("hash = Convert.ToHexString(SHA256.HashData(bytes))", StringComparison.Ordinal) &&
       startupWindowSource.Contains("BinaryArtifactInspector.Inspect(bytes)", StringComparison.Ordinal) &&
       startupWindowSource.Contains("maxBinaryReviewBytes = 16L * 1024 * 1024", StringComparison.Ordinal),

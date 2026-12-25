@@ -161,6 +161,30 @@ public static class BinaryArtifactInspector
         var objectType = ReadU16(data, 16, littleEndian);
         var entryPoint = is64.Value ? ReadU64(data, 24, littleEndian) : ReadU32(data, 24, littleEndian);
         var architecture = machine switch { 3 => "x86", 62 => "x64", 40 => "ARM", 183 => "ARM64", 8 => "MIPS", 243 => "RISC-V", _ => $"неизвестно ({machine})" };
+        var metadata = new List<string> { $"Тип: {ElfType(objectType)}", $"Entry point: 0x{entryPoint:X}" };
+        ulong programOffset = is64Bit ? ReadU64(data, 32, littleEndian) : ReadU32(data, 28, littleEndian);
+        var programSize = ReadU16(data, is64Bit ? 54 : 42, littleEndian);
+        var programCount = ReadU16(data, is64Bit ? 56 : 44, littleEndian);
+        if (programCount > 128 || (programCount > 0 && (programSize < (is64Bit ? 56 : 32) ||
+            !TryRange(data.Length, programOffset, (ulong)programSize * programCount, out _))))
+            return Invalid("ELF", "Таблица программных заголовков некорректна или превышает лимит.", strings);
+        int entryMatches = 0;
+        for (int index = 0; index < programCount; index++)
+        {
+            int offset = checked((int)(programOffset + (ulong)index * programSize));
+            if (ReadU32(data, offset, littleEndian) != 1) continue;
+            uint flags = ReadU32(data, offset + (is64Bit ? 4 : 24), littleEndian);
+            ulong fileOffset = is64Bit ? ReadU64(data, offset + 8, littleEndian) : ReadU32(data, offset + 4, littleEndian);
+            ulong address = is64Bit ? ReadU64(data, offset + 16, littleEndian) : ReadU32(data, offset + 8, littleEndian);
+            ulong fileSize = is64Bit ? ReadU64(data, offset + 32, littleEndian) : ReadU32(data, offset + 16, littleEndian);
+            ulong memorySize = is64Bit ? ReadU64(data, offset + 40, littleEndian) : ReadU32(data, offset + 20, littleEndian);
+            if (fileSize > memorySize || !TryRange(data.Length, fileOffset, fileSize, out _))
+                return Invalid("ELF", "Загрузочный сегмент выходит за допустимые границы.", strings);
+            metadata.Add($"LOAD {index} · VA 0x{address:X} · file {fileSize} B · memory {memorySize} B · {Permissions((flags & 4) != 0, (flags & 2) != 0, (flags & 1) != 0)}");
+            if (entryPoint != 0 && entryPoint >= address && entryPoint - address < memorySize) entryMatches++;
+        }
+        if (programCount > 0 && entryPoint != 0)
+            metadata.Add(entryMatches == 1 ? "Точка входа в одном LOAD-сегменте." : "Точка входа вне однозначно определяемого LOAD-сегмента.");
         ulong sectionTableOffset = is64Bit ? ReadU64(data, 40, littleEndian) : ReadU32(data, 32, littleEndian);
         var sectionEntrySize = ReadU16(data, is64Bit ? 58 : 46, littleEndian);
         var sectionCount = ReadU16(data, is64Bit ? 60 : 48, littleEndian);
@@ -169,7 +193,7 @@ public static class BinaryArtifactInspector
         if (sectionCount == 0)
             return new($"ELF {(is64Bit ? "64-bit" : "32-bit")} · {(littleEndian ? "little-endian" : "big-endian")}", architecture,
                 Array.Empty<string>(), Array.Empty<string>(), strings, "Формат подписи не проверялся.", "Таблица секций отсутствует.",
-                [$"Тип: {ElfType(objectType)}", $"Entry point: 0x{entryPoint:X}"]);
+                metadata);
         if (sectionCount > MaximumSections || sectionEntrySize < minimumEntrySize || namesIndex >= sectionCount ||
             !TryRange(data.Length, sectionTableOffset, (ulong)sectionEntrySize * (ulong)sectionCount, out _))
             return Invalid("ELF", "Таблица секций некорректна или превышает лимит.", strings);
@@ -237,7 +261,7 @@ public static class BinaryArtifactInspector
         }
         var endianLabel = littleEndian ? "little-endian" : "big-endian";
         return new($"ELF {(is64Bit ? "64-bit" : "32-bit")} · {endianLabel}", architecture, sections, imports, strings,
-            "Формат подписи не проверялся.", Metadata: [$"Тип: {ElfType(objectType)}", $"Entry point: 0x{entryPoint:X}"]);
+            "Формат подписи не проверялся.", Metadata: metadata);
     }
 
     /// <summary>Shannon entropy in bits per byte, from 0 to 8. This is not a malware verdict.</summary>
