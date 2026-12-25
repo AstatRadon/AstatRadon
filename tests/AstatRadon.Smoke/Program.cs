@@ -150,6 +150,9 @@ Check(timelineEvents.Count == 2 && timelineEvents[0].Summary == "First" && timel
 var savedTimeline = new[] { new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "fixture", "source", DateTimeOffset.UnixEpoch.AddDays(1)) };
 Check(ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(ForensicTimelineImport.Export(savedTimeline, DateTimeOffset.UnixEpoch))).SequenceEqual(savedTimeline),
     "Forensic timeline preserves recorded note time separately from event time");
+Check(ForensicTimelineImport.NewEvents([timelineEvents[0], timelineEvents[0] with { Details = "different" },
+    timelineEvents[0] with { EventTime = timelineEvents[0].EventTime.ToOffset(TimeSpan.FromHours(2)), Details = "different" }],
+    [timelineEvents[0]]).Count == 1, "Timeline import skips exact duplicates and normalizes time zones");
 var timelineExport = ForensicTimelineImport.Export(timelineEvents, DateTimeOffset.UnixEpoch);
 Check(ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(timelineExport)).SequenceEqual(timelineEvents),
     "Timeline export round trips event times, summaries and sources");

@@ -1494,7 +1494,17 @@ public sealed class MainWindow : Window
                     if (buffer.Length + read > ForensicTimelineImport.MaximumBytes) throw new ArgumentException("JSON превышает 1 МиБ.");
                     buffer.Write(chunk, 0, read);
                 }
-                var imported = ForensicTimelineImport.Parse(buffer.ToArray());
+                var parsed = ForensicTimelineImport.Parse(buffer.ToArray());
+                var existing = new List<ImportedTimelineEvent>();
+                foreach (var note in await store.SearchNotesAsync("Timeline · "))
+                {
+                    var parts = note.Title.Split(" · ", 3, StringSplitOptions.TrimEntries);
+                    if (parts.Length == 3 && DateTimeOffset.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.RoundtripKind, out var time))
+                        existing.Add(new(time, parts[2], note.Content, note.UpdatedAt));
+                }
+                var imported = ForensicTimelineImport.NewEvents(parsed, existing);
+                if (imported.Count == 0) { status.Text = "Все события уже присутствуют в локальной шкале."; return; }
                 var preview = new ScrollViewer { MaxHeight = 300, Content = new TextBlock
                 {
                     Text = string.Join("\n", imported.Select(item => $"{item.EventTime:O} · {item.Summary}")),

@@ -10,6 +10,15 @@ public static class ForensicTimelineImport
     public const int MaximumBytes = 1_048_576;
     public const int MaximumEvents = 500;
 
+    public static IReadOnlyList<ImportedTimelineEvent> NewEvents(
+        IEnumerable<ImportedTimelineEvent> incoming, IEnumerable<ImportedTimelineEvent> existing)
+    {
+        static (long, string, string) Key(ImportedTimelineEvent item) =>
+            (item.EventTime.UtcTicks, item.Summary.Trim(), item.Details);
+        var known = existing.Select(Key).ToHashSet();
+        return incoming.Where(item => known.Add(Key(item))).ToArray();
+    }
+
     public static string Export(IEnumerable<ImportedTimelineEvent> events, DateTimeOffset exportedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(events);
