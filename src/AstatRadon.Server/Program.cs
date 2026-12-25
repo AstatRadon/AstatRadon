@@ -3533,7 +3533,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
         }
         if (count != 2 || !destinationOpen) return Results.StatusCode(403);
     }
-    if (!await BlackVaultCustody.VerifyExistingAsync(connection, transaction, materialId, ct))
+    if (!await BlackVaultCustody.VerifyExistingAsync(connection, transaction, materialId, operationId, ct))
         return Results.Conflict(new { error = "source_custody_invalid" });
     var destination = Guid.NewGuid();
     await using (var insert = new NpgsqlCommand("""

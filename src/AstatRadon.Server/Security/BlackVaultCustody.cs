@@ -52,11 +52,12 @@ public static class BlackVaultCustody
         await insert.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    public static async Task<bool> VerifyExistingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid materialId, CancellationToken cancellationToken)
+    public static async Task<bool> VerifyExistingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid materialId, Guid operationId, CancellationToken cancellationToken)
     {
         await using var materialLock = new NpgsqlCommand(
-            "SELECT id FROM astatradon.black_ops_operation_materials WHERE id=$1 FOR UPDATE", connection, transaction);
+            "SELECT id FROM astatradon.black_ops_operation_materials WHERE id=$1 AND operation=$2 AND review_status='accepted' FOR UPDATE", connection, transaction);
         materialLock.Parameters.AddWithValue(materialId);
+        materialLock.Parameters.AddWithValue(operationId);
         if (await materialLock.ExecuteScalarAsync(cancellationToken) is not Guid) return false;
         var events = await ReadLockedAsync(connection, transaction, materialId, cancellationToken);
         return events.Count > 0 && Verify(materialId, events);
