@@ -23,6 +23,24 @@ public static class CredentialHashMetadataAssessment
         "Argon2id", "bcrypt", "PBKDF2-SHA256", "scrypt", "plaintext", "unsalted-SHA256"
     };
 
+    /// <summary>Compares validated metadata sets without returning salts or identifiers.</summary>
+    public static int CountSharedSalts(string first, string second)
+    {
+        _ = Analyze(first);
+        _ = Analyze(second);
+        static HashSet<string> ReadSalts(string json)
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.EnumerateArray()
+                .Select(entry => entry.GetProperty("saltHex").GetString() ?? string.Empty)
+                .Where(salt => salt.Length > 0)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+        var salts = ReadSalts(first);
+        salts.IntersectWith(ReadSalts(second));
+        return salts.Count;
+    }
+
     public static CredentialHashMetadataResult Analyze(string? json)
     {
         if (string.IsNullOrWhiteSpace(json)) throw new FormatException("Добавьте JSON с учебными метаданными.");

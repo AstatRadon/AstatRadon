@@ -121,3 +121,5 @@ Desktop also collects a human-authored response option with asset, authority, im
 The Desktop workspace displays a unique crimson BOS insignia with an accessibility label.
 
 Credential Security Lab computes local observed character-frequency entropy. It does not estimate resistance to guessing.
+
+Credential Security Lab compares two validated local metadata sets by distinct shared salts. Salt values are not displayed and input fields are cleared.

@@ -5319,9 +5319,12 @@ try {
         Card("Учебная лаборатория метаданных хеш-хранилища", "Вставляйте только синтетические метаданные или сведения о собственной системе. Формат не принимает пароль, hash или digest. Проверка выполняется локально и оценивает только структуру, наличие соли и записи параметра стоимости; она не проверяет KDF и не доказывает безопасность.");
         var trainingHashMetadata = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "JSON метаданных · максимум 64 КиБ и 500 записей", PlaceholderText = "[{\"id\":\"lab-a\",\"scheme\":\"PBKDF2-SHA256\",\"saltHex\":\"0011223344556677\",\"workFactor\":1000}]", MaxLength = 65536, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 120 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(trainingHashMetadata, "JSON синтетических или собственных метаданных password storage");
+        var comparisonMetadata = new TextBox { RequestedTheme = ElementTheme.Dark, Header = "Второй JSON-набор для сравнения солей (необязательно)", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 110, MaxLength = 65536, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Consolas") };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(comparisonMetadata, "Второй набор метаданных для сравнения солей");
         var trainingHashConsent = new CheckBox { Content = "Подтверждаю, что данные синтетические или относятся только к моей системе", Foreground = Brush(UiTokens.TextBody) };
         var trainingHashResult = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         body.Children.Add(trainingHashMetadata);
+        body.Children.Add(comparisonMetadata);
         body.Children.Add(trainingHashConsent);
         body.Children.Add(Button("Загрузить небезопасный учебный пример", () =>
         {
@@ -5338,14 +5341,19 @@ try {
             try
             {
                 var report = CredentialHashMetadataAssessment.Analyze(trainingHashMetadata.Text);
+                var sharedSaltCount = string.IsNullOrWhiteSpace(comparisonMetadata.Text) ? (int?)null
+                    : CredentialHashMetadataAssessment.CountSharedSalts(trainingHashMetadata.Text, comparisonMetadata.Text);
                 trainingHashResult.Text = $"Записей: {report.EntryCount}.\n" + (report.HasFindings
                     ? "• " + string.Join("\n• ", report.Findings)
                     : "Структурных замечаний не найдено. Это не подтверждает корректность KDF, параметров стоимости или безопасность хранения.");
+                if (sharedSaltCount is int count)
+                    trainingHashResult.Text += $"\nОбщих непустых солей между наборами: {count}. Значения не отображаются.";
             }
             catch (FormatException exception) { trainingHashResult.Text = exception.Message; }
             finally
             {
                 trainingHashMetadata.Text = string.Empty;
+                comparisonMetadata.Text = string.Empty;
                 trainingHashConsent.IsChecked = false;
                 trainingHashResult.Visibility = Visibility.Visible;
             }

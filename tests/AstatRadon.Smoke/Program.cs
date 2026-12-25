@@ -1721,6 +1721,17 @@ Check(CredentialPolicyAssessment.ObservedCharacterDiversity(null) == 0 &&
       Math.Abs(CredentialPolicyAssessment.ObservedCharacterDiversity("aabb") - 4) < 0.000001 &&
       Math.Abs(CredentialPolicyAssessment.ObservedCharacterDiversity("😀😀x") - 2.754887502) < 0.000001,
     "Observed character diversity uses Unicode scalar frequencies and handles repeated input");
+var saltSetA = """[{"id":"a","scheme":"Argon2id","saltHex":"AABBCCDD","workFactor":1},{"id":"b","scheme":"Argon2id","saltHex":"11223344","workFactor":1}]""";
+var saltSetB = """[{"id":"c","scheme":"Argon2id","saltHex":"aabbccdd","workFactor":1}]""";
+Check(CredentialHashMetadataAssessment.CountSharedSalts(saltSetA, saltSetB) == 1 &&
+      CredentialHashMetadataAssessment.CountSharedSalts("[]", saltSetB) == 0,
+    "Credential metadata comparison counts distinct shared salts without disclosing values");
+try
+{
+    CredentialHashMetadataAssessment.CountSharedSalts(saltSetA, """[{"id":"a","hash":"forbidden"}]""");
+    throw new InvalidOperationException("Comparison accepted secret fields.");
+}
+catch (FormatException) { }
 var cleanHashMetadata = CredentialHashMetadataAssessment.Analyze("""
     [{"id":"training-a","scheme":"PBKDF2-SHA256","saltHex":"0011223344556677","workFactor":1000},{"id":"training-b","scheme":"Argon2id","saltHex":"8899aabbccddeeff","workFactor":1}]
     """);
