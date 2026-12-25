@@ -3404,6 +3404,8 @@ app.MapGet("/black-ops/vault/key-usage",async(HttpContext ctx,CancellationToken 
 
 app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/file",async(Guid operationId,Guid materialId,HttpContext ctx,BlackOperationsMaterialFileRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+    if(!await BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,"SubmitMaterials",ct))return Results.StatusCode(403);
     if(!BlackVaultKeyRing.TryLoad(cfg,out var loadedKeyRing)||loadedKeyRing is null)return Results.StatusCode(503);
     using var keyRing=loadedKeyRing;
     var fileName=request.FileName?.Trim();
@@ -3412,8 +3414,6 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
     if(plaintext.Length is <1 or >1_572_864){CryptographicOperations.ZeroMemory(plaintext);return Results.BadRequest(new{error="black_vault_file_size_limit"});}
     var digest=Convert.ToHexString(SHA256.HashData(plaintext));
     if(string.IsNullOrWhiteSpace(request.Sha256)||!string.Equals(request.Sha256.Trim(),digest,StringComparison.OrdinalIgnoreCase)){CryptographicOperations.ZeroMemory(plaintext);return Results.BadRequest(new{error="black_vault_sha256_mismatch"});}
-    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
-    if(!await BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,"SubmitMaterials",ct))return Results.StatusCode(403);
     BlackVaultEncryption.EncryptedPayload encryptedName,encryptedContent;
     try{
         encryptedName=BlackVaultEncryption.Encrypt(Encoding.UTF8.GetBytes(fileName),keyRing.ActiveKey.Span,materialId,"filename");
