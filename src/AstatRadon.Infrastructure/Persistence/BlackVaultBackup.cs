@@ -12,10 +12,14 @@ public static class BlackVaultBackup
     public const int MaximumArchiveBytes = MaxPayload * 2;
     private static readonly byte[] Context = Encoding.UTF8.GetBytes("astatradon-black-vault-backup-v1");
     private sealed record Envelope(int Version, byte[] Salt, byte[] Nonce, byte[] Tag, byte[] Ciphertext);
+    private static bool ValidFileName(string? name) =>
+        name is { Length: >= 1 and <= 180 } && !string.IsNullOrWhiteSpace(name) &&
+        !name.Any(c => char.IsControl(c) || c is '/' or '\\' or ':' or '<' or '>' or '"' or '|' or '?' or '*') &&
+        name is not ("." or "..") && !name.EndsWith('.') && !name.EndsWith(' ');
 
     public static byte[] Create(Guid operation, Guid material, string fileName, byte[] content, string sha256, string password)
     {
-        if (password.Length < 12 || fileName.Length is < 1 or > 1024 || content.Length is < 1 or > 1_572_864 || operation == Guid.Empty || material == Guid.Empty)
+        if (password.Length < 12 || !ValidFileName(fileName) || content.Length is < 1 or > 1_572_864 || operation == Guid.Empty || material == Guid.Empty)
             throw new ArgumentException("Invalid backup input.");
         if (!string.Equals(Convert.ToHexString(SHA256.HashData(content)), sha256, StringComparison.OrdinalIgnoreCase))
             throw new CryptographicException("Attachment digest mismatch.");
@@ -69,7 +73,15 @@ public static class BlackVaultBackup
             var hash = root.GetProperty("sha256").GetString() ?? "";
             if (content.Length is < 1 or > 1_572_864 || !string.Equals(Convert.ToHexString(SHA256.HashData(content)), hash, StringComparison.OrdinalIgnoreCase))
             { CryptographicOperations.ZeroMemory(content); throw new CryptographicException("Attachment digest mismatch."); }
-            return (root.GetProperty("operation").GetGuid(), root.GetProperty("material").GetGuid(), root.GetProperty("fileName").GetString() ?? "evidence.bin", content, hash);
+            var operation = root.GetProperty("operation").GetGuid();
+            var material = root.GetProperty("material").GetGuid();
+            var fileName = root.GetProperty("fileName").GetString();
+            if (operation == Guid.Empty || material == Guid.Empty || !ValidFileName(fileName))
+            {
+                CryptographicOperations.ZeroMemory(content);
+                throw new InvalidDataException("Invalid backup identity or filename.");
+            }
+            return (operation, material, fileName!, content, hash);
         }
         finally { CryptographicOperations.ZeroMemory(key); CryptographicOperations.ZeroMemory(plaintext); }
     }

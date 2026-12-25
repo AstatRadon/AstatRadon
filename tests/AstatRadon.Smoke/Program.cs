@@ -177,6 +177,13 @@ var vaultDigest = Convert.ToHexString(SHA256.HashData(vaultFixture));
 var vaultOperation = Guid.NewGuid();
 var vaultMaterial = Guid.NewGuid();
 var vaultBackup = BlackVaultBackup.Create(vaultOperation, vaultMaterial, "fixture.txt", vaultFixture, vaultDigest, "long test password");
+foreach (var unsafeName in new[] { "../fixture.txt", "folder\\fixture.txt", "C:fixture.txt", "bad?.txt", "..", "trailing." })
+{
+    bool rejectedName = false;
+    try { BlackVaultBackup.Create(vaultOperation, vaultMaterial, unsafeName, vaultFixture, vaultDigest, "long test password"); }
+    catch (ArgumentException) { rejectedName = true; }
+    Check(rejectedName, "Black Vault rejects unsafe backup filename");
+}
 using (var backupStream = new MemoryStream(vaultBackup))
 {
     var streamed = await BlackVaultBackup.OpenAsync(backupStream, "long test password");
