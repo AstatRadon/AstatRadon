@@ -4852,6 +4852,21 @@ try {
         UpdateBlackOperationsNavigationVisibility();
     }
 
+    private static UIElement BuildBlackOperationsInsignia()
+    {
+        var canvas = new Canvas { Width = 56, Height = 56, IsHitTestVisible = false };
+        var segments = new (double X1, double Y1, double X2, double Y2)[]
+        {
+            (28,2,52,15),(52,15,52,40),(52,40,28,54),(28,54,4,40),(4,40,4,15),(4,15,28,2),
+            (28,10,42,18),(42,18,42,35),(42,35,28,44),(28,44,14,35),(14,35,14,18),(14,18,28,10),
+            (20,33,28,17),(28,17,36,33),(23,28,33,28),(24,38,32,38)
+        };
+        foreach (var s in segments)
+            canvas.Children.Add(new Line { X1=s.X1, Y1=s.Y1, X2=s.X2, Y2=s.Y2, Stroke=Brush("#C1121F"), StrokeThickness=2 });
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(canvas, "Эмблема специалиста BLACK OPS");
+        return canvas;
+    }
+
     private async Task BuildBlackOperationsWorkspaceAsync()
     {
         if (!blackOperationsEnabled || !vm.HasProfileAccount)
@@ -4860,6 +4875,10 @@ try {
             return;
         }
 
+        var insigniaHeader = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(4, 8, 4, 12) };
+        insigniaHeader.Children.Add(BuildBlackOperationsInsignia());
+        insigniaHeader.Children.Add(new TextBlock { Text = "BOS · Специалист BLACK OPS", FontSize = 20, Foreground = Brush("#F5F5F7"), VerticalAlignment = VerticalAlignment.Center });
+        body.Children.Add(insigniaHeader);
         Card("ASTAT BLACK OPS · Operation Center", "Создавайте черновики только для разрешённых исследований. Указанная область и основание сохраняются для журнала, но сами по себе не подтверждают разрешение и не запускают сетевые действия.");
         Card("ASTAT HYDRA · редактор защитных tabletop-сценариев", "Сценарии редактируются и сохраняются локально как JSON. Допускаются только текстовые MITRE ID, синтетические события и вопросы для обсуждения; JSON не исполняется, сеть и реальные системы не используются. Это не оценка риска инфраструктуры.");
         var hydraDefinition = new HydraScenarioDefinition("Synthetic ATT&CK tabletop", RedTeamTabletopSimulator.GetScenario());

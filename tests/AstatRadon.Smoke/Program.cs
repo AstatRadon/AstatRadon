@@ -3454,6 +3454,10 @@ Check(settingsBuilder.Contains("AutomationProperties.SetName(categoryFilter, \"�
 Check(mainWindowSource.Contains("AddCredentialEditor(\"URLhaus\", \"URLhaus\", \"URLhaus · ключ API\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AddCredentialEditor(\"ThreatFox\", \"ThreatFox\", \"ThreatFox · ключ API\")", StringComparison.Ordinal),
     "Russian Settings localizes URLhaus and ThreatFox credential field names");
+Check(mainWindowSource.Contains("BuildBlackOperationsInsignia", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("#C1121F", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Эмблема специалиста BLACK OPS", StringComparison.Ordinal),
+    "BLACK OPS workspace exposes a named crimson specialist insignia");
 Check(mainWindowSource.Contains("notifications:login-history-auto-refresh", StringComparison.Ordinal) &&
       mainWindowSource.Contains("private bool securityNotificationsEnabled;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("securityNotificationsEnabled = string.Equals(await localStore.GetSettingAsync(\"notifications:login-history-auto-refresh\"), \"true\"", StringComparison.Ordinal) &&

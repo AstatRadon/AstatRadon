@@ -117,3 +117,5 @@ Desktop independently recomputes exported custody hashes. Unsigned exports canno
  Desktop can explicitly submit a bounded summary of manual HYDRA assessments to an active operation as a hypothesis after preview. It does not submit telemetry or verify infrastructure risk.
 
 Desktop also collects a human-authored response option with asset, authority, impact, rollback and owner. It flags unconfirmed authority or recovery and can submit the preview as a hypothesis. No containment is executed.
+
+The Desktop workspace displays a unique crimson BOS insignia with an accessibility label.
