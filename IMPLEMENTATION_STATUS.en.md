@@ -180,3 +180,5 @@ SHADOW rechecks and locks active operation scope and membership before persistin
 BLACK OPS notifications now scroll to the associated operation card in Desktop when it is available. Desktop Release build passed with zero warnings and errors. Production was unchanged.
 
 Certificate Transparency handlers accept numeric and string crt.sh certificate IDs. Tests cover both formats and invalid values. Release and local tests passed. Production was unchanged.
+
+Vulnerability Hunter accepts numeric and string EPSS probabilities and percentiles in the range 0–1. NaN and infinity are rejected. Release and boundary tests passed. Production was unchanged.

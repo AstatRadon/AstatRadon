@@ -1866,6 +1866,14 @@ Check(trainingHashMatch && !trainingHashMismatch &&
       mainWindowSource.Contains("(\"Вариант B\", \"Training-only-Radon-42!\")", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Учебная фраза: Training-only-Radon-42!", StringComparison.Ordinal),
     "Credential hash lab verifies a selected fixed synthetic PBKDF2 candidate locally without accepting free-form credentials");
+using (var probabilities = System.Text.Json.JsonDocument.Parse("""["0.25",0.9,"NaN","Infinity","1.1","-0.1",null]"""))
+{
+    var values = probabilities.RootElement.EnumerateArray().ToArray();
+    Check(AstatRadon.Core.Tools.ProbabilityValue.TryRead(values[0], out var p) && p == 0.25 &&
+          AstatRadon.Core.Tools.ProbabilityValue.TryRead(values[1], out var q) && q == 0.9 &&
+          values.Skip(2).All(v => !AstatRadon.Core.Tools.ProbabilityValue.TryRead(v, out _)),
+        "EPSS probabilities reject nonfinite and out-of-range values");
+}
 using (var ctFields = System.Text.Json.JsonDocument.Parse("""[{"id":12345,"issuer_name":"CA"},{"id":"678"},{"id":null},42]"""))
 {
     var rows = ctFields.RootElement.EnumerateArray().ToArray();
