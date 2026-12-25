@@ -1983,3 +1983,5 @@ GitHub Quality [#1761](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 ## BLACK OPS — сравнение целостности · 2026-12-25
 
 Digital Forensics сравнивает выбранный локальный файл с предоставленным SHA-256 потоково, до 100 МиБ. Источник эталона не проверяется. Desktop Release и Smoke прошли. Portable r121 SHA-256 3ACED89EC59F24E77FDB590F70AA42F5776A078BB88CE70EE65E878EE95101E6.
+
+GitHub Quality [#1763](https://github.com/AstatRadon/AstatRadon/actions/runs/51727037127) успешно завершил Windows и PostgreSQL для 6fde553.
