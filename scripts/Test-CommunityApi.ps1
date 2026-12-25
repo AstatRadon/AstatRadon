@@ -789,7 +789,8 @@ $probe$;
     # A mismatched target/operation pair must never expose another operation's domain.
     $foreignShadowTarget=[guid]::NewGuid().ToString()
     Invoke-Sql "INSERT INTO astatradon.black_ops_shadow_ct_targets(id,operation,domain) VALUES('$foreignShadowTarget','$secondOperationId','foreign.example.org'); INSERT INTO astatradon.black_ops_shadow_ct_observations(target,operation,actor,content_hash,records,change_kind) VALUES('$foreignShadowTarget','$operationId','$otherFixtureId',repeat('B',64),'$shadowFixtureJson'::jsonb,'baseline')"
-    $boundShadow=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/shadow/history?domain=foreign.example.org&type=CT") -SkipCertificateCheck -Headers $outsiderHeaders)
+    $boundResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history?domain=foreign.example.org&type=CT") -SkipCertificateCheck -Headers $outsiderHeaders
+    $boundShadow=ConvertFrom-Json -InputObject $boundResponse.Content -NoEnumerate
     if($boundShadow.Count -ne 0){throw 'SHADOW history exposed a target belonging to another operation.'}
     Write-Output 'PASS SHADOW CT history preserves certificate issuer and names'
 
