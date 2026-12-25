@@ -5678,6 +5678,31 @@ try {
                         foreach (var member in reportMembers)
                             report.AppendLine($"- {Text(member, "userName")} · роль в операции: {Text(member, "role")} · ASTAT ID: {(member.TryGetProperty("astatId", out var memberAstatId) ? "#" + memberAstatId.ToString() : "—")}");
                         report.AppendLine();
+                        report.AppendLine("## Тактическая связь");
+                        report.AppendLine("Сообщения комнат приведены отдельно в хронологическом порядке. Доступ определяется текущим членством.");
+                        foreach (var room in new[] { "general", "intelligence", "coordination", "reporting" })
+                        {
+                            report.AppendLine($"### {room}");
+                            try
+                            {
+                                var messages = new List<JsonElement>();
+                                long? before = null;
+                                bool more = true;
+                                while (more && messages.Count < 5000)
+                                {
+                                    var page = await account.GetBlackOperationsMessagesAsync(operation.Id, room, before);
+                                    messages.AddRange(page);
+                                    more = page.Count == 100;
+                                    if (page.Count > 0) before = page[0].GetProperty("id").GetInt64();
+                                }
+                                if (messages.Count == 0) report.AppendLine("Сообщений нет.");
+                                foreach (var message in messages.OrderBy(m => m.GetProperty("id").GetInt64()))
+                                    report.AppendLine($"- #{message.GetProperty("id")} · {Timestamp(message, "createdAt")} · {Text(message, "author")}: {Text(message, "body")}");
+                                if (more) report.AppendLine("История могла быть усечена по пределу 5000 сообщений.");
+                            }
+                            catch (Exception) { report.AppendLine("История комнаты недоступна или загружена частично."); }
+                            report.AppendLine();
+                        }
                         report.AppendLine("## Материалы и источники");
                         report.AppendLine("Для ссылок из выводов используйте идентификаторы записей в квадратных скобках; идентификатор связывает текст отчёта с записью этой операции, но не подтверждает достоверность содержания.");
                         if (materials.Count == 0) report.AppendLine("Материалы не зарегистрированы.");
@@ -5873,14 +5898,17 @@ try {
                             ? await account.GetBlackOperationsReportVersionsAsync(operation.Id)
                             : Array.Empty<JsonElement>();
                         var expectedReportVersion = latestReportVersions.Count == 0 ? 0 : latestReportVersions[0].GetProperty("version").GetInt32();
+                        bool canSaveToServer = operation.MemberRole == "lead" && reportText.Length <= 250000;
+                        if (operation.MemberRole == "lead" && !canSaveToServer)
+                            status.Text = "Отчёт превышает предел серверной версии. Доступен локальный экспорт.";
                         var saveReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина сохранения серверной версии", PlaceholderText = "Минимум 8 символов", MaxLength = 500 };
                         var savePanel = new StackPanel { Spacing = 8 };
-                        savePanel.Children.Add(new TextBlock { Text = operation.MemberRole == "lead" ? "Сервер создаст новую версию отчёта и сохранит исходный Markdown, SHA-256, автора, время и причину. Версии доступны участникам операции и не редактируются через приложение." : "Экспорт будет сохранён только на этом устройстве." , TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
-                        if (operation.MemberRole == "lead") savePanel.Children.Add(saveReason);
-                        var saveDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сохранение отчёта", Content = savePanel, PrimaryButtonText = operation.MemberRole == "lead" ? "Сохранить серверную версию" : "Экспортировать локально", SecondaryButtonText = operation.MemberRole == "lead" ? "Экспортировать локально" : "", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
+                        savePanel.Children.Add(new TextBlock { Text = canSaveToServer ? "Сервер создаст новую версию отчёта и сохранит исходный Markdown, SHA-256, автора, время и причину. Версии доступны участникам операции и не редактируются через приложение." : "Экспорт будет сохранён только на этом устройстве." , TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
+                        if (canSaveToServer) savePanel.Children.Add(saveReason);
+                        var saveDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сохранение отчёта", Content = savePanel, PrimaryButtonText = canSaveToServer ? "Сохранить серверную версию" : "Экспортировать локально", SecondaryButtonText = canSaveToServer ? "Экспортировать локально" : "", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
                         var saveChoice = await saveDialog.ShowAsync();
                         if (saveChoice == ContentDialogResult.None) return;
-                        if (operation.MemberRole == "lead" && saveChoice == ContentDialogResult.Primary)
+                        if (canSaveToServer && saveChoice == ContentDialogResult.Primary)
                         {
                             if (saveReason.Text.Trim().Length < 8) { status.Text = "Укажите причину сохранения, минимум 8 символов."; return; }
                             try
