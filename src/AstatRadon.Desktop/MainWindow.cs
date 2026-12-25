@@ -5842,9 +5842,22 @@ try {
                         if (operation.MemberRole == "lead" && saveChoice == ContentDialogResult.Primary)
                         {
                             if (saveReason.Text.Trim().Length < 8) { status.Text = "Укажите причину сохранения, минимум 8 символов."; return; }
-                            var saved = await account.CreateBlackOperationsReportVersionAsync(operation.Id, reportText, saveReason.Text.Trim(), expectedReportVersion);
-                            status.Text = $"Серверная версия отчёта {saved.GetProperty("version").GetInt32()} сохранена · SHA-256 {saved.GetProperty("sha256").GetString()}";
-                            return;
+                            try
+                            {
+                                var saved = await account.CreateBlackOperationsReportVersionAsync(operation.Id, reportText, saveReason.Text.Trim(), expectedReportVersion);
+                                status.Text = $"Серверная версия отчёта {saved.GetProperty("version").GetInt32()} сохранена · SHA-256 {saved.GetProperty("sha256").GetString()}";
+                                return;
+                            }
+                            catch (AccountApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Conflict)
+                            {
+                                var conflict = new ContentDialog
+                                {
+                                    RequestedTheme = ElementTheme.Dark, Title = "Конфликт сохранения",
+                                    Content = "Сервер отклонил сохранение. Можно экспортировать текущий черновик на устройство и затем проверить актуальную историю отчёта.",
+                                    PrimaryButtonText = "Экспортировать черновик", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot
+                                };
+                                if (await conflict.ShowAsync() != ContentDialogResult.Primary) { status.Text = Explain(ex); return; }
+                            }
                         }
                         var picker = new FileSavePicker { SuggestedFileName = $"black-ops-operation-{operation.Id:N}-report" };
                         picker.FileTypeChoices.Add("Markdown", [".md"]);
