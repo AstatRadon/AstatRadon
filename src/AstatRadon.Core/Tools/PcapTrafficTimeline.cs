@@ -19,6 +19,19 @@ public sealed class PcapTrafficTimeline
         else Truncated = true;
     }
 
+    public static string ExportCsv(IReadOnlyList<PcapTrafficMinute> minutes)
+    {
+        if (minutes.Count > MaximumBuckets) throw new ArgumentException("Слишком много минут.", nameof(minutes));
+        var csv = new System.Text.StringBuilder("minute_utc,packets\n");
+        foreach (var item in minutes.OrderBy(x => x.MinuteUtc))
+        {
+            if (item.Packets < 0) throw new ArgumentException("Недопустимое число пакетов.", nameof(minutes));
+            csv.Append(item.MinuteUtc.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture));
+            csv.Append(',').Append(item.Packets.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
+        }
+        return csv.ToString();
+    }
+
     public IReadOnlyList<PcapTrafficMinute> Snapshot() => buckets.OrderBy(x => x.Key)
         .Select(x => new PcapTrafficMinute(DateTimeOffset.FromUnixTimeSeconds(x.Key * 60), x.Value)).ToArray();
 }

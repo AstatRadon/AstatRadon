@@ -3227,6 +3227,22 @@ public sealed class MainWindow : Window
             await FileIO.WriteTextAsync(file, json);
             status.Text = "Сводка SPECTRE сохранена локально. Пакеты и имя исходного файла не включены.";
         }));
+        resultActions.Children.Add(Button("Экспорт хронологии SPECTRE (CSV)", async () =>
+        {
+            if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте захват."; return; }
+            try
+            {
+                var csv = AstatRadon.Core.Tools.PcapTrafficTimeline.ExportCsv(report.TrafficTimeline);
+                var picker = new FileSavePicker { SuggestedFileName = "astatradon-spectre-timeline" };
+                picker.FileTypeChoices.Add("CSV", [".csv"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return;
+                await FileIO.WriteTextAsync(file, csv);
+                status.Text = $"Экспортировано минут: {report.TrafficTimeline.Count}. {(report.TrafficTimelineTruncated ? "Сводка ограничена 1440 минутами." : "")}";
+            }
+            catch (Exception ex) { status.Text = "Не удалось экспортировать хронологию: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("SPECTRE в расследование", async () =>
         {
             if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте PCAP или PCAP-NG."; return; }
