@@ -6853,7 +6853,7 @@ try {
                                     var summary = materialSummary.ToString();
                                     if (summary.Length > 3900) summary = summary[..3900] + "\n[Response truncated for material storage.]";
                                     await account.SubmitBlackOperationsMaterialAsync(operation.Id, new BlackOperationsMaterialCreateRequest(
-                                        $"NVD CPE lookup · {cpe}", "NIST NVD", $"Exact CPE applicability lookup · {DateTimeOffset.UtcNow:O}", summary, 2, "hypothesis"));
+                                        $"NVD CPE lookup · {cpe}", "NIST NVD", $"Exact CPE applicability lookup · {DateTimeOffset.UtcNow:O}", summary, 2, "hypothesis", SurfaceAssetId: surfaceAssetId));
                                     status.Text = "Сводка NVD добавлена в материалы операции как гипотеза; применимость нужно проверить вручную.";
                                     await LoadOperations();
                                 }

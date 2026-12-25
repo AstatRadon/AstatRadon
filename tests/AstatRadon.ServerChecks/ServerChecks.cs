@@ -1467,6 +1467,11 @@ internal static class ServerChecks
             !programSource.Contains("MatchCveIds(catalog,cveIds)", StringComparison.Ordinal) ||
             !accountClientSource.Contains("surface/{assetId:D}/cpe-vulnerabilities", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS CPE lookup must be asset-scoped, disclose NVD/EPSS/CISA, project bounded risk context, and use the operation-scoped API client.");
+        var cpeSummaryStart = desktopAchievementUi.IndexOf("NVD CPE lookup", StringComparison.Ordinal);
+        var cpeSummaryEnd = cpeSummaryStart < 0 ? -1 : desktopAchievementUi.IndexOf("status.Text", cpeSummaryStart, StringComparison.Ordinal);
+        if (cpeSummaryStart < 0 || cpeSummaryEnd < 0 ||
+            !desktopAchievementUi[cpeSummaryStart..cpeSummaryEnd].Contains("SurfaceAssetId: surfaceAssetId", StringComparison.Ordinal))
+            throw new InvalidOperationException("The CPE lookup summary must retain the originating surface asset link.");
         Console.WriteLine("PASS BLACK OPS CPE lookup discloses NVD, FIRST EPSS, and CISA KEV and remains operation-scoped");
         if (!desktopAchievementUi.Contains("Исправить описание / оценку", StringComparison.Ordinal) ||
             !desktopAchievementUi.Contains("История ревизий", StringComparison.Ordinal) ||
