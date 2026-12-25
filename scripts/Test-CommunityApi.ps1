@@ -1104,6 +1104,16 @@ $probe$;
     $prerequisiteTaskResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Prerequisite review';description='Complete this isolated fixture prerequisite first';priority=1}|ConvertTo-Json -Compress)
     Assert-Status $prerequisiteTaskResponse 201 'BLACK OPS lead can create a prerequisite task'
     $prerequisiteTaskId=[string]($prerequisiteTaskResponse.Content|ConvertFrom-Json).id
+    $restoreFixture=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Restore fixture';description='Isolated task restoration test';priority=2;assignedTo=$outsiderFixtureId}|ConvertTo-Json -Compress)
+    Assert-Status $restoreFixture 201 'Create restoration fixture'
+    $restoreId=[string]($restoreFixture.Content|ConvertFrom-Json).id
+    $cancelFixture=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"cancelled","reason":"Cancel isolated fixture"}'
+    Assert-Status $cancelFixture 200 'Assigned member cancels ordinary task'
+    $restoreDenied=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"open","reason":"Attempt member restoration"}'
+    Assert-Status $restoreDenied 403 'Only lead restores cancelled tasks'
+    $restored=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"open","reason":"Restore isolated fixture"}'
+    Assert-Status $restored 200 'Lead restores cancelled task'
+    if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_status_changed' AND detail LIKE 'Task ${restoreId}: cancelled -> open:%'") -ne '1'){throw 'Task restoration audit missing.'}
     $nonLeadDependency=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{dependsOn=$prerequisiteTaskId;reason='Member cannot change task sequencing'}|ConvertTo-Json -Compress)
     Assert-Status $nonLeadDependency 403 'BLACK OPS task sequencing is lead-only'
     $dependencyCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dependsOn=$prerequisiteTaskId;reason='Finish prerequisite review before verification'}|ConvertTo-Json -Compress)

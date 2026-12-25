@@ -4438,6 +4438,8 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status
         Add(prerequisites,operationId,taskId);var blockedCount=Convert.ToInt32(await prerequisites.ExecuteScalarAsync(ct),System.Globalization.CultureInfo.InvariantCulture);
         if(blockedCount>0)return Results.Conflict(new{error="black_ops_task_prerequisites_unresolved",unresolvedPrerequisiteCount=blockedCount});
     }
+    if (!requiresIndependentReview && currentStatus == "cancelled" && nextStatus == "open" && memberRole != "lead")
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (requiresIndependentReview && nextStatus == "open" && (memberRole == "lead" || assignedTo != accountId))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (requiresIndependentReview && currentStatus == "done" && nextStatus == "open") {
@@ -4457,7 +4459,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status
         if (await downstream.ExecuteScalarAsync(ct) is true)
             return Results.Conflict(new { error = "black_ops_review_has_started_dependents" });
     }
-    var allowedTransition = (requiresIndependentReview && currentStatus == "done" && nextStatus == "open") || (currentStatus, nextStatus) is
+    var allowedTransition = (requiresIndependentReview && currentStatus == "done" && nextStatus == "open") || (!requiresIndependentReview && currentStatus == "cancelled" && nextStatus == "open") || (currentStatus, nextStatus) is
         ("open", "in_progress") or ("open", "cancelled") or
         ("in_progress", "open") or ("in_progress", "done") or ("in_progress", "cancelled");
     if (!allowedTransition) return Results.Conflict(new { error = "invalid_black_ops_task_status_transition", currentStatus });

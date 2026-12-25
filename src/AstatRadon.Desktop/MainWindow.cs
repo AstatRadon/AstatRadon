@@ -7757,6 +7757,7 @@ try {
                             {
                                 "open" => new[] { ("in_progress", "В работе"), ("cancelled", "Отменена") },
                                 "in_progress" => new[] { ("open", "Вернуть в очередь"), ("done", "Готово"), ("cancelled", "Отменена") },
+                                "cancelled" when !requiresReviewDecision && task.TryGetProperty("canAssign", out var canRestore) && canRestore.ValueKind == JsonValueKind.True => new[] { ("open", "Восстановить") },
                                 _ => Array.Empty<(string, string)>()
                             };
                             if (requiresReviewDecision)
