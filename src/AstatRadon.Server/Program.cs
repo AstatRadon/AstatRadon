@@ -734,6 +734,15 @@ if (args.Contains("--migrate"))
             created_at timestamptz NOT NULL DEFAULT now());
         CREATE INDEX IF NOT EXISTS black_ops_operation_audit_history
             ON astatradon.black_ops_operation_audit(operation,created_at DESC,id DESC);
+        UPDATE astatradon.black_ops_operation_task_dependencies d
+        SET template_protected=true
+        WHERE NOT d.template_protected AND EXISTS (
+            SELECT 1 FROM astatradon.black_ops_operation_audit a
+            WHERE a.operation=d.operation AND a.action='task_dependency_added'
+              AND a.detail LIKE 'Template %'
+              AND right(a.detail,length(' · task ' || d.task::text || ' depends on ' || d.depends_on::text))
+                  = ' · task ' || d.task::text || ' depends on ' || d.depends_on::text
+        );
         CREATE OR REPLACE FUNCTION astatradon.reject_black_ops_operation_audit_row_mutation() RETURNS trigger
         LANGUAGE plpgsql AS $$
         BEGIN

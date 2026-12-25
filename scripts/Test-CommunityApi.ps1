@@ -1165,6 +1165,8 @@ $probe$;
         if(@($divisionTasks[$divisionIndex].dependsOn).Count -ne 1 -or $divisionTasks[$divisionIndex].dependsOn[0] -ne $divisionTasks[$divisionIndex-1].id){throw "Division dependency invalid at step $($divisionIndex+1)."}
     }
     $divisionEdges=@(for($divisionIndex=1;$divisionIndex -lt $divisionTasks.Count;$divisionIndex++){"('$($divisionTasks[$divisionIndex].id)','$($divisionTasks[$divisionIndex-1].id)')"})
+    $protectedDivisionEdges=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND template_protected AND (task,depends_on) IN ($($divisionEdges -join ','))")
+    if($protectedDivisionEdges -ne 6){throw 'Every division template dependency must be protected.'}
     $divisionEdgeCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND (task,depends_on) IN ($($divisionEdges -join ','))")
     $divisionAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action IN ('task_created','task_dependency_added') AND detail LIKE 'Template division_handoff_v1%'")
     if($divisionEdgeCount -ne 6 -or $divisionAuditCount -ne 13){throw 'Division workflow must persist six dependencies and thirteen audit events.'}
