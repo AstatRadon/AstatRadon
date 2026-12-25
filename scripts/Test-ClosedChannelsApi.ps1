@@ -340,7 +340,7 @@ try {
     $stored = Invoke-Sql "SELECT count(*) FROM astatradon.black_ops_material_files WHERE material='$newId' AND plaintext_sha256='$digest' AND content_ciphertext<>decode('$digest','hex')"
     if ([int]$stored -ne 1) { throw 'Transferred encrypted record missing.' }
     # Corrupt only the synthetic fixture in this disposable database.
-    Invoke-Sql "UPDATE astatradon.black_ops_material_custody SET detail='Corrupted fixture' WHERE material='$materialId' AND sequence_no=1" | Out-Null
+    Invoke-Sql "BEGIN; ALTER TABLE astatradon.black_ops_material_custody DISABLE TRIGGER black_ops_material_custody_immutable_rows; UPDATE astatradon.black_ops_material_custody SET detail='Corrupted fixture' WHERE material='$materialId' AND sequence_no=1; ALTER TABLE astatradon.black_ops_material_custody ENABLE TRIGGER black_ops_material_custody_immutable_rows; COMMIT" | Out-Null
     $rejected = Invoke-Api $ownerToken 'POST' "$sourcePath/transfer" $transfer
     Assert-Status $rejected 409 'Corrupted custody rejected'
     if (($rejected.Content | ConvertFrom-Json).error -ne 'source_custody_invalid') { throw 'Custody failure was not detected.' }
