@@ -62,6 +62,8 @@ public static class BinaryArtifactInspector
             var subsystem = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(optionalOffset + 68, 2));
             metadata.Add("Subsystem: " + (subsystem switch { 1 => "Native", 2 => "Windows GUI", 3 => "Windows CUI", 7 => "POSIX CUI", 9 => "Windows CE GUI", 10 => "EFI application", 11 => "EFI boot service", 12 => "EFI runtime", 14 => "Xbox", _ => $"неизвестно ({subsystem})" }));
         }
+        var entryRva = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(optionalOffset + 16, 4));
+        metadata.Add($"Точка входа RVA: 0x{entryRva:X8}");
         var sectionTableOffset = optionalOffset + optionalSize;
         var sectionBytes = (ulong)sectionCount * 40;
         if (!TryRange(data.Length, (ulong)sectionTableOffset, sectionBytes, out _))
@@ -89,6 +91,20 @@ public static class BinaryArtifactInspector
             var entropyLabel = entropy?.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) ?? "—";
             sections.Add($"{name} · raw {rawSize:N0} B · RVA 0x{virtualAddress:X8} · H {entropyLabel}");
             sectionMap.Add(new(virtualAddress, virtualSize, rawOffset, rawSize));
+        }
+
+        if (entryRva == 0) metadata.Add("Точка входа не задана.");
+        else
+        {
+            var containing = sectionMap.Where(section => entryRva >= section.VirtualAddress &&
+                (ulong)entryRva - section.VirtualAddress < Math.Max(section.VirtualSize, section.RawSize)).ToArray();
+            if (containing.Length != 1) metadata.Add("Точка входа вне однозначно определяемой секции.");
+            else
+            {
+                var section = containing[0];
+                var fileBacked = (ulong)entryRva - section.VirtualAddress < section.RawSize;
+                metadata.Add(fileBacked ? "Точка входа находится в файловых данных секции." : "Точка входа находится в виртуальной части секции.");
+            }
         }
 
         var imports = new List<string>();
