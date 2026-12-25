@@ -573,7 +573,7 @@ if (args.Contains("--migrate"))
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_material_custody (
             material uuid NOT NULL REFERENCES astatradon.black_ops_operation_materials(id) ON DELETE CASCADE,
             sequence_no integer NOT NULL CHECK(sequence_no>0),
-            action text NOT NULL CONSTRAINT black_ops_material_custody_action_check CHECK(action IN ('submitted','accepted','rejected','file_attached','file_downloaded','file_rekeyed')),
+            action text NOT NULL CONSTRAINT black_ops_material_custody_action_check CHECK(action IN ('submitted','accepted','rejected','file_attached','file_downloaded','file_rekeyed','retention_updated')),
             actor uuid NOT NULL REFERENCES astatradon.accounts(id),
             detail text NOT NULL CHECK(length(detail) BETWEEN 1 AND 1000),
             occurred_at timestamptz NOT NULL,
@@ -590,12 +590,13 @@ if (args.Contains("--migrate"))
                   AND pg_get_constraintdef(oid) LIKE '%file_attached%'
                   AND pg_get_constraintdef(oid) LIKE '%file_downloaded%'
                   AND pg_get_constraintdef(oid) LIKE '%file_rekeyed%'
+                  AND pg_get_constraintdef(oid) LIKE '%retention_updated%'
             ) THEN
                 ALTER TABLE astatradon.black_ops_material_custody
                     DROP CONSTRAINT IF EXISTS black_ops_material_custody_action_check;
                 ALTER TABLE astatradon.black_ops_material_custody
                     ADD CONSTRAINT black_ops_material_custody_action_check
-                    CHECK(action IN ('submitted','accepted','rejected','file_attached','file_downloaded','file_rekeyed'));
+                    CHECK(action IN ('submitted','accepted','rejected','file_attached','file_downloaded','file_rekeyed','retention_updated'));
             END IF;
         END $$;
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_entities (
@@ -3386,6 +3387,8 @@ app.MapPut("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
         """,connection,transaction)){
         Add(update,materialId,request.ReviewDueAt.ToUniversalTime(),request.LegalHold,reason,actor.Value);await update.ExecuteNonQueryAsync(ct);
     }
+    await BlackVaultCustody.AppendAsync(connection,transaction,materialId,"retention_updated",actor.Value,
+        $"review {request.ReviewDueAt.ToUniversalTime():O} · hold {request.LegalHold} · {reason}",DateTimeOffset.UtcNow,ct);
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'material_retention_updated',$3)",connection,transaction)){
         Add(audit,operationId,actor.Value,$"{materialId:D} · review {request.ReviewDueAt:O} · hold {request.LegalHold} · {reason}");await audit.ExecuteNonQueryAsync(ct);
     }
