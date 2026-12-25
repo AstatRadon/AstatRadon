@@ -5797,6 +5797,10 @@ try {
                         report.AppendLine("## Ограничения автоматической выгрузки");
                         report.AppendLine("Это локально сформированный снимок данных, доступных текущему участнику на момент экспорта. История показана в хронологическом порядке, но содержит только последние 200 событий. Серверная версия сохраняет переданный текст с SHA-256 и временем приёма, однако не подтверждает полноту, содержание или юридическую силу и не является сертифицированным хранением доказательств. Область и основание сохранены со слов создателя; сервер не проверяет документ разрешения. Отсутствие записи не доказывает отсутствие события. Материалы, задачи, сущности и связи ограничены серверными лимитами выдачи; проверьте исходные записи перед публикацией или передачей отчёта.");
                         var reportText = report.ToString();
+                        var latestReportVersions = operation.MemberRole == "lead"
+                            ? await account.GetBlackOperationsReportVersionsAsync(operation.Id)
+                            : Array.Empty<JsonElement>();
+                        var expectedReportVersion = latestReportVersions.Count == 0 ? 0 : latestReportVersions[0].GetProperty("version").GetInt32();
                         var saveReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина сохранения серверной версии", PlaceholderText = "Минимум 8 символов", MaxLength = 500 };
                         var savePanel = new StackPanel { Spacing = 8 };
                         savePanel.Children.Add(new TextBlock { Text = operation.MemberRole == "lead" ? "Сервер создаст новую версию отчёта и сохранит исходный Markdown, SHA-256, автора, время и причину. Версии доступны участникам операции и не редактируются через приложение." : "Экспорт будет сохранён только на этом устройстве." , TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
@@ -5807,7 +5811,7 @@ try {
                         if (operation.MemberRole == "lead" && saveChoice == ContentDialogResult.Primary)
                         {
                             if (saveReason.Text.Trim().Length < 8) { status.Text = "Укажите причину сохранения, минимум 8 символов."; return; }
-                            var saved = await account.CreateBlackOperationsReportVersionAsync(operation.Id, reportText, saveReason.Text.Trim());
+                            var saved = await account.CreateBlackOperationsReportVersionAsync(operation.Id, reportText, saveReason.Text.Trim(), expectedReportVersion);
                             status.Text = $"Серверная версия отчёта {saved.GetProperty("version").GetInt32()} сохранена · SHA-256 {saved.GetProperty("sha256").GetString()}";
                             return;
                         }

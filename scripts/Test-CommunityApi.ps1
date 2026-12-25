@@ -1308,6 +1308,9 @@ $probe$;
     if($reportVersionOneBody.version -ne 1 -or $reportVersionOneBody.sha256 -ne $expectedReportHash){throw 'First report version did not return its monotonic version number and server-computed SHA-256.'}
     $reportContentTwo=$reportContent+"`n`nRevision two."
     $reportVersionTwo=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content=$reportContentTwo;reason='Save updated analyst findings in second version'}|ConvertTo-Json -Compress)
+    $staleReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content='Stale report draft';reason='Concurrent report save fixture';expectedVersion=1}|ConvertTo-Json -Compress)
+    Assert-Status $staleReport 409 'Stale report version cannot overwrite newer work'
+    if(($staleReport.Content|ConvertFrom-Json).currentVersion -ne 2){throw 'Unexpected current report version.'}
     Assert-Status $reportVersionTwo 201 'Operation lead can append a second report version'
     $reportVersionsResponse=Invoke-RestMethod ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -Headers $outsiderHeaders
     $reportVersions=@($reportVersionsResponse)

@@ -4825,6 +4825,8 @@ app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (G
         Add(nextVersion, operationId);
         version = Convert.ToInt32(await nextVersion.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
     }
+    if (request.ExpectedVersion is { } expectedVersion && expectedVersion != version - 1)
+        return Results.Conflict(new { error = "black_ops_report_changed_reload_required", currentVersion = version - 1 });
     await using (var insert = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_report_versions(operation,version,content,sha256,reason,created_by) VALUES($1,$2,$3,$4,$5,$6)", connection, transaction)) {
         Add(insert, operationId, version, content, hash, reason, accountId.Value);
         await insert.ExecuteNonQueryAsync(ct);
@@ -6052,7 +6054,7 @@ record BlackOperationsAccessRequest(Guid AccountId,bool Enabled,string? Reason,s
 record BlackOperationsPermissionsRequest(Guid AccountId,string[]? Permissions,string? Reason,string? ReauthPassword,string? ReauthTotpCode);
 record BlackOperationsCreateRequest(string? Title,string? Objective,string? AuthorizedScope,string? AuthorizationBasis,int Priority);
 record BlackOperationsStatusRequest(string? Status,string? Reason);
-record BlackOperationsReportVersionRequest(string? Content,string? Reason);
+record BlackOperationsReportVersionRequest(string? Content,string? Reason,int? ExpectedVersion = null);
 record BlackOperationsMessageRequest(string? Body,string? Room);
 record BlackOperationsMemberRequest(string? AccountIdentifier,string? Role,string? Reason);
 record BlackOperationsTaskRequest(string? Title,string? Description,int Priority,Guid? AssignedTo,DateTimeOffset? DueAt);
