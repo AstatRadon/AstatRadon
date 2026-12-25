@@ -2124,8 +2124,17 @@ try
         """)))
     {
         var summary = await CerberusObservationReport.ReadAsync(reportStream);
+        Check(summary.Timeline.Count == 4 && summary.Timeline[2].Kind == "process added", "CERBERUS timeline preserves event order");
         Check(summary.Events == 4 && summary.EndObserved && summary.Counts["process added"] == 1 &&
             summary.SourceSha256 == Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(reportStream.ToArray())), "CERBERUS imports bounded guest observations with source hash");
+    }
+    var longReport = "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n" +
+        "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"sample process started in sandbox\",\"data\":{}}\n" +
+        string.Concat(Enumerable.Repeat("{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"file added\",\"data\":{}}\n", 205));
+    using (var longStream = new MemoryStream(Encoding.UTF8.GetBytes(longReport)))
+    {
+        var limited = await CerberusObservationReport.ReadAsync(longStream);
+        Check(limited.Events == 207 && limited.Timeline.Count == CerberusObservationReport.TimelineLimit, "CERBERUS timeline is bounded");
     }
     foreach (var invalidLifecycle in new[] {
         "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"file added\",\"data\":{}}",

@@ -3507,6 +3507,9 @@ public sealed class MainWindow : Window
                     latestCerberusReport = report;
                     output.Text = $"CERBERUS · импорт наблюдений\nЗаписей: {report.Events}\nUTC: {report.FirstUtc:O} — {report.LastUtc:O}\nЗавершение отмечено: {(report.EndObserved ? "да" : "нет")}\n" +
                         string.Join("\n", report.Counts.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}: {pair.Value}")) +
+                        "\n\nВременная шкала (UTC):\n" +
+                        string.Join("\n", report.Timeline.Select(item => $"{item.AtUtc:O} · {item.Kind}")) +
+                        (report.Events > report.Timeline.Count ? $"\nСкрыто записей: {report.Events - report.Timeline.Count}" : "") +
                         "\nФайл предоставлен вручную. Подлинность и полнота наблюдений не подтверждены.";
                 }
                 else if (entry.Item2 == "cerberus.prepare")

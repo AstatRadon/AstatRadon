@@ -3,12 +3,16 @@ using System.Text.Json;
 
 namespace AstatRadon.Core.Tools;
 
+public sealed record CerberusTimelineEntry(DateTimeOffset AtUtc, string Kind);
+
 public sealed record CerberusObservationSummary(int Events, DateTimeOffset FirstUtc, DateTimeOffset LastUtc,
-    IReadOnlyDictionary<string, int> Counts, bool EndObserved, string SourceSha256);
+    IReadOnlyDictionary<string, int> Counts, bool EndObserved, string SourceSha256,
+    IReadOnlyList<CerberusTimelineEntry> Timeline);
 
 /// <summary>Reads a manually exported guest observation log as untrusted data.</summary>
 public static class CerberusObservationReport
 {
+    public const int TimelineLimit = 200;
     public const int MaximumBytes = 16 * 1024 * 1024;
     private static readonly HashSet<string> Kinds = new(StringComparer.Ordinal)
     {
@@ -31,6 +35,7 @@ public static class CerberusObservationReport
         string content;
         try { content = new UTF8Encoding(false, true).GetString(buffer.GetBuffer(), 0, (int)buffer.Length).TrimStart('\uFEFF'); }
         catch (DecoderFallbackException ex) { throw new InvalidDataException("Отчёт должен быть в UTF-8.", ex); }
+        var timeline = new List<CerberusTimelineEntry>();
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         DateTimeOffset? first = null, last = null;
         int total = 0;
@@ -70,11 +75,12 @@ public static class CerberusObservationReport
                 first = first is null || stamp < first ? stamp : first;
                 last = last is null || stamp > last ? stamp : last;
                 counts[name] = counts.GetValueOrDefault(name) + 1;
+                if (timeline.Count < TimelineLimit) timeline.Add(new(stamp, name));
             }
             catch (JsonException ex) { throw new InvalidDataException("Некорректный JSONL CERBERUS.", ex); }
         }
         if (total == 0 || !counts.ContainsKey("monitor started")) throw new InvalidDataException("Нет начальной записи наблюдения.");
         var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(buffer.GetBuffer().AsSpan(0, (int)buffer.Length)));
-        return new(total, first!.Value, last!.Value, counts, counts.ContainsKey("monitor ended"), digest);
+        return new(total, first!.Value, last!.Value, counts, counts.ContainsKey("monitor ended"), digest, timeline);
     }
 }
