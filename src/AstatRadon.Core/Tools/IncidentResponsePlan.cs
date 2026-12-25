@@ -8,7 +8,7 @@ public sealed record ResponseOption(string Asset, string OwnershipBasis, string 
 
 public sealed record ResponsePriority(int OptionIndex, int Urgency, int Disruption, bool Ready);
 
-public sealed record ResponseDecision(int OptionIndex, string Rationale);
+public sealed record ResponseDecision(int OptionIndex, string Rationale, DateTimeOffset? ReviewAtUtc = null);
 public sealed record IncidentResponseDocument(int SchemaVersion, string Incident, IReadOnlyList<ResponseOption> Options,
     ResponseDecision? Decision = null);
 
@@ -124,7 +124,8 @@ public static class IncidentResponsePlan
                 !options[decision.OptionIndex].Authorized || !options[decision.OptionIndex].RecoveryVerified ||
                 string.IsNullOrWhiteSpace(decision.Rationale) || decision.Rationale.Trim().Length > 300)
                 throw new ArgumentException("Для решения выберите готовый вариант и укажите основание до 300 символов.", nameof(decision));
-            lines.Add($"Ручной выбор: №{decision.OptionIndex + 1}. Основание: {decision.Rationale.Trim()}");
+            if (decision.ReviewAtUtc is { } review && review == default) throw new ArgumentException("Укажите корректный срок проверки.", nameof(decision));
+            lines.Add($"Ручной выбор: №{decision.OptionIndex + 1}. Основание: {decision.Rationale.Trim()}. Повторная проверка UTC: {decision.ReviewAtUtc?.ToUniversalTime().ToString("O") ?? "не назначена"}");
         }
         lines.Add("Ручные сведения. Действия не выполнялись, полномочия независимо не проверены.");
         var summary = string.Join("\n\n", lines);

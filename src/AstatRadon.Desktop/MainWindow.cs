@@ -4906,6 +4906,7 @@ try {
             responseAuthorized.IsChecked == true, responseRecovery.IsChecked == true, responseUrgency.SelectedIndex, responseDisruption.SelectedIndex, string.IsNullOrWhiteSpace(responseEvidence.Text) ? null : responseEvidence.Text.Trim());
         var decisionPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Решение ответственного", SelectedIndex = 0 };
         var decisionReason = ResponseField("Основание выбора варианта");
+        var decisionReview = ResponseField("Повторная проверка UTC (ISO 8601, необязательно)");
         decisionPicker.Items.Add("Решение не принято");
         void RefreshDecisionOptions(ResponseDecision? preserved = null)
         {
@@ -4915,10 +4916,21 @@ try {
                 decisionPicker.Items.Add($"№{i + 1} · {responseOptions[i].Asset}");
             decisionPicker.SelectedIndex = preserved is null ? 0 : preserved.OptionIndex + 1;
             decisionReason.Text = preserved?.Rationale ?? "";
+            decisionReview.Text = preserved?.ReviewAtUtc?.ToUniversalTime().ToString("O") ?? "";
+        }
+        DateTimeOffset? ParseDecisionReview()
+        {
+            if (string.IsNullOrWhiteSpace(decisionReview.Text)) return null;
+            if (!DateTimeOffset.TryParseExact(decisionReview.Text.Trim(), "yyyy-MM-dd'T'HH:mm:ss'Z'",
+                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var value) &&
+                !DateTimeOffset.TryParseExact(decisionReview.Text.Trim(), "O", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out value))
+                throw new ArgumentException("Укажите срок проверки в ISO 8601 с часовым поясом.");
+            return value.ToUniversalTime();
         }
         ResponseDecision? CurrentDecision() => decisionPicker.SelectedIndex > 0
-            ? new ResponseDecision(decisionPicker.SelectedIndex - 1, decisionReason.Text)
-            : string.IsNullOrWhiteSpace(decisionReason.Text) ? null
+            ? new ResponseDecision(decisionPicker.SelectedIndex - 1, decisionReason.Text, ParseDecisionReview())
+            : string.IsNullOrWhiteSpace(decisionReason.Text) && string.IsNullOrWhiteSpace(decisionReview.Text) ? null
             : throw new ArgumentException("Выберите вариант для указанного основания.");
         bool HasResponseDraft() => new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner, responseEvidence }
             .Any(field => !string.IsNullOrWhiteSpace(field.Text)) || responseAuthorized.IsChecked == true || responseRecovery.IsChecked == true || responseUrgency.SelectedIndex != 0 || responseDisruption.SelectedIndex != 0;
@@ -4930,7 +4942,7 @@ try {
                 responseOptions.Count == 0 ? [CurrentResponseOption()] : responseOptions, CurrentDecision());
         }
         ResponseDecision? PendingDecision() => decisionPicker.SelectedIndex > 0
-            ? new ResponseDecision(decisionPicker.SelectedIndex - 1, decisionReason.Text)
+            ? new ResponseDecision(decisionPicker.SelectedIndex - 1, decisionReason.Text, ParseDecisionReview())
             : null;
         void RenderResponseOptions(ResponseDecision? preserved = null)
         {
@@ -4991,6 +5003,7 @@ try {
         body.Children.Add(optionList);
         body.Children.Add(decisionPicker);
         body.Children.Add(decisionReason);
+        body.Children.Add(decisionReview);
         body.Children.Add(Button("Сохранить локальный план NEMESIS", async () =>
         {
             try

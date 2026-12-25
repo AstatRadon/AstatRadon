@@ -1856,6 +1856,11 @@ using (var invalidPlan = new MemoryStream(new byte[] { 0xff }))
 }
 var decidedOptions = new[] { responseOption with { RecoveryVerified = true }, responseOption };
 var decision = new ResponseDecision(0, "Manual review completed");
+var timedDecision = decision with { ReviewAtUtc = DateTimeOffset.Parse("2026-12-25T14:00:00+02:00") };
+Check(IncidentResponsePlan.Import(IncidentResponsePlan.Export(new(1, "Fixture incident", decidedOptions, timedDecision))).Decision == timedDecision &&
+    IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, timedDecision).Contains("2026-12-25T12:00:00"), "NEMESIS preserves review time and displays UTC");
+try { IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, decision with { ReviewAtUtc = default(DateTimeOffset) }); throw new InvalidOperationException("Default review time accepted."); }
+catch (ArgumentException) { }
 Check(IncidentResponsePlan.AfterOptionRemoved(new(2, "review"), 0) == new ResponseDecision(1, "review") &&
       IncidentResponsePlan.AfterOptionRemoved(new(1, "review"), 2) == new ResponseDecision(1, "review") &&
       IncidentResponsePlan.AfterOptionRemoved(new(1, "review"), 1) is null,

@@ -1889,3 +1889,7 @@ GitHub Quality [#1726](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 Варианты реагирования могут содержать ручную ссылку на доказательство. Она сохраняется в JSON и сводке, проверяется длина до 300 символов. Ссылка не подтверждает доказательство. Smoke прошёл. Portable r105 SHA-256 032224E8D667F3194125052E6382DD9FA06B588CD089B0FD0B5E0342ED22C1D7.
 
 GitHub Quality [#1728](https://github.com/AstatRadon/AstatRadon/actions/runs/51702423402) успешно завершил Windows и PostgreSQL для 467c134.
+
+## BLACK OPS — срок проверки NEMESIS · 2026-12-25
+
+Ручное решение поддерживает необязательный срок повторной проверки с отображением UTC. Дата сохраняется в JSON и сводке. Smoke и сборка Desktop прошли. Portable r106 SHA-256 D3DDD2D0DA23DDFC0AD864C9618C2103C31DFE83C2DAB77E169337E059C1374C.
