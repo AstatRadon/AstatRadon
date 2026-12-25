@@ -167,6 +167,7 @@ public sealed class MainWindow : Window
     private string? requestedProfile;
     private DispatcherQueueTimer? refreshTimer;
     private DispatcherQueueTimer? toastTimer;
+    private CancellationTokenSource? shadowSessionCts;
     private CancellationTokenSource? nexusEventsCts;
     private CancellationTokenSource? releaseDownloadCts;
     private DispatcherQueueTimer? constellationTimer;
@@ -218,6 +219,7 @@ public sealed class MainWindow : Window
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toast, "Уведомление");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        Closed += (_, _) => shadowSessionCts?.Cancel();
         Title = "AstatRadon";
         windowSizeSaveTimer = DispatcherQueue.CreateTimer();
         windowSizeSaveTimer.Interval = TimeSpan.FromMilliseconds(700);
@@ -483,6 +485,7 @@ public sealed class MainWindow : Window
 
     private void RenderPage()
     {
+        shadowSessionCts?.Cancel();
         App.RecordDiagnosticStage("page:render-start");
         var currentGeneration = renderGeneration.Begin();
         if (page != "Nexus") { nexusEventsCts?.Cancel(); nexusEventsCts?.Dispose(); nexusEventsCts = null; }
@@ -7013,6 +7016,34 @@ try {
                         row.Children.Add(reconTypeInput);
                         var shadowOutput = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, MaxWidth = 900, Text = "ASTAT SHADOW: снимки DNS и Certificate Transparency создаются только по запросу. Автоматический мониторинг не выполняется." };
                         row.Children.Add(shadowOutput);
+                        row.Children.Add(Button("Запустить серию DNS-снимков", async () =>
+                        {
+                            if (shadowSessionCts is not null) { status.Text = "Серия уже выполняется."; return; }
+                            var domain = reconDomainInput.Text.Trim();
+                            if (reconTypeInput.SelectedItem is not ComboBoxItem selected || selected.Tag is not string dnsType || string.IsNullOrWhiteSpace(domain)) { status.Text = "Введите точный домен и выберите тип DNS."; return; }
+                            var consent = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Запустить серию внешних запросов?", Content = $"Для {domain} · {dnsType} будут отправлены до четырёх запросов Cloudflare DNS-over-HTTPS с интервалом 15 минут. Сервер проверит доступ при каждом запросе и сохранит снимки. Серия остановится при выходе из раздела, закрытии окна или ошибке.", PrimaryButtonText = "Начать серию", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot }.ShowAsync();
+                            if (consent != ContentDialogResult.Primary || shadowSessionCts is not null) return;
+                            using var session = new CancellationTokenSource();
+                            shadowSessionCts = session;
+                            try
+                            {
+                                for (var i = 0; i < 4; i++)
+                                {
+                                    session.Token.ThrowIfCancellationRequested();
+                                    var result = await account.RecordBlackOperationsShadowDnsAsync(operation.Id, new BlackOperationsShadowDnsRequest(domain, dnsType, true), session.Token);
+                                    session.Token.ThrowIfCancellationRequested();
+                                    var change = result.TryGetProperty("changeKind", out var kind) ? kind.GetString() : "unknown";
+                                    var hash = result.TryGetProperty("contentHash", out var hashNode) ? hashNode.GetString() : "";
+                                    shadowOutput.Text = $"Серия DNS · {domain} · {dnsType} · {i + 1}/4\nUTC: {DateTimeOffset.UtcNow:u}\nРезультат: {change}\nSHA-256: {hash}";
+                                    if (i < 3) await Task.Delay(TimeSpan.FromMinutes(15), session.Token);
+                                }
+                                status.Text = "Серия DNS-снимков завершена.";
+                            }
+                            catch (OperationCanceledException) when (session.IsCancellationRequested) { status.Text = "Серия DNS остановлена."; }
+                            catch (Exception ex) { shadowOutput.Text = "Серия остановлена: " + Explain(ex); }
+                            finally { if (ReferenceEquals(shadowSessionCts, session)) shadowSessionCts = null; }
+                        }));
+                        row.Children.Add(Button("Остановить серию DNS", () => { shadowSessionCts?.Cancel(); }));
                         row.Children.Add(Button("Снять и сохранить DNS-снимок (ASTAT SHADOW)", async () =>
                         {
                             var domain = reconDomainInput.Text.Trim();
