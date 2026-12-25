@@ -1935,3 +1935,5 @@ GitHub Quality [#1744](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 ## BLACK OPS — последовательность CERBERUS · 2026-12-25
 
 Импорт отклоняет записи до начала наблюдения, повторное начало, события после завершения и обратный порядок UTC. Неполные журналы остаются помеченными как незавершённые. Smoke прошёл. Portable r113 SHA-256 F1B2459C0DB67382D15CC6875F822667892C09A8CD9E959C764BCA91E7DA225C.
+
+GitHub Quality [#1746](https://github.com/AstatRadon/AstatRadon/actions/runs/51714406465) успешно завершил Windows и PostgreSQL для 7312fd1.
