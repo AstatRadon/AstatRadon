@@ -4397,6 +4397,23 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status
     }
     if (requiresIndependentReview && nextStatus == "open" && (memberRole == "lead" || assignedTo != accountId))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (requiresIndependentReview && currentStatus == "done" && nextStatus == "open") {
+        await using var downstream = new NpgsqlCommand("""
+            WITH RECURSIVE dependents(id) AS (
+                SELECT task FROM astatradon.black_ops_operation_task_dependencies
+                WHERE operation=$1 AND depends_on=$2
+                UNION
+                SELECT d.task FROM astatradon.black_ops_operation_task_dependencies d
+                JOIN dependents p ON d.depends_on=p.id WHERE d.operation=$1
+            )
+            SELECT EXISTS(SELECT 1 FROM dependents d
+                JOIN astatradon.black_ops_operation_tasks t ON t.id=d.id AND t.operation=$1
+                WHERE t.status IN ('in_progress','done'))
+            """, connection, transaction);
+        Add(downstream, operationId, taskId);
+        if (await downstream.ExecuteScalarAsync(ct) is true)
+            return Results.Conflict(new { error = "black_ops_review_has_started_dependents" });
+    }
     var allowedTransition = (requiresIndependentReview && currentStatus == "done" && nextStatus == "open") || (currentStatus, nextStatus) is
         ("open", "in_progress") or ("open", "cancelled") or
         ("in_progress", "open") or ("in_progress", "done") or ("in_progress", "cancelled");

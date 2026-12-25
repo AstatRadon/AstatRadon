@@ -1208,6 +1208,10 @@ $probe$;
     Assert-Status $restartedReview 200 'Independent analyst can restart review'
     $reviewComplete=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"done","reason":"Independent analyst completes review fixture","reviewDecision":"approved"}'
     Assert-Status $reviewComplete 200 'Assigned nonlead can complete independent review'
+    $analysisStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[3].id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Start dependent analysis fixture"}'
+    Assert-Status $analysisStart 200 'Approved review allows dependent analysis'
+    $reviewReopen=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"open","reason":"Reject reopening after dependent start"}'
+    Assert-Status $reviewReopen 409 'Review cannot reopen after dependent work starts'
     $reviewReassign=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$null;reason='Reject reassignment of completed review'}|ConvertTo-Json -Compress)
     Assert-Status $reviewReassign 409 'Completed independent review cannot be reassigned'
     foreach($divisionTask in $divisionTasks[3..6]){
