@@ -469,6 +469,16 @@ $probe$;
     Assert-Status $memberResponse 201 'BLACK OPS lead can assign an already-authorized specialist to an open operation'
     $operationMembers=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/members") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($operationMembers|Where-Object{$_.accountId -eq $outsiderFixtureId -and $_.role -eq 'analyst'}).Count -ne 1){throw 'Operation member assignment did not resolve with the expected role.'}
+    $historyPageResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders
+    $historyPage=ConvertFrom-Json -InputObject $historyPageResponse.Content -NoEnumerate
+    if($historyPage.Count -gt 0){
+        $cursor=$historyPage[-1].id
+        $olderResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/history?before=$cursor") -SkipCertificateCheck -Headers $otherHeaders
+        $older=ConvertFrom-Json -InputObject $olderResponse.Content -NoEnumerate
+        if(@($older|Where-Object {$_.id -ge $cursor}).Count -ne 0){throw 'History cursor returned overlapping events.'}
+    }
+    $invalidHistory=Invoke-WebRequest ($base+"black-ops/operations/$operationId/history?before=0") -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck
+    Assert-Status $invalidHistory 400 'Operation history rejects invalid cursor'
     $assignmentHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($assignmentHistory|Where-Object{$_.action -eq 'member_assigned' -and $_.detail -like '*Approved assignment for the isolated integration operation*'}).Count -ne 1){throw 'Operation member assignment reason was not recorded in operation history.'}
     $memberOperations=@(Invoke-RestMethod ($base+'black-ops/operations') -SkipCertificateCheck -Headers $outsiderHeaders)

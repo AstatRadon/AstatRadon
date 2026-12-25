@@ -710,10 +710,10 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
-	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsHistoryAsync(Guid operationId, CancellationToken ct = default)
+	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsHistoryAsync(Guid operationId, long? before = null, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get,
-			$"black-ops/operations/{operationId:D}/history", null, ct);
+			$"black-ops/operations/{operationId:D}/history" + (before.HasValue ? "?before=" + before.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : ""), null, ct);
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 

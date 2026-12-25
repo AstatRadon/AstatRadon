@@ -4803,8 +4803,9 @@ app.MapPut("/black-ops/operations/{operationId:guid}", async (Guid operationId, 
     return Results.Ok(new { id=operationId, status="draft" });
 });
 
-app.MapGet("/black-ops/operations/{operationId:guid}/history", async (Guid operationId, HttpContext ctx, CancellationToken ct) => {
+app.MapGet("/black-ops/operations/{operationId:guid}/history", async (Guid operationId, long? before, HttpContext ctx, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    if (before is <= 0) return Results.BadRequest(new { error = "invalid_history_cursor" });
     var authorization = ctx.Request.Headers.Authorization.ToString();
     if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50)
         return Results.Unauthorized();
@@ -4831,9 +4832,10 @@ app.MapGet("/black-ops/operations/{operationId:guid}/history", async (Guid opera
         FROM astatradon.black_ops_operation_audit h
         JOIN astatradon.black_ops_operation_members member ON member.operation=h.operation AND member.account=$2
         LEFT JOIN astatradon.accounts a ON a.id=h.actor
-        WHERE h.operation=$1 ORDER BY h.created_at DESC,h.id DESC LIMIT 200
+        WHERE h.operation=$1 AND ($3::bigint IS NULL OR h.id<$3) ORDER BY h.id DESC LIMIT 200
         """);
     Add(command, operationId, accountId.Value);
+    command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Bigint, Value = (object?)before ?? DBNull.Value });
     await using var reader = await command.ExecuteReaderAsync(ct);
     var history = new List<object>();
     while (await reader.ReadAsync(ct)) history.Add(new {

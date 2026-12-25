@@ -5597,7 +5597,15 @@ try {
                     {
                         var materials = await account.GetBlackOperationsMaterialsAsync(operation.Id);
                         var tasks = await account.GetBlackOperationsTasksAsync(operation.Id);
-                        var history = await account.GetBlackOperationsHistoryAsync(operation.Id);
+                        var history = (await account.GetBlackOperationsHistoryAsync(operation.Id)).ToList();
+                        bool historyTruncated = history.Count == 200;
+                        while (historyTruncated && history.Count < 5000)
+                        {
+                            var cursor = history[^1].GetProperty("id").GetInt64();
+                            var page = await account.GetBlackOperationsHistoryAsync(operation.Id, cursor);
+                            history.AddRange(page);
+                            historyTruncated = page.Count == 200;
+                        }
                         var approvals = await account.GetBlackOperationsApprovalsAsync(operation.Id);
                         var reportMembers = await account.GetBlackOperationsMembersAsync(operation.Id);
                         var matrix = await account.GetBlackOperationsMatrixAsync(operation.Id);
@@ -5741,7 +5749,7 @@ try {
                         report.AppendLine();
                         report.AppendLine("## Журнал событий");
                         if (history.Count == 0) report.AppendLine("События не зарегистрированы.");
-                        foreach (var item in history.Reverse())
+                        foreach (var item in history.AsEnumerable().Reverse())
                         {
                             var when = item.TryGetProperty("createdAt", out var date) && date.TryGetDateTimeOffset(out var timestamp) ? timestamp.ToString("O") : "время не указано";
                             var eventReference = item.TryGetProperty("id", out var eventIdValue) && eventIdValue.TryGetInt64(out var eventId) ? eventId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "не указан";
@@ -5826,7 +5834,8 @@ try {
                         report.AppendLine(string.IsNullOrWhiteSpace(limitationsInput.Text) ? "Методика и ограничения не указаны. Полнота и применимость выводов требуют отдельной проверки." : limitationsInput.Text.Trim());
                         report.AppendLine();
                         report.AppendLine("## Ограничения автоматической выгрузки");
-                        report.AppendLine("Это локально сформированный снимок данных, доступных текущему участнику на момент экспорта. История показана в хронологическом порядке, но содержит только последние 200 событий. Серверная версия сохраняет переданный текст с SHA-256 и временем приёма, однако не подтверждает полноту, содержание или юридическую силу и не является сертифицированным хранением доказательств. Область и основание сохранены со слов создателя; сервер не проверяет документ разрешения. Отсутствие записи не доказывает отсутствие события. Материалы, задачи, сущности и связи ограничены серверными лимитами выдачи; проверьте исходные записи перед публикацией или передачей отчёта.");
+                        report.AppendLine("Это локально сформированный снимок данных, доступных текущему участнику на момент экспорта. История показана в хронологическом порядке и ограничена 5000 событиями. Серверная версия сохраняет переданный текст с SHA-256 и временем приёма, однако не подтверждает полноту, содержание или юридическую силу и не является сертифицированным хранением доказательств. Область и основание сохранены со слов создателя; сервер не проверяет документ разрешения. Отсутствие записи не доказывает отсутствие события. Материалы, задачи, сущности и связи ограничены серверными лимитами выдачи; проверьте исходные записи перед публикацией или передачей отчёта.");
+                        if (historyTruncated) report.AppendLine("История могла быть усечена по пределу 5000 событий.");
                         var reportText = report.ToString();
                         var latestReportVersions = operation.MemberRole == "lead"
                             ? await account.GetBlackOperationsReportVersionsAsync(operation.Id)
@@ -8041,13 +8050,38 @@ try {
                         historyRows.Children.Clear();
                         var history = await account.GetBlackOperationsHistoryAsync(operation.Id);
                         if (history.Count == 0) historyRows.Children.Add(new TextBlock { Text = "История пока пуста.", Foreground = Brush(UiTokens.MutedText) });
-                        foreach (var item in history)
+                        var entries = new StackPanel { Spacing = 4 };
+                        historyRows.Children.Add(entries);
+                        void AddHistory(IEnumerable<JsonElement> page)
+                        {
+                        foreach (var item in page)
                         {
                             var action = item.TryGetProperty("action", out var a) ? a.GetString() ?? "Действие" : "Действие";
                             var detail = item.TryGetProperty("detail", out var d) ? d.GetString() ?? "" : "";
                             var actor = item.TryGetProperty("actor", out var by) ? by.GetString() ?? "" : "";
                             var when = item.TryGetProperty("createdAt", out var date) && date.TryGetDateTimeOffset(out var timestamp) ? timestamp.ToLocalTime().ToString("g") : "";
-                            historyRows.Children.Add(new TextBlock { Text = $"{when} · {actor} · {action}\n{detail}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                            entries.Children.Add(new TextBlock { Text = $"{when} · {actor} · {action}\n{detail}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        }
+                        }
+                        AddHistory(history);
+                        if (history.Count == 200)
+                        {
+                            var cursor = history[^1].GetProperty("id").GetInt64();
+                            var more = new Button { Content = "Загрузить предыдущие события" };
+                            more.Click += async (_, _) =>
+                            {
+                                more.IsEnabled = false;
+                                try
+                                {
+                                    var page = await account.GetBlackOperationsHistoryAsync(operation.Id, cursor);
+                                    AddHistory(page);
+                                    if (page.Count > 0) cursor = page[^1].GetProperty("id").GetInt64();
+                                    more.Visibility = page.Count == 200 ? Visibility.Visible : Visibility.Collapsed;
+                                }
+                                catch (Exception ex) { status.Text = "История недоступна: " + Explain(ex); }
+                                finally { more.IsEnabled = true; }
+                            };
+                            historyRows.Children.Add(more);
                         }
                     }
                     catch (Exception ex) { status.Text = "История недоступна: " + Explain(ex); }
