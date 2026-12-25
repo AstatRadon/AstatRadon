@@ -69,6 +69,7 @@ public static class BinaryArtifactInspector
 
         var sections = new List<string>(sectionCount);
         var sectionMap = new List<PeSection>(sectionCount);
+        ulong entropyBytesRemaining = 32UL * 1024 * 1024;
         for (var index = 0; index < sectionCount; index++)
         {
             var offset = sectionTableOffset + index * 40;
@@ -79,7 +80,14 @@ public static class BinaryArtifactInspector
             var rawOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset + 20, 4));
             if (rawSize > 0 && !TryRange(data.Length, rawOffset, rawSize, out _))
                 return Invalid("PE", $"Секция {name} указывает за границы файла.", strings);
-            sections.Add($"{name} · raw {rawSize:N0} B · RVA 0x{virtualAddress:X8}");
+            double? entropy = null;
+            if (rawSize > 0 && rawSize <= entropyBytesRemaining)
+            {
+                entropy = ShannonEntropy(data.Slice((int)rawOffset, (int)rawSize));
+                entropyBytesRemaining -= rawSize;
+            }
+            var entropyLabel = entropy?.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) ?? "—";
+            sections.Add($"{name} · raw {rawSize:N0} B · RVA 0x{virtualAddress:X8} · H {entropyLabel}");
             sectionMap.Add(new(virtualAddress, virtualSize, rawOffset, rawSize));
         }
 
@@ -201,6 +209,23 @@ public static class BinaryArtifactInspector
         var endianLabel = littleEndian ? "little-endian" : "big-endian";
         return new($"ELF {(is64Bit ? "64-bit" : "32-bit")} · {endianLabel}", architecture, sections, imports, strings,
             "Формат подписи не проверялся.", Metadata: [$"Тип: {ElfType(objectType)}", $"Entry point: 0x{entryPoint:X}"]);
+    }
+
+    /// <summary>Shannon entropy in bits per byte, from 0 to 8. This is not a malware verdict.</summary>
+    public static double ShannonEntropy(ReadOnlySpan<byte> data)
+    {
+        if (data.IsEmpty) return 0;
+        Span<int> counts = stackalloc int[256];
+        counts.Clear();
+        foreach (var value in data) counts[value]++;
+        double entropy = 0;
+        foreach (var count in counts)
+        {
+            if (count == 0) continue;
+            var probability = (double)count / data.Length;
+            entropy -= probability * Math.Log2(probability);
+        }
+        return entropy;
     }
 
     private static string ElfType(ushort value) => value switch

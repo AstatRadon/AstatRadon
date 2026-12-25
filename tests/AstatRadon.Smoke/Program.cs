@@ -515,6 +515,8 @@ System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(
 System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x20c, 4), 0x1040);
 "KERNEL32.dll"u8.CopyTo(peFixture.AsSpan(0x240));
 var peReport = BinaryArtifactInspector.Inspect(peFixture);
+var uniformEntropy = BinaryArtifactInspector.ShannonEntropy(Enumerable.Range(0, 256).Select(x => (byte)x).ToArray());
+var constantEntropy = BinaryArtifactInspector.ShannonEntropy(new byte[256]);
 var malformedPeReport = BinaryArtifactInspector.Inspect(new byte[] { (byte)'M', (byte)'Z', 0x00 });
 var elfFixture = new byte[0x300];
 new byte[] { 0x7f, (byte)'E', (byte)'L', (byte)'F', 2, 1, 1 }.CopyTo(elfFixture, 0);
@@ -562,6 +564,8 @@ finally
 }
 Check(peReport is { Format: "PE", Architecture: "x64" } && peReport.Sections.Any(x => x.StartsWith(".rdata", StringComparison.Ordinal)) &&
       peReport.Imports.Contains("KERNEL32.dll", StringComparer.OrdinalIgnoreCase) && peReport.PrintableStrings.Any(x => x.Contains("KERNEL32.dll", StringComparison.Ordinal)) &&
+      uniformEntropy == 8 && constantEntropy == 0 && BinaryArtifactInspector.ShannonEntropy(ReadOnlySpan<byte>.Empty) == 0 &&
+      peReport.Sections.Any(x => x.Contains(" · H ", StringComparison.Ordinal)) &&
       peReport.Metadata is { Count: >= 3 } && peReport.Metadata.Any(x => x.Contains("Windows CUI", StringComparison.Ordinal)) &&
       malformedPeReport is { Format: "PE", ParseNote: not null } && elfReport is { Format: "ELF 64-bit · little-endian", Architecture: "x64" } &&
       malformedDynamicReport is { Format: "ELF", ParseNote: not null } &&
