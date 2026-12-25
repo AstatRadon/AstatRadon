@@ -606,6 +606,12 @@ Check(PcapApplicationHeaderAnalyzer.Analyze(dnsFrame, 1) is { Kind: "DNS questio
 var dnsTcpPayload = new byte[2 + dnsQuestionBytes.Length]; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsTcpPayload.AsSpan(0, 2), (ushort)dnsQuestionBytes.Length); dnsQuestionBytes.CopyTo(dnsTcpPayload, 2);
 var dnsTcpMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(dnsTcpPayload, 53), 1);
 var httpFrame = BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nhost: Example.com\r\n\r\n"), 80);
+var responsePayload = Encoding.ASCII.GetBytes("HTTP/1.1 404 Not Found\r\nSet-Cookie: secret=value\r\n\r\nprivate body");
+var responseMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(responsePayload, 80), 1);
+Check(responseMetadata is { Kind: "HTTP response", Value: "404" } &&
+      PcapApplicationHeaderAnalyzer.AnalyzeTcpPayload(80, 50000, "HTTP/1.1 999 Invalid\r\n"u8) is null &&
+      PcapApplicationHeaderAnalyzer.AnalyzeTcpPayload(80, 50000, "HTTP/1.1 200"u8) is null,
+    "SPECTRE extracts only valid HTTP response status codes without headers or bodies");
 var httpMetadata = PcapApplicationHeaderAnalyzer.Analyze(httpFrame, 1);
 Check(PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nHost: a.example\r\nHost: b.example\r\n\r\n"), 80), 1) is null &&
       PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nHost: a.example\r\n folded\r\n\r\n"), 80), 1) is null &&

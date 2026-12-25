@@ -72,6 +72,8 @@ public static class PcapApplicationHeaderAnalyzer
         }
         if (sourcePort is 80 or 8080 or 8000 || destinationPort is 80 or 8080 or 8000)
         {
+            var response = ReadHttpResponse(payload);
+            if (response is not null) return response;
             var http = ReadHttpHost(payload);
             if (http is not null) return http;
         }
@@ -144,6 +146,21 @@ public static class PcapApplicationHeaderAnalyzer
         var messageLength = BinaryPrimitives.ReadUInt16BigEndian(payload[..2]);
         if (messageLength < 12 || messageLength > payload.Length - 2) return null;
         return ReadDnsQuestion(payload.Slice(2, messageLength));
+    }
+
+    private static PcapApplicationMetadata? ReadHttpResponse(ReadOnlySpan<byte> data)
+    {
+        // Only the status line is retained. Headers, cookies and body are excluded.
+        var end = FindCrlf(data);
+        if (end < 12 || end > 128) return null;
+        var line = data[..end];
+        if (!(line.StartsWith("HTTP/1.0 "u8) || line.StartsWith("HTTP/1.1 "u8))) return null;
+        if (line[9] is < (byte)'1' or > (byte)'5' ||
+            line[10] is < (byte)'0' or > (byte)'9' ||
+            line[11] is < (byte)'0' or > (byte)'9' ||
+            (line.Length > 12 && line[12] != (byte)' ')) return null;
+        foreach (var value in line) if (value is < 32 or > 126) return null;
+        return new("HTTP response", Encoding.ASCII.GetString(line.Slice(9, 3)));
     }
 
     private static PcapApplicationMetadata? ReadHttpHost(ReadOnlySpan<byte> data)
