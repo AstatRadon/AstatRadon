@@ -1989,3 +1989,5 @@ GitHub Quality [#1763](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 ## BLACK OPS — передача вложений · 2026-12-25
 
 При явном выборе сервер проверяет хеш вложения и шифрует копию для нового материала. Требуется членство в обеих операциях, новая запись ожидает проверки. Обсуждение не передаётся. ServerChecks, Desktop Release и Smoke прошли. Portable r122 SHA-256 D382573C9A583AD01674B0597630EB23DC126F318CFA7CB201AF6862E67C475A.
+
+GitHub Quality [#1765](https://github.com/AstatRadon/AstatRadon/actions/runs/51728692782) успешно завершил Windows и PostgreSQL для 4214c6f.
