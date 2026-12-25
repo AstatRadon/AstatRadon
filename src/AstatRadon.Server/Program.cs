@@ -3834,6 +3834,22 @@ app.MapGet("/black-ops/operations/{operationId:guid}/shadow/history",async(Guid 
     ctx.Response.Headers.CacheControl="no-store";return Results.Ok(history);
 });
 
+static async Task<bool> LockShadowScopeAsync(NpgsqlConnection connection,NpgsqlTransaction transaction,Guid operation,Guid actor,string domain,CancellationToken ct)
+{
+    await using var command=new NpgsqlCommand("""
+        SELECT o.id FROM astatradon.black_ops_operations o
+        JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2
+        WHERE o.id=$1 AND o.status='active'
+          AND EXISTS(SELECT 1 FROM regexp_split_to_table(o.authorized_scope,'[,;' || chr(10) || chr(13) || ']+') AS entries(scope_entry)
+                     WHERE lower(trim(scope_entry))=lower($3))
+        FOR SHARE OF o,m
+        """,connection,transaction);
+    command.Parameters.AddWithValue(operation);
+    command.Parameters.AddWithValue(actor);
+    command.Parameters.AddWithValue(domain);
+    return await command.ExecuteScalarAsync(ct) is Guid;
+}
+
 app.MapPost("/black-ops/operations/{operationId:guid}/shadow/dns-snapshots",async(Guid operationId,HttpContext ctx,BlackOperationsShadowDnsRequest request,IHttpClientFactory clients,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
     var domain=request.Domain?.Trim().TrimEnd('.').ToLowerInvariant()??"";var type=request.Type?.Trim().ToUpperInvariant()??"";
@@ -3852,6 +3868,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/shadow/dns-snapshots",asyn
         var records=root.TryGetProperty("Answer",out var answerNodes)&&answerNodes.ValueKind==JsonValueKind.Array?answerNodes.EnumerateArray().Take(50).Select(item=>item.TryGetProperty("data",out var dataNode)&&dataNode.ValueKind==JsonValueKind.String?dataNode.GetString()?.Trim():null).Where(value=>!string.IsNullOrWhiteSpace(value)&&value!.Length<=1024&&!value.Any(char.IsControl)).Select(value=>value!).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray():Array.Empty<string>();
         var canonical=Encoding.UTF8.GetBytes(dnsStatus.ToString(System.Globalization.CultureInfo.InvariantCulture)+"\n"+string.Join("\n",records));var contentHash=Convert.ToHexString(SHA256.HashData(canonical));var observedAt=DateTimeOffset.UtcNow;
         await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+        if(!await LockShadowScopeAsync(connection,transaction,operationId,actor.Value,domain,ct))return Results.StatusCode(403);
         var targetId=Guid.NewGuid();await using(var ensure=new NpgsqlCommand("INSERT INTO astatradon.black_ops_shadow_dns_targets(id,operation,domain,record_type) VALUES($1,$2,$3,$4) ON CONFLICT(operation,domain,record_type) DO NOTHING",connection,transaction)){Add(ensure,targetId,operationId,domain,type);await ensure.ExecuteNonQueryAsync(ct);}
         string? previousHash=null;long? observationId=null;string changeKind;
         await using(var target=new NpgsqlCommand("SELECT id,current_hash FROM astatradon.black_ops_shadow_dns_targets WHERE operation=$1 AND domain=$2 AND record_type=$3 FOR UPDATE",connection,transaction)){Add(target,operationId,domain,type);await using var targetReader=await target.ExecuteReaderAsync(ct);if(!await targetReader.ReadAsync(ct))return Results.StatusCode(500);targetId=targetReader.GetGuid(0);previousHash=targetReader.IsDBNull(1)?null:targetReader.GetString(1).Trim();}
@@ -3882,7 +3899,9 @@ app.MapPost("/black-ops/operations/{operationId:guid}/shadow/certificate-snapsho
         string? Read(JsonElement row,string name)=>row.TryGetProperty(name,out var node)&&node.ValueKind==JsonValueKind.String?node.GetString():null;
         var records=json.RootElement.EnumerateArray().Select(item=>{var names=(Read(item,"name_value")??"").Split("\n",StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(x=>x.TrimStart('*','.').TrimEnd('.').ToLowerInvariant()).Where(name=>name.Length<=253&&(name==domain||name.EndsWith("."+domain,StringComparison.Ordinal))&&name.Split('.').All(label=>label.Length is >0 and <=63&&Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant))).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Take(20).ToArray();return new{id=Read(item,"id"),issuer=Read(item,"issuer_name") is {Length:>240} issuer?issuer[..240]:Read(item,"issuer_name"),loggedAt=Read(item,"entry_timestamp"),notBefore=Read(item,"not_before"),notAfter=Read(item,"not_after"),names};}).Where(x=>x.names.Length>0).OrderBy(x=>x.id,StringComparer.Ordinal).ThenBy(x=>x.loggedAt,StringComparer.Ordinal).Take(50).ToArray();
         var recordsJson=JsonSerializer.Serialize(records);var canonical=Encoding.UTF8.GetBytes(recordsJson);var contentHash=Convert.ToHexString(SHA256.HashData(canonical));var observedAt=DateTimeOffset.UtcNow;
-        await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);var targetId=Guid.NewGuid();
+        await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+        if(!await LockShadowScopeAsync(connection,transaction,operationId,actor.Value,domain,ct))return Results.StatusCode(403);
+        var targetId=Guid.NewGuid();
         await using(var ensure=new NpgsqlCommand("INSERT INTO astatradon.black_ops_shadow_ct_targets(id,operation,domain) VALUES($1,$2,$3) ON CONFLICT(operation,domain) DO NOTHING",connection,transaction)){Add(ensure,targetId,operationId,domain);await ensure.ExecuteNonQueryAsync(ct);}
         string? previousHash=null;long observationId;await using(var target=new NpgsqlCommand("SELECT id,current_hash FROM astatradon.black_ops_shadow_ct_targets WHERE operation=$1 AND domain=$2 FOR UPDATE",connection,transaction)){Add(target,operationId,domain);await using var targetReader=await target.ExecuteReaderAsync(ct);if(!await targetReader.ReadAsync(ct))return Results.StatusCode(500);targetId=targetReader.GetGuid(0);previousHash=targetReader.IsDBNull(1)?null:targetReader.GetString(1).Trim();}
         var changeKind=previousHash is null?"baseline":string.Equals(previousHash,contentHash,StringComparison.Ordinal)?"unchanged":"changed";
