@@ -1702,7 +1702,16 @@ public sealed class MainWindow : Window
                 }
                 var previous = AstatRadon.Core.Diagnostics.EvidenceVerificationReport.Parse(buffer.ToArray());
                 var current = AstatRadon.Core.Diagnostics.EvidenceVerificationReport.Parse(Encoding.UTF8.GetBytes(batchReport));
-                batchStatus.Text = AstatRadon.Core.Diagnostics.EvidenceVerificationReport.Compare(previous, current.Values.ToArray());
+                var summary = AstatRadon.Core.Diagnostics.EvidenceVerificationReport.Compare(previous, current.Values.ToArray());
+                var changes = AstatRadon.Core.Diagnostics.EvidenceVerificationReport.DescribeChanges(previous, current.Values.ToArray());
+                var details = new StackPanel { Spacing = 6 };
+                details.Children.Add(new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap });
+                foreach (var change in changes.Take(200))
+                    details.Children.Add(new TextBlock { Text = change, TextWrapping = TextWrapping.Wrap });
+                if (changes.Count > 200) details.Children.Add(new TextBlock { Text = $"Ещё изменений: {changes.Count - 200}." });
+                batchStatus.Text = summary;
+                await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Изменения результатов проверки",
+                    Content = new ScrollViewer { Content = details, MaxHeight = 480 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
             }
             catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
             { status.Text = "Не удалось сравнить отчёты: " + Explain(ex); }

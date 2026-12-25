@@ -38,6 +38,12 @@ try
     throw new InvalidOperationException("Inconsistent report accepted");
 }
 catch (InvalidDataException) { }
+Check(EvidenceVerificationReport.DescribeChanges(
+    new Dictionary<string, EvidenceVerificationResult> { ["one"] = new("one", DateTimeOffset.UnixEpoch, true, "fixture") },
+    [new("one", DateTimeOffset.UnixEpoch, false, "changed"), new("two", DateTimeOffset.UnixEpoch, true, "new")]).Count == 2 &&
+    EvidenceVerificationReport.DescribeChanges(
+    new Dictionary<string, EvidenceVerificationResult> { ["one"] = new("one", DateTimeOffset.UnixEpoch, true, "fixture") }, []).Count == 1,
+    "Evidence comparison identifies changed, added and missing records");
 var batchResults = await EvidenceVerificationBatch.RunAsync(["match", "missing", "mismatch"], (id, _) =>
 {
     if (id == "missing") throw new IOException("fixture");

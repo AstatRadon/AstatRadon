@@ -32,6 +32,24 @@ public static class EvidenceVerificationReport
         return result;
     }
 
+    public static IReadOnlyList<string> DescribeChanges(IReadOnlyDictionary<string, EvidenceVerificationResult> previous,
+        IReadOnlyList<EvidenceVerificationResult> current)
+    {
+        var changes = new List<string>();
+        var present = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in current)
+        {
+            present.Add(item.RecordId);
+            if (!previous.TryGetValue(item.RecordId, out var old))
+                changes.Add($"{item.RecordId} · новая запись");
+            else if (old.Match != item.Match)
+                changes.Add($"{item.RecordId} · {(old.Match ? "совпадало" : "не совпадало")} → {(item.Match ? "совпадает" : "требует внимания")}");
+        }
+        foreach (var id in previous.Keys.Where(id => !present.Contains(id)).Order(StringComparer.Ordinal))
+            changes.Add($"{id} · отсутствует в текущем отчёте");
+        return changes;
+    }
+
     public static string Compare(IReadOnlyDictionary<string, EvidenceVerificationResult> previous,
         IReadOnlyList<EvidenceVerificationResult> current)
     {
