@@ -55,8 +55,20 @@ def main():
         # Hard linking prevents replacement of an existing destination.
         os.link(temporary, output)
         checksum_path = output.with_name(output.name + ".sha256")
-        with checksum_path.open("x", encoding="ascii") as stream:
-            stream.write(f"{checksum}  {output.name}\n")
+        checksum_created = False
+        try:
+            with checksum_path.open("x", encoding="ascii") as stream:
+                checksum_created = True
+                stream.write(f"{checksum}  {output.name}\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+        except BaseException:
+            # Never remove a pre-existing checksum belonging to another invocation.
+            if checksum_created:
+                checksum_path.unlink(missing_ok=True)
+            if output.exists() and os.path.samefile(temporary, output):
+                output.unlink()
+            raise
         print(f"Verified encrypted archive: {output} SHA256 {checksum}")
     finally:
         temporary.unlink(missing_ok=True)
