@@ -176,3 +176,5 @@ SHADOW: DNS and CT series now display all results from the current series with s
 BLACK OPS notifications now require current operation membership, active access and ReadSurface. Integration checks cover permission and access revocation. Server build passed with zero warnings and errors. Production was unchanged.
 
 SHADOW rechecks and locks active operation scope and membership before persisting DNS and CT snapshots. A revoked membership or closed operation prevents persistence. Server build and ServerChecks passed. Production was unchanged.
+
+BLACK OPS notifications now scroll to the associated operation card in Desktop when it is available. Desktop Release build passed with zero warnings and errors. Production was unchanged.

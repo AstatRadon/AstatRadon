@@ -168,6 +168,7 @@ public sealed class MainWindow : Window
     private DispatcherQueueTimer? refreshTimer;
     private DispatcherQueueTimer? toastTimer;
     private CancellationTokenSource? shadowSessionCts;
+    private Guid? requestedBlackOperationsOperation;
     private CancellationTokenSource? nexusEventsCts;
     private CancellationTokenSource? releaseDownloadCts;
     private DispatcherQueueTimer? constellationTimer;
@@ -8013,6 +8014,11 @@ try {
                     }));
                 }
                 operationRows.Children.Add(row);
+                if (requestedBlackOperationsOperation == operation.Id)
+                {
+                    requestedBlackOperationsOperation = null;
+                    row.Loaded += (_, _) => row.StartBringIntoView();
+                }
             }
         }
         body.Children.Add(Button("Создать черновик операции", async () =>
@@ -8611,9 +8617,9 @@ try {
                     {
                         await api.MarkSupportNotificationReadAsync(notification.Id);
                         notificationDialog?.Hide();
+                        requestedBlackOperationsOperation = notification.OperationId;
                         page = "BLACK OPS";
                         RenderPage();
-                        await BuildBlackOperationsWorkspaceAsync();
                         await RefreshNotificationSummaryAsync();
                     }
                     catch (Exception ex) { status.Text = "Не удалось открыть BLACK OPS: " + Explain(ex); }
@@ -9991,7 +9997,7 @@ try {
                     alert.Children.Add(new TextBlock{Text=$"{notification.Summary} · {notification.CreatedAt.ToLocalTime():g}",Foreground=Brush(UiTokens.AlertText),TextWrapping=TextWrapping.Wrap});
                     var target=accountNotice||blackOpsNotice?null:tickets.FirstOrDefault(ticket=>ticket.Id==notification.TicketId);
                     if(target is not null)alert.Children.Add(Button("Открыть обращение",async()=>{await api.MarkSupportNotificationReadAsync(notification.Id);await OpenSupportTicketAsync(target);page="Support";RenderPage();}));
-                    else if(blackOpsNotice)alert.Children.Add(Button("Открыть BLACK OPS",async()=>{await api.MarkSupportNotificationReadAsync(notification.Id);page="BLACK OPS";RenderPage();await BuildBlackOperationsWorkspaceAsync();}));
+                    else if(blackOpsNotice)alert.Children.Add(Button("Открыть BLACK OPS",async()=>{await api.MarkSupportNotificationReadAsync(notification.Id);requestedBlackOperationsOperation=notification.OperationId;page="BLACK OPS";RenderPage();}));
                     else if(accountNotice)alert.Children.Add(Button("Отметить прочитанным",async()=>{await api.MarkSupportNotificationReadAsync(notification.Id);page="Support";RenderPage();}));
                     body.Children.Add(alert);
                 }
