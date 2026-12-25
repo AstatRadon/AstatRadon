@@ -5864,7 +5864,13 @@ try {
                                 var file = await picker.PickSaveFileAsync();
                                 if (file is null) return;
                                 await FileIO.WriteTextAsync(file, content);
-                                status.Text = $"Серверная версия отчёта {versionNumber} экспортирована. SHA-256: {hash}";
+                                var exported = await FileIO.ReadTextAsync(file);
+                                if (!AstatRadon.Core.Diagnostics.ReportContentIntegrity.Verify(exported, hash))
+                                {
+                                    status.Text = "Экспорт записан, но повторная проверка SHA-256 не пройдена. Не используйте файл как проверенную копию.";
+                                    return;
+                                }
+                                status.Text = $"Серверная версия отчёта {versionNumber} экспортирована и проверена повторным чтением. SHA-256: {hash}";
                             }));
                         }
                         var verifiedVersions = versions.Select(v => (
