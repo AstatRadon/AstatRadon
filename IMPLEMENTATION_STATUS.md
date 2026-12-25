@@ -2015,3 +2015,7 @@ Desktop различает повреждённую цепочку хранен�
 ## BLACK OPS — тест принятой цепочки · 2026-12-25
 
 Проверка принятой истории выделена в отдельную функцию с тестами отсутствующего решения и изменения данных. ServerChecks и сборка прошли. Portable r127 SHA-256 A6FEEF08EA22793D3A48A3B7E921C6DF67D97DBE7705CEFDDB0532873CA9CFC7. GitHub Quality [#1773](https://github.com/AstatRadon/AstatRadon/actions/runs/51733989206) проверяется. Production не изменялся.
+
+## BLACK OPS — предел истории хранения · 2026-12-25
+
+Чтение и запись истории ограничены 10 000 событиями. При превышении экспорт отклоняется целиком. ServerChecks и сборка прошли. Portable r129 SHA-256 7C0E66991961486592A283677C47E486F3A778B24A0F2CE1109628B546BD8B50. GitHub Quality [#1774](https://github.com/AstatRadon/AstatRadon/actions/runs/51734612660) прошёл Windows и PostgreSQL. Production не изменялся.

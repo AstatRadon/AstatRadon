@@ -34,7 +34,7 @@ public static class BlackVaultCustody
         // the canonical value identical before and after the database round trip.
         occurredAt = DateTimeOffset.FromUnixTimeMilliseconds(occurredAt.ToUnixTimeMilliseconds());
         var existingEvents = await ReadLockedAsync(connection, transaction, materialId, cancellationToken);
-        if (!Verify(materialId, existingEvents))
+        if (existingEvents.Count >= 10000 || !Verify(materialId, existingEvents))
             throw new CryptographicException("Black Vault custody history failed integrity verification.");
         var sequence = checked(existingEvents.Count + 1);
         var previousHash = existingEvents.Count == 0 ? Genesis : existingEvents[^1].EventHash;
@@ -67,7 +67,7 @@ public static class BlackVaultCustody
     {
         var existingEvents = new List<CustodyEvent>();
         await using (var previous = new NpgsqlCommand(
-            "SELECT sequence_no,action,actor,detail,occurred_at,previous_hash,event_hash FROM astatradon.black_ops_material_custody WHERE material=$1 ORDER BY sequence_no FOR UPDATE",
+            "SELECT sequence_no,action,actor,detail,occurred_at,previous_hash,event_hash FROM astatradon.black_ops_material_custody WHERE material=$1 ORDER BY sequence_no LIMIT 10001 FOR UPDATE",
             connection, transaction))
         {
             previous.Parameters.AddWithValue(materialId);
@@ -80,7 +80,7 @@ public static class BlackVaultCustody
     }
 
     public static bool HasAcceptedHistory(Guid materialId, IReadOnlyList<CustodyEvent> events) =>
-        events.Count > 0 && Verify(materialId, events) && events[0].Action == "submitted" &&
+        events.Count is > 0 and <= 10000 && Verify(materialId, events) && events[0].Action == "submitted" &&
         events.LastOrDefault(item => item.Action is "accepted" or "rejected")?.Action == "accepted";
 
     public static bool Verify(Guid materialId, IReadOnlyList<CustodyEvent> events)

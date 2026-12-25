@@ -358,8 +358,8 @@ internal static class ServerChecks
             if (!programSource.Contains(required, StringComparison.Ordinal))
                 throw new InvalidOperationException($"BLACK OPS access control is missing required server guard: {required}");
         foreach (var required in new[] {
-            "SELECT sequence_no,action,actor,detail,occurred_at,previous_hash,event_hash FROM astatradon.black_ops_material_custody WHERE material=$1 ORDER BY sequence_no FOR UPDATE",
-            "if (!Verify(materialId, existingEvents))",
+            "SELECT sequence_no,action,actor,detail,occurred_at,previous_hash,event_hash FROM astatradon.black_ops_material_custody WHERE material=$1 ORDER BY sequence_no LIMIT 10001 FOR UPDATE",
+            "if (existingEvents.Count >= 10000 || !Verify(materialId, existingEvents))",
             "Black Vault custody history failed integrity verification."
         })
             if (!custodySource.Contains(required, StringComparison.Ordinal))
