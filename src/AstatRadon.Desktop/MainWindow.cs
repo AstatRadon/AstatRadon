@@ -1654,25 +1654,13 @@ public sealed class MainWindow : Window
             if (batchRunning) return;
             batchRunning = true;
             batchReport = null;
-            var results = new List<object>();
-            var matched = 0;
             try
             {
-                foreach (var record in records)
-                {
-                    batchStatus.Text = $"Проверка {results.Count + 1} из {records.Length}…";
-                    var checkedAt = DateTimeOffset.UtcNow;
-                    try
-                    {
-                        var result = await VerifyEvidenceCopyAsync(record);
-                        if (result.Match) matched++;
-                        results.Add(new { recordId = record.Id, checkedAtUtc = checkedAt, match = result.Match, result = result.Message });
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or ArgumentException)
-                    {
-                        results.Add(new { recordId = record.Id, checkedAtUtc = checkedAt, match = false, result = "Не удалось проверить локальную копию." });
-                    }
-                }
+                var byId = records.ToDictionary(record => record.Id);
+                var progress = new Progress<int>(count => batchStatus.Text = $"Проверено {count} из {records.Length}…");
+                var results = await AstatRadon.Core.Diagnostics.EvidenceVerificationBatch.RunAsync(
+                    records.Select(record => record.Id), async (id, _) => await VerifyEvidenceCopyAsync(byId[id]), progress);
+                var matched = results.Count(result => result.Match);
                 batchReport = JsonSerializer.Serialize(new
                 {
                     format = "astatradon-local-evidence-verification-v1",

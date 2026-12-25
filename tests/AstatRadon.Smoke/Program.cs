@@ -19,6 +19,23 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+var batchResults = await EvidenceVerificationBatch.RunAsync(["match", "missing", "mismatch"], (id, _) =>
+{
+    if (id == "missing") throw new IOException("fixture");
+    return Task.FromResult((id == "match", "fixture"));
+});
+Check(batchResults.Count == 3 && batchResults[0].Match && !batchResults[1].Match && !batchResults[2].Match,
+    "Batch evidence verification preserves failures and continues through remaining records");
+using (var batchCancellation = new CancellationTokenSource())
+{
+    batchCancellation.Cancel();
+    try
+    {
+        await EvidenceVerificationBatch.RunAsync(["one"], (_, _) => Task.FromResult((true, "fixture")), cancellationToken: batchCancellation.Token);
+        throw new InvalidOperationException("Cancelled evidence verification unexpectedly completed");
+    }
+    catch (OperationCanceledException) { }
+}
 var deadlineNow = DateTimeOffset.Parse("2026-12-24T12:00:00Z");
 Check(TaskDeadlineAssessment.Evaluate("open", deadlineNow, deadlineNow) == TaskDeadlineState.Overdue &&
     TaskDeadlineAssessment.Evaluate("open", deadlineNow.AddHours(24), deadlineNow) == TaskDeadlineState.DueSoon &&
