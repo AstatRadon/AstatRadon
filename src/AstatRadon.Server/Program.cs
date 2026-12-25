@@ -4882,7 +4882,23 @@ app.MapPost("/black-ops/operations/{operationId:guid}/approvals/{approvalId:guid
     Guid? actorId=null;await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid id)actorId=id;}
     if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db, ctx,actorId.Value,"ManageApprovals",ct))return Results.StatusCode(403);
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);Guid requester;
-    await using(var check=new NpgsqlCommand(""" SELECT a.requested_by FROM astatradon.black_ops_operation_approvals a JOIN astatradon.black_ops_operations o ON o.id=a.operation AND o.status IN ('draft','paused') JOIN astatradon.black_ops_operation_members m ON m.operation=a.operation AND m.account=$3 AND m.member_role<>'lead' WHERE a.id=$1 AND a.operation=$2 AND a.status='requested' AND a.invalidated_at IS NULL AND a.requested_by<>$3 FOR UPDATE OF a,o """,connection,transaction)){Add(check,approvalId,operationId,actorId.Value);var value=await check.ExecuteScalarAsync(ct);if(value is not Guid id)return Results.StatusCode(403);requester=id;}
+    await using(var check=new NpgsqlCommand("""
+        SELECT a.requested_by FROM astatradon.black_ops_operation_approvals a
+        JOIN astatradon.black_ops_operations o ON o.id=a.operation AND o.status IN ('draft','paused')
+        JOIN astatradon.black_ops_operation_members m ON m.operation=a.operation AND m.account=$3 AND m.member_role<>'lead'
+        JOIN astatradon.black_ops_operation_members requester_member ON requester_member.operation=a.operation
+          AND requester_member.account=a.requested_by AND requester_member.member_role='lead'
+        JOIN astatradon.black_ops_access requester_access ON requester_access.account=a.requested_by
+          AND requester_access.enabled AND requester_access.role_key='BlackOperationsSpecialist'
+          AND requester_access.permissions @> ARRAY['ManageApprovals']::text[]
+          AND requester_access.changed_at<=a.requested_at
+        JOIN astatradon.accounts requester ON requester.id=a.requested_by
+          AND requester.confirmed AND requester.deleted_at IS NULL
+        JOIN astatradon.account_mfa requester_mfa ON requester_mfa.account=requester.id AND requester_mfa.enabled_at IS NOT NULL
+        WHERE a.id=$1 AND a.operation=$2 AND a.status='requested' AND a.invalidated_at IS NULL AND a.requested_by<>$3
+          AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state s WHERE s.account=requester.id AND (s.blocked OR s.suspended_until>now()))
+        FOR UPDATE OF a,o FOR SHARE OF requester_access,requester,requester_mfa,requester_member
+        """,connection,transaction)){Add(check,approvalId,operationId,actorId.Value);var value=await check.ExecuteScalarAsync(ct);if(value is not Guid id)return Results.StatusCode(403);requester=id;}
     await using(var update=new NpgsqlCommand("UPDATE astatradon.black_ops_operation_approvals SET status=$2,decision_reason=$3,decided_by=$4,decided_at=now() WHERE id=$1",connection,transaction)){Add(update,approvalId,decision,reason,actorId.Value);await update.ExecuteNonQueryAsync(ct);}
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'approval_decided',$3)",connection,transaction)){Add(audit,operationId,actorId.Value,$"{decision} by a separate reviewer for request {requester}: {reason}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Ok(new{id=approvalId,status=decision});
 });

@@ -597,6 +597,11 @@ $probe$;
     Assert-Status $selfDecision 403 'BLACK OPS lead cannot decide their own approval request'
     $memberApprovals=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/approvals") -SkipCertificateCheck -Headers $outsiderHeaders)
     if(@($memberApprovals|Where-Object{$_.id -eq $approvalId -and $_.status -eq 'requested' -and $_.canDecide}).Count -ne 1){throw 'Independent reviewer could not read and decide the approval request.'}
+    Invoke-Sql "UPDATE astatradon.black_ops_access SET changed_at=changed_at+interval '1 day' WHERE account=(SELECT requested_by FROM astatradon.black_ops_operation_approvals WHERE id='$approvalId')"
+    try {
+        $staleDecision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals/$approvalId/decision") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{decision='approved';reason='Requester access changed after request'}|ConvertTo-Json -Compress)
+        Assert-Status $staleDecision 403 'Reviewer cannot decide a request after requester access changes'
+    } finally { Invoke-Sql "UPDATE astatradon.black_ops_access SET changed_at=changed_at-interval '1 day' WHERE account=(SELECT requested_by FROM astatradon.black_ops_operation_approvals WHERE id='$approvalId')" }
     $approvalDecision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals/$approvalId/decision") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{decision='approved';reason='Scope and authorization basis reviewed'}|ConvertTo-Json -Compress)
     Assert-Status $approvalDecision 200 'BLACK OPS separate member can approve an operation'
     $duplicateApproval=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='A second pending approval must not be opened'}|ConvertTo-Json -Compress)
