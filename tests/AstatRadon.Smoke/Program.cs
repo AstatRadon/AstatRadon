@@ -1633,6 +1633,11 @@ Check(mainWindowSource.Contains("GetBlackOperationsMessagesAsync(operation.Id, r
       mainWindowSource.Contains("Сообщение участникам этой операции", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Communicate", StringComparison.Ordinal),
     "BLACK OPS tactical communications are operation-scoped and use a separately assigned capability");
+Check(mainWindowSource.Contains("Запустить серию DNS-снимков", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Запустить серию CT-снимков", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("shadowSessionCts?.Cancel()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Task.Delay(TimeSpan.FromMinutes(15), session.Token)", StringComparison.Ordinal),
+    "Desktop SHADOW exposes cancellable bounded DNS and CT series");
 Check(mainWindowSource.Contains("Снять и сохранить DNS-снимок (ASTAT SHADOW)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Отправить DNS-запрос внешнему источнику?", StringComparison.Ordinal) &&
       mainWindowSource.Contains("BlackOperationsShadowDnsRequest(domain, dnsType, true)", StringComparison.Ordinal) &&

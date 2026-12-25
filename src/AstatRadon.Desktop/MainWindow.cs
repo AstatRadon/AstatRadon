@@ -7062,6 +7062,34 @@ try {
                             }
                             catch (Exception ex) { shadowOutput.Text = "Снимок не создан: " + Explain(ex); }
                         }));
+                        row.Children.Add(Button("Запустить серию CT-снимков", async () =>
+                        {
+                            if (shadowSessionCts is not null) { status.Text = "Серия уже выполняется."; return; }
+                            var domain = reconDomainInput.Text.Trim();
+                            if (string.IsNullOrWhiteSpace(domain)) { status.Text = "Введите точный домен из области операции."; return; }
+                            var consent = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Запустить серию CT-запросов?", Content = $"Для {domain} будут отправлены до четырёх запросов crt.sh с интервалом 15 минут. Сервер проверит доступ при каждом запросе и сохранит снимки. Серия остановится при выходе из раздела, закрытии окна или ошибке.", PrimaryButtonText = "Начать серию", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot }.ShowAsync();
+                            if (consent != ContentDialogResult.Primary || shadowSessionCts is not null) return;
+                            using var session = new CancellationTokenSource();
+                            shadowSessionCts = session;
+                            try
+                            {
+                                for (var i = 0; i < 4; i++)
+                                {
+                                    session.Token.ThrowIfCancellationRequested();
+                                    var result = await account.RecordBlackOperationsShadowCertificateAsync(operation.Id, new BlackOperationsShadowCertificateRequest(domain, true), session.Token);
+                                    session.Token.ThrowIfCancellationRequested();
+                                    var change = result.TryGetProperty("changeKind", out var kind) ? kind.GetString() : "unknown";
+                                    var hash = result.TryGetProperty("contentHash", out var hashNode) ? hashNode.GetString() : "";
+                                    shadowOutput.Text = $"Серия CT · {domain} · {i + 1}/4\nUTC: {DateTimeOffset.UtcNow:u}\nРезультат: {change}\nSHA-256: {hash}";
+                                    if (i < 3) await Task.Delay(TimeSpan.FromMinutes(15), session.Token);
+                                }
+                                status.Text = "Серия CT-снимков завершена.";
+                            }
+                            catch (OperationCanceledException) when (session.IsCancellationRequested) { status.Text = "Серия CT остановлена."; }
+                            catch (Exception ex) { shadowOutput.Text = "Серия остановлена: " + Explain(ex); }
+                            finally { if (ReferenceEquals(shadowSessionCts, session)) shadowSessionCts = null; }
+                        }));
+                        row.Children.Add(Button("Остановить серию CT", () => { shadowSessionCts?.Cancel(); }));
                         row.Children.Add(Button("Снять и сохранить CT-снимок (ASTAT SHADOW)", async () =>
                         {
                             var domain = reconDomainInput.Text.Trim();
