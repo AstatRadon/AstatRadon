@@ -61,6 +61,8 @@ try {
     if((Read-LeaseCount "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE operation='$OperationId' AND id='$($created.id)' AND status='in_progress'") -ne 1){throw 'Mutation was not saved.'}
     $denied=Invoke-WebRequest ($Base+"black-ops/operations/$OperationId/tasks/$($created.id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $MemberHeaders -ContentType 'application/json' -Body $body
     if([int]$denied.StatusCode -ne 403){throw 'Request after revocation was not denied.'}
+    $resolved=Invoke-WebRequest ($Base+"black-ops/operations/$OperationId/tasks/$($created.id)/status") -Method Post -SkipCertificateCheck -Headers $LeadHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Resolve lease ordering fixture'}|ConvertTo-Json -Compress)
+    if([int]$resolved.StatusCode -ne 200){throw 'Could not resolve the lease ordering fixture.'}
 }
 finally {
     if($lockProcess -and !$lockProcess.HasExited){$lockProcess.WaitForExit(15000) | Out-Null}
