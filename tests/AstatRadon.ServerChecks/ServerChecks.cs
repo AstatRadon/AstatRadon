@@ -475,8 +475,7 @@ internal static class ServerChecks
         if (!reportReadRoute.Contains("ViewOperations", StringComparison.Ordinal) ||
             !reportReadRoute.Contains("black_ops_operation_members WHERE operation=$1 AND account=$2", StringComparison.Ordinal) ||
             !reportReadRoute.Contains("JOIN astatradon.black_ops_operation_members", StringComparison.Ordinal) ||
-            !reportReadRoute.Contains("SHA256.HashData", StringComparison.Ordinal) ||
-            !reportReadRoute.Contains("CryptographicOperations.FixedTimeEquals", StringComparison.Ordinal) ||
+            !reportReadRoute.Contains("ReportContentIntegrity.Verify", StringComparison.Ordinal) ||
             !reportReadRoute.Contains("integrityVerified = true", StringComparison.Ordinal) ||
             !reportReadRoute.Contains("black_ops_report_integrity_check_failed", StringComparison.Ordinal) ||
             !reportReadRoute.Contains("LIMIT 20", StringComparison.Ordinal) ||
