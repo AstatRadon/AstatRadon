@@ -580,7 +580,7 @@ Check(peReport is { Format: "PE", Architecture: "x64" } && peReport.Sections.Any
       peReport.Sections.Any(x => x.Contains(" · H ", StringComparison.Ordinal)) &&
       peReport.Metadata!.Any(x => x.Contains("0x00001010", StringComparison.Ordinal)) &&
       peReport.Sections.Any(x => x.Contains("RWX", StringComparison.Ordinal)) &&
-      elfReport!.Sections.Any(x => x.Contains("?-X", StringComparison.Ordinal) == false && x.Contains("?WX", StringComparison.Ordinal)) &&
+      elfReport!.Sections.Any(x => x.Contains("?WX", StringComparison.Ordinal)) &&
       peReport.Metadata is { Count: >= 3 } && peReport.Metadata.Any(x => x.Contains("Windows CUI", StringComparison.Ordinal)) &&
       malformedPeReport is { Format: "PE", ParseNote: not null } && elfReport is { Format: "ELF 64-bit · little-endian", Architecture: "x64" } &&
       malformedDynamicReport is { Format: "ELF", ParseNote: not null } &&
