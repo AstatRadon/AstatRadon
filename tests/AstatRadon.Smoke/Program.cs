@@ -126,6 +126,8 @@ Check(missingFindingRefs.SequenceEqual(new[] { 2, 3 }), "Report finding lines re
 var extractedReportRefs = ReportCitationValidator.ExtractReferences($"[MATERIAL {citationId}] [EVENT 42] [EVENT 42] [TASK invalid]");
 Check(extractedReportRefs.Count == 2 && extractedReportRefs.Contains("EVENT|42") && extractedReportRefs.Contains($"MATERIAL|{citationId}"),
     "Server report reference extraction deduplicates valid typed references");
+Check(ReportCitationValidator.FindMalformedReportReferences("[EVENT 42] [TASK invalid]\n[ENTITY").Count == 2,
+    "Server rejects malformed and incomplete report references");
 var reportCoverage = ReportCitationValidator.GetFindingCoverage($"[MATERIAL {citationId}] [MATERIAL {citationId}] [EVENT 99]", [$"MATERIAL|{citationId}", "EVENT|42"]);
 Check(reportCoverage.KnownCount == 2 && reportCoverage.ReferencedCount == 1 && reportCoverage.Unreferenced.SequenceEqual(new[] { "EVENT|42" }),
     "Report coverage counts distinct known references only");

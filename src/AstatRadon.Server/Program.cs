@@ -4838,6 +4838,8 @@ app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (G
         Add(operationLock, operationId, accountId.Value);
         if (await operationLock.ExecuteScalarAsync(ct) is not Guid) return Results.StatusCode(403);
     }
+    if (AstatRadon.Core.Diagnostics.ReportCitationValidator.FindMalformedReportReferences(content).Count > 0)
+        return Results.BadRequest(new { error = "malformed_black_ops_report_reference" });
     IReadOnlyList<string> references;
     try { references = AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(content); }
     catch (ArgumentException) { return Results.BadRequest(new { error = "too_many_report_references" }); }

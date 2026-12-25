@@ -88,7 +88,17 @@ public static class ReportCitationValidator
         return new(known.Count, cited.Count, known.Except(cited, StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray());
     }
 
+    public static IReadOnlyList<string> FindMalformedReportReferences(string content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (content.Length > 250000) throw new ArgumentException("Отчёт превышает лимит.", nameof(content));
+        return ValidateCore([content], [], 250000).Malformed;
+    }
+
     public static ReportCitationCheck Validate(IEnumerable<string> sections, IEnumerable<string> knownReferences)
+        => ValidateCore(sections, knownReferences, 8000);
+
+    private static ReportCitationCheck ValidateCore(IEnumerable<string> sections, IEnumerable<string> knownReferences, int sectionLimit)
     {
         ArgumentNullException.ThrowIfNull(sections);
         ArgumentNullException.ThrowIfNull(knownReferences);
@@ -97,7 +107,7 @@ public static class ReportCitationValidator
         var malformed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var section in sections)
         {
-            if (section.Length > 8000) throw new ArgumentException("Раздел отчёта превышает лимит.", nameof(sections));
+            if (section.Length > sectionLimit) throw new ArgumentException("Раздел отчёта превышает лимит.", nameof(sections));
             // Report incomplete citations as well as closed citations with invalid IDs.
             foreach (Match start in CitationStart.Matches(section))
             {
