@@ -82,6 +82,7 @@ public static class BinaryArtifactInspector
             var rawOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset + 20, 4));
             if (rawSize > 0 && !TryRange(data.Length, rawOffset, rawSize, out _))
                 return Invalid("PE", $"Секция {name} указывает за границы файла.", strings);
+            var characteristicsFlags = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset + 36, 4));
             double? entropy = null;
             if (rawSize > 0 && rawSize <= entropyBytesRemaining)
             {
@@ -89,7 +90,7 @@ public static class BinaryArtifactInspector
                 entropyBytesRemaining -= rawSize;
             }
             var entropyLabel = entropy?.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) ?? "—";
-            sections.Add($"{name} · raw {rawSize:N0} B · RVA 0x{virtualAddress:X8} · H {entropyLabel}");
+            sections.Add($"{name} · raw {rawSize:N0} B · RVA 0x{virtualAddress:X8} · H {entropyLabel} · {Permissions((characteristicsFlags & 0x40000000) != 0, (characteristicsFlags & 0x80000000) != 0, (characteristicsFlags & 0x20000000) != 0)}");
             sectionMap.Add(new(virtualAddress, virtualSize, rawOffset, rawSize));
         }
 
@@ -179,13 +180,14 @@ public static class BinaryArtifactInspector
             var offset = checked((int)(sectionTableOffset + (ulong)index * (ulong)sectionEntrySize));
             var nameOffset = ReadU32(data, offset, littleEndian);
             var type = ReadU32(data, offset + 4, littleEndian);
+            ulong flags = is64Bit ? ReadU64(data, offset + 8, littleEndian) : ReadU32(data, offset + 8, littleEndian);
             ulong fileOffset = is64Bit ? ReadU64(data, offset + 24, littleEndian) : ReadU32(data, offset + 16, littleEndian);
             ulong size = is64Bit ? ReadU64(data, offset + 32, littleEndian) : ReadU32(data, offset + 20, littleEndian);
             uint link = ReadU32(data, offset + (is64Bit ? 40 : 24), littleEndian);
             ulong entrySize = is64Bit ? ReadU64(data, offset + 56, littleEndian) : ReadU32(data, offset + 36, littleEndian);
             if (type != 8 && size > 0 && !TryRange(data.Length, fileOffset, size, out _))
                 return Invalid("ELF", "Секция указывает за границы файла.", strings);
-            entries.Add(new(nameOffset, type, fileOffset, size, link, entrySize));
+            entries.Add(new(nameOffset, type, fileOffset, size, link, entrySize, flags));
         }
         var stringSection = entries[namesIndex];
         if (!TryRange(data.Length, stringSection.Offset, stringSection.Size, out var stringTableOffset))
@@ -197,6 +199,7 @@ public static class BinaryArtifactInspector
         {
             var name = ReadStringAt(stringTable, section.NameOffset, MaximumNameBytes);
             if (name.Length == 0) continue;
+            name += " · " + "?" + ((section.Flags & 1) != 0 ? "W" : "-") + ((section.Flags & 4) != 0 ? "X" : "-");
             if (section.Type == 8 || section.Size == 0 || section.Size > entropyBytesRemaining ||
                 !TryRange(data.Length, section.Offset, section.Size, out var sectionOffset))
             {
@@ -253,6 +256,9 @@ public static class BinaryArtifactInspector
         }
         return entropy;
     }
+
+    private static string Permissions(bool read, bool write, bool execute) =>
+        $"{(read ? 'R' : '-')}{(write ? 'W' : '-')}{(execute ? 'X' : '-')}";
 
     private static string ElfType(ushort value) => value switch
     {
@@ -320,5 +326,5 @@ public static class BinaryArtifactInspector
         ? BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(offset, 8)) : BinaryPrimitives.ReadUInt64BigEndian(data.Slice(offset, 8));
 
     private sealed record PeSection(uint VirtualAddress, uint VirtualSize, uint RawOffset, uint RawSize);
-    private sealed record ElfSection(uint NameOffset, uint Type, ulong Offset, ulong Size, uint Link, ulong EntrySize);
+    private sealed record ElfSection(uint NameOffset, uint Type, ulong Offset, ulong Size, uint Link, ulong EntrySize, ulong Flags);
 }

@@ -515,6 +515,7 @@ System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(
 System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x19c, 4), 0x200);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x20c, 4), 0x1040);
 "KERNEL32.dll"u8.CopyTo(peFixture.AsSpan(0x240));
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x1ac, 4), 0xE0000000);
 var peReport = BinaryArtifactInspector.Inspect(peFixture);
 var uniformEntropy = BinaryArtifactInspector.ShannonEntropy(Enumerable.Range(0, 256).Select(x => (byte)x).ToArray());
 var constantEntropy = BinaryArtifactInspector.ShannonEntropy(new byte[256]);
@@ -546,6 +547,7 @@ System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan
 "\0libdemo.so\0"u8.CopyTo(elfFixture.AsSpan(0x240));
 System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x260, 8), 1);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x268, 8), 1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0xc8, 8), 5);
 var elfReport = BinaryArtifactInspector.Inspect(elfFixture);
 var malformedDynamicFixture = (byte[])elfFixture.Clone();
 System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(malformedDynamicFixture.AsSpan(0x160, 8), 1);
@@ -568,6 +570,8 @@ Check(peReport is { Format: "PE", Architecture: "x64" } && peReport.Sections.Any
       uniformEntropy == 8 && constantEntropy == 0 && BinaryArtifactInspector.ShannonEntropy(ReadOnlySpan<byte>.Empty) == 0 &&
       peReport.Sections.Any(x => x.Contains(" · H ", StringComparison.Ordinal)) &&
       peReport.Metadata!.Any(x => x.Contains("0x00001010", StringComparison.Ordinal)) &&
+      peReport.Sections.Any(x => x.Contains("RWX", StringComparison.Ordinal)) &&
+      elfReport!.Sections.Any(x => x.Contains("?-X", StringComparison.Ordinal) == false && x.Contains("?WX", StringComparison.Ordinal)) &&
       peReport.Metadata is { Count: >= 3 } && peReport.Metadata.Any(x => x.Contains("Windows CUI", StringComparison.Ordinal)) &&
       malformedPeReport is { Format: "PE", ParseNote: not null } && elfReport is { Format: "ELF 64-bit · little-endian", Architecture: "x64" } &&
       malformedDynamicReport is { Format: "ELF", ParseNote: not null } &&
