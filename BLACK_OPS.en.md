@@ -119,3 +119,5 @@ Desktop independently recomputes exported custody hashes. Unsigned exports canno
 Desktop also collects a human-authored response option with asset, authority, impact, rollback and owner. It flags unconfirmed authority or recovery and can submit the preview as a hypothesis. No containment is executed.
 
 The Desktop workspace displays a unique crimson BOS insignia with an accessibility label.
+
+Credential Security Lab computes local observed character-frequency entropy. It does not estimate resistance to guessing.

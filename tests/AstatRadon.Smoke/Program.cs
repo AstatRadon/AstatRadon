@@ -1710,12 +1710,17 @@ Check(shortCredential.CharacterCount == 5 && combiningCredential.CharacterCount 
       incompleteCredentialPolicy.UnverifiedControls.Count == 6 && !incompleteCredentialPolicy.MeetsCoreGuidance &&
       completeCredentialPolicy.MeetsCoreGuidance && completeCredentialPolicy.UnverifiedControls.Count == 0 &&
       mainWindowSource.Contains("credentialInput.Password = string.Empty", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("не оценивает утечки, повторное использование, энтропию", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("не оценивает утечки, повторное использование", StringComparison.Ordinal) &&
       mainWindowSource.Contains("а не технический аудит сервиса", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var policyChecks = new[]", StringComparison.Ordinal) &&
       mainWindowSource.Contains("policyChecks)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("https://pages.nist.gov/800-63-4/sp800-63b.html", StringComparison.Ordinal),
     "Credential Security Lab checks local password patterns, provides a non-verified storage-policy checklist, clears input, and discloses limitations");
+Check(CredentialPolicyAssessment.ObservedCharacterDiversity(null) == 0 &&
+      CredentialPolicyAssessment.ObservedCharacterDiversity("aaaa") == 0 &&
+      Math.Abs(CredentialPolicyAssessment.ObservedCharacterDiversity("aabb") - 4) < 0.000001 &&
+      Math.Abs(CredentialPolicyAssessment.ObservedCharacterDiversity("😀😀x") - 2.754887502) < 0.000001,
+    "Observed character diversity uses Unicode scalar frequencies and handles repeated input");
 var cleanHashMetadata = CredentialHashMetadataAssessment.Analyze("""
     [{"id":"training-a","scheme":"PBKDF2-SHA256","saltHex":"0011223344556677","workFactor":1000},{"id":"training-b","scheme":"Argon2id","saltHex":"8899aabbccddeeff","workFactor":1}]
     """);

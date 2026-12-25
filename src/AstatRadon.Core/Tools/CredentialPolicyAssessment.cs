@@ -32,6 +32,15 @@ public static class CredentialPolicyAssessment
         "password", "password123", "qwerty", "qwerty123", "123456", "123456789", "letmein", "admin", "welcome", "пароль", "пароль123", "qwertyuiop"
     };
 
+    /// <summary>Observed character diversity in bits. This is not a password guessing entropy estimate.</summary>
+    public static double ObservedCharacterDiversity(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return 0;
+        var counts = value.EnumerateRunes().GroupBy(r => r.Value).Select(g => g.Count()).ToArray();
+        var total = counts.Sum();
+        return counts.Sum(count => -count * Math.Log2((double)count / total));
+    }
+
     public static CredentialPolicyResult Assess(string? password)
     {
         password ??= string.Empty;

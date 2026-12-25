@@ -5288,7 +5288,9 @@ try {
                 return;
             }
             var result = CredentialPolicyAssessment.Assess(credentialInput.Password);
-            credentialResult.Text = $"{result.Summary}\nДлина: {result.CharacterCount} символов · локальная рекомендация от 15; порог зависит от MFA и конкретного сервиса.\n" + string.Join("\n", result.Recommendations) + "\nПроверка не оценивает утечки, повторное использование, энтропию или политику конкретного сервиса.";
+            var diversity = CredentialPolicyAssessment.ObservedCharacterDiversity(credentialInput.Password);
+            credentialResult.Text = $"{result.Summary}\nДлина: {result.CharacterCount} символов · локальная рекомендация от 15; порог зависит от MFA и конкретного сервиса.\n" + string.Join("\n", result.Recommendations) + "\nПроверка не оценивает утечки, повторное использование или политику конкретного сервиса.";
+            credentialResult.Text += $"\nРазнообразие наблюдаемых символов: {diversity:F1} бит по частотам в этой строке. Это не оценка стойкости к подбору.";
             credentialResult.Visibility = Visibility.Visible;
             credentialInput.Password = string.Empty;
             credentialConsent.IsChecked = false;
