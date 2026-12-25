@@ -26,6 +26,15 @@ public static class IncidentResponsePlan
         MaxDepth = 8
     };
 
+    /// <summary>Creates a server-compatible hypothesis from a manually reviewed response plan.</summary>
+    public static AstatRadon.Core.Models.BlackOperationsMaterialCreateRequest CreateMaterial(IncidentResponseDocument document)
+    {
+        ValidateDocument(document);
+        var summary = Summarize(document.Incident, document.Options, document.Decision);
+        return new("NEMESIS · " + document.Incident.Trim(), "Ручной план реагирования", "ASTAT NEMESIS · локальный план",
+            summary, 1, "hypothesis", null);
+    }
+
     public static string Export(IncidentResponseDocument document)
     {
         ValidateDocument(document);

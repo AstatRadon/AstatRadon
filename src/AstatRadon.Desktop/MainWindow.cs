@@ -5143,8 +5143,10 @@ try {
                 panel.Children.Add(new ScrollViewer { MaxHeight = 300, Content = new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap } });
                 var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Передать план NEMESIS?", Content = panel, PrimaryButtonText = "Передать", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
                 if (await dialog.ShowAsync() != ContentDialogResult.Primary || (picker.SelectedItem as ComboBoxItem)?.Tag is not Guid id) return;
-                await api.SubmitBlackOperationsMaterialAsync(id, new BlackOperationsMaterialCreateRequest(
-                    "NEMESIS · " + incidentName.Text.Trim(), "Ручной план реагирования", "ASTAT NEMESIS", summary, 1, "hypothesis", null));
+                var options = responseOptions.Count == 0 ? new[] { CurrentResponseOption() } : responseOptions.ToArray();
+                var material = IncidentResponsePlan.CreateMaterial(new(1, incidentName.Text, options, CurrentDecision()));
+                if (material.Summary != summary) throw new InvalidOperationException("План изменился во время проверки.");
+                await api.SubmitBlackOperationsMaterialAsync(id, material);
                 status.Text = "План передан как гипотеза для проверки. Действия не выполнялись.";
             }
             catch (Exception ex) { status.Text = "Не удалось передать план: " + Explain(ex); }

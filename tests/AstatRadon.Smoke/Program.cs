@@ -1864,6 +1864,10 @@ foreach (var invalidReview in new[] { "2026-12-25T12:00:00", "2026-02-30T12:00:0
     try { IncidentResponsePlan.ParseReviewTime(invalidReview); throw new InvalidOperationException("Invalid review accepted."); }
     catch (ArgumentException) { }
 }
+var nemesisMaterial = IncidentResponsePlan.CreateMaterial(new(1, new string('A', 120), [responseOption]));
+Check(nemesisMaterial.Title.Length <= 160 && nemesisMaterial.Summary.Length <= 4000 &&
+    nemesisMaterial.Classification == "hypothesis" && nemesisMaterial.Confidence == 1 &&
+    nemesisMaterial.Sha256 is null, "NEMESIS creates bounded unverified server material");
 var readiness = IncidentResponsePlan.Readiness(new[] { responseOption with { Authorized = false, RecoveryVerified = false, EvidenceReference = null },
     responseOption with { Authorized = true, RecoveryVerified = true, EvidenceReference = "fixture" } });
 Check(readiness[0].MissingChecks.Count == 3 && readiness[1].MissingChecks.Count == 0 &&
