@@ -7014,7 +7014,7 @@ try {
                         row.Children.Add(saveScopedDnsButton);
                         row.Children.Add(reconDomainInput);
                         row.Children.Add(reconTypeInput);
-                        var shadowOutput = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, MaxWidth = 900, Text = "ASTAT SHADOW: снимки DNS и Certificate Transparency создаются только по запросу. Автоматический мониторинг не выполняется." };
+                        var shadowOutput = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, MaxWidth = 900, Text = "ASTAT SHADOW: DNS и Certificate Transparency доступны по запросу. Для DNS можно отдельно запустить ограниченную серию на время работы раздела." };
                         row.Children.Add(shadowOutput);
                         row.Children.Add(Button("Запустить серию DNS-снимков", async () =>
                         {
