@@ -19,6 +19,15 @@ source_created=1
 psql -v ON_ERROR_STOP=1 -d "$source_db" -c "CREATE TABLE evidence(id integer PRIMARY KEY, value text); INSERT INTO evidence VALUES (1,'fixture');"
 python3 scripts/Backup-Postgres.py --database "$source_db" --recipient "$recipient" --identity "$tmp/identity" --output "$tmp/backup.age"
 (cd "$tmp" && sha256sum -c backup.age.sha256)
+python3 scripts/Verify-PostgresBackup.py --archive "$tmp/backup.age" --identity "$tmp/identity"
+cp "$tmp/backup.age" "$tmp/tampered.age"
+cp "$tmp/backup.age.sha256" "$tmp/tampered.age.sha256"
+printf 'tamper' >> "$tmp/tampered.age"
+if python3 scripts/Verify-PostgresBackup.py --archive "$tmp/tampered.age" --identity "$tmp/identity"; then
+  echo "Tampered archive was unexpectedly accepted" >&2
+  exit 1
+fi
+
 if python3 scripts/Backup-Postgres.py --database "$source_db" --recipient "$recipient" --identity "$tmp/identity" --output "$tmp/backup.age"; then
   echo "Existing archive was unexpectedly overwritten" >&2
   exit 1
