@@ -6130,6 +6130,7 @@ try {
                                 {
                                     var transfers = await account.GetBlackOperationsMaterialTransfersAsync(operation.Id, materialId);
                                     var panel = new StackPanel { Spacing = 8 };
+                                    if (transfers.Count == 200) panel.Children.Add(new TextBlock { Text = "Показаны последние 200 передач. Более ранние записи могут отсутствовать.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) });
                                     if (transfers.Count == 0) panel.Children.Add(new TextBlock { Text = "Нет передач в доступные вам операции.", TextWrapping = TextWrapping.Wrap });
                                     foreach (var transfer in transfers)
                                     {
