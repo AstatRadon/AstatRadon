@@ -7033,6 +7033,7 @@ try {
                             if (consent != ContentDialogResult.Primary || shadowSessionCts is not null) return;
                             using var session = new CancellationTokenSource();
                             shadowSessionCts = session;
+                            var observations = new List<string>();
                             try
                             {
                                 for (var i = 0; i < 4; i++)
@@ -7042,7 +7043,9 @@ try {
                                     session.Token.ThrowIfCancellationRequested();
                                     var change = result.TryGetProperty("changeKind", out var kind) ? kind.GetString() : "unknown";
                                     var hash = result.TryGetProperty("contentHash", out var hashNode) ? hashNode.GetString() : "";
-                                    shadowOutput.Text = $"Серия DNS · {domain} · {dnsType} · {i + 1}/4\nUTC: {DateTimeOffset.UtcNow:u}\nРезультат: {change}\nSHA-256: {hash}";
+                                    var observed = result.GetProperty("observedAt").GetDateTimeOffset().ToUniversalTime();
+                                    observations.Add($"{i + 1}/4 · {observed:u} · {change}\nSHA-256: {hash}");
+                                    shadowOutput.Text = $"Серия DNS · {domain} · {dnsType}\n" + string.Join("\n\n", observations);
                                     if (i < 3) await Task.Delay(TimeSpan.FromMinutes(15), session.Token);
                                 }
                                 status.Text = "Серия DNS-снимков завершена.";
@@ -7079,6 +7082,7 @@ try {
                             if (consent != ContentDialogResult.Primary || shadowSessionCts is not null) return;
                             using var session = new CancellationTokenSource();
                             shadowSessionCts = session;
+                            var observations = new List<string>();
                             try
                             {
                                 for (var i = 0; i < 4; i++)
@@ -7088,7 +7092,9 @@ try {
                                     session.Token.ThrowIfCancellationRequested();
                                     var change = result.TryGetProperty("changeKind", out var kind) ? kind.GetString() : "unknown";
                                     var hash = result.TryGetProperty("contentHash", out var hashNode) ? hashNode.GetString() : "";
-                                    shadowOutput.Text = $"Серия CT · {domain} · {i + 1}/4\nUTC: {DateTimeOffset.UtcNow:u}\nРезультат: {change}\nSHA-256: {hash}";
+                                    var observed = result.GetProperty("observedAt").GetDateTimeOffset().ToUniversalTime();
+                                    observations.Add($"{i + 1}/4 · {observed:u} · {change}\nSHA-256: {hash}");
+                                    shadowOutput.Text = $"Серия CT · {domain}\n" + string.Join("\n\n", observations);
                                     if (i < 3) await Task.Delay(TimeSpan.FromMinutes(15), session.Token);
                                 }
                                 status.Text = "Серия CT-снимков завершена.";
