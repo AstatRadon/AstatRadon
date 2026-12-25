@@ -599,10 +599,16 @@ var dnsWrongClass = dnsFrame.ToArray(); dnsWrongClass[^1] = 3;
 Check(PcapApplicationHeaderAnalyzer.Analyze(dnsFrame, 1) is { Kind: "DNS question" } &&
       PcapApplicationHeaderAnalyzer.Analyze(dnsShortUdp, 1) is null &&
       PcapApplicationHeaderAnalyzer.Analyze(dnsOversizedUdp, 1) is null &&
-      PcapApplicationHeaderAnalyzer.Analyze(dnsResponse, 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(dnsResponse, 1) is { Kind: "DNS response" } &&
       PcapApplicationHeaderAnalyzer.Analyze(dnsMultiQuestion, 1) is null &&
       PcapApplicationHeaderAnalyzer.Analyze(dnsWrongClass, 1) is null,
       "DNS metadata respects UDP length, query flags, question count and class");
+var dnsReply = PcapApplicationHeaderAnalyzer.Analyze(dnsResponse, 1);
+var dnsNxDomain = dnsResponse.ToArray(); dnsNxDomain[45] = 3;
+Check(dnsReply is { Kind: "DNS response" } && dnsReply.Value.EndsWith("NOERROR", StringComparison.Ordinal) &&
+      PcapApplicationHeaderAnalyzer.Analyze(dnsNxDomain, 1)?.Value.EndsWith("NXDOMAIN", StringComparison.Ordinal) == true &&
+      PcapApplicationHeaderAnalyzer.Analyze(dnsMultiQuestion.Select((x, i) => i == 44 ? (byte)(x | 0x80) : x).ToArray(), 1) is null,
+    "DNS response metadata reports only the question and response code");
 var dnsTcpPayload = new byte[2 + dnsQuestionBytes.Length]; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsTcpPayload.AsSpan(0, 2), (ushort)dnsQuestionBytes.Length); dnsQuestionBytes.CopyTo(dnsTcpPayload, 2);
 var dnsTcpMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(dnsTcpPayload, 53), 1);
 var httpFrame = BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nhost: Example.com\r\n\r\n"), 80);

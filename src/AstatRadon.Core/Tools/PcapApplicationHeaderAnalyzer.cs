@@ -51,7 +51,7 @@ public static class PcapApplicationHeaderAnalyzer
             if (udpLength < 8 || udpLength > frame.Length - transportOffset) return null;
             applicationOffset = transportOffset + 8;
             if (sourcePort == 53 || destinationPort == 53)
-                return ReadDnsQuestion(frame.Slice(applicationOffset, udpLength - 8));
+                return ReadDnsMetadata(frame.Slice(applicationOffset, udpLength - 8));
             return null;
         }
         if (protocol != 6 || frame.Length < transportOffset + 20) return null;
@@ -111,6 +111,22 @@ public static class PcapApplicationHeaderAnalyzer
         return version is 4 or 6;
     }
 
+    private static PcapApplicationMetadata? ReadDnsMetadata(ReadOnlySpan<byte> data)
+    {
+        if (data.Length < 12) return null;
+        if ((data[2] & 0x80) == 0) return ReadDnsQuestion(data);
+        // Only standard responses with one uncompressed IN question are supported.
+        // Do not retain answer records, addresses or additional sections.
+        if (data.Length > 4096 || (data[2] & 0x78) != 0) return null;
+        var query = data.ToArray();
+        query[2] &= 0x7F;
+        var question = ReadDnsQuestion(query);
+        if (question is null) return null;
+        var code = data[3] & 15;
+        var label = code switch { 0 => "NOERROR", 1 => "FORMERR", 2 => "SERVFAIL", 3 => "NXDOMAIN", 4 => "NOTIMP", 5 => "REFUSED", _ => $"RCODE{code}" };
+        return new("DNS response", $"{question.Value} · {label}");
+    }
+
     private static PcapApplicationMetadata? ReadDnsQuestion(ReadOnlySpan<byte> data)
     {
         if (data.Length < 17 || (data[2] & 0x80) != 0 || BinaryPrimitives.ReadUInt16BigEndian(data.Slice(4, 2)) == 0) return null;
@@ -145,7 +161,7 @@ public static class PcapApplicationHeaderAnalyzer
         if (payload.Length < 2) return null;
         var messageLength = BinaryPrimitives.ReadUInt16BigEndian(payload[..2]);
         if (messageLength < 12 || messageLength > payload.Length - 2) return null;
-        return ReadDnsQuestion(payload.Slice(2, messageLength));
+        return ReadDnsMetadata(payload.Slice(2, messageLength));
     }
 
     private static PcapApplicationMetadata? ReadHttpResponse(ReadOnlySpan<byte> data)
