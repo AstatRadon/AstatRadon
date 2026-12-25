@@ -1093,9 +1093,27 @@ $probe$;
     $nemesisAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND ((action='task_created' AND detail LIKE 'Template nemesis_response_coordination_v1%') OR (action='task_dependency_added' AND detail LIKE 'Template nemesis_response_coordination_v1%'))")
     if($nemesisEdgeCount -ne 4 -or $nemesisAuditCount -ne 9){throw "NEMESIS template expected four sequential edges and nine audit events; found $nemesisEdgeCount edges and $nemesisAuditCount events."}
     if(@($nemesisTasks|Where-Object{$_.description -match 'не изолировать|не блокировать автоматически|not isolate|not block automatically|не отправлять данные автоматически|not send data automatically'}).Count -lt 2){throw 'NEMESIS template must require scoped human approval and explicitly prohibit automatic containment or external sending.'}
-    foreach($nemesisTask in $nemesisTasks){
-        $nemesisTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated NEMESIS coordination integration fixture'}|ConvertTo-Json -Compress)
-        Assert-Status $nemesisTaskCancelled 200 'BLACK OPS lead can resolve a NEMESIS task in the integration fixture'
+    $nemesisReviewFlag=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE id='$($nemesisTasks[3].id)' AND requires_independent_review")
+    if($nemesisReviewFlag -ne 1){throw 'NEMESIS approval must require independent review.'}
+    $nemesisLeadStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Reject lead self approval fixture"}'
+    Assert-Status $nemesisLeadStart 403 'NEMESIS lead cannot start independent approval'
+    foreach($nemesisTask in $nemesisTasks[0..2]){
+        foreach($state in @('in_progress','done')){
+            $step=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status=$state;reason='Resolve isolated NEMESIS prerequisite fixture'}|ConvertTo-Json -Compress)
+            Assert-Status $step 200 'Resolve NEMESIS prerequisite'
+        }
+    }
+    $cancel=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"cancelled","reason":"Reject NEMESIS approval cancellation"}'
+    Assert-Status $cancel 409 'NEMESIS independent approval cannot be cancelled'
+    $assignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/assignee") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$outsiderFixtureId;reason='Assign independent NEMESIS fixture review'}|ConvertTo-Json -Compress)
+    Assert-Status $assignment 200 'Assign NEMESIS independent reviewer'
+    foreach($state in @('in_progress','done')){
+        $review=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status=$state;reason='Independent NEMESIS fixture review';reviewDecision=$(if($state -eq 'done'){'approved'}else{$null})}|ConvertTo-Json -Compress)
+        Assert-Status $review 200 'Independent NEMESIS reviewer approves'
+    }
+    foreach($state in @('in_progress','done')){
+        $final=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[4].id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status=$state;reason='Resolve isolated NEMESIS final fixture'}|ConvertTo-Json -Compress)
+        Assert-Status $final 200 'NEMESIS final task follows independent approval'
     }
     Write-Output 'PASS NEMESIS response template creates five scoped sequential tasks, four dependency edges, nine audit events, and requires human decisions'
     $forensicTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"forensic_acquisition_v1"}'
@@ -1183,32 +1201,6 @@ $probe$;
     foreach($divisionTask in $divisionTasks[3..6]){
         $divisionCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated division workflow integration fixture'}|ConvertTo-Json -Compress)
         Assert-Status $divisionCancelled 200 'BLACK OPS lead can cancel a division workflow fixture task'
-    }
-    $nemesisTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"nemesis_response_coordination_v1"}'
-    Assert-Status $nemesisTemplate 201 'Lead creates NEMESIS coordination workflow'
-    $nemesisTasks=@(($nemesisTemplate.Content|ConvertFrom-Json).tasks)
-    if($nemesisTasks.Count -ne 5){throw 'NEMESIS must create five tasks.'}
-    $nemesisReviewFlag=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE id='$($nemesisTasks[3].id)' AND requires_independent_review")
-    if($nemesisReviewFlag -ne 1){throw 'NEMESIS approval must require independent review.'}
-    $nemesisLeadStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Reject lead self approval fixture"}'
-    Assert-Status $nemesisLeadStart 403 'NEMESIS lead cannot start independent approval'
-    foreach($nemesisTask in $nemesisTasks[0..2]){
-        foreach($state in @('in_progress','done')){
-            $step=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status=$state;reason='Resolve isolated NEMESIS prerequisite fixture'}|ConvertTo-Json -Compress)
-            Assert-Status $step 200 'Resolve NEMESIS prerequisite'
-        }
-    }
-    $cancel=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"cancelled","reason":"Reject NEMESIS approval cancellation"}'
-    Assert-Status $cancel 409 'NEMESIS independent approval cannot be cancelled'
-    $assignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/assignee") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$outsiderFixtureId;reason='Assign independent NEMESIS fixture review'}|ConvertTo-Json -Compress)
-    Assert-Status $assignment 200 'Assign NEMESIS independent reviewer'
-    foreach($state in @('in_progress','done')){
-        $review=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status=$state;reason='Independent NEMESIS fixture review';reviewDecision=$(if($state -eq 'done'){'approved'}else{$null})}|ConvertTo-Json -Compress)
-        Assert-Status $review 200 'Independent NEMESIS reviewer approves'
-    }
-    foreach($state in @('in_progress','done')){
-        $final=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[4].id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status=$state;reason='Resolve isolated NEMESIS final fixture'}|ConvertTo-Json -Compress)
-        Assert-Status $final 200 'NEMESIS final task follows independent approval'
     }
     $handoffTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"responsible_handoff_v1"}'
     Assert-Status $handoffTemplate 201 'BLACK OPS lead can create the responsible incident handoff template'
