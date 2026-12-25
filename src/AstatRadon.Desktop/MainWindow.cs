@@ -5768,6 +5768,12 @@ try {
                             if (await reportDraftDialog.ShowAsync() != ContentDialogResult.Primary) return;
                             var citationCheck = AstatRadon.Core.Diagnostics.ReportCitationValidator.Validate(
                                 [summaryInput.Text, findingsInput.Text, limitationsInput.Text], knownCitations);
+                            var unreferencedLines = AstatRadon.Core.Diagnostics.ReportCitationValidator.FindUnreferencedFindingLines(findingsInput.Text, knownCitations);
+                            if (unreferencedLines.Count > 0)
+                            {
+                                var review = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Выводы без ссылок", Content = $"Строки выводов без ссылки на запись выгрузки: {string.Join(", ", unreferencedLines.Take(20))}. Ссылка помогает найти запись и не подтверждает вывод.", PrimaryButtonText = "Продолжить", CloseButtonText = "Исправить", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot }.ShowAsync();
+                                if (review != ContentDialogResult.Primary) continue;
+                            }
                             var unknownCitations = citationCheck.Unknown.Concat(citationCheck.Malformed).ToArray();
                             if (unknownCitations.Length == 0) break;
                             var citationWarning = new ContentDialog

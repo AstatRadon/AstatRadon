@@ -120,6 +120,9 @@ var citationCheck = AstatRadon.Core.Diagnostics.ReportCitationValidator.Validate
 Check(citationCheck.Unknown.SequenceEqual(new[] { "EVENT|99" }) && citationCheck.Malformed.Contains("[TASK invalid]"),
     "Report citations validate all sections and distinguish unknown and malformed references");
 
+var missingFindingRefs = ReportCitationValidator.FindUnreferencedFindingLines(
+    $"[MATERIAL {citationId}] Supported\nUnreferenced\n[EVENT 99] Unknown\n[EVENT 42] Known", [$"MATERIAL|{citationId}", "EVENT|42"]);
+Check(missingFindingRefs.SequenceEqual(new[] { 2, 3 }), "Report finding lines require references to known export records");
 var incompleteCitations = ReportCitationValidator.Validate(["[EVENT 42\n[TASK unfinished", "[ENTITY"], []);
 Check(incompleteCitations.Malformed.Count == 3 && incompleteCitations.Unknown.Count == 0,
     "Report citations detect missing closing brackets across lines");

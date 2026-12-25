@@ -12,6 +12,37 @@ public static class ReportCitationValidator
     private static readonly Regex CitationStart = new(@"\[(MATERIAL|TASK|ENTITY|ASSET|APPROVAL|EVENT)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
+    // Flag nonempty finding lines without a well-formed reference to this export.
+    // A reference is a navigation aid and does not establish evidentiary support.
+    public static IReadOnlyList<int> FindUnreferencedFindingLines(string findings, IEnumerable<string> knownReferences)
+    {
+        ArgumentNullException.ThrowIfNull(findings);
+        ArgumentNullException.ThrowIfNull(knownReferences);
+        if (findings.Length > 8000) throw new ArgumentException("Раздел отчёта превышает лимит.", nameof(findings));
+        var known = new HashSet<string>(knownReferences, StringComparer.OrdinalIgnoreCase);
+        var lines = findings.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+        var missing = new List<int>();
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i].Trim();
+            if (line.Length == 0 || !line.Any(char.IsLetterOrDigit)) continue;
+            bool found = false;
+            foreach (Match match in Citation.Matches(line))
+            {
+                var kind = match.Groups[1].Value.ToUpperInvariant();
+                var raw = match.Groups[2].Value;
+                var id = raw.Trim();
+                if (raw.Length == 0 || !char.IsWhiteSpace(raw[0])) continue;
+                bool valid = kind == "EVENT"
+                    ? long.TryParse(id, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n > 0
+                    : Guid.TryParseExact(id, "D", out var guid) && guid != Guid.Empty;
+                if (valid && known.Contains(kind + "|" + id)) { found = true; break; }
+            }
+            if (!found) missing.Add(i + 1);
+        }
+        return missing;
+    }
+
     public static ReportCitationCheck Validate(IEnumerable<string> sections, IEnumerable<string> knownReferences)
     {
         ArgumentNullException.ThrowIfNull(sections);
