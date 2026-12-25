@@ -4058,7 +4058,10 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
                  THEN member.member_role<>'lead' AND t.assigned_to=$2
                  ELSE member.member_role='lead' OR t.assigned_to=$2 END),false),
                (member.member_role='lead' AND o.status<>'closed' AND
-                 (NOT t.requires_independent_review OR t.status NOT IN ('done','cancelled'))),t.requires_independent_review,t.review_decision
+                 (NOT t.requires_independent_review OR t.status NOT IN ('done','cancelled'))),t.requires_independent_review,t.review_decision,
+               COALESCE((SELECT array_agg(d.depends_on ORDER BY d.created_at)
+                 FROM astatradon.black_ops_operation_task_dependencies d
+                 WHERE d.operation=t.operation AND d.task=t.id AND d.template_protected),ARRAY[]::uuid[])
         FROM astatradon.black_ops_operation_tasks t
         JOIN astatradon.black_ops_operations o ON o.id=t.operation
         JOIN astatradon.black_ops_operation_members member ON member.operation=t.operation AND member.account=$2
@@ -4074,7 +4077,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
         assignee = reader.GetString(6), createdBy = reader.GetGuid(7), createdAt = reader.GetDateTime(8), updatedAt = reader.GetDateTime(9),
         dueAt = reader.IsDBNull(10) ? (DateTime?)null : reader.GetDateTime(10),
         dependsOn = reader.GetFieldValue<Guid[]>(11),
-        canUpdateStatus = reader.GetBoolean(12), canAssign = reader.GetBoolean(13), requiresIndependentReview = reader.GetBoolean(14), reviewDecision = reader.IsDBNull(15) ? null : reader.GetString(15)
+        canUpdateStatus = reader.GetBoolean(12), canAssign = reader.GetBoolean(13), requiresIndependentReview = reader.GetBoolean(14), reviewDecision = reader.IsDBNull(15) ? null : reader.GetString(15), protectedDependencies = reader.GetFieldValue<Guid[]>(16)
     });
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(tasks);

@@ -7429,6 +7429,14 @@ try {
                                     var existingTask = tasks.FirstOrDefault(t => t.TryGetProperty("id", out var id) && id.TryGetGuid(out var parsed) && parsed == existingId);
                                     var existingTitle = existingTask.ValueKind == JsonValueKind.Object && existingTask.TryGetProperty("title", out var titleValue)
                                         ? titleValue.GetString() ?? existingId.ToString() : existingId.ToString();
+                                    var protectedEdge = task.TryGetProperty("protectedDependencies", out var protectedValues)
+                                        && protectedValues.ValueKind == JsonValueKind.Array
+                                        && protectedValues.EnumerateArray().Any(v => v.TryGetGuid(out var id) && id == existingId);
+                                    if (protectedEdge)
+                                    {
+                                        currentTaskPanel.Children.Add(new TextBlock { Text = $"Защищённая предпосылка · {existingTitle}", TextWrapping = TextWrapping.Wrap });
+                                        continue;
+                                    }
                                     currentTaskPanel.Children.Add(Button($"Удалить предпосылку · {existingTitle}", async () =>
                                     {
                                         var reason = await Prompt("Причина удаления предпосылки (минимум 8 символов)");
