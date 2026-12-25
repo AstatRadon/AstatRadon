@@ -4787,8 +4787,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/report-versions", async (Gu
     while (await reader.ReadAsync(ct)) {
         var content = reader.GetString(1);
         var recordedHash = reader.GetString(2);
-        var actualHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
-        if (!CryptographicOperations.FixedTimeEquals(Convert.FromHexString(recordedHash), Convert.FromHexString(actualHash))) {
+        if (!AstatRadon.Core.Diagnostics.ReportContentIntegrity.Verify(content, recordedHash)) {
             integrityFailure = true;
             continue;
         }

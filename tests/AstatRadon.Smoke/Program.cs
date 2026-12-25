@@ -88,6 +88,8 @@ var reportText = "Отчёт\nEvidence";
 var reportHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reportText)));
 Check(ReportContentIntegrity.Verify(reportText, reportHash.ToLowerInvariant()) &&
     !ReportContentIntegrity.Verify(reportText + "!", reportHash) &&
+    !ReportContentIntegrity.Verify(reportText, reportHash[..62]) &&
+    !ReportContentIntegrity.Verify(reportText, reportHash + "00") &&
     !ReportContentIntegrity.Verify(reportText, new string('Z', 64)) &&
     !ReportContentIntegrity.Verify(reportText, null), "Report content integrity validates UTF-8 and rejects tampering");
 
