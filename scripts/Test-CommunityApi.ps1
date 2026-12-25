@@ -1114,6 +1114,8 @@ $probe$;
     $restored=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"open","reason":"Restore isolated fixture"}'
     Assert-Status $restored 200 'Lead restores cancelled task'
     if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_status_changed' AND detail LIKE 'Task ${restoreId}: cancelled -> open:%'") -ne '1'){throw 'Task restoration audit missing.'}
+    $cleanupRestore=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"cancelled","reason":"Finish isolated restoration fixture"}'
+    Assert-Status $cleanupRestore 200 'Return restoration fixture to cancelled state'
     $nonLeadDependency=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{dependsOn=$prerequisiteTaskId;reason='Member cannot change task sequencing'}|ConvertTo-Json -Compress)
     Assert-Status $nonLeadDependency 403 'BLACK OPS task sequencing is lead-only'
     $dependencyCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dependsOn=$prerequisiteTaskId;reason='Finish prerequisite review before verification'}|ConvertTo-Json -Compress)
