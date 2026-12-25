@@ -93,6 +93,11 @@ using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
 var timelineFixture = Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-02T00:00:00Z","summary":"Second","detailsAndSourceReference":"source B"},{"eventTimeAsEntered":"2026-01-01T00:00:00Z","summary":"First","detailsAndSourceReference":"source A"}]}""");
 var timelineEvents = ForensicTimelineImport.Parse(timelineFixture);
 Check(timelineEvents.Count == 2 && timelineEvents[0].Summary == "First" && timelineEvents[0].Details == "source A", "Timeline import preserves sources and sorts event times");
+var timelineExport = ForensicTimelineImport.Export(timelineEvents, DateTimeOffset.UnixEpoch);
+Check(ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(timelineExport)).SequenceEqual(timelineEvents),
+    "Timeline export round trips event times, summaries and sources");
+try { ForensicTimelineImport.Export(Array.Empty<ImportedTimelineEvent>(), DateTimeOffset.UnixEpoch); throw new InvalidOperationException("Empty timeline exported."); }
+catch (ArgumentException) { }
 bool timelineRejected = false;
 try { ForensicTimelineImport.Parse(new byte[ForensicTimelineImport.MaximumBytes + 1]); } catch (ArgumentException) { timelineRejected = true; }
 Check(timelineRejected, "Timeline import rejects oversized input");
@@ -1514,6 +1519,7 @@ var investigationArchiveSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Persistence", "InvestigationArchiveStore.cs"));
 var desktopAppSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "App.xaml.cs"));
+var forensicTimelineSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "ForensicTimelineImport.cs"));
 var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
 var communityApiClientSource = await File.ReadAllTextAsync(Path.Combine(
@@ -2673,9 +2679,10 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("Проверить цепочку хранения", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Экспортировать цепочку хранения JSON", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Экспортировать временную шкалу JSON", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("eventTimeAsEntered = x.Time", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("noteSavedAtUtc = x.Note.UpdatedAt", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Event times and source references are researcher-entered and are not independently verified.", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ForensicTimelineImport.Export(events.Select", StringComparison.Ordinal) &&
+      forensicTimelineSource.Contains("eventTimeAsEntered = item.EventTime", StringComparison.Ordinal) &&
+      forensicTimelineSource.Contains("noteSavedAtUtc = item.NoteSavedAtUtc", StringComparison.Ordinal) &&
+      forensicTimelineSource.Contains("not independently verified", StringComparison.Ordinal) &&
       mainWindowSource.Contains("serverReportedVerified = verified", StringComparison.Ordinal) &&
       mainWindowSource.Contains("This export is not digitally signed by the server", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Использование ключей Black Vault", StringComparison.Ordinal) &&

@@ -1973,3 +1973,7 @@ GitHub Quality [#1757](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 Передача использует общий конструктор материала после проверки плана и повторного сравнения текста с показанной пользователю сводкой. Материал остаётся гипотезой с минимальной уверенностью. Desktop Release и Smoke прошли. Portable r119 SHA-256 308BD207F453CBF5E52F13208F3E8D53EA98DA1B84CC1DD22F8FACF37484B751.
 
 GitHub Quality [#1759](https://github.com/AstatRadon/AstatRadon/actions/runs/51723285320) успешно завершил Windows и PostgreSQL для 479f95b.
+
+## BLACK OPS — экспорт форензик-шкалы · 2026-12-25
+
+Экспорт и импорт используют общий формат с проверкой лимитов 500 событий и 1 МиБ. Сохранены введённые даты, источники и время сохранения заметки в экспорте. Импорт проверен обратным преобразованием. Desktop Release и Smoke прошли. Portable r120 SHA-256 B976F449DFB1F33099B6513BF94640D80ED949663AD23308D182466BC662AF8A.

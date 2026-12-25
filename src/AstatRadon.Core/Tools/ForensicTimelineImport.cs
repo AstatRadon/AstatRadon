@@ -3,12 +3,28 @@ using System.Text.Json;
 
 namespace AstatRadon.Core.Tools;
 
-public sealed record ImportedTimelineEvent(DateTimeOffset EventTime, string Summary, string Details);
+public sealed record ImportedTimelineEvent(DateTimeOffset EventTime, string Summary, string Details, DateTimeOffset? NoteSavedAtUtc = null);
 
 public static class ForensicTimelineImport
 {
     public const int MaximumBytes = 1_048_576;
     public const int MaximumEvents = 500;
+
+    public static string Export(IEnumerable<ImportedTimelineEvent> events, DateTimeOffset exportedAtUtc)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        var items = events.Take(MaximumEvents + 1).OrderBy(item => item.EventTime).ToArray();
+        if (items.Length is < 1 or > MaximumEvents) throw new ArgumentException("Укажите 1–500 событий для экспорта.");
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            format = "astatradon-local-forensic-timeline-v1",
+            exportedAtUtc = exportedAtUtc.ToUniversalTime(),
+            events = items.Select(item => new { eventTimeAsEntered = item.EventTime, summary = item.Summary, detailsAndSourceReference = item.Details, noteSavedAtUtc = item.NoteSavedAtUtc }),
+            limitation = "Event times and source references are researcher-entered and are not independently verified. This local export is not digitally signed."
+        }, new JsonSerializerOptions { WriteIndented = true });
+        _ = Parse(bytes);
+        return System.Text.Encoding.UTF8.GetString(bytes);
+    }
 
     public static IReadOnlyList<ImportedTimelineEvent> Parse(ReadOnlyMemory<byte> bytes)
     {
