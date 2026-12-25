@@ -90,6 +90,18 @@ using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
         "Custody verification checks independently recorded terminal hashes");
 }
 
+var integrityFixture = Encoding.UTF8.GetBytes("forensic fixture");
+var integrityHash = Convert.ToHexString(SHA256.HashData(integrityFixture));
+using (var integrityStream = new MemoryStream(integrityFixture))
+{
+    var match = await ForensicIntegrityComparison.CompareAsync(integrityStream, integrityHash.ToLowerInvariant());
+    Check(match.Matches && match.BytesRead == integrityFixture.Length, "Forensics compares local SHA-256 with reference");
+    integrityStream.Position = 0;
+    var mismatch = await ForensicIntegrityComparison.CompareAsync(integrityStream, new string('0', 64));
+    Check(!mismatch.Matches, "Forensics reports mismatched reference");
+    try { await ForensicIntegrityComparison.CompareAsync(integrityStream, "invalid"); throw new InvalidOperationException("Invalid hash accepted."); }
+    catch (ArgumentException) { }
+}
 var timelineFixture = Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-02T00:00:00Z","summary":"Second","detailsAndSourceReference":"source B"},{"eventTimeAsEntered":"2026-01-01T00:00:00Z","summary":"First","detailsAndSourceReference":"source A"}]}""");
 var timelineEvents = ForensicTimelineImport.Parse(timelineFixture);
 Check(timelineEvents.Count == 2 && timelineEvents[0].Summary == "First" && timelineEvents[0].Details == "source A", "Timeline import preserves sources and sorts event times");

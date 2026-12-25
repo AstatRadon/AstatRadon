@@ -1979,3 +1979,7 @@ GitHub Quality [#1759](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 Экспорт и импорт используют общий формат с проверкой лимитов 500 событий и 1 МиБ. Сохранены введённые даты, источники и время сохранения заметки в экспорте. Импорт проверен обратным преобразованием. Desktop Release и Smoke прошли. Portable r120 SHA-256 B976F449DFB1F33099B6513BF94640D80ED949663AD23308D182466BC662AF8A.
 
 GitHub Quality [#1761](https://github.com/AstatRadon/AstatRadon/actions/runs/51725531458) успешно завершил Windows и PostgreSQL для f4bee0e.
+
+## BLACK OPS — сравнение целостности · 2026-12-25
+
+Digital Forensics сравнивает выбранный локальный файл с предоставленным SHA-256 потоково, до 100 МиБ. Источник эталона не проверяется. Desktop Release и Smoke прошли. Portable r121 SHA-256 3ACED89EC59F24E77FDB590F70AA42F5776A078BB88CE70EE65E878EE95101E6.

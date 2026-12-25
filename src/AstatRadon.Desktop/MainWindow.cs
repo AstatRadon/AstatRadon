@@ -3167,7 +3167,7 @@ public sealed class MainWindow : Window
             ["Domain Analysis"] = [("Анализ DNS", "dns.lookup", "Установлено · системный DNS"), ("Поиск домена RDAP", "rdap.lookup", "Установлено · RDAP"), ("Поиск сертификатов", "cert.search", "Установлено · Certificate Transparency"), ("Проверка HTTPS/TLS", "source.verify", "Установлено · публичный хост")],
             ["IP and ASN Analysis"] = [("Маршруты публичного IP", "ripe.ip", "Установлено · RIPEstat"), ("Обзор ASN", "ripe.asn", "Установлено · RIPEstat")],
             ["Web Security"] = [("Анализ HTTP · разрешённый домен", "http.inspect", "Установлено · с разрешением"), ("Заголовки безопасности", "headers.inspect", "Установлено · ручной ввод"), ("Анализ TLS · разрешённый домен", "tls.inspect", "Установлено · с разрешением"), ("Анализ Cookie", "cookies.inspect", "Установлено · ручной ввод"), ("Анализ URL", "url.inspect", "Установлено"), ("Проверка конфигурации сайта", "web.audit", "Установлено · с разрешением")],
-            ["Digital Forensics"] = [("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("CERBERUS · профиль изолированной лаборатории", "cerberus.prepare", "Экспериментально · Windows Sandbox"), ("CERBERUS · импорт наблюдений", "cerberus.report", "Установлено · локально"), ("Анализ EXIF · JPEG", "file.exif", "Установлено"), ("Анализ PCAP · локально", "pcap.analyze", "Частично · PCAP и PCAP-NG"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
+            ["Digital Forensics"] = [("Сравнение SHA-256 с эталоном", "forensic.compare", "Установлено · локально"), ("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("CERBERUS · профиль изолированной лаборатории", "cerberus.prepare", "Экспериментально · Windows Sandbox"), ("CERBERUS · импорт наблюдений", "cerberus.report", "Установлено · локально"), ("Анализ EXIF · JPEG", "file.exif", "Установлено"), ("Анализ PCAP · локально", "pcap.analyze", "Частично · PCAP и PCAP-NG"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
             ["File Analysis"] = [("Метаданные файла", "file.inspect", "Установлено · локально"), ("SHA-256 файла", "file.hash", "Установлено · локально"), ("Сигнатура файла", "file.signature", "Установлено · локально"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("CERBERUS · изолированная лаборатория", "cerberus.prepare", "Экспериментально · Windows Sandbox"), ("EXIF JPEG", "file.exif", "Установлено · локально")],
             ["Log Analysis"] = [("Локальный анализ журнала", "logs.file", "Установлено · только локально")],
             ["Text Analysis"] = [("Анализ текста", "analyze", "Установлено · локально"), ("Проверка регулярного выражения", "regex.test", "Установлено · локально"), ("Кодировка UTF-8", "utf8", "Установлено · локально")],
@@ -3459,6 +3459,25 @@ public sealed class MainWindow : Window
             if (entry.Item2 == "link.graph") { await BuildLocalLinkGraphAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
             if (entry.Item2 == "timeline.local") { await BuildLocalTimelineAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
             if (entry.Item2 == "entities.local") { await BuildLocalEntityManagerAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
+            if (entry.Item2 == "forensic.compare")
+            {
+                try
+                {
+                    var expected = await Prompt("Ожидаемый SHA-256 из независимого источника");
+                    if (expected is null) return;
+                    var picker = new FileOpenPicker();
+                    picker.FileTypeFilter.Add("*");
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var file = await picker.PickSingleFileAsync();
+                    if (file is null) return;
+                    using var stream = await file.OpenStreamForReadAsync();
+                    var comparison = await ForensicIntegrityComparison.CompareAsync(stream, expected);
+                    output.Text = $"Проверка целостности · {file.Name}\nБайт: {comparison.BytesRead}\nОжидаемый SHA-256: {comparison.ExpectedSha256}\nВычисленный SHA-256: {comparison.ActualSha256}\nСовпадает: {(comparison.Matches ? "да" : "нет")}\nИсточник ожидаемого хеша независимо не проверен.";
+                    status.Text = "Сравнение выполнено локально.";
+                }
+                catch (Exception ex) { status.Text = "Не удалось сравнить хеш: " + Explain(ex); }
+                return;
+            }
             if (entry.Item2 == "evidence.verify") { await BuildEvidenceVerificationAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
             if (entry.Item2 == "academy.local") { page = "Academy"; RenderPage(); return; }
             if (RequiresAuthorization(entry.Item2))
