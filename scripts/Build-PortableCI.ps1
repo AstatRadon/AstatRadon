@@ -21,7 +21,7 @@ $manifest = foreach ($file in Get-ChildItem -LiteralPath $desktop -File -Recurse
 }
 $manifestPath = Join-Path $stage 'artifacts/startup/files.tsv'
 $manifest | Set-Content -LiteralPath $manifestPath -Encoding utf8
-foreach ($required in 'AstatRadon.exe','AstatRadon.Desktop.exe','artifacts/owner-profile/desktop/AstatRadon.Desktop.exe','artifacts/startup/probe/Probe.dll','artifacts/startup/files.tsv','THIRD-PARTY-NOTICES.txt') {
+foreach ($required in 'AstatRadon.exe','artifacts/owner-profile/desktop/AstatRadon.Desktop.exe','artifacts/startup/probe/Probe.dll','artifacts/startup/files.tsv','THIRD-PARTY-NOTICES.txt') {
     if (!(Test-Path -LiteralPath (Join-Path $stage $required) -PathType Leaf)) { throw "Missing $required" }
 }
 $archive = Join-Path $output 'AstatRadon-0.5.0-win-x64.zip'
