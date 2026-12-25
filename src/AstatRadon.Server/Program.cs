@@ -3516,6 +3516,9 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
     // Lock operations in a stable order to serialize transfers with lifecycle changes.
+    // Attachment transfer is explicitly requested and re-encrypted for the destination material ID.
+    using var transferKeys = request.IncludeAttachment && BlackVaultKeyRing.TryLoad(cfg, out var loadedTransferKeys) ? loadedTransferKeys : null;
+    if (request.IncludeAttachment && transferKeys is null) return Results.StatusCode(503);
     await using (var membership = new NpgsqlCommand("""
         SELECT o.id,o.status FROM astatradon.black_ops_operations o
         JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$3
@@ -3551,7 +3554,52 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
         if (await link.ExecuteNonQueryAsync(ct) != 1) return Results.Conflict(new { error = "transfer_already_exists" });
     }
     await BlackVaultCustody.AppendAsync(connection, transaction, destination, "submitted", actor.Value,
-        $"Transferred from operation {operationId:D}, material {materialId:D}; metadata only. {reason}", DateTimeOffset.UtcNow, ct);
+        $"Transferred from operation {operationId:D}, material {materialId:D}; {reason}", DateTimeOffset.UtcNow, ct);
+    if (request.IncludeAttachment)
+    {
+        byte[] nameNonce, nameCipher, nameTag, contentNonce, contentCipher, contentTag;
+        string keyId, expectedHash;
+        int version, expectedBytes;
+        await using (var file = new NpgsqlCommand("""
+            SELECT format_version,key_id,filename_nonce,filename_ciphertext,filename_tag,
+                   content_nonce,content_ciphertext,content_tag,plaintext_sha256,plaintext_bytes
+            FROM astatradon.black_ops_material_files WHERE material=$1 FOR SHARE
+            """, connection, transaction))
+        {
+            Add(file, materialId);
+            await using var reader = await file.ExecuteReaderAsync(ct);
+            if (!await reader.ReadAsync(ct)) return Results.Conflict(new { error = "source_attachment_required" });
+            version = reader.GetInt16(0); keyId = reader.GetString(1);
+            nameNonce = reader.GetFieldValue<byte[]>(2); nameCipher = reader.GetFieldValue<byte[]>(3); nameTag = reader.GetFieldValue<byte[]>(4);
+            contentNonce = reader.GetFieldValue<byte[]>(5); contentCipher = reader.GetFieldValue<byte[]>(6); contentTag = reader.GetFieldValue<byte[]>(7);
+            expectedHash = reader.GetString(8); expectedBytes = reader.GetInt32(9);
+        }
+        if (!transferKeys!.TryGetKey(keyId, out var oldKey)) return Results.StatusCode(503);
+        byte[] name = [], content = [];
+        try
+        {
+            name = BlackVaultEncryption.Decrypt(new(version, "filename", nameNonce, nameCipher, nameTag), oldKey.Span, materialId, "filename");
+            content = BlackVaultEncryption.Decrypt(new(version, "content", contentNonce, contentCipher, contentTag), oldKey.Span, materialId, "content");
+            var digest = Convert.ToHexString(SHA256.HashData(content));
+            if (content.Length != expectedBytes || !string.Equals(digest, expectedHash, StringComparison.Ordinal))
+                return Results.StatusCode(503);
+            var encryptedName = BlackVaultEncryption.Encrypt(name, transferKeys.ActiveKey.Span, destination, "filename");
+            var encryptedContent = BlackVaultEncryption.Encrypt(content, transferKeys.ActiveKey.Span, destination, "content");
+            await using var save = new NpgsqlCommand("""
+                INSERT INTO astatradon.black_ops_material_files
+                (material,format_version,key_id,filename_nonce,filename_ciphertext,filename_tag,content_nonce,content_ciphertext,content_tag,plaintext_sha256,plaintext_bytes,created_by)
+                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+                """, connection, transaction);
+            Add(save, destination, BlackVaultEncryption.FormatVersion, transferKeys.ActiveKeyId, encryptedName.Nonce,
+                encryptedName.Ciphertext, encryptedName.Tag, encryptedContent.Nonce, encryptedContent.Ciphertext,
+                encryptedContent.Tag, digest, content.Length, actor.Value);
+            await save.ExecuteNonQueryAsync(ct);
+            await BlackVaultCustody.AppendAsync(connection, transaction, destination, "file_attached", actor.Value,
+                $"Transferred attachment · SHA-256 {digest} · {content.Length} bytes", DateTimeOffset.UtcNow, ct);
+        }
+        catch (CryptographicException) { return Results.StatusCode(503); }
+        finally { CryptographicOperations.ZeroMemory(name); CryptographicOperations.ZeroMemory(content); }
+    }
     await using (var audit = new NpgsqlCommand("""
         INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail)
         VALUES($1,$3,'material_transferred',$4),($2,$3,'material_received',$4)
@@ -5940,4 +5988,4 @@ public partial class Program { }
 
 record BlackOperationsEditRequest(string? Title,string? Objective,string? AuthorizedScope,string? AuthorizationBasis,int Priority,string? Reason);
 
-record BlackOperationsTransferRequest(Guid DestinationOperation,string? Reason);
+record BlackOperationsTransferRequest(Guid DestinationOperation,string? Reason,bool IncludeAttachment = false);

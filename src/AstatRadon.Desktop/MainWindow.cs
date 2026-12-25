@@ -5887,14 +5887,17 @@ try {
                                         foreach (var target in destinations) picker.Items.Add(new ComboBoxItem { Content = target.Title, Tag = target.Id });
                                         var reason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина передачи", MaxLength = 500 };
                                         var panel = new StackPanel { Spacing = 8 };
+                                        var includeAttachment = new CheckBox { Content = "Также передать зашифрованную копию вложения", IsChecked = false };
                                         panel.Children.Add(picker); panel.Children.Add(reason);
-                                        panel.Children.Add(new TextBlock { Text = "Передаются метаданные. Вложение и обсуждение остаются в исходной операции.", TextWrapping = TextWrapping.Wrap });
+                                        if (material.TryGetProperty("hasFile", out var hasAttachment) && hasAttachment.ValueKind == JsonValueKind.True)
+                                            panel.Children.Add(includeAttachment);
+                                        panel.Children.Add(new TextBlock { Text = "По умолчанию передаются метаданные. При выборе вложения сервер проверит хеш и зашифрует копию для новой операции. Обсуждение остаётся в исходной операции.", TextWrapping = TextWrapping.Wrap });
                                         var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Передача материала", Content = panel,
                                             PrimaryButtonText = "Передать", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
                                         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
                                         if (picker.SelectedItem is not ComboBoxItem { Tag: Guid targetId } || reason.Text.Trim().Length < 8)
                                         { status.Text = "Выберите операцию и укажите причину от 8 символов."; return; }
-                                        await account.TransferBlackOperationsMaterialAsync(operation.Id, materialId, targetId, reason.Text.Trim());
+                                        await account.TransferBlackOperationsMaterialAsync(operation.Id, materialId, targetId, reason.Text.Trim(), includeAttachment.IsChecked == true);
                                         status.Text = "Материал передан на повторную проверку в операции назначения.";
                                         await LoadOperations();
                                     } catch (Exception ex) { status.Text = "Передача не выполнена: " + Explain(ex); }

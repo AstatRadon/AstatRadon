@@ -395,6 +395,13 @@ internal static class ServerChecks
             !transferRoute.Contains("BlackVaultCustody.AppendAsync", StringComparison.Ordinal) ||
             !transferRoute.Contains("'material_received'", StringComparison.Ordinal))
             throw new InvalidOperationException("Material transfers must require accepted sources, membership in both operations and auditable provenance.");
+        if (!transferRoute.Contains("request.IncludeAttachment", StringComparison.Ordinal) ||
+            !transferRoute.Contains("BlackVaultEncryption.Decrypt", StringComparison.Ordinal) ||
+            !transferRoute.Contains("BlackVaultEncryption.Encrypt", StringComparison.Ordinal) ||
+            !transferRoute.Contains("content.Length != expectedBytes", StringComparison.Ordinal) ||
+            !transferRoute.Contains("file_attached", StringComparison.Ordinal) ||
+            !transferRoute.Contains("CryptographicOperations.ZeroMemory(content)", StringComparison.Ordinal))
+            throw new InvalidOperationException("Attachment transfers must verify, re-encrypt and audit the copied content.");
         Console.WriteLine("PASS BLACK OPS transfer checks both memberships and records provenance");
         var editStart = programSource.IndexOf("app.MapPut(\"/black-ops/operations/{operationId:guid}\"", StringComparison.Ordinal);
         var editEnd = editStart < 0 ? -1 : programSource.IndexOf("app.MapGet(\"/black-ops/operations/{operationId:guid}/history\"", editStart, StringComparison.Ordinal);
