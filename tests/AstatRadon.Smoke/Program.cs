@@ -2170,6 +2170,12 @@ var missingReviewCitation = TacticalReviewResponseValidator.Validate(tacticalRev
 Check(!missingReviewCitation.IsStructurallyComplete && missingReviewCitation.UncitedRecordIds.Length == 2,
     "Tactical Review requires each selected ID in the record review section");
 var tacticalReviewUnknownId = Guid.Parse("11111111-1111-4111-8111-111111111111");
+var extractedHypotheses = TacticalReviewResponseValidator.ExtractHypotheses(
+    $"## Reviewable hypotheses\n- Possible cause {tacticalReviewAllowedId:D} {tacticalReviewUnknownId:D}\n## Human checks\nCheck source",
+    [tacticalReviewAllowedId]);
+Check(extractedHypotheses.Count == 1 && extractedHypotheses[0].SelectedReferences.Contains(tacticalReviewAllowedId) &&
+      extractedHypotheses[0].UnknownReferences.Contains(tacticalReviewUnknownId),
+    "Tactical review separates selected and unknown references in proposed hypotheses");
 var tacticalReviewUnknownCitation = TacticalReviewResponseValidator.Validate(tacticalReviewResponse + "\n" + tacticalReviewUnknownId.ToString("D"), [tacticalReviewAllowedId]);
 var tacticalReviewMissingSection = TacticalReviewResponseValidator.Validate("## Record review\n" + tacticalReviewAllowedId.ToString("D"), [tacticalReviewAllowedId]);
 Check(tacticalReviewResponseCheck.IsStructurallyComplete && tacticalReviewResponseCheck.CitedRecordIds.SequenceEqual([tacticalReviewAllowedId]) &&

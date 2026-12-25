@@ -28,6 +28,33 @@ public static class TacticalReviewResponseValidator
         @"(?i)(?<![0-9a-f])\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b(?![0-9a-f])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+    public sealed record HypothesisReview(string Text, Guid[] SelectedReferences, Guid[] UnknownReferences);
+
+    // Extract proposed hypotheses for human review, without treating citations as proof.
+    public static IReadOnlyList<HypothesisReview> ExtractHypotheses(string response, IEnumerable<Guid> allowedRecordIds)
+    {
+        ArgumentNullException.ThrowIfNull(allowedRecordIds);
+        var supplied = allowedRecordIds.Take(TacticalReviewPromptBuilder.MaximumMaterials + 1).ToArray();
+        _ = Validate(response, supplied);
+        var allowed = supplied.ToHashSet();
+        var result = new List<HypothesisReview>();
+        bool inSection = false;
+        foreach (var line in response.Split('\n'))
+        {
+            var text = line.Trim();
+            var heading = text.TrimStart('#').Trim().TrimEnd(':').Trim();
+            if (string.Equals(heading, "Reviewable hypotheses", StringComparison.OrdinalIgnoreCase))
+            { inSection = true; continue; }
+            if (text.StartsWith('#') || RequiredSections.Contains(heading, StringComparer.OrdinalIgnoreCase))
+            { inSection = false; continue; }
+            if (!inSection || !text.Any(char.IsLetterOrDigit)) continue;
+            if (result.Count >= 100) break;
+            var ids = GuidPattern.Matches(text).Select(m => Guid.Parse(m.Value)).Distinct().Order().ToArray();
+            result.Add(new(text, ids.Where(allowed.Contains).ToArray(), ids.Where(id => !allowed.Contains(id)).ToArray()));
+        }
+        return result;
+    }
+
     public static TacticalReviewResponseCheck Validate(string response, IEnumerable<Guid> allowedRecordIds)
     {
         ArgumentNullException.ThrowIfNull(response);

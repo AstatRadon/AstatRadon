@@ -6423,11 +6423,14 @@ try {
                             var selectedIds = selected.Where(item => item.Check.IsChecked == true).Select(item => item.Material.Id).ToArray();
                             if (selectedIds.Length == 0) { status.Text = "Выберите записи, включённые в исходный запрос."; return; }
                             var result = TacticalReviewResponseValidator.Validate(answer.Text, selectedIds);
+                            var hypotheses = TacticalReviewResponseValidator.ExtractHypotheses(answer.Text, selectedIds);
                             var details = new List<string>();
                             details.Add(result.IsStructurallyComplete ? "Структура и ссылки на выбранные ID прошли формальную проверку." : "Ответ требует ручной проверки структуры и ссылок.");
                             if (result.MissingSections.Length > 0) details.Add("Нет разделов с содержимым: " + string.Join(", ", result.MissingSections));
                             if (result.UncitedRecordIds.Length > 0) details.Add("Нет ссылок в Record review: " + string.Join(", ", result.UncitedRecordIds.Select(id => id.ToString("D"))));
                             if (result.UnknownRecordIds.Length > 0) details.Add("Неизвестные ID: " + string.Join(", ", result.UnknownRecordIds.Select(id => id.ToString("D"))));
+                            foreach (var hypothesis in hypotheses)
+                                details.Add($"Гипотеза для ручной проверки · {hypothesis.Text}\nВыбранные ссылки: {string.Join(", ", hypothesis.SelectedReferences)}\nНеизвестные ссылки: {string.Join(", ", hypothesis.UnknownReferences)}");
                             details.Add("Эта проверка не подтверждает истинность ответа. Проверьте каждое утверждение по исходным материалам.");
                             var resultDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка структуры", Content = new TextBlock { Text = string.Join("\n\n", details), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextBody) }, CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
                             await resultDialog.ShowAsync();
