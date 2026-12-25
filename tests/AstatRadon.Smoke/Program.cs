@@ -1816,6 +1816,10 @@ using (var exportedShadow = System.Text.Json.JsonDocument.Parse(shadowExport))
     Check(exportedShadow.RootElement.GetProperty("schema").GetString() == "astatradon.shadow.comparison.v1" &&
         exportedShadow.RootElement.GetProperty("difference").GetProperty("Added")[0].GetString() == "new-record",
         "SHADOW comparison export includes provenance and changes");
+bool inconsistentShadowRejected = false;
+try { ShadowSnapshotComparison.Compare("example.org", "A", "same", ["old"], "example.org", "A", "same", ["new"]); }
+catch (InvalidDataException) { inconsistentShadowRejected = true; }
+Check(inconsistentShadowRejected, "SHADOW rejects conflicting records with identical hashes");
 var shadowDiff = ShadowSnapshotComparison.Compare("example.org", "A", "1", ["old", "same"], "EXAMPLE.ORG", "a", "2", ["new", "same"]);
 var shadowMismatch = false;
 try { ShadowSnapshotComparison.Compare("example.org", "A", "1", [], "other.org", "A", "2", []); }

@@ -23,8 +23,11 @@ public static class ShadowSnapshotComparison
             throw new ArgumentException("Снимки должны относиться к одному домену и типу.");
         var before = first.ToHashSet(StringComparer.Ordinal);
         var after = second.ToHashSet(StringComparer.Ordinal);
-        return new(after.Except(before).Order(StringComparer.Ordinal).ToArray(),
-            before.Except(after).Order(StringComparer.Ordinal).ToArray(),
-            string.Equals(firstHash, secondHash, StringComparison.OrdinalIgnoreCase));
+        var added = after.Except(before).Order(StringComparer.Ordinal).ToArray();
+        var removed = before.Except(after).Order(StringComparer.Ordinal).ToArray();
+        var hashEqual = string.Equals(firstHash, secondHash, StringComparison.OrdinalIgnoreCase);
+        if (hashEqual && (added.Length != 0 || removed.Length != 0))
+            throw new InvalidDataException("Одинаковые хеши сопровождаются различными записями. Проверьте снимки.");
+        return new(added, removed, hashEqual);
     }
 }
