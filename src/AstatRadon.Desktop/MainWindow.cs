@@ -5969,14 +5969,36 @@ try {
                 {
                     try
                     {
-                        var reviews = await account.GetBlackVaultDueReviewsAsync(operation.Id);
-                        var entries = reviews.GetProperty("items").EnumerateArray().ToArray();
                         var panel = new StackPanel { Spacing = 8 };
-                        if (entries.Length == 0) panel.Children.Add(new TextBlock { Text = "Материалов с наступившим сроком нет." });
-                        foreach (var entry in entries)
-                            panel.Children.Add(new TextBlock { Text = $"{entry.GetProperty("title").GetString()} · {entry.GetProperty("materialId").GetGuid():D}\n{entry.GetProperty("reviewDueAt").GetDateTimeOffset().ToLocalTime():g} · {entry.GetProperty("reason").GetString()}", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
-                        if (reviews.GetProperty("truncated").GetBoolean()) panel.Children.Add(new TextBlock { Text = "Показаны первые 300 записей." });
-                        var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Просроченный пересмотр", Content = new ScrollViewer { Content = panel, MaxHeight = 500 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                        DateTimeOffset? afterTime = null;
+                        Guid? afterId = null;
+                        Button more = null!;
+                        var message = new TextBlock { TextWrapping = TextWrapping.Wrap };
+                        async Task LoadReviews()
+                        {
+                            more.IsEnabled = false;
+                            try
+                            {
+                                var reviews = await account.GetBlackVaultDueReviewsAsync(operation.Id, afterTime, afterId);
+                                var entries = reviews.GetProperty("items").EnumerateArray().ToArray();
+                                foreach (var entry in entries)
+                                    panel.Children.Add(new TextBlock { Text = $"{entry.GetProperty("title").GetString()} · {entry.GetProperty("materialId").GetGuid():D}\n{entry.GetProperty("reviewDueAt").GetDateTimeOffset().ToLocalTime():g} · {entry.GetProperty("reason").GetString()}", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+                                if (entries.Length > 0)
+                                {
+                                    afterTime = entries[^1].GetProperty("reviewDueAt").GetDateTimeOffset();
+                                    afterId = entries[^1].GetProperty("materialId").GetGuid();
+                                }
+                                else if (afterId is null) message.Text = "Материалов с наступившим сроком нет.";
+                                more.Visibility = reviews.GetProperty("truncated").GetBoolean() ? Visibility.Visible : Visibility.Collapsed;
+                            }
+                            catch (Exception ex) { message.Text = "Не удалось загрузить страницу: " + Explain(ex); }
+                            finally { more.IsEnabled = true; }
+                        }
+                        more = Button("Загрузить ещё", async () => await LoadReviews());
+                        await LoadReviews();
+                        var layout = new StackPanel { Spacing = 8 };
+                        layout.Children.Add(message); layout.Children.Add(panel); layout.Children.Add(more);
+                        var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Просроченный пересмотр", Content = new ScrollViewer { Content = layout, MaxHeight = 500 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
                         await dialog.ShowAsync();
                     }
                     catch (Exception ex) { status.Text = "Не удалось загрузить сроки: " + Explain(ex); }

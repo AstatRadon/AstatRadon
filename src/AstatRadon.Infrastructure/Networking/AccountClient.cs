@@ -502,9 +502,11 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
-	public async Task<JsonElement> GetBlackVaultDueReviewsAsync(Guid operationId, CancellationToken ct = default)
+	public async Task<JsonElement> GetBlackVaultDueReviewsAsync(Guid operationId, DateTimeOffset? afterTime = null, Guid? afterId = null, CancellationToken ct = default)
 	{
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/retention-reviews", null, ct);
+		if (afterTime.HasValue != afterId.HasValue || afterId == Guid.Empty) throw new ArgumentException("Invalid retention cursor.");
+		var cursor = afterTime.HasValue ? $"?afterTime={Uri.EscapeDataString(afterTime.Value.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture))}&afterId={afterId:D}" : "";
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/retention-reviews{cursor}", null, ct);
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 	public async Task<JsonElement> GetBlackVaultRetentionAsync(Guid operationId, Guid materialId, CancellationToken ct = default)

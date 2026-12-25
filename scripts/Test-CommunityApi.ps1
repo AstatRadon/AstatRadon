@@ -807,6 +807,12 @@ $probe$;
     if(!$dueRetention.reviewDue -or $dueRetention.legalHold){throw 'Due retention review not reported.'}
     $dueList=Invoke-RestMethod ($base+"black-ops/operations/$operationId/retention-reviews") -SkipCertificateCheck -Headers $outsiderHeaders
     if(@($dueList.items|Where-Object{$_.materialId -eq $materialId}).Count -ne 1){throw 'Due review missing from operation list.'}
+    $dueCursor=$dueList.items | Select-Object -First 1
+    $cursorTime=[uri]::EscapeDataString(([DateTimeOffset]$dueCursor.reviewDueAt).ToUniversalTime().ToString('O'))
+    $dueNext=Invoke-RestMethod ($base+"black-ops/operations/$operationId/retention-reviews?afterTime=$cursorTime&afterId=$($dueCursor.materialId)") -SkipCertificateCheck -Headers $outsiderHeaders
+    if(@($dueNext.items|Where-Object{$_.materialId -eq $dueCursor.materialId}).Count -ne 0){throw 'Retention cursor repeated the boundary item.'}
+    $invalidDueCursor=Invoke-WebRequest ($base+"black-ops/operations/$operationId/retention-reviews?afterId=$($dueCursor.materialId)") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    Assert-Status $invalidDueCursor 400 'Retention cursor requires both time and ID'
     $foreignDue=Invoke-WebRequest ($base+"black-ops/operations/$operationId/retention-reviews") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $foreignDue 403 'Nonmembers cannot list due reviews'
     $holdBody=@{reviewDueAt='2020-01-01T00:00:00Z';legalHold=$true;reason='Preserve for legal review'}|ConvertTo-Json -Compress
