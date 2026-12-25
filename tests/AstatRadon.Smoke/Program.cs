@@ -2123,7 +2123,8 @@ try
         """)))
     {
         var summary = await CerberusObservationReport.ReadAsync(reportStream);
-        Check(summary.Events == 3 && summary.EndObserved && summary.Counts["process added"] == 1, "CERBERUS imports bounded guest observations");
+        Check(summary.Events == 3 && summary.EndObserved && summary.Counts["process added"] == 1 &&
+            summary.SourceSha256 == Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(reportStream.ToArray())), "CERBERUS imports bounded guest observations with source hash");
     }
     foreach (var invalidSequence in new[] {
         "{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"process added\",\"data\":{}}",

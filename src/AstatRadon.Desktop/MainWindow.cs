@@ -3039,6 +3039,7 @@ public sealed class MainWindow : Window
         var cancelRun = Button("Отменить выполнение", () => activeRun?.Cancel());
         cancelRun.Visibility = Visibility.Collapsed;
         body.Children.Add(cancelRun);
+        CerberusObservationSummary? latestCerberusReport = null;
         CaptureGraph? latestCaptureGraph = null;
         PcapMetadataReport? latestCaptureReport = null;
         string? latestCaptureSha256 = null;
@@ -3145,6 +3146,18 @@ public sealed class MainWindow : Window
                 $"SPECTRE · локальная сводка UTC {DateTimeOffset.UtcNow:O}\nSHA-256 захвата: {latestCaptureSha256 ?? "не вычислен"}\nИсходные пакеты не включены. Проверьте происхождение захвата отдельно.\n\n{summary}",
                 false, false, DateTimeOffset.UtcNow, "Note", "Open", "Normal", "SPECTRE"));
             status.Text = "Сводка добавлена в локальные расследования. Исходные пакеты не передавались.";
+        }));
+        resultActions.Children.Add(Button("CERBERUS в расследование", async () =>
+        {
+            if (latestCerberusReport is not { } report) { status.Text = "Сначала импортируйте отчёт CERBERUS."; return; }
+            var title = await Prompt("Название заметки расследования", "CERBERUS · наблюдения");
+            if (string.IsNullOrWhiteSpace(title)) return;
+            var summary = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
+            var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+            await store.SaveNoteAsync(new Note(Guid.NewGuid().ToString("N"), title.Trim(),
+                $"CERBERUS · локальная сводка\nSHA-256 исходного JSONL: {report.SourceSha256}\nПодлинность и полнота наблюдений не подтверждены. Исходные события не включены.\n\n{summary}",
+                false, false, DateTimeOffset.UtcNow, "Note", "Open", "Normal", "CERBERUS"));
+            status.Text = "Сводка и хеш добавлены в локальные расследования.";
         }));
         resultActions.Children.Add(captureGraphButton);
         body.Children.Add(resultActions);
@@ -3463,6 +3476,7 @@ public sealed class MainWindow : Window
             var runStartedAt = DateTimeOffset.UtcNow;
             output.Text = "";
             latestStructuredResult = null;
+            latestCerberusReport = null;
             latestCaptureReport = null;
             latestCaptureSha256 = null;
             latestCaptureGraph = null; captureGraphButton.Visibility = Visibility.Collapsed;
@@ -3490,6 +3504,7 @@ public sealed class MainWindow : Window
                     if (file is null) return;
                     using var stream = await file.OpenStreamForReadAsync();
                     var report = await CerberusObservationReport.ReadAsync(stream, runToken);
+                    latestCerberusReport = report;
                     output.Text = $"CERBERUS · импорт наблюдений\nЗаписей: {report.Events}\nUTC: {report.FirstUtc:O} — {report.LastUtc:O}\nЗавершение отмечено: {(report.EndObserved ? "да" : "нет")}\n" +
                         string.Join("\n", report.Counts.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}: {pair.Value}")) +
                         "\nФайл предоставлен вручную. Подлинность и полнота наблюдений не подтверждены.";

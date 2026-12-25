@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace AstatRadon.Core.Tools;
 
 public sealed record CerberusObservationSummary(int Events, DateTimeOffset FirstUtc, DateTimeOffset LastUtc,
-    IReadOnlyDictionary<string, int> Counts, bool EndObserved);
+    IReadOnlyDictionary<string, int> Counts, bool EndObserved, string SourceSha256);
 
 /// <summary>Reads a manually exported guest observation log as untrusted data.</summary>
 public static class CerberusObservationReport
@@ -64,6 +64,7 @@ public static class CerberusObservationReport
             catch (JsonException ex) { throw new InvalidDataException("Некорректный JSONL CERBERUS.", ex); }
         }
         if (total == 0 || !counts.ContainsKey("monitor started")) throw new InvalidDataException("Нет начальной записи наблюдения.");
-        return new(total, first!.Value, last!.Value, counts, counts.ContainsKey("monitor ended"));
+        var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(buffer.GetBuffer().AsSpan(0, (int)buffer.Length)));
+        return new(total, first!.Value, last!.Value, counts, counts.ContainsKey("monitor ended"), digest);
     }
 }
