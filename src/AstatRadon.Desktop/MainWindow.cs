@@ -3147,6 +3147,17 @@ public sealed class MainWindow : Window
                 false, false, DateTimeOffset.UtcNow, "Note", "Open", "Normal", "SPECTRE"));
             status.Text = "Сводка добавлена в локальные расследования. Исходные пакеты не передавались.";
         }));
+        resultActions.Children.Add(Button("Экспорт CERBERUS…", async () =>
+        {
+            if (latestCerberusReport is not { } report) { status.Text = "Сначала импортируйте отчёт CERBERUS."; return; }
+            var picker = new FileSavePicker { SuggestedFileName = "astatradon-cerberus-summary" };
+            picker.FileTypeChoices.Add("JSON", [".json"]);
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var file = await picker.PickSaveFileAsync();
+            if (file is null) return;
+            await FileIO.WriteTextAsync(file, CerberusObservationReport.ExportJson(report, DateTimeOffset.UtcNow));
+            status.Text = "Сводка CERBERUS сохранена локально. Поля data и имя файла не включены.";
+        }));
         resultActions.Children.Add(Button("CERBERUS в расследование", async () =>
         {
             if (latestCerberusReport is not { } report) { status.Text = "Сначала импортируйте отчёт CERBERUS."; return; }

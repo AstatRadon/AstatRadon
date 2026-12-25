@@ -2124,6 +2124,12 @@ try
         """)))
     {
         var summary = await CerberusObservationReport.ReadAsync(reportStream);
+        using var export = System.Text.Json.JsonDocument.Parse(CerberusObservationReport.ExportJson(summary, DateTimeOffset.UnixEpoch));
+        var exported = export.RootElement;
+        Check(exported.GetProperty("schema").GetString() == "astatradon.cerberus.summary.v1" &&
+            !exported.GetProperty("provenanceVerified").GetBoolean() &&
+            exported.GetProperty("omittedTimelineEvents").GetInt32() == 0 &&
+            !exported.GetRawText().Contains("fixture"), "CERBERUS export is versioned and excludes raw event data");
         Check(summary.Timeline.Count == 4 && summary.Timeline[2].Kind == "process added", "CERBERUS timeline preserves event order");
         Check(summary.Events == 4 && summary.EndObserved && summary.Counts["process added"] == 1 &&
             summary.SourceSha256 == Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(reportStream.ToArray())), "CERBERUS imports bounded guest observations with source hash");

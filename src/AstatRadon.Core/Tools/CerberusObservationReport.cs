@@ -12,6 +12,25 @@ public sealed record CerberusObservationSummary(int Events, DateTimeOffset First
 /// <summary>Reads a manually exported guest observation log as untrusted data.</summary>
 public static class CerberusObservationReport
 {
+    public static string ExportJson(CerberusObservationSummary report, DateTimeOffset exportedAtUtc)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        return JsonSerializer.Serialize(new
+        {
+            schema = "astatradon.cerberus.summary.v1",
+            exportedAtUtc = exportedAtUtc.ToUniversalTime(),
+            report.SourceSha256,
+            report.Events,
+            report.FirstUtc,
+            report.LastUtc,
+            report.EndObserved,
+            report.Counts,
+            report.Timeline,
+            omittedTimelineEvents = report.Events - report.Timeline.Count,
+            provenanceVerified = false
+        }, new JsonSerializerOptions { WriteIndented = true });
+    }
+
     public const int TimelineLimit = 200;
     public const int MaximumBytes = 16 * 1024 * 1024;
     private static readonly HashSet<string> Kinds = new(StringComparer.Ordinal)
@@ -21,6 +40,7 @@ public static class CerberusObservationReport
         "file added", "file changed", "file removed", "registry added", "registry changed", "registry removed"
     };
 
+    /// <summary>Reads a manually exported guest observation log as untrusted data.</summary>
     public static async Task<CerberusObservationSummary> ReadAsync(Stream stream, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
