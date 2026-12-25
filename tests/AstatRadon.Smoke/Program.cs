@@ -123,6 +123,9 @@ Check(citationCheck.Unknown.SequenceEqual(new[] { "EVENT|99" }) && citationCheck
 var missingFindingRefs = ReportCitationValidator.FindUnreferencedFindingLines(
     $"[MATERIAL {citationId}] Supported\nUnreferenced\n[EVENT 99] Unknown\n[EVENT 42] Known", [$"MATERIAL|{citationId}", "EVENT|42"]);
 Check(missingFindingRefs.SequenceEqual(new[] { 2, 3 }), "Report finding lines require references to known export records");
+var reportCoverage = ReportCitationValidator.GetFindingCoverage($"[MATERIAL {citationId}] [MATERIAL {citationId}] [EVENT 99]", [$"MATERIAL|{citationId}", "EVENT|42"]);
+Check(reportCoverage.KnownCount == 2 && reportCoverage.ReferencedCount == 1 && reportCoverage.Unreferenced.SequenceEqual(new[] { "EVENT|42" }),
+    "Report coverage counts distinct known references only");
 var incompleteCitations = ReportCitationValidator.Validate(["[EVENT 42\n[TASK unfinished", "[ENTITY"], []);
 Check(incompleteCitations.Malformed.Count == 3 && incompleteCitations.Unknown.Count == 0,
     "Report citations detect missing closing brackets across lines");

@@ -5789,6 +5789,11 @@ try {
                             if (await citationWarning.ShowAsync() != ContentDialogResult.Primary) continue;
                             break;
                         }
+                        var coverage = AstatRadon.Core.Diagnostics.ReportCitationValidator.GetFindingCoverage(findingsInput.Text, knownCitations);
+                        report.AppendLine("## Ссылки выводов на записи");
+                        report.AppendLine($"Записей в выгрузке: {coverage.KnownCount}; упомянуто в выводах: {coverage.ReferencedCount}.");
+                        report.AppendLine("Отсутствие ссылки не означает, что запись не изучалась. Ссылки не подтверждают достоверность выводов.");
+                        report.AppendLine();
                         report.AppendLine("## Краткое резюме");
                         report.AppendLine(string.IsNullOrWhiteSpace(summaryInput.Text) ? "Не заполнено." : summaryInput.Text.Trim());
                         report.AppendLine();

@@ -43,6 +43,31 @@ public static class ReportCitationValidator
         return missing;
     }
 
+    public sealed record CitationCoverage(int KnownCount, int ReferencedCount, IReadOnlyList<string> Unreferenced);
+
+    // Coverage describes references in the supplied findings only, not the truth of conclusions.
+    public static CitationCoverage GetFindingCoverage(string findings, IEnumerable<string> knownReferences)
+    {
+        ArgumentNullException.ThrowIfNull(findings);
+        ArgumentNullException.ThrowIfNull(knownReferences);
+        if (findings.Length > 8000) throw new ArgumentException("Раздел отчёта превышает лимит.", nameof(findings));
+        var known = new HashSet<string>(knownReferences, StringComparer.OrdinalIgnoreCase);
+        var cited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Match match in Citation.Matches(findings))
+        {
+            var kind = match.Groups[1].Value.ToUpperInvariant();
+            var raw = match.Groups[2].Value;
+            if (raw.Length == 0 || !char.IsWhiteSpace(raw[0])) continue;
+            var id = raw.Trim();
+            bool valid = kind == "EVENT"
+                ? long.TryParse(id, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n > 0
+                : Guid.TryParseExact(id, "D", out var guid) && guid != Guid.Empty;
+            var reference = kind + "|" + id;
+            if (valid && known.Contains(reference)) cited.Add(reference);
+        }
+        return new(known.Count, cited.Count, known.Except(cited, StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray());
+    }
+
     public static ReportCitationCheck Validate(IEnumerable<string> sections, IEnumerable<string> knownReferences)
     {
         ArgumentNullException.ThrowIfNull(sections);
