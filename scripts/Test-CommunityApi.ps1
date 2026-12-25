@@ -487,6 +487,10 @@ $probe$;
         $secondDraftUpdatedAt=$secondDraft[0].GetProperty('updatedAt').GetString()
     } finally { $operationsDocument.Dispose() }
     $draftEditBody=@{title='Cross-operation isolation fixture';objective='Verify identifiers remain bound to their operation';authorizedScope='Loopback test container only; no external targets';authorizationBasis='Disposable automated integration fixture';priority=2;reason='Verify optimistic draft concurrency';expectedUpdatedAt=$secondDraftUpdatedAt}
+    $missingDraftVersion=$draftEditBody.Clone()
+    $missingDraftVersion.Remove('expectedUpdatedAt')
+    $missingDraftResponse=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId") -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body ($missingDraftVersion|ConvertTo-Json -Compress)
+    Assert-Status $missingDraftResponse 400 'Draft edits require an expected version'
     $draftEdit=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId") -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body ($draftEditBody|ConvertTo-Json -Compress)
     Assert-Status $draftEdit 200 'Current draft version can be edited'
     $staleDraftEdit=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId") -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body ($draftEditBody|ConvertTo-Json -Compress)

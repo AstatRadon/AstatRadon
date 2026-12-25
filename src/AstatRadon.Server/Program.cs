@@ -4685,7 +4685,9 @@ app.MapPut("/black-ops/operations/{operationId:guid}", async (Guid operationId, 
         await using var reader = await locked.ExecuteReaderAsync(ct);
         if (!await reader.ReadAsync(ct)) return Results.StatusCode(403);
         if (reader.GetString(0) != "draft") return Results.Conflict(new { error = "draft_required" });
-        if (request.ExpectedUpdatedAt is { } expected && expected.UtcDateTime != reader.GetDateTime(1).ToUniversalTime())
+        if (request.ExpectedUpdatedAt is not { } expected)
+            return Results.BadRequest(new { error = "expected_draft_version_required" });
+        if (expected.UtcDateTime != reader.GetDateTime(1).ToUniversalTime())
             return Results.Conflict(new { error = "draft_changed_reload_required" });
     }
     await using (var revision = new NpgsqlCommand("""
