@@ -1947,3 +1947,5 @@ GitHub Quality [#1748](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 ## BLACK OPS — жизненный цикл CERBERUS · 2026-12-25
 
 Импорт проверяет порядок начала образца и наблюдений, отклоняет повторный запуск и события после отказа от запуска. Smoke прошёл. Portable r115 SHA-256 FFC4181A18B79173A7129E80274DBEE453BAED38065F18E19FCF03C40A474015. Архив размещён на E: из-за ограниченного места на C:.
+
+GitHub Quality [#1750](https://github.com/AstatRadon/AstatRadon/actions/runs/51717338956) успешно завершил Windows и PostgreSQL для b6f6442.
