@@ -623,6 +623,16 @@ $probe$;
     $statusBody=@{status='active';reason='Approved test transition'}|ConvertTo-Json -Compress
     $statusChanged=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $statusBody
     Assert-Status $statusChanged 200 'BLACK OPS lead can move a draft operation to active'
+    $pausedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='paused';reason='Pause for reviewer access regression'}|ConvertTo-Json -Compress)
+    Assert-Status $pausedStatus 200 'Operation can be paused'
+    Invoke-Sql "UPDATE astatradon.black_ops_access SET enabled=false WHERE account='$outsiderFixtureId'"
+    try {
+        $resumeDenied=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Reviewer no longer authorized'}|ConvertTo-Json -Compress)
+        Assert-Status $resumeDenied 409 'Resumption rejects revoked reviewer'
+        if(($resumeDenied.Content|ConvertFrom-Json).error -ne 'approval_required'){throw 'Unexpected resume conflict.'}
+    } finally { Invoke-Sql "UPDATE astatradon.black_ops_access SET enabled=true WHERE account='$outsiderFixtureId'" }
+    $resumedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Reviewer access restored for fixture'}|ConvertTo-Json -Compress)
+    Assert-Status $resumedStatus 200 'Operation resumes with eligible reviewer'
     $terminalAuthorizationBody=@{commandKey='sha256';scopeFingerprint=$terminalFingerprint}|ConvertTo-Json -Compress
     $terminalAuthorized=Invoke-WebRequest ($base+"black-ops/operations/$operationId/terminal-authorizations") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $terminalAuthorizationBody
     Assert-Status $terminalAuthorized 201 'ASTAT Terminal authorizes a supported local command for an active operation member'

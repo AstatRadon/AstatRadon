@@ -4931,7 +4931,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
         var unfinishedCount = Convert.ToInt32(await unfinished.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
         if (unfinishedCount > 0) return Results.Conflict(new { error = "black_ops_tasks_not_resolved", unfinishedTaskCount = unfinishedCount });
     }
-    if(currentStatus=="draft"&&nextStatus=="active"){
+    if(currentStatus is ("draft" or "paused") && nextStatus=="active"){
         // The latest decision must still belong to an eligible independent reviewer.
         // Lock their access and MFA rows until activation commits.
         await using var approval=new NpgsqlCommand("""
