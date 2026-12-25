@@ -157,6 +157,10 @@ using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
         occurredAt = custodyAt, previousHash = custodyGenesis, eventHash = custodyHash } }
 })))
 {
+    Check(CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, custodyMaterial, custodyHash, out _) &&
+          !CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, Guid.NewGuid(), custodyHash, out _) &&
+          !CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, Guid.Empty, null, out _),
+        "Custody verification binds exports to independently specified material identity");
     Check(AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, custodyHash, out _) &&
           !AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, new string('0', 64), out _) &&
           !AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, "invalid", out _),

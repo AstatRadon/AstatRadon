@@ -5996,8 +5996,11 @@ try {
                         var file = await picker.PickSingleFileAsync(); if (file is null) return;
                         var bytes = await ReadLocalFileBoundedAsync(file.Path, AstatRadon.Core.Diagnostics.CustodyExportVerifier.MaximumExportBytes, CancellationToken.None);
                         using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 16 });
+                        var materialText = await Prompt("Ожидаемый UUID материала из независимой записи", "");
+                        if (!Guid.TryParse(materialText, out var expectedMaterial) || expectedMaterial == Guid.Empty)
+                        { status.Text = "Для проверки укажите корректный UUID материала."; return; }
                         var expected = await Prompt("Доверенный конечный SHA-256 (необязательно)", "");
-                        var valid = AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(document.RootElement,
+                        var valid = AstatRadon.Core.Diagnostics.CustodyExportVerifier.VerifyForMaterial(document.RootElement, expectedMaterial,
                             string.IsNullOrWhiteSpace(expected) ? null : expected.Trim(), out var message);
                         status.Text = (valid ? "Цепочка согласована. " : "Проверка не пройдена. ") + message;
                     }

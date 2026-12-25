@@ -12,6 +12,18 @@ public static class CustodyExportVerifier
 
     public static bool Verify(JsonElement export, out string message) => Verify(export, null, out message);
 
+    public static bool VerifyForMaterial(JsonElement export, Guid expectedMaterial, string? expectedFinalHash, out string message)
+    {
+        message = "Экспорт относится к другому материалу или идентификатор не указан.";
+        try
+        {
+            if (expectedMaterial == Guid.Empty || export.GetProperty("materialId").GetGuid() != expectedMaterial) return false;
+        }
+        catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or FormatException)
+        { return false; }
+        return Verify(export, expectedFinalHash, out message);
+    }
+
     // An independently recorded terminal hash can detect truncation or a rewritten chain.
     public static bool Verify(JsonElement export, string? expectedFinalHash, out string message)
     {
