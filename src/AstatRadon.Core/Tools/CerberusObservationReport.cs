@@ -34,6 +34,8 @@ public static class CerberusObservationReport
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         DateTimeOffset? first = null, last = null;
         int total = 0;
+        DateTimeOffset? previous = null;
+        bool ended = false;
         using var lines = new StringReader(content);
         while (lines.ReadLine() is { } line)
         {
@@ -50,6 +52,11 @@ public static class CerberusObservationReport
                     kind.GetString() is not { } name || !Kinds.Contains(name) ||
                     !root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object)
                     throw new InvalidDataException("Некорректная запись CERBERUS.");
+                if (ended || (total == 1 && name != "monitor started") ||
+                    (total > 1 && name == "monitor started") || (previous is { } prior && stamp < prior))
+                    throw new InvalidDataException("Нарушена последовательность событий CERBERUS.");
+                previous = stamp;
+                ended = name == "monitor ended";
                 first = first is null || stamp < first ? stamp : first;
                 last = last is null || stamp > last ? stamp : last;
                 counts[name] = counts.GetValueOrDefault(name) + 1;

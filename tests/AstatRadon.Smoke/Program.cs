@@ -2125,6 +2125,16 @@ try
         var summary = await CerberusObservationReport.ReadAsync(reportStream);
         Check(summary.Events == 3 && summary.EndObserved && summary.Counts["process added"] == 1, "CERBERUS imports bounded guest observations");
     }
+    foreach (var invalidSequence in new[] {
+        "{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"process added\",\"data\":{}}",
+        "{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor ended\",\"data\":{}}",
+        "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"monitor ended\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:02Z\",\"kind\":\"file added\",\"data\":{}}"
+    })
+    {
+        using var sequenceStream = new MemoryStream(Encoding.UTF8.GetBytes(invalidSequence));
+        try { await CerberusObservationReport.ReadAsync(sequenceStream); throw new InvalidOperationException("Invalid sequence accepted."); }
+        catch (InvalidDataException) { }
+    }
     foreach (var invalid in new[] { "{}", """{"atUtc":"2026-12-25T10:00:00Z","kind":"unknown","data":{}}""", "not json" })
     {
         using var invalidStream = new MemoryStream(Encoding.UTF8.GetBytes(invalid));

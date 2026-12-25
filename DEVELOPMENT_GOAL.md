@@ -2930,3 +2930,7 @@ GitHub Quality [#1742](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 Локальный импорт JSONL показывает диапазон UTC и количество событий по типам. Проверяются формат и пределы 16 МиБ / 10 000 записей. Подлинность и полнота не подтверждаются. Desktop Release и Smoke прошли. Portable r112 SHA-256 92B8FB0F1DE7283437FA280C18361F778E3E9909A6CD9DA2E25445EEF2F301C9.
 
 GitHub Quality [#1744](https://github.com/AstatRadon/AstatRadon/actions/runs/51713023733) успешно завершил Windows и PostgreSQL для b107c68.
+
+## BLACK OPS — последовательность CERBERUS · 2026-12-25
+
+Импорт отклоняет записи до начала наблюдения, повторное начало, события после завершения и обратный порядок UTC. Неполные журналы остаются помеченными как незавершённые. Smoke прошёл. Portable r113 SHA-256 F1B2459C0DB67382D15CC6875F822667892C09A8CD9E959C764BCA91E7DA225C.
