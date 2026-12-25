@@ -69,13 +69,14 @@ internal static class ServerChecks
         const string custodyGenesis = "0000000000000000000000000000000000000000000000000000000000000000";
         var custodyTime = DateTimeOffset.Parse("2026-12-22T12:00:00.0000000+00:00", System.Globalization.CultureInfo.InvariantCulture);
         var firstHash = BlackVaultCustody.ComputeEventHash(custodyMaterial, 1, "submitted", custodyActor, "fact · source archive · supplied sha256 none", custodyTime, custodyGenesis);
-        var secondHash = BlackVaultCustody.ComputeEventHash(custodyMaterial, 2, "accepted", custodyActor, "reviewed independently", custodyTime.AddMinutes(1), firstHash);
+        var reviewer = Guid.Parse("bbbbbbbb-cccc-dddd-eeee-ffffffffffff");
+        var secondHash = BlackVaultCustody.ComputeEventHash(custodyMaterial, 2, "accepted", reviewer, "reviewed independently", custodyTime.AddMinutes(1), firstHash);
         var thirdHash = BlackVaultCustody.ComputeEventHash(custodyMaterial, 3, "file_attached", custodyActor, "SHA-256 ABC · 12 bytes", custodyTime.AddMinutes(2), secondHash);
         var fourthHash = BlackVaultCustody.ComputeEventHash(custodyMaterial, 4, "file_downloaded", custodyActor, "SHA-256 ABC · 12 bytes", custodyTime.AddMinutes(3), thirdHash);
         var custodyEvents = new[]
         {
             new BlackVaultCustody.CustodyEvent(1, "submitted", custodyActor, "fact · source archive · supplied sha256 none", custodyTime, custodyGenesis, firstHash),
-            new BlackVaultCustody.CustodyEvent(2, "accepted", custodyActor, "reviewed independently", custodyTime.AddMinutes(1), firstHash, secondHash),
+            new BlackVaultCustody.CustodyEvent(2, "accepted", reviewer, "reviewed independently", custodyTime.AddMinutes(1), firstHash, secondHash),
             new BlackVaultCustody.CustodyEvent(3, "file_attached", custodyActor, "SHA-256 ABC · 12 bytes", custodyTime.AddMinutes(2), secondHash, thirdHash),
             new BlackVaultCustody.CustodyEvent(4, "file_downloaded", custodyActor, "SHA-256 ABC · 12 bytes", custodyTime.AddMinutes(3), thirdHash, fourthHash)
         };
