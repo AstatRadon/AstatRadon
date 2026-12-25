@@ -69,18 +69,15 @@ public static class BlackVaultBackup
             aes.Decrypt(envelope.Nonce, envelope.Ciphertext, envelope.Tag, plaintext, Context);
             using var doc = JsonDocument.Parse(plaintext);
             var root = doc.RootElement;
-            var content = root.GetProperty("content").GetBytesFromBase64();
             var hash = root.GetProperty("sha256").GetString() ?? "";
-            if (content.Length is < 1 or > 1_572_864 || !string.Equals(Convert.ToHexString(SHA256.HashData(content)), hash, StringComparison.OrdinalIgnoreCase))
-            { CryptographicOperations.ZeroMemory(content); throw new CryptographicException("Attachment digest mismatch."); }
             var operation = root.GetProperty("operation").GetGuid();
             var material = root.GetProperty("material").GetGuid();
             var fileName = root.GetProperty("fileName").GetString();
             if (operation == Guid.Empty || material == Guid.Empty || !ValidFileName(fileName))
-            {
-                CryptographicOperations.ZeroMemory(content);
                 throw new InvalidDataException("Invalid backup identity or filename.");
-            }
+            var content = root.GetProperty("content").GetBytesFromBase64();
+            if (content.Length is < 1 or > 1_572_864 || !string.Equals(Convert.ToHexString(SHA256.HashData(content)), hash, StringComparison.OrdinalIgnoreCase))
+            { CryptographicOperations.ZeroMemory(content); throw new CryptographicException("Attachment digest mismatch."); }
             return (operation, material, fileName!, content, hash);
         }
         finally { CryptographicOperations.ZeroMemory(key); CryptographicOperations.ZeroMemory(plaintext); }

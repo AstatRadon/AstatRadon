@@ -3409,9 +3409,9 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
     var fileName=request.FileName?.Trim();
     if(fileName is null||fileName.Length is <1 or >180||fileName.IndexOfAny(['\\','/','\0','<','>','"',':','|','?','*'])>=0||fileName.Any(char.IsControl)||fileName is "." or ".."||fileName.EndsWith('.')||fileName.EndsWith(' ')||string.IsNullOrWhiteSpace(request.ContentBase64)||request.ContentBase64.Length>2_097_152)return Results.BadRequest(new{error="invalid_black_vault_file"});
     byte[] plaintext;try{plaintext=Convert.FromBase64String(request.ContentBase64);}catch(FormatException){return Results.BadRequest(new{error="invalid_black_vault_file"});}
-    if(plaintext.Length is <1 or >1_572_864)return Results.BadRequest(new{error="black_vault_file_size_limit"});
+    if(plaintext.Length is <1 or >1_572_864){CryptographicOperations.ZeroMemory(plaintext);return Results.BadRequest(new{error="black_vault_file_size_limit"});}
     var digest=Convert.ToHexString(SHA256.HashData(plaintext));
-    if(request.Sha256 is not null&&!string.Equals(request.Sha256.Trim(),digest,StringComparison.OrdinalIgnoreCase))return Results.BadRequest(new{error="black_vault_sha256_mismatch"});
+    if(string.IsNullOrWhiteSpace(request.Sha256)||!string.Equals(request.Sha256.Trim(),digest,StringComparison.OrdinalIgnoreCase)){CryptographicOperations.ZeroMemory(plaintext);return Results.BadRequest(new{error="black_vault_sha256_mismatch"});}
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
     if(!await BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,"SubmitMaterials",ct))return Results.StatusCode(403);
     BlackVaultEncryption.EncryptedPayload encryptedName,encryptedContent;

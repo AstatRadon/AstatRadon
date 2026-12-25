@@ -558,7 +558,8 @@ $probe$;
     $secondMaterialResponse=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/materials") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Second-operation material';sourceLabel='Isolated fixture';sourceReference='fixture:second-operation';summary='Must remain bound to its creating operation.';confidence=3;classification='lead';sha256=$null}|ConvertTo-Json -Compress)
     Assert-Status $secondMaterialResponse 201 'BLACK OPS lead can create material in the second isolation fixture operation'
     $secondMaterialId=[string]($secondMaterialResponse.Content|ConvertFrom-Json).id
-    $secondMaterialFile=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/materials/$secondMaterialId/file") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{fileName='foreign-fixture.txt';contentBase64=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('encrypted foreign-operation attachment'));sha256=$null}|ConvertTo-Json -Compress)
+    $foreignBytes=[Text.Encoding]::UTF8.GetBytes('encrypted foreign-operation attachment')
+    $secondMaterialFile=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/materials/$secondMaterialId/file") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{fileName='foreign-fixture.txt';contentBase64=[Convert]::ToBase64String($foreignBytes);sha256=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($foreignBytes))}|ConvertTo-Json -Compress)
     Assert-Status $secondMaterialFile 201 'BLACK OPS lead can attach a file to the second isolation fixture material'
     foreach($foreignRead in @(
         @{Path="materials/$secondMaterialId/comments";Label='comments'},
@@ -577,7 +578,8 @@ $probe$;
     Assert-Status $crossMaterialCustody 404 'A member cannot read custody events for material from another operation'
     $crossMaterialFileRead=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$secondMaterialId/file") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
     Assert-Status $crossMaterialFileRead 404 'A member cannot download material file from another operation'
-    $crossMaterialFileWrite=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$secondMaterialId/file") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{fileName='cross-operation.txt';contentBase64=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('must not attach'));sha256=$null}|ConvertTo-Json -Compress)
+    $crossBytes=[Text.Encoding]::UTF8.GetBytes('must not attach')
+    $crossMaterialFileWrite=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$secondMaterialId/file") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{fileName='cross-operation.txt';contentBase64=[Convert]::ToBase64String($crossBytes);sha256=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($crossBytes))}|ConvertTo-Json -Compress)
     Assert-Status $crossMaterialFileWrite 409 'A member cannot attach a file to material from another operation'
     $crossMaterialReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$secondMaterialId/review") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{decision='accepted';reason='Cross-operation material review binding probe'}|ConvertTo-Json -Compress)
     Assert-Status $crossMaterialReview 403 'A member cannot review material from another operation'
@@ -829,7 +831,9 @@ $probe$;
     $nonmemberMaterials=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $nonmemberMaterials 403 'A nonmember cannot read operation materials'
     $mismatchedBytes=[Text.Encoding]::UTF8.GetBytes('Different evidence bytes')
-    $mismatchedUpload=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{fileName='mismatched fixture.txt';contentBase64=[Convert]::ToBase64String($mismatchedBytes);sha256=$null}|ConvertTo-Json -Compress)
+    $missingDigest=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{fileName='missing digest.txt';contentBase64=[Convert]::ToBase64String($evidenceBytes);sha256=$null}|ConvertTo-Json -Compress)
+    Assert-Status $missingDigest 400 'Black Vault requires the verified attachment digest'
+    $mismatchedUpload=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{fileName='mismatched fixture.txt';contentBase64=[Convert]::ToBase64String($mismatchedBytes);sha256=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($mismatchedBytes))}|ConvertTo-Json -Compress)
     Assert-Status $mismatchedUpload 409 'Black Vault rejects attachment bytes that differ from the material SHA-256'
     if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_material_files WHERE material='$materialId'") -ne '0' -or (Read-Sql "SELECT count(*) FROM astatradon.black_ops_material_custody WHERE material='$materialId'") -ne '1'){throw 'Rejected digest mismatch changed attachment or custody history.'}
     Write-Output 'PASS Black Vault digest mismatch leaves attachment storage and custody history unchanged'
