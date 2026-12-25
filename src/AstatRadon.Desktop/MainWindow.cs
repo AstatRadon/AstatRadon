@@ -6221,7 +6221,16 @@ try {
                                             InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                                             var file = await picker.PickSaveFileAsync(); if (file is null) return;
                                             await FileIO.WriteBytesAsync(file, backup);
-                                            status.Text = "Защищённая копия вложения сохранена.";
+                                            using var savedStream = await file.OpenStreamForReadAsync();
+                                            var verifiedBackup = await AstatRadon.Infrastructure.Persistence.BlackVaultBackup.OpenAsync(savedStream, password.Password);
+                                            try
+                                            {
+                                                if (verifiedBackup.Operation != operation.Id || verifiedBackup.Material != materialId ||
+                                                    !string.Equals(verifiedBackup.Sha256, downloaded.GetProperty("sha256").GetString(), StringComparison.OrdinalIgnoreCase))
+                                                { status.Text = "Копия сохранена, но её идентификатор или SHA-256 не совпал. Не используйте её как проверенную."; return; }
+                                                status.Text = "Защищённая копия сохранена и проверена повторным чтением. SHA-256: " + verifiedBackup.Sha256;
+                                            }
+                                            finally { CryptographicOperations.ZeroMemory(verifiedBackup.Content); }
                                         }
                                         catch (Exception ex) { status.Text = "Не удалось создать копию: " + Explain(ex); }
                                         finally { if (content is not null) CryptographicOperations.ZeroMemory(content); password.Password = ""; confirm.Password = ""; }
