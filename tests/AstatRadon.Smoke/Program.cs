@@ -1633,6 +1633,22 @@ Check(mainWindowSource.Contains("GetBlackOperationsMessagesAsync(operation.Id, r
       mainWindowSource.Contains("Сообщение участникам этой операции", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Communicate", StringComparison.Ordinal),
     "BLACK OPS tactical communications are operation-scoped and use a separately assigned capability");
+// JPEG APP1 contains an IFD0 pointer to the EXIF subdirectory.
+var exifTiff = new byte[44];
+exifTiff[0] = 0x49; exifTiff[1] = 0x49; exifTiff[2] = 42; exifTiff[4] = 8;
+exifTiff[8] = 1; exifTiff[10] = 0x69; exifTiff[11] = 0x87;
+exifTiff[12] = 4; exifTiff[14] = 1; exifTiff[18] = 26;
+exifTiff[26] = 1; exifTiff[28] = 0x02; exifTiff[29] = 0xA0;
+exifTiff[30] = 4; exifTiff[32] = 1; exifTiff[36] = 0x80; exifTiff[37] = 0x07;
+var exifJpeg = new byte[] { 0xFF, 0xD8, 0xFF, 0xE1, 0, 52, 0x45, 0x78, 0x69, 0x66, 0, 0 }.Concat(exifTiff).ToArray();
+Check(JpegExifInspector.InspectJpegExif("sample.jpg", exifJpeg).Contains("Ширина изображения: 1920", StringComparison.Ordinal),
+    "JPEG EXIF reads image dimensions from the linked EXIF subdirectory");
+var badExif = (byte[])exifJpeg.Clone();
+badExif[12 + 18] = 36;
+bool badExifRejected = false;
+try { JpegExifInspector.InspectJpegExif("sample.jpg", badExif); }
+catch (InvalidDataException) { badExifRejected = true; }
+Check(badExifRejected, "JPEG EXIF rejects truncated linked subdirectories");
 Check(mainWindowSource.Contains("Запустить серию DNS-снимков", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Запустить серию CT-снимков", StringComparison.Ordinal) &&
       mainWindowSource.Contains("shadowSessionCts?.Cancel()", StringComparison.Ordinal) &&
