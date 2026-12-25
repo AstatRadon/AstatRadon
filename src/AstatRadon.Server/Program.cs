@@ -3532,6 +3532,44 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials",async(Guid oper
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'material_submitted',$3)",connection,transaction)){Add(audit,operationId,actorId.Value,$"{newMaterialId:D} · {classification} · confidence {request.Confidence} · source {source}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Created($"/black-ops/operations/{operationId:D}/materials",new{id=newMaterialId,reviewStatus="pending",custody="recorded"});
 });
 
+app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/transfers", async (
+    Guid operationId, Guid materialId, HttpContext ctx, CancellationToken ct) =>
+{
+    if (db is null) return Results.StatusCode(503);
+    var actor = await SignedInAccountId(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (!await BlackOperationsPermissions.HasAsync(db, ctx, actor.Value, "ReadMaterials", ct)) return Results.StatusCode(403);
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    await using (var membership = new NpgsqlCommand("""
+        SELECT material.id FROM astatradon.black_ops_operation_materials material
+        JOIN astatradon.black_ops_operation_members member ON member.operation=material.operation AND member.account=$3
+        WHERE material.operation=$1 AND material.id=$2 FOR SHARE OF material,member
+        """, connection, transaction))
+    {
+        Add(membership, operationId, materialId, actor.Value);
+        if (await membership.ExecuteScalarAsync(ct) is null) return Results.StatusCode(403);
+    }
+    await using var command = new NpgsqlCommand("""
+        SELECT t.destination_operation,t.destination_material,t.reason,t.created_at,m.review_status,m.review_reason,m.reviewed_at
+        FROM astatradon.black_ops_material_transfers t
+        JOIN astatradon.black_ops_operation_members member ON member.operation=t.destination_operation AND member.account=$3
+        JOIN astatradon.black_ops_operation_materials m ON m.id=t.destination_material AND m.operation=t.destination_operation
+        WHERE t.source_operation=$1 AND t.source_material=$2 ORDER BY t.created_at DESC LIMIT 200
+        """, connection, transaction);
+    Add(command, operationId, materialId, actor.Value);
+    var rows = new List<object>();
+    await using (var reader = await command.ExecuteReaderAsync(ct))
+        while (await reader.ReadAsync(ct))
+            rows.Add(new { destinationOperation = reader.GetGuid(0), destinationMaterial = reader.GetGuid(1),
+                reason = reader.GetString(2), createdAt = reader.GetDateTime(3), reviewStatus = reader.GetString(4),
+                reviewReason = reader.IsDBNull(5) ? null : reader.GetString(5),
+                reviewedAt = reader.IsDBNull(6) ? (DateTime?)null : reader.GetDateTime(6) });
+    await transaction.CommitAsync(ct);
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(rows);
+});
+
 app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/transfer", async (
     Guid operationId, Guid materialId, HttpContext ctx, BlackOperationsTransferRequest request, CancellationToken ct) =>
 {

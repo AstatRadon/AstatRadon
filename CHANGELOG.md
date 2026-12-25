@@ -1,5 +1,10 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 2026-12-25 · BLACK OPS Intelligence Transfer
+
+Добавлен просмотр исходящих передач и состояния независимой проверки.
+
+
 ## 2026-12-25 · BLACK OPS Reverse Engineering Lab
 
 Добавлен разбор загрузочных сегментов ELF и расположения точки входа.

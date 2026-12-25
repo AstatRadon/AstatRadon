@@ -6124,6 +6124,22 @@ try {
                                     } catch (Exception ex) { status.Text = "Передача не выполнена: " + Explain(ex); }
                                 }));
                             }
+                            materialRows.Children.Add(Button("Исходящие передачи", async () =>
+                            {
+                                try
+                                {
+                                    var transfers = await account.GetBlackOperationsMaterialTransfersAsync(operation.Id, materialId);
+                                    var panel = new StackPanel { Spacing = 8 };
+                                    if (transfers.Count == 0) panel.Children.Add(new TextBlock { Text = "Нет передач в доступные вам операции.", TextWrapping = TextWrapping.Wrap });
+                                    foreach (var transfer in transfers)
+                                    {
+                                        string Field(string key) => transfer.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "—" : "—";
+                                        panel.Children.Add(new TextBlock { Text = $"Операция {Field("destinationOperation")} · материал {Field("destinationMaterial")}\nРешение: {Field("reviewStatus")} · передано: {Field("createdAt")}\nПричина передачи: {Field("reason")}\nПричина решения: {Field("reviewReason")} · время: {Field("reviewedAt")}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) });
+                                    }
+                                    await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Исходящие передачи", Content = new ScrollViewer { Content = panel, MaxHeight = 520 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                                }
+                                catch (Exception ex) { status.Text = "Не удалось загрузить передачи: " + Explain(ex); }
+                            }));
                             materialRows.Children.Add(Button("Обсуждение материала", async () =>
                             {
                                 try
