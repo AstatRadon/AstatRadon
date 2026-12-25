@@ -1,1 +1,4 @@
 *.sh text eol=lf
+
+# Mirrored website assets must be byte-identical on Windows and Linux.
+*.css text eol=lf
