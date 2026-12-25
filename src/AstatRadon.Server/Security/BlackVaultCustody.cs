@@ -60,7 +60,9 @@ public static class BlackVaultCustody
         materialLock.Parameters.AddWithValue(operationId);
         if (await materialLock.ExecuteScalarAsync(cancellationToken) is not Guid) return false;
         var events = await ReadLockedAsync(connection, transaction, materialId, cancellationToken);
-        return events.Count > 0 && Verify(materialId, events);
+        return events.Count > 0 && Verify(materialId, events) &&
+            events[0].Action == "submitted" &&
+            events.LastOrDefault(item => item.Action is "accepted" or "rejected")?.Action == "accepted";
     }
 
     private static async Task<List<CustodyEvent>> ReadLockedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid materialId, CancellationToken cancellationToken)

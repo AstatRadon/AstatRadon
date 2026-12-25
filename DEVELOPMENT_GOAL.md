@@ -2992,3 +2992,7 @@ GitHub Quality [#1767](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 ## BLACK OPS — сообщения об отказе переноса · 2026-12-25
 
 Desktop различает повреждённую цепочку хранения и повторную передачу. ServerChecks и сборка прошли. Portable r125 SHA-256 89022F78DA6F26794C4E9CA7DEC843D511C50235C1C6F0DB9BB20F69CC6509AE. Production не изменялся.
+
+## BLACK OPS — история решения о материале · 2026-12-25
+
+Передача требует события submitted в начале проверенной цепочки и последнего решения accepted. ServerChecks и сборка прошли. Portable r126 SHA-256 D719D54E99DD948048CE3CDBAA511C720D4CF0C1C29028BEEF8AFD733288DA67. GitHub Quality [#1772](https://github.com/AstatRadon/AstatRadon/actions/runs/51733330294) прошёл Windows и PostgreSQL. Production не изменялся.
