@@ -3811,6 +3811,9 @@ public sealed class MainWindow : Window
                             var bytes = await ReadLocalFileBoundedAsync(file.Path, maxBinaryReviewBytes, runToken);
                             try
                             {
+                                // Bind the displayed digest to the exact snapshot passed to the parser.
+                                hash = Convert.ToHexString(SHA256.HashData(bytes));
+                                byteCount = bytes.LongLength;
                                 var report = BinaryArtifactInspector.Inspect(bytes);
                                 if (report is not null)
                                     binarySummary = $"\n\nСтатический разбор {report.Format} · файл не запускался\nАрхитектура: {report.Architecture}\nМетаданные: {(report.Metadata is null || report.Metadata.Count == 0 ? "не найдены" : string.Join("; ", report.Metadata))}\nСекции: {(report.Sections.Count == 0 ? "не найдены" : string.Join(", ", report.Sections))}\nИмпортируемые библиотеки: {(report.Imports.Count == 0 ? "не найдены или не прочитаны" : string.Join(", ", report.Imports))}\nПервые печатные строки: {(report.PrintableStrings.Count == 0 ? "не найдены" : string.Join(" | ", report.PrintableStrings))}\nПодпись: {report.SignatureInfo}{(report.ParseNote is null ? "" : "\nПримечание: " + report.ParseNote)}";

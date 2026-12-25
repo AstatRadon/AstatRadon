@@ -571,6 +571,7 @@ Check(peReport is { Format: "PE", Architecture: "x64" } && peReport.Sections.Any
       malformedDynamicReport is { Format: "ELF", ParseNote: not null } &&
       elfReport.Sections.Any(x => x.StartsWith(".shstrtab", StringComparison.Ordinal) && x.Contains(" H ", StringComparison.Ordinal)) && elfReport.Imports.Contains("libdemo.so", StringComparer.Ordinal) &&
       elfReport.Metadata is { Count: 2 } && elfReport.Metadata.Any(x => x.Contains("Executable", StringComparison.Ordinal)) && elfReport.Metadata.Any(x => x.Contains("0x401000", StringComparison.Ordinal)) &&
+      startupWindowSource.Contains("hash = Convert.ToHexString(SHA256.HashData(bytes))", StringComparison.Ordinal) &&
       startupWindowSource.Contains("BinaryArtifactInspector.Inspect(bytes)", StringComparison.Ordinal) &&
       startupWindowSource.Contains("maxBinaryReviewBytes = 16L * 1024 * 1024", StringComparison.Ordinal),
     "Bounded local reverse-engineering review extracts PE imports, ELF sections, and printable strings without executing files");

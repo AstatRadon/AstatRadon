@@ -1,5 +1,10 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 2026-12-25 · BLACK OPS file inspection
+
+SHA-256 структурного анализа вычисляется по тому же снимку байтов, который получает анализатор.
+
+
 ## 2026-12-25 · BLACK OPS Reverse Engineering Lab
 
 Добавлена энтропия секций ELF с ограничением объёма обработки.
