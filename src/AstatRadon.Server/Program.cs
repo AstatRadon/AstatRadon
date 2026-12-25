@@ -3994,7 +3994,11 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
     await using var command = db.CreateCommand("""
         SELECT t.id,t.title,t.description,t.priority,t.status,t.assigned_to,COALESCE(a.name,''),t.created_by,t.created_at,t.updated_at,t.due_at,
                COALESCE((SELECT array_agg(d.depends_on ORDER BY d.created_at) FROM astatradon.black_ops_operation_task_dependencies d WHERE d.operation=t.operation AND d.task=t.id),ARRAY[]::uuid[]),
-               COALESCE((member.member_role='lead' OR t.assigned_to=$2),false),(member.member_role='lead' AND o.status<>'closed'),t.requires_independent_review,t.review_decision
+               COALESCE((o.status<>'closed' AND CASE WHEN t.requires_independent_review
+                 THEN member.member_role<>'lead' AND t.assigned_to=$2
+                 ELSE member.member_role='lead' OR t.assigned_to=$2 END),false),
+               (member.member_role='lead' AND o.status<>'closed' AND
+                 (NOT t.requires_independent_review OR t.status NOT IN ('done','cancelled'))),t.requires_independent_review,t.review_decision
         FROM astatradon.black_ops_operation_tasks t
         JOIN astatradon.black_ops_operations o ON o.id=t.operation
         JOIN astatradon.black_ops_operation_members member ON member.operation=t.operation AND member.account=$2
