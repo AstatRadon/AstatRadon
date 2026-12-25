@@ -2940,3 +2940,5 @@ GitHub Quality [#1746](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 ## BLACK OPS — передача сводки CERBERUS в расследование · 2026-12-25
 
 Локальная заметка сохраняет сводку и SHA-256 исходных байтов JSONL. Хеш не подтверждает происхождение. Desktop Release и Smoke прошли. Portable r114 SHA-256 22F4B801F6B1EE540FC65108302BABAD29613B0DE83014973F62DF91205E482E.
+
+GitHub Quality [#1748](https://github.com/AstatRadon/AstatRadon/actions/runs/51715913073) успешно завершил Windows и PostgreSQL для 77aac2c.
