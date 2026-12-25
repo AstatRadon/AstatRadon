@@ -123,6 +123,9 @@ Check(citationCheck.Unknown.SequenceEqual(new[] { "EVENT|99" }) && citationCheck
 var missingFindingRefs = ReportCitationValidator.FindUnreferencedFindingLines(
     $"[MATERIAL {citationId}] Supported\nUnreferenced\n[EVENT 99] Unknown\n[EVENT 42] Known", [$"MATERIAL|{citationId}", "EVENT|42"]);
 Check(missingFindingRefs.SequenceEqual(new[] { 2, 3 }), "Report finding lines require references to known export records");
+var extractedReportRefs = ReportCitationValidator.ExtractReferences($"[MATERIAL {citationId}] [EVENT 42] [EVENT 42] [TASK invalid]");
+Check(extractedReportRefs.Count == 2 && extractedReportRefs.Contains("EVENT|42") && extractedReportRefs.Contains($"MATERIAL|{citationId}"),
+    "Server report reference extraction deduplicates valid typed references");
 var reportCoverage = ReportCitationValidator.GetFindingCoverage($"[MATERIAL {citationId}] [MATERIAL {citationId}] [EVENT 99]", [$"MATERIAL|{citationId}", "EVENT|42"]);
 Check(reportCoverage.KnownCount == 2 && reportCoverage.ReferencedCount == 1 && reportCoverage.Unreferenced.SequenceEqual(new[] { "EVENT|42" }),
     "Report coverage counts distinct known references only");

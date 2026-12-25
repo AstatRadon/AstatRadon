@@ -4838,6 +4838,25 @@ app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (G
         Add(operationLock, operationId, accountId.Value);
         if (await operationLock.ExecuteScalarAsync(ct) is not Guid) return Results.StatusCode(403);
     }
+    IReadOnlyList<string> references;
+    try { references = AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(content); }
+    catch (ArgumentException) { return Results.BadRequest(new { error = "too_many_report_references" }); }
+    if (references.Count > 0) {
+        await using var known = new NpgsqlCommand("""
+            SELECT 'MATERIAL|' || id::text FROM astatradon.black_ops_operation_materials WHERE operation=$1 AND lower('MATERIAL|' || id::text)=ANY($2)
+            UNION ALL SELECT 'TASK|' || id::text FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND lower('TASK|' || id::text)=ANY($2)
+            UNION ALL SELECT 'ENTITY|' || id::text FROM astatradon.black_ops_operation_entities WHERE operation=$1 AND lower('ENTITY|' || id::text)=ANY($2)
+            UNION ALL SELECT 'ASSET|' || id::text FROM astatradon.black_ops_surface_assets WHERE operation=$1 AND lower('ASSET|' || id::text)=ANY($2)
+            UNION ALL SELECT 'APPROVAL|' || id::text FROM astatradon.black_ops_operation_approvals WHERE operation=$1 AND lower('APPROVAL|' || id::text)=ANY($2)
+            UNION ALL SELECT 'EVENT|' || id::text FROM astatradon.black_ops_operation_audit WHERE operation=$1 AND lower('EVENT|' || id::text)=ANY($2)
+            """, connection, transaction);
+        Add(known, operationId, references.Select(reference => reference.ToLowerInvariant()).ToArray());
+        var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var reader = await known.ExecuteReaderAsync(ct))
+            while (await reader.ReadAsync(ct)) found.Add(reader.GetString(0));
+        if (references.Any(reference => !found.Contains(reference)))
+            return Results.BadRequest(new { error = "unknown_black_ops_report_reference" });
+    }
     int version;
     await using (var nextVersion = new NpgsqlCommand("SELECT COALESCE(max(version),0)+1 FROM astatradon.black_ops_operation_report_versions WHERE operation=$1", connection, transaction)) {
         Add(nextVersion, operationId);

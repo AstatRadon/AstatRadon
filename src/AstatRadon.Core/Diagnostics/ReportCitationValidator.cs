@@ -43,6 +43,26 @@ public static class ReportCitationValidator
         return missing;
     }
 
+    public static IReadOnlyList<string> ExtractReferences(string content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (content.Length > 250000) throw new ArgumentException("Отчёт превышает лимит.", nameof(content));
+        var references = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Match match in Citation.Matches(content))
+        {
+            var kind = match.Groups[1].Value.ToUpperInvariant();
+            var raw = match.Groups[2].Value;
+            if (raw.Length == 0 || !char.IsWhiteSpace(raw[0])) continue;
+            var id = raw.Trim();
+            bool valid = kind == "EVENT"
+                ? long.TryParse(id, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number > 0
+                : Guid.TryParseExact(id, "D", out var guid) && guid != Guid.Empty;
+            if (valid) references.Add(kind + "|" + id);
+            if (references.Count > 2000) throw new ArgumentException("Слишком много ссылок в отчёте.", nameof(content));
+        }
+        return references.Order(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
     public sealed record CitationCoverage(int KnownCount, int ReferencedCount, IReadOnlyList<string> Unreferenced);
 
     // Coverage describes references in the supplied findings only, not the truth of conclusions.
