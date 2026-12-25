@@ -58,8 +58,8 @@ assert.match(ruPage, /Vulnerability Hunter[\s\S]*CVE ID в FIRST EPSS[\s\S]*ка
 assert.match(ruPage, /Vulnerability Hunter[\s\S]*контекстом приоритизации/);
 assert.match(enPage, /Vulnerability Hunter[\s\S]*CVE IDs to FIRST EPSS[\s\S]*CISA KEV catalog[\s\S]*absence from the catalog is not proof of safety/);
 assert.match(enPage, /Vulnerability Hunter[\s\S]*prioritization context only/);
-assert.match(ruPage, /первый DNS question, HTTP method\/Host и TLS ClientHello SNI/);
-assert.match(enPage, /first DNS question, HTTP method\/Host, and TLS ClientHello SNI/);
+assert.match(ruPage, /DNS question и коды ответов, HTTP method\/Host и коды ответов, TLS ClientHello SNI/);
+assert.match(enPage, /DNS questions and response codes, HTTP method\/Host and response status, and TLS ClientHello SNI/);
 assert.match(ruPage, /IPv6 extension headers; непервые фрагменты IPv4\/IPv6 не интерпретируются как транспортные заголовки/);
 assert.match(enPage, /IPv6 extension headers receive bounded parsing, and non-initial IPv4 and IPv6 fragments are not interpreted as transport headers/);
 assert.match(ruPage, /Проверяются заявленные границы IP-пакетов/);
