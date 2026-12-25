@@ -515,9 +515,9 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
-	public async Task<JsonElement> SetBlackVaultRetentionAsync(Guid operationId, Guid materialId, DateTimeOffset reviewDueAt, bool legalHold, string reason, CancellationToken ct = default)
+	public async Task<JsonElement> SetBlackVaultRetentionAsync(Guid operationId, Guid materialId, DateTimeOffset reviewDueAt, bool legalHold, string reason, bool confirmHoldRelease = false, CancellationToken ct = default)
 	{
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Put, $"black-ops/operations/{operationId:D}/materials/{materialId:D}/retention", JsonContent.Create(new { reviewDueAt, legalHold, reason }), ct);
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Put, $"black-ops/operations/{operationId:D}/materials/{materialId:D}/retention", JsonContent.Create(new { reviewDueAt, legalHold, reason, confirmHoldRelease }), ct);
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 	public async Task<JsonElement> GetBlackVaultKeyUsageAsync(CancellationToken ct = default)

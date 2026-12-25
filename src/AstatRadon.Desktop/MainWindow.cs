@@ -6262,7 +6262,14 @@ try {
                                     if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
                                     if (!DateTime.TryParseExact(date.Text.Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsed) || reason.Text.Trim().Length < 8)
                                     { status.Text = "Проверьте дату и укажите причину от 8 символов."; return; }
-                                    await account.SetBlackVaultRetentionAsync(operation.Id, materialId, new DateTimeOffset(DateTime.SpecifyKind(parsed, DateTimeKind.Local)).ToUniversalTime(), hold.IsChecked == true, reason.Text.Trim());
+                                    bool confirmRelease = false;
+                                    if (configured && policy.GetProperty("legalHold").GetBoolean() && hold.IsChecked != true)
+                                    {
+                                        var confirmation = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Снять юридическое удержание?", Content = "Снятие будет записано в журнал с указанной причиной.", PrimaryButtonText = "Снять удержание", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                                        if (await confirmation.ShowAsync() != ContentDialogResult.Primary) return;
+                                        confirmRelease = true;
+                                    }
+                                    await account.SetBlackVaultRetentionAsync(operation.Id, materialId, new DateTimeOffset(DateTime.SpecifyKind(parsed, DateTimeKind.Local)).ToUniversalTime(), hold.IsChecked == true, reason.Text.Trim(), confirmRelease);
                                     status.Text = "План пересмотра сохранён и записан в журнал.";
                                 }
                                 catch (Exception ex) { status.Text = "Не удалось открыть или сохранить план: " + Explain(ex); }

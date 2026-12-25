@@ -3364,10 +3364,15 @@ app.MapPut("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
         SELECT m.id FROM astatradon.black_ops_operation_materials m
         JOIN astatradon.black_ops_operations o ON o.id=m.operation
         JOIN astatradon.black_ops_operation_members member ON member.operation=o.id AND member.account=$3 AND member.member_role='lead'
-        WHERE m.operation=$1 AND m.id=$2 FOR UPDATE OF m
+        WHERE m.operation=$1 AND m.id=$2 FOR UPDATE OF m,o
         """,connection,transaction)){
         Add(check,operationId,materialId,actor.Value);
         if(await check.ExecuteScalarAsync(ct) is not Guid)return Results.StatusCode(403);
+    }
+    await using(var currentHold=new NpgsqlCommand("SELECT legal_hold FROM astatradon.black_ops_material_retention WHERE material=$1",connection,transaction)){
+        Add(currentHold,materialId);
+        if(await currentHold.ExecuteScalarAsync(ct) is true && !request.LegalHold && !request.ConfirmHoldRelease)
+            return Results.Conflict(new{error="legal_hold_release_confirmation_required"});
     }
     await using(var update=new NpgsqlCommand("""
         INSERT INTO astatradon.black_ops_material_retention(material,review_due_at,legal_hold,reason,updated_by)
@@ -6077,7 +6082,7 @@ record BlackOperationsMaterialFileRequest(string? FileName,string? ContentBase64
 record BlackOperationsMaterialFileRekeyRequest(string? Reason);
 record BlackOperationsMaterialReviewRequest(string? Decision,string? Reason);
 record BlackOperationsMaterialCommentRequest(string? Body);
-record BlackOperationsRetentionRequest(DateTimeOffset ReviewDueAt,bool LegalHold,string? Reason);
+record BlackOperationsRetentionRequest(DateTimeOffset ReviewDueAt,bool LegalHold,string? Reason,bool ConfirmHoldRelease=false);
 record BlackOperationsEntityRequest(string? Label,string? Kind,string? Summary,string? Classification,int Confidence,string? SourceReference);
 record BlackOperationsEntityReviewRequest(string? Decision,string? Reason);
 record BlackOperationsEntityLinkRequest(Guid FromEntity,Guid ToEntity,string? Relation,string? Explanation,string? Classification,int Confidence);

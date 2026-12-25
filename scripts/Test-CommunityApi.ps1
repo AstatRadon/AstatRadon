@@ -881,6 +881,13 @@ $probe$;
     $heldList=Invoke-RestMethod ($base+"black-ops/operations/$operationId/retention-reviews") -SkipCertificateCheck -Headers $outsiderHeaders
     if(@($heldList.items|Where-Object{$_.materialId -eq $materialId}).Count -ne 0){throw 'Held material appeared in due reviews.'}
     if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='material_retention_updated'") -ne '2'){throw 'Retention changes were not audited.'}
+    $unconfirmedRelease=Invoke-WebRequest $retentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $retentionBody
+    Assert-Status $unconfirmedRelease 409 'Legal hold release requires confirmation'
+    $stillHeld=Invoke-RestMethod $retentionUrl -SkipCertificateCheck -Headers $outsiderHeaders
+    if(!$stillHeld.legalHold){throw 'Unconfirmed release changed hold.'}
+    $releaseBody=@{reviewDueAt='2020-01-01T00:00:00Z';legalHold=$false;reason='Legal review completed';confirmHoldRelease=$true}|ConvertTo-Json -Compress
+    $released=Invoke-WebRequest $retentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $releaseBody
+    Assert-Status $released 200 'Confirmed legal hold release'
     Write-Output 'PASS Black Vault retention scheduling, hold and authorization'
     $nonLeadRekey=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file/rekey") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{reason='Unauthorized nonlead key rotation probe'}|ConvertTo-Json -Compress)
     Assert-Status $nonLeadRekey 403 'Black Vault key re-encryption is denied to a nonlead'
