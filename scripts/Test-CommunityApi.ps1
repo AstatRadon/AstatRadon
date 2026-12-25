@@ -1330,6 +1330,14 @@ $probe$;
     Assert-Status $missingReportVersion 400 'Report saves require an expected version'
     $negativeReportVersion=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason;expectedVersion=-1}|ConvertTo-Json -Compress)
     Assert-Status $negativeReportVersion 400 'Negative report versions are rejected'
+    foreach($badCitation in @('[TASK invalid]','[EVENT 42','[MATERIAL 00000000-0000-0000-0000-000000000000]')) {
+        $badReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content=$badCitation;reason=$reportReason;expectedVersion=0}|ConvertTo-Json -Compress)
+        Assert-Status $badReport 400 'Malformed report citations are rejected before creating a version'
+        if(($badReport.Content|ConvertFrom-Json).error -ne 'malformed_black_ops_report_reference'){throw 'Unexpected malformed citation error.'}
+    }
+    $unknownCitation=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content="[TASK $([guid]::NewGuid())]";reason=$reportReason;expectedVersion=0}|ConvertTo-Json -Compress)
+    Assert-Status $unknownCitation 400 'Unknown report citations are rejected'
+    if(($unknownCitation.Content|ConvertFrom-Json).error -ne 'unknown_black_ops_report_reference'){throw 'Unexpected unknown citation error.'}
     $reportVersionOne=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason;expectedVersion=0}|ConvertTo-Json -Compress)
     Assert-Status $reportVersionOne 201 'Operation lead can create an append-only server report version'
     $reportVersionOneBody=$reportVersionOne.Content|ConvertFrom-Json
