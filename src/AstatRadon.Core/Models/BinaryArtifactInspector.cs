@@ -176,10 +176,20 @@ public static class BinaryArtifactInspector
             return Invalid("ELF", "Таблица имён секций повреждена.", strings);
         var stringTable = data.Slice(stringTableOffset, checked((int)stringSection.Size));
         var sections = new List<string>(sectionCount);
+        ulong entropyBytesRemaining = 32UL * 1024 * 1024;
         foreach (var section in entries)
         {
             var name = ReadStringAt(stringTable, section.NameOffset, MaximumNameBytes);
-            if (name.Length > 0) sections.Add(name);
+            if (name.Length == 0) continue;
+            if (section.Type == 8 || section.Size == 0 || section.Size > entropyBytesRemaining ||
+                !TryRange(data.Length, section.Offset, section.Size, out var sectionOffset))
+            {
+                sections.Add(name);
+                continue;
+            }
+            var entropy = ShannonEntropy(data.Slice(sectionOffset, (int)section.Size));
+            entropyBytesRemaining -= section.Size;
+            sections.Add($"{name} · H {entropy.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)}");
         }
         var imports = new List<string>();
         foreach (var section in entries.Where(x => x.Type == 6))
