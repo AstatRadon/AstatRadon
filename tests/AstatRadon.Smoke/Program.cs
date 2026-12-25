@@ -1856,6 +1856,14 @@ using (var invalidPlan = new MemoryStream(new byte[] { 0xff }))
 }
 var decidedOptions = new[] { responseOption with { RecoveryVerified = true }, responseOption };
 var decision = new ResponseDecision(0, "Manual review completed");
+Check(IncidentResponsePlan.ParseReviewTime("2026-12-25T14:00:00+02:00") == DateTimeOffset.Parse("2026-12-25T12:00:00Z") &&
+      IncidentResponsePlan.ParseReviewTime("2026-12-25T12:00:00.123Z") == DateTimeOffset.Parse("2026-12-25T12:00:00.123Z") &&
+      IncidentResponsePlan.ParseReviewTime(" ") is null, "NEMESIS parses explicitly zoned review times");
+foreach (var invalidReview in new[] { "2026-12-25T12:00:00", "2026-02-30T12:00:00Z", "0001-01-01T00:00:00Z" })
+{
+    try { IncidentResponsePlan.ParseReviewTime(invalidReview); throw new InvalidOperationException("Invalid review accepted."); }
+    catch (ArgumentException) { }
+}
 var timedDecision = decision with { ReviewAtUtc = DateTimeOffset.Parse("2026-12-25T14:00:00+02:00") };
 Check(IncidentResponsePlan.Import(IncidentResponsePlan.Export(new(1, "Fixture incident", decidedOptions, timedDecision))).Decision == timedDecision &&
     IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, timedDecision).Contains("2026-12-25T12:00:00"), "NEMESIS preserves review time and displays UTC");

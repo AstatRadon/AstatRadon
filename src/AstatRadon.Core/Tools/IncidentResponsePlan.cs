@@ -30,6 +30,17 @@ public static class IncidentResponsePlan
         return JsonSerializer.Serialize(document, JsonOptions);
     }
 
+    /// <summary>Parses an explicitly zoned ISO 8601 review time. Empty input means no review is scheduled.</summary>
+    public static DateTimeOffset? ParseReviewTime(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return null;
+        string[] formats = ["yyyy-MM-dd'T'HH:mm:ss'Z'", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'",
+            "yyyy-MM-dd'T'HH:mm:sszzz", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz"];
+        if (!DateTimeOffset.TryParseExact(input.Trim(), formats, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal, out var value) || value == default)
+            throw new ArgumentException("Укажите дату ISO 8601 с часовым поясом.", nameof(input));
+        return value.ToUniversalTime();
+    }
     public const int MaximumImportBytes = 262_144;
 
     public static async Task<IncidentResponseDocument> ImportAsync(Stream stream, CancellationToken cancellation = default)

@@ -1895,3 +1895,7 @@ GitHub Quality [#1728](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 Ручное решение поддерживает необязательный срок повторной проверки с отображением UTC. Дата сохраняется в JSON и сводке. Smoke и сборка Desktop прошли. Portable r106 SHA-256 D3DDD2D0DA23DDFC0AD864C9618C2103C31DFE83C2DAB77E169337E059C1374C.
 
 GitHub Quality [#1730](https://github.com/AstatRadon/AstatRadon/actions/runs/51703708602) успешно завершил Windows и PostgreSQL для 26753c8.
+
+## BLACK OPS — проверка дат NEMESIS · 2026-12-25
+
+Разбор срока повторной проверки требует явного часового пояса, отклоняет некорректные даты и нормализует время в UTC. Smoke и portable сборка прошли. Portable r107 SHA-256 3AF9DBA16BF1BCF7C4E6D4E5E3C350EB5DA6E1E1EC5E7921ADB6DB80951B58DC.

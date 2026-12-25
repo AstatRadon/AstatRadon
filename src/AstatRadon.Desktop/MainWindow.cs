@@ -4918,16 +4918,7 @@ try {
             decisionReason.Text = preserved?.Rationale ?? "";
             decisionReview.Text = preserved?.ReviewAtUtc?.ToUniversalTime().ToString("O") ?? "";
         }
-        DateTimeOffset? ParseDecisionReview()
-        {
-            if (string.IsNullOrWhiteSpace(decisionReview.Text)) return null;
-            if (!DateTimeOffset.TryParseExact(decisionReview.Text.Trim(), "yyyy-MM-dd'T'HH:mm:ss'Z'",
-                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var value) &&
-                !DateTimeOffset.TryParseExact(decisionReview.Text.Trim(), "O", System.Globalization.CultureInfo.InvariantCulture,
-                    System.Globalization.DateTimeStyles.None, out value))
-                throw new ArgumentException("Укажите срок проверки в ISO 8601 с часовым поясом.");
-            return value.ToUniversalTime();
-        }
+        DateTimeOffset? ParseDecisionReview() => IncidentResponsePlan.ParseReviewTime(decisionReview.Text);
         ResponseDecision? CurrentDecision() => decisionPicker.SelectedIndex > 0
             ? new ResponseDecision(decisionPicker.SelectedIndex - 1, decisionReason.Text, ParseDecisionReview())
             : string.IsNullOrWhiteSpace(decisionReason.Text) && string.IsNullOrWhiteSpace(decisionReview.Text) ? null
