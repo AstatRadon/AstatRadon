@@ -51,7 +51,14 @@ public static class ForensicTimelineImport
             var content = details.GetString() ?? "";
             if (title.Length is < 1 or > 160 || title.Any(char.IsControl) || content.Length > 4000)
                 throw new ArgumentException("Название или описание события превышает лимит либо содержит недопустимые символы.");
-            result.Add(new(timestamp, title, content));
+            DateTimeOffset? savedAt = null;
+            if (item.TryGetProperty("noteSavedAtUtc", out var saved) && saved.ValueKind != JsonValueKind.Null)
+            {
+                if (saved.ValueKind != JsonValueKind.String || !saved.TryGetDateTimeOffset(out var parsed))
+                    throw new ArgumentException("Некорректное время сохранения заметки.");
+                savedAt = parsed.ToUniversalTime();
+            }
+            result.Add(new(timestamp, title, content, savedAt));
         }
         return result.OrderBy(item => item.EventTime).ToArray();
     }
