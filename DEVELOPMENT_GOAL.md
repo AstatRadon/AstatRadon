@@ -2876,3 +2876,7 @@ GitHub Quality [#1722](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Desktop сохраняет структурированную сводку SPECTRE в локальную заметку расследования с указанием ограничений. Исходные пакеты не передаются. Desktop Release прошёл. Portable r103b SHA-256 6328586D7DEF8D75F4CE1536F58132F90464C2F1D8FD1B4F8140CF85EB4CFBDC.
 
 GitHub Quality [#1724](https://github.com/AstatRadon/AstatRadon/actions/runs/51700014248) успешно завершил Windows и PostgreSQL для dc29f24.
+
+## BLACK OPS — хеш захвата SPECTRE · 2026-12-25
+
+Desktop вычисляет SHA-256 исходного захвата и включает его в JSON и локальную заметку. Хеш связывает сводку с байтами файла и не подтверждает происхождение. Desktop Release прошёл. Portable r104 SHA-256 2F046D6434C706E176F6FAC72ABFB841987E77ADF854A7B1D16ABA683291134F.

@@ -3041,6 +3041,7 @@ public sealed class MainWindow : Window
         body.Children.Add(cancelRun);
         CaptureGraph? latestCaptureGraph = null;
         PcapMetadataReport? latestCaptureReport = null;
+        string? latestCaptureSha256 = null;
         var captureGraphButton = Button("Показать граф соединений", async () => { if (latestCaptureGraph is { } graph) await ShowCaptureGraphAsync(graph); });
         captureGraphButton.Visibility = Visibility.Collapsed;
         var resultActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 12) };
@@ -3123,7 +3124,7 @@ public sealed class MainWindow : Window
         resultActions.Children.Add(Button("Экспорт SPECTRE…", async () =>
         {
             if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте PCAP или PCAP-NG."; return; }
-            var json = JsonSerializer.Serialize(new { schema = "astatradon.spectre.capture.v1", exportedAtUtc = DateTimeOffset.UtcNow, report },
+            var json = JsonSerializer.Serialize(new { schema = "astatradon.spectre.capture.v1", exportedAtUtc = DateTimeOffset.UtcNow, captureSha256 = latestCaptureSha256, report },
                 new JsonSerializerOptions { WriteIndented = true });
             var picker = new FileSavePicker { SuggestedFileName = "astatradon-spectre-capture" };
             picker.FileTypeChoices.Add("JSON", [".json"]);
@@ -3141,7 +3142,7 @@ public sealed class MainWindow : Window
             var summary = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
             var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
             await store.SaveNoteAsync(new Note(Guid.NewGuid().ToString("N"), title.Trim(),
-                $"SPECTRE · локальная сводка UTC {DateTimeOffset.UtcNow:O}\nИсходные пакеты не включены. Проверьте происхождение захвата отдельно.\n\n{summary}",
+                $"SPECTRE · локальная сводка UTC {DateTimeOffset.UtcNow:O}\nSHA-256 захвата: {latestCaptureSha256 ?? "не вычислен"}\nИсходные пакеты не включены. Проверьте происхождение захвата отдельно.\n\n{summary}",
                 false, false, DateTimeOffset.UtcNow, "Note", "Open", "Normal", "SPECTRE"));
             status.Text = "Сводка добавлена в локальные расследования. Исходные пакеты не передавались.";
         }));
@@ -3463,6 +3464,7 @@ public sealed class MainWindow : Window
             output.Text = "";
             latestStructuredResult = null;
             latestCaptureReport = null;
+            latestCaptureSha256 = null;
             latestCaptureGraph = null; captureGraphButton.Visibility = Visibility.Collapsed;
             latestYaraScan = null;
             latestYaraRulesName = null;
@@ -3571,10 +3573,13 @@ public sealed class MainWindow : Window
                         capture.Position = 0;
                         if (magicRead != captureMagic.Length) throw new InvalidDataException("Файл слишком короткий для заголовка PCAP.");
                         var isPcapNg = captureMagic.AsSpan().SequenceEqual(new byte[] { 0x0A, 0x0D, 0x0D, 0x0A });
+                        var captureHash = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(capture, runToken));
+                        capture.Position = 0;
                         var report = await Task.Run(() => isPcapNg
                             ? PcapNgMetadataAnalyzer.Analyze(capture, runToken, packetFilter)
                             : PcapMetadataAnalyzer.Analyze(capture, runToken, packetFilter), runToken);
                         latestCaptureReport = report;
+                        latestCaptureSha256 = captureHash;
                         latestCaptureGraph = CaptureConnectionGraph.Build(report.TopConnections);
                         captureGraphButton.Visibility = latestCaptureGraph.Edges.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
                         var protocolLines = report.ProtocolCounts.Count == 0 ? "нет распознанных пакетов" : string.Join("\n", report.ProtocolCounts.Select(item => $"  {item.Key}: {item.Value:N0}"));
