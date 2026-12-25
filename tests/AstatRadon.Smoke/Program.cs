@@ -2842,7 +2842,8 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("Загрузить предыдущие версии", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetOlderBlackOperationsReportVersionsAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Просмотреть версию {versionNumber}", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Отчёт · версия {versionNumber}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Просмотреть версию {versionNumber}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("preview.Visibility = preview.Visibility == Visibility.Visible", StringComparison.Ordinal) &&
       mainWindowSource.Contains("не является сертифицированным хранением доказательств", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Материалы и источники", StringComparison.Ordinal) &&
       mainWindowSource.Contains("[MATERIAL {materialReference}]", StringComparison.Ordinal) &&
