@@ -2880,3 +2880,5 @@ GitHub Quality [#1724](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 ## BLACK OPS — хеш захвата SPECTRE · 2026-12-25
 
 Desktop вычисляет SHA-256 исходного захвата и включает его в JSON и локальную заметку. Хеш связывает сводку с байтами файла и не подтверждает происхождение. Desktop Release прошёл. Portable r104 SHA-256 2F046D6434C706E176F6FAC72ABFB841987E77ADF854A7B1D16ABA683291134F.
+
+GitHub Quality [#1726](https://github.com/AstatRadon/AstatRadon/actions/runs/51701068585) успешно завершил Windows и PostgreSQL для a7b6055.
