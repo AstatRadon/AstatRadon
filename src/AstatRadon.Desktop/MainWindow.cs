@@ -3925,7 +3925,8 @@ public sealed class MainWindow : Window
                     var source = entry.Item2 == "bytes" && string.IsNullOrWhiteSpace(input.Text) ? "32" : input.Text;
                     var progress = new Progress<ToolRunProgress>(step =>
                     {
-                        if (activeRun is not null) runIndicator.Text = "● " + step.Message;
+                        if (activeRun is not null && !runToken.IsCancellationRequested)
+                            runIndicator.Text = $"● {step.Message} · этапы {step.CompletedStages}/{ToolRunProgress.TotalStages}" + (step.IsIndeterminate ? " · объём работы неизвестен" : "");
                     });
                     latestStructuredResult = await ToolExecutionSession.RunAsync(entry.Item2, source, progress, runToken);
                     output.Text = latestStructuredResult.Result;

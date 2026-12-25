@@ -1146,6 +1146,12 @@ var stages = new List<ToolRunStage>();
 var sessionResult = await ToolExecutionSession.RunAsync("hex.encode", "A", new InlineProgress<ToolRunProgress>(p => stages.Add(p.Stage)));
 Check(sessionResult.Result == "41" && stages.SequenceEqual(new[] { ToolRunStage.Validating, ToolRunStage.Running, ToolRunStage.Completed }),
     "Tool execution session reports ordered lifecycle stages and returns structured output");
+Check(new ToolRunProgress(ToolRunStage.Validating, "").CompletedStages == 0 &&
+      new ToolRunProgress(ToolRunStage.Running, "").CompletedStages == 1 &&
+      new ToolRunProgress(ToolRunStage.Running, "").IsIndeterminate &&
+      new ToolRunProgress(ToolRunStage.Completed, "").CompletedStages == ToolRunProgress.TotalStages &&
+      !new ToolRunProgress(ToolRunStage.Completed, "").IsIndeterminate,
+    "Tool progress counts completed lifecycle stages without estimating internal work");
 using (var cancelledSession = new CancellationTokenSource())
 {
     cancelledSession.Cancel();

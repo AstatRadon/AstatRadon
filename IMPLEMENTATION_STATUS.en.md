@@ -182,3 +182,5 @@ BLACK OPS notifications now scroll to the associated operation card in Desktop w
 Certificate Transparency handlers accept numeric and string crt.sh certificate IDs. Tests cover both formats and invalid values. Release and local tests passed. Production was unchanged.
 
 Vulnerability Hunter accepts numeric and string EPSS probabilities and percentiles in the range 0–1. NaN and infinity are rejected. Release and boundary tests passed. Production was unchanged.
+
+Tool Engine displays completed lifecycle stages for local Arsenal runs. Internal work remains indeterminate during execution. Release, Smoke and ServerChecks passed.
