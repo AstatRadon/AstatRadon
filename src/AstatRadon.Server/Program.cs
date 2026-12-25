@@ -4677,14 +4677,16 @@ app.MapPut("/black-ops/operations/{operationId:guid}", async (Guid operationId, 
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
     await using (var locked = new NpgsqlCommand("""
-        SELECT o.status FROM astatradon.black_ops_operations o
+        SELECT o.status,o.updated_at FROM astatradon.black_ops_operations o
         JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 AND m.member_role='lead'
         WHERE o.id=$1 FOR UPDATE OF o
         """, connection, transaction)) {
         Add(locked, operationId, actorId.Value);
-        var state = await locked.ExecuteScalarAsync(ct) as string;
-        if (state is null) return Results.StatusCode(403);
-        if (state != "draft") return Results.Conflict(new { error = "draft_required" });
+        await using var reader = await locked.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return Results.StatusCode(403);
+        if (reader.GetString(0) != "draft") return Results.Conflict(new { error = "draft_required" });
+        if (request.ExpectedUpdatedAt is { } expected && expected.UtcDateTime != reader.GetDateTime(1).ToUniversalTime())
+            return Results.Conflict(new { error = "draft_changed_reload_required" });
     }
     await using (var revision = new NpgsqlCommand("""
         INSERT INTO astatradon.black_ops_operation_draft_revisions(operation,actor,previous_values,reason)
@@ -6029,6 +6031,6 @@ record DeviceTrustLoginRequest(Guid ChallengeId,Guid DeviceId,string? TrustToken
 
 public partial class Program { }
 
-record BlackOperationsEditRequest(string? Title,string? Objective,string? AuthorizedScope,string? AuthorizationBasis,int Priority,string? Reason);
+record BlackOperationsEditRequest(string? Title,string? Objective,string? AuthorizedScope,string? AuthorizationBasis,int Priority,string? Reason,DateTimeOffset? ExpectedUpdatedAt = null);
 
 record BlackOperationsTransferRequest(Guid DestinationOperation,string? Reason,bool IncludeAttachment = false);

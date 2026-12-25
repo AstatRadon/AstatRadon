@@ -5935,10 +5935,10 @@ try {
                         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
                         if (editPriority.SelectedItem is not ComboBoxItem { Tag: int priorityValue }) return;
                         try {
-                            await account.EditBlackOperationsDraftAsync(operation.Id, new(editTitle.Text.Trim(), editObjective.Text.Trim(), editScope.Text.Trim(), editBasis.Text.Trim(), priorityValue), editReason.Text.Trim());
+                            await account.EditBlackOperationsDraftAsync(operation.Id, new(editTitle.Text.Trim(), editObjective.Text.Trim(), editScope.Text.Trim(), editBasis.Text.Trim(), priorityValue), editReason.Text.Trim(), operation.UpdatedAt);
                             status.Text = "Черновик сохранён. Прежние согласования аннулированы.";
                             await LoadOperations();
-                        } catch (Exception ex) { status.Text = "Черновик не сохранён: " + Explain(ex); }
+                        } catch (Exception ex) { status.Text = "Черновик не сохранён. Обновите список перед повторной попыткой: " + Explain(ex); }
                     }));
                     var approvalReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Обоснование запроса согласования", PlaceholderText = "Минимум 8 символов", MaxLength = 1000 };
                     row.Children.Add(approvalReason);

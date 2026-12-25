@@ -479,6 +479,13 @@ $probe$;
     $secondOperationResponse=Invoke-WebRequest ($base+'black-ops/operations') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $secondOperationBody
     Assert-Status $secondOperationResponse 201 'BLACK OPS lead can create a second isolation fixture operation'
     $secondOperationId=[string]($secondOperationResponse.Content|ConvertFrom-Json).id
+    $secondDraft=@(Invoke-RestMethod ($base+'black-ops/operations') -SkipCertificateCheck -Headers $otherHeaders | Where-Object {$_.id -eq $secondOperationId})[0]
+    $draftEditBody=@{title='Cross-operation isolation fixture';objective='Verify identifiers remain bound to their operation';authorizedScope='Loopback test container only; no external targets';authorizationBasis='Disposable automated integration fixture';priority=2;reason='Verify optimistic draft concurrency';expectedUpdatedAt=$secondDraft.updatedAt}
+    $draftEdit=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId") -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body ($draftEditBody|ConvertTo-Json -Compress)
+    Assert-Status $draftEdit 200 'Current draft version can be edited'
+    $staleDraftEdit=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId") -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body ($draftEditBody|ConvertTo-Json -Compress)
+    Assert-Status $staleDraftEdit 409 'Stale draft version cannot overwrite a newer edit'
+    if(($staleDraftEdit.Content|ConvertFrom-Json).error -ne 'draft_changed_reload_required'){throw 'Unexpected stale draft conflict.'}
     $secondMemberResponse=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/members") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{accountIdentifier=$fixtureId;role='analyst';reason='Separate-operation isolation fixture'}|ConvertTo-Json -Compress)
     Assert-Status $secondMemberResponse 201 'BLACK OPS lead can assign a specialist to the second isolation fixture operation'
     foreach($operationRead in @(
