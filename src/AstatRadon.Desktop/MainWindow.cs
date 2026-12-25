@@ -5906,10 +5906,14 @@ try {
                                 if (from.SelectedItem is not string a || to.SelectedItem is not string b) return;
                                 var before = verifiedVersions.Single(v => v.Number.ToString() == a).Content;
                                 var after = verifiedVersions.Single(v => v.Number.ToString() == b).Content;
-                                var diff = AstatRadon.Core.Diagnostics.ReportVersionComparison.Compare(before, after);
-                                var lines = diff.Removed.Select(l => "− " + l).Concat(diff.Added.Select(l => "+ " + l)).ToArray();
+                                var diff = AstatRadon.Core.Diagnostics.ReportVersionComparison.CompareChanges(before, after);
+                                var lines = diff.Changes.SelectMany(change =>
+                                    new[] { $"Строки {change.BeforeLine} → {change.AfterLine}" }
+                                    .Concat(change.Removed.Select(l => "− " + l))
+                                    .Concat(change.Added.Select(l => "+ " + l))).ToArray();
                                 diffText.Text = lines.Length == 0 ? "Изменений нет." :
-                                    $"Изменённый диапазон с строки {diff.FirstChangedLine}\n" + string.Join("\n", lines.Take(200)) +
+                                    (diff.UsedSingleRangeFallback ? "Большой отчёт · показан общий изменённый диапазон.\n" : "") +
+                                    string.Join("\n", lines.Take(200)) +
                                     (lines.Length > 200 ? "\nПоказаны первые 200 строк изменений." : "");
                             }));
                             versionsPanel.Children.Add(diffText);

@@ -84,6 +84,14 @@ Check(identical.Removed.Count == 0 && identical.Added.Count == 0, "Report compar
 var appended = ReportVersionComparison.Compare("a", "a\nb");
 Check(appended.FirstChangedLine == 2 && appended.Removed.Count == 0 && appended.Added.Single() == "b", "Report comparison detects appended lines");
 
+var separated = ReportVersionComparison.CompareChanges("a\nb\nc\nd", "A\nb\nc\nD");
+Check(!separated.UsedSingleRangeFallback && separated.Changes.Count == 2 &&
+    separated.Changes[1].BeforeLine == 4 && separated.Changes[1].Added.Single() == "D",
+    "Report comparison separates changes around unchanged lines");
+var largeComparison = ReportVersionComparison.CompareChanges(string.Concat(Enumerable.Repeat("a\n", 1100)), string.Concat(Enumerable.Repeat("b\n", 1100)));
+Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count == 1,
+    "Report comparison bounds memory for large line counts");
+
 var reportText = "Отчёт\nEvidence";
 var reportHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reportText)));
 Check(ReportContentIntegrity.Verify(reportText, reportHash.ToLowerInvariant()) &&
