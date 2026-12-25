@@ -5771,6 +5771,20 @@ try {
                         while (true)
                         {
                             if (await reportDraftDialog.ShowAsync() != ContentDialogResult.Primary) return;
+                            if (string.IsNullOrWhiteSpace(limitationsInput.Text))
+                            {
+                                var limitationsReview = await new ContentDialog
+                                {
+                                    RequestedTheme = ElementTheme.Dark,
+                                    Title = "Ограничения отчёта не заполнены",
+                                    Content = "Укажите методику, недостающие данные и границы выводов. При продолжении отчёт будет явно помечен как не содержащий описания ограничений.",
+                                    PrimaryButtonText = "Продолжить с пометкой",
+                                    CloseButtonText = "Заполнить",
+                                    DefaultButton = ContentDialogButton.Close,
+                                    XamlRoot = Content.XamlRoot
+                                }.ShowAsync();
+                                if (limitationsReview != ContentDialogResult.Primary) continue;
+                            }
                             var citationCheck = AstatRadon.Core.Diagnostics.ReportCitationValidator.Validate(
                                 [summaryInput.Text, findingsInput.Text, limitationsInput.Text], knownCitations);
                             var unreferencedLines = AstatRadon.Core.Diagnostics.ReportCitationValidator.FindUnreferencedFindingLines(findingsInput.Text, knownCitations);
@@ -5806,7 +5820,7 @@ try {
                         report.AppendLine(string.IsNullOrWhiteSpace(findingsInput.Text) ? "Не заполнены. Этот отчёт сам по себе не устанавливает личность оператора, причинность или факт правонарушения." : findingsInput.Text.Trim());
                         report.AppendLine();
                         report.AppendLine("## Методика и ограничения");
-                        report.AppendLine(string.IsNullOrWhiteSpace(limitationsInput.Text) ? "Не заполнены." : limitationsInput.Text.Trim());
+                        report.AppendLine(string.IsNullOrWhiteSpace(limitationsInput.Text) ? "Методика и ограничения не указаны. Полнота и применимость выводов требуют отдельной проверки." : limitationsInput.Text.Trim());
                         report.AppendLine();
                         report.AppendLine("## Ограничения автоматической выгрузки");
                         report.AppendLine("Это локально сформированный снимок данных, доступных текущему участнику на момент экспорта. История показана в хронологическом порядке, но содержит только последние 200 событий. Серверная версия сохраняет переданный текст с SHA-256 и временем приёма, однако не подтверждает полноту, содержание или юридическую силу и не является сертифицированным хранением доказательств. Область и основание сохранены со слов создателя; сервер не проверяет документ разрешения. Отсутствие записи не доказывает отсутствие события. Материалы, задачи, сущности и связи ограничены серверными лимитами выдачи; проверьте исходные записи перед публикацией или передачей отчёта.");

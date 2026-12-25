@@ -184,3 +184,5 @@ Certificate Transparency handlers accept numeric and string crt.sh certificate I
 Vulnerability Hunter accepts numeric and string EPSS probabilities and percentiles in the range 0–1. NaN and infinity are rejected. Release and boundary tests passed. Production was unchanged.
 
 Tool Engine displays completed lifecycle stages for local Arsenal runs. Internal work remains indeterminate during execution. Release, Smoke and ServerChecks passed.
+
+Operation Report warns when methodology and limitations are empty before saving. Continuing adds an explicit verification caveat to the report. Desktop Release built without warnings or errors.
