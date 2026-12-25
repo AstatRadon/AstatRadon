@@ -2862,3 +2862,5 @@ GitHub Quality [#1718](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 ## BLACK OPS — временная сводка SPECTRE · 2026-12-25
 
 PCAP и PCAP-NG считают распознанные пакеты после фильтрации по минутам UTC. До 1440 уникальных минут, интерфейс показывает первые 60. Записи без времени исключены. Smoke прошёл. Portable r101 SHA-256 AD08FE56005F6A271B9BD0D5770C43E440A5C4EAE3BCC8EA3D1E1A4C4A8FBC42.
+
+GitHub Quality [#1720](https://github.com/AstatRadon/AstatRadon/actions/runs/51698083891) успешно завершил Windows и PostgreSQL для 564603e.
