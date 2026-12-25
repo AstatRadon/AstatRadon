@@ -56,16 +56,16 @@ try {
     Wait-Job $requestJob -Timeout 15 | Out-Null
     if($requestJob.State -ne 'Completed'){throw 'Authorized request did not complete.'}
     if([int](Receive-Job $requestJob -ErrorAction Stop | Select-Object -Last 1) -ne 200){throw 'Authorized mutation failed.'}
-    Wait-Process -Id $revokeProcess.Id -Timeout 10 -ErrorAction Stop
+    if(!$revokeProcess.WaitForExit(10000)){throw 'Revocation did not complete.'}
     if($revokeProcess.ExitCode -ne 0){throw 'Revocation failed.'}
     if((Read-LeaseCount "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE operation='$OperationId' AND id='$($created.id)' AND status='in_progress'") -ne 1){throw 'Mutation was not saved.'}
     $denied=Invoke-WebRequest ($Base+"black-ops/operations/$OperationId/tasks/$($created.id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $MemberHeaders -ContentType 'application/json' -Body $body
     if([int]$denied.StatusCode -ne 403){throw 'Request after revocation was not denied.'}
 }
 finally {
-    if($lockProcess -and !$lockProcess.HasExited){Wait-Process -Id $lockProcess.Id -Timeout 15 -ErrorAction SilentlyContinue}
+    if($lockProcess -and !$lockProcess.HasExited){$lockProcess.WaitForExit(15000) | Out-Null}
     if($requestJob){Wait-Job $requestJob -Timeout 15 | Out-Null; Remove-Job $requestJob -Force -ErrorAction SilentlyContinue}
-    if($revokeProcess -and !$revokeProcess.HasExited){Wait-Process -Id $revokeProcess.Id -Timeout 15 -ErrorAction SilentlyContinue}
+    if($revokeProcess -and !$revokeProcess.HasExited){$revokeProcess.WaitForExit(15000) | Out-Null}
     $quoted = ($OriginalPermissions | ForEach-Object { "'" + $_.Replace("'","''") + "'" }) -join ','
     Set-Content -LiteralPath $restorePath -Encoding ascii -Value "UPDATE astatradon.black_ops_access SET permissions=ARRAY[$quoted]::text[] WHERE account='$MemberId';"
     & $Psql @argsPsql $restorePath | Out-Null
