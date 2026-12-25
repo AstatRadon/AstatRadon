@@ -1977,3 +1977,5 @@ GitHub Quality [#1759](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 ## BLACK OPS — экспорт форензик-шкалы · 2026-12-25
 
 Экспорт и импорт используют общий формат с проверкой лимитов 500 событий и 1 МиБ. Сохранены введённые даты, источники и время сохранения заметки в экспорте. Импорт проверен обратным преобразованием. Desktop Release и Smoke прошли. Portable r120 SHA-256 B976F449DFB1F33099B6513BF94640D80ED949663AD23308D182466BC662AF8A.
+
+GitHub Quality [#1761](https://github.com/AstatRadon/AstatRadon/actions/runs/51725531458) успешно завершил Windows и PostgreSQL для f4bee0e.
