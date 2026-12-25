@@ -3004,3 +3004,7 @@ Desktop различает повреждённую цепочку хранен�
 ## BLACK OPS — предел истории хранения · 2026-12-25
 
 Чтение и запись истории ограничены 10 000 событиями. При превышении экспорт отклоняется целиком. ServerChecks и сборка прошли. Portable r129 SHA-256 7C0E66991961486592A283677C47E486F3A778B24A0F2CE1109628B546BD8B50. GitHub Quality [#1774](https://github.com/AstatRadon/AstatRadon/actions/runs/51734612660) прошёл Windows и PostgreSQL. Production не изменялся.
+
+## BLACK OPS — пакетная проверка Evidence Vault · 2026-12-25
+
+Desktop проверяет локальные копии последовательно и экспортирует результаты SHA-256 в JSON. Подлинность источника не удостоверяется. Desktop Release и Smoke прошли. Portable r130 SHA-256 07EB09B7EBBD2E13DCAD523A126541CB550D1872557703E3AC172312A11CC3BD. Production не изменялся.

@@ -1631,6 +1631,63 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось экспортировать манифест: " + Explain(ex); }
         }));
+        string? batchReport = null;
+        bool batchRunning = false;
+        var batchStatus = new TextBlock { Text = "Пакетная проверка не запускалась.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) };
+        var exportBatch = Button("Экспортировать результат проверки…", async () =>
+        {
+            try
+            {
+                if (batchReport is null) return;
+                var picker = new FileSavePicker { SuggestedFileName = "astatradon-evidence-verification" };
+                picker.FileTypeChoices.Add("JSON файл", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var destination = await picker.PickSaveFileAsync();
+                if (destination is null) return;
+                await FileIO.WriteTextAsync(destination, batchReport);
+                status.Text = "Отчёт проверки сохранён.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось сохранить отчёт: " + Explain(ex); }
+        });
+        body.Children.Add(Button("Проверить все копии SHA-256", async () =>
+        {
+            if (batchRunning) return;
+            batchRunning = true;
+            batchReport = null;
+            var results = new List<object>();
+            var matched = 0;
+            try
+            {
+                foreach (var record in records)
+                {
+                    batchStatus.Text = $"Проверка {results.Count + 1} из {records.Length}…";
+                    var checkedAt = DateTimeOffset.UtcNow;
+                    try
+                    {
+                        var result = await VerifyEvidenceCopyAsync(record);
+                        if (result.Match) matched++;
+                        results.Add(new { recordId = record.Id, checkedAtUtc = checkedAt, match = result.Match, result = result.Message });
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or ArgumentException)
+                    {
+                        results.Add(new { recordId = record.Id, checkedAtUtc = checkedAt, match = false, result = "Не удалось проверить локальную копию." });
+                    }
+                }
+                batchReport = JsonSerializer.Serialize(new
+                {
+                    format = "astatradon-local-evidence-verification-v1",
+                    exportedAtUtc = DateTimeOffset.UtcNow,
+                    matched,
+                    total = records.Length,
+                    results,
+                    limitation = "Проверка сравнивает содержимое с сохранённой суммой. Подлинность источника и время получения не удостоверены."
+                }, new JsonSerializerOptions { WriteIndented = true });
+                batchStatus.Text = $"Проверено {results.Count} · совпало {matched} · требуют внимания {results.Count - matched}.";
+            }
+            finally { batchRunning = false; }
+        }));
+        body.Children.Add(batchStatus);
+        body.Children.Add(exportBatch);
         if (records.Length == 0) Card("Хранилище пусто", "Добавьте файл через Investigations → Добавить доказательство.");
         foreach (var record in records)
         {
