@@ -49,6 +49,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
 
+      - name: Verify backup publication failure handling
+        run: python3 -B scripts/Test-BackupPublication.py
+
       - name: Verify encrypted PostgreSQL backup and isolated restore
         env:
           ASTAT_BACKUP_TEST: '1'

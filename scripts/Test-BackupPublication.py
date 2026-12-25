@@ -1,0 +1,36 @@
+import ast
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import importlib.util
+import sys
+
+spec = importlib.util.spec_from_file_location("backup", Path(__file__).with_name("Backup-Postgres.py"))
+backup = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(backup)
+
+
+class BackupPublicationTests(unittest.TestCase):
+    def test_checksum_collision_preserves_existing_manifest_and_removes_new_archive(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            identity = root / "identity"
+            identity.write_text("test")
+            archive = root / "backup.age"
+            manifest = root / "backup.age.sha256"
+            def pipeline(first, second, output):
+                if first[0] == "pg_dump":
+                    output.write(b"encrypted fixture")
+                    manifest.write_text("existing")
+            args = ["backup", "--database", "fixture", "--recipient", "test",
+                    "--identity", str(identity), "--output", str(archive)]
+            with patch.object(sys, "argv", args), patch.object(backup, "pipeline", pipeline):
+                with self.assertRaises(FileExistsError):
+                    backup.main()
+            self.assertFalse(archive.exists())
+            self.assertEqual(manifest.read_text(), "existing")
+
+
+if __name__ == "__main__":
+    unittest.main()
