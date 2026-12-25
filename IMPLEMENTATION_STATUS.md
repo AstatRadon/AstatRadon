@@ -1991,3 +1991,7 @@ GitHub Quality [#1763](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 При явном выборе сервер проверяет хеш вложения и шифрует копию для нового материала. Требуется членство в обеих операциях, новая запись ожидает проверки. Обсуждение не передаётся. ServerChecks, Desktop Release и Smoke прошли. Portable r122 SHA-256 D382573C9A583AD01674B0597630EB23DC126F318CFA7CB201AF6862E67C475A.
 
 GitHub Quality [#1765](https://github.com/AstatRadon/AstatRadon/actions/runs/51728692782) успешно завершил Windows и PostgreSQL для 4214c6f.
+
+## BLACK OPS — сквозная проверка передачи вложений · 2026-12-25
+
+GitHub Quality [#1767](https://github.com/AstatRadon/AstatRadon/actions/runs/51729704744) успешно выполнил PostgreSQL и Windows. Изолированный тест проверяет членство в обеих операциях, передачу, скачивание, SHA-256, зашифрованную запись и отказ повторной передачи. Production не изменялся.
