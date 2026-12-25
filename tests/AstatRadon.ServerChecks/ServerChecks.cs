@@ -87,6 +87,10 @@ internal static class ServerChecks
             BlackVaultCustody.HasAcceptedHistory(custodyMaterial, [custodyEvents[0]]) ||
             BlackVaultCustody.HasAcceptedHistory(custodyMaterial, [custodyEvents[0] with { Detail = "tampered" }, custodyEvents[1]]))
             throw new InvalidOperationException("Accepted custody history validation failed.");
+        var duplicateHash = BlackVaultCustody.ComputeEventHash(custodyMaterial, 3, "accepted", custodyActor, "duplicate", custodyTime.AddMinutes(4), fourthHash);
+        var duplicateDecision = new BlackVaultCustody.CustodyEvent(3, "accepted", custodyActor, "duplicate", custodyTime.AddMinutes(4), fourthHash, duplicateHash);
+        if (BlackVaultCustody.HasAcceptedHistory(custodyMaterial, [.. custodyEvents, duplicateDecision]))
+            throw new InvalidOperationException("Duplicate review decisions must not authorize transfer.");
         Console.WriteLine("PASS Black Vault custody chain verifies submission, review, attachment and download events and detects tampering/reordering");
         var exportJson = JsonSerializer.SerializeToElement(new
         {

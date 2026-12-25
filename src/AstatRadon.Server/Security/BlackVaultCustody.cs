@@ -79,9 +79,14 @@ public static class BlackVaultCustody
         return existingEvents;
     }
 
-    public static bool HasAcceptedHistory(Guid materialId, IReadOnlyList<CustodyEvent> events) =>
-        events.Count is > 0 and <= 10000 && Verify(materialId, events) && events[0].Action == "submitted" &&
-        events.LastOrDefault(item => item.Action is "accepted" or "rejected")?.Action == "accepted";
+    public static bool HasAcceptedHistory(Guid materialId, IReadOnlyList<CustodyEvent> events)
+    {
+        if (events.Count is < 2 or > 10000 || !Verify(materialId, events) || events[0].Action != "submitted")
+            return false;
+        var decisions = events.Where(item => item.Action is "accepted" or "rejected").ToArray();
+        return decisions.Length == 1 && decisions[0].Action == "accepted" &&
+            decisions[0].ActorId != events[0].ActorId && !events.Skip(1).Any(item => item.Action == "submitted");
+    }
 
     public static bool Verify(Guid materialId, IReadOnlyList<CustodyEvent> events)
     {
