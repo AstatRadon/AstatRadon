@@ -617,9 +617,9 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 
-	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsMaterialTransfersAsync(Guid operationId, Guid materialId, CancellationToken ct = default)
+	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsMaterialTransfersAsync(Guid operationId, Guid materialId, int offset = 0, CancellationToken ct = default)
 	{
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/materials/{materialId:D}/transfers", null, ct);
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/materials/{materialId:D}/transfers?offset={offset}", null, ct);
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 

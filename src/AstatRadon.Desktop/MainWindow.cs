@@ -6128,16 +6128,34 @@ try {
                             {
                                 try
                                 {
-                                    var transfers = await account.GetBlackOperationsMaterialTransfersAsync(operation.Id, materialId);
                                     var panel = new StackPanel { Spacing = 8 };
-                                    if (transfers.Count == 200) panel.Children.Add(new TextBlock { Text = "Показаны последние 200 передач. Более ранние записи могут отсутствовать.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) });
-                                    if (transfers.Count == 0) panel.Children.Add(new TextBlock { Text = "Нет передач в доступные вам операции.", TextWrapping = TextWrapping.Wrap });
-                                    foreach (var transfer in transfers)
+                                    int offset = 0;
+                                    var more = new Button { Content = "Загрузить ещё" };
+                                    async Task LoadTransferPage()
                                     {
-                                        string Field(string key) => transfer.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "—" : "—";
-                                        panel.Children.Add(new TextBlock { Text = $"Операция {Field("destinationOperation")} · материал {Field("destinationMaterial")}\nРешение: {Field("reviewStatus")} · передано: {Field("createdAt")}\nПричина передачи: {Field("reason")}\nПричина решения: {Field("reviewReason")} · время: {Field("reviewedAt")}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) });
+                                        var transfers = await account.GetBlackOperationsMaterialTransfersAsync(operation.Id, materialId, offset);
+                                        if (offset == 0 && transfers.Count == 0)
+                                            panel.Children.Add(new TextBlock { Text = "Нет передач в доступные вам операции.", TextWrapping = TextWrapping.Wrap });
+                                        foreach (var transfer in transfers)
+                                        {
+                                            string Field(string key) => transfer.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "—" : "—";
+                                            panel.Children.Add(new TextBlock { Text = $"Операция {Field("destinationOperation")} · материал {Field("destinationMaterial")}\nРешение: {Field("reviewStatus")} · передано: {Field("createdAt")}\nПричина передачи: {Field("reason")}\nПричина решения: {Field("reviewReason")} · время: {Field("reviewedAt")}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) });
+                                        }
+                                        offset += transfers.Count;
+                                        more.Visibility = transfers.Count == 200 ? Visibility.Visible : Visibility.Collapsed;
                                     }
-                                    await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Исходящие передачи", Content = new ScrollViewer { Content = panel, MaxHeight = 520 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                                    more.Click += async (_, _) =>
+                                    {
+                                        more.IsEnabled = false;
+                                        try { await LoadTransferPage(); }
+                                        catch (Exception ex) { status.Text = "Не удалось загрузить передачи: " + Explain(ex); }
+                                        finally { more.IsEnabled = true; }
+                                    };
+                                    await LoadTransferPage();
+                                    var content = new StackPanel { Spacing = 8 };
+                                    content.Children.Add(panel);
+                                    content.Children.Add(more);
+                                    await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Исходящие передачи", Content = new ScrollViewer { Content = content, MaxHeight = 520 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
                                 }
                                 catch (Exception ex) { status.Text = "Не удалось загрузить передачи: " + Explain(ex); }
                             }));

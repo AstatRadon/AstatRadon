@@ -950,6 +950,11 @@ $probe$;
     $destinationMaterialId=[string]($transferFixture.Content|ConvertFrom-Json).id
     $visibleTransfers=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/transfers") -SkipCertificateCheck -Headers $otherHeaders)
     if($visibleTransfers.Count -ne 1 -or $visibleTransfers[0].destinationMaterial -ne $destinationMaterialId -or $visibleTransfers[0].reviewStatus -ne 'pending'){throw 'Outgoing transfer history did not return the destination review state.'}
+    $nextTransferResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/transfers?offset=1") -SkipCertificateCheck -Headers $otherHeaders
+    $nextTransfers=ConvertFrom-Json -InputObject $nextTransferResponse.Content -NoEnumerate
+    if($nextTransfers.Count -ne 0){throw 'Transfer pagination returned an already displayed record.'}
+    $invalidTransferOffset=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/transfers?offset=-1") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    Assert-Status $invalidTransferOffset 400 'Transfer history rejects negative offsets'
     $hiddenResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/transfers") -SkipCertificateCheck -Headers $outsiderHeaders
     $hiddenTransfers=ConvertFrom-Json -InputObject $hiddenResponse.Content -NoEnumerate
     if($hiddenTransfers.Count -ne 0){throw 'Outgoing transfer history exposed a destination outside the viewer membership.'}

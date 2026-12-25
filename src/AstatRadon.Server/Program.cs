@@ -3536,6 +3536,9 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
     Guid operationId, Guid materialId, HttpContext ctx, CancellationToken ct) =>
 {
     if (db is null) return Results.StatusCode(503);
+    int offset = 0;
+    if (ctx.Request.Query.ContainsKey("offset") && (!int.TryParse(ctx.Request.Query["offset"], out offset) || offset < 0 || offset > 1000000))
+        return Results.BadRequest(new { error = "invalid_transfer_offset" });
     var actor = await SignedInAccountId(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
     if (!await BlackOperationsPermissions.HasAsync(db, ctx, actor.Value, "ReadMaterials", ct)) return Results.StatusCode(403);
@@ -3555,9 +3558,9 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
         FROM astatradon.black_ops_material_transfers t
         JOIN astatradon.black_ops_operation_members member ON member.operation=t.destination_operation AND member.account=$3
         JOIN astatradon.black_ops_operation_materials m ON m.id=t.destination_material AND m.operation=t.destination_operation
-        WHERE t.source_operation=$1 AND t.source_material=$2 ORDER BY t.created_at DESC LIMIT 200
+        WHERE t.source_operation=$1 AND t.source_material=$2 ORDER BY t.created_at DESC,t.destination_material DESC LIMIT 200 OFFSET $4
         """, connection, transaction);
-    Add(command, operationId, materialId, actor.Value);
+    Add(command, operationId, materialId, actor.Value, offset);
     var rows = new List<object>();
     await using (var reader = await command.ExecuteReaderAsync(ct))
         while (await reader.ReadAsync(ct))
