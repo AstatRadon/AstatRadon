@@ -1959,3 +1959,5 @@ GitHub Quality [#1752](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 ## BLACK OPS — экспорт CERBERUS · 2026-12-25
 
 Добавлен локальный экспорт сводки в версионированный JSON без исходных полей data. Включены SHA-256, агрегаты, ограниченная шкала и число пропущенных событий. Происхождение не подтверждается. Desktop Release и Smoke прошли. Portable r117 SHA-256 A0089676E82988E2B8E72C6710EDD34571C5AC6E5D6CCE80E49D57BCD027AB39.
+
+GitHub Quality [#1754](https://github.com/AstatRadon/AstatRadon/actions/runs/51720435694) успешно завершил Windows и PostgreSQL для 8d53d9d.
