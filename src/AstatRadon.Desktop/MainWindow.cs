@@ -3040,6 +3040,7 @@ public sealed class MainWindow : Window
         cancelRun.Visibility = Visibility.Collapsed;
         body.Children.Add(cancelRun);
         CaptureGraph? latestCaptureGraph = null;
+        PcapMetadataReport? latestCaptureReport = null;
         var captureGraphButton = Button("Показать граф соединений", async () => { if (latestCaptureGraph is { } graph) await ShowCaptureGraphAsync(graph); });
         captureGraphButton.Visibility = Visibility.Collapsed;
         var resultActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 12) };
@@ -3119,6 +3120,19 @@ public sealed class MainWindow : Window
         });
         shareYaraButton.Visibility = Visibility.Collapsed;
         resultActions.Children.Add(shareYaraButton);
+        resultActions.Children.Add(Button("Экспорт SPECTRE…", async () =>
+        {
+            if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте PCAP или PCAP-NG."; return; }
+            var json = JsonSerializer.Serialize(new { schema = "astatradon.spectre.capture.v1", exportedAtUtc = DateTimeOffset.UtcNow, report },
+                new JsonSerializerOptions { WriteIndented = true });
+            var picker = new FileSavePicker { SuggestedFileName = "astatradon-spectre-capture" };
+            picker.FileTypeChoices.Add("JSON", [".json"]);
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var file = await picker.PickSaveFileAsync();
+            if (file is null) return;
+            await FileIO.WriteTextAsync(file, json);
+            status.Text = "Сводка SPECTRE сохранена локально. Пакеты и имя исходного файла не включены.";
+        }));
         resultActions.Children.Add(captureGraphButton);
         body.Children.Add(resultActions);
         Card("Публичные источники", "Запрошенный IOC передаётся выбранному URLhaus/ThreatFox; введённый публичный IP — RIPEstat для сведений о маршрутизации. Не отправляйте секреты или частные данные. RIPEstat не используется для геолокации или атрибуции.");
@@ -3436,6 +3450,7 @@ public sealed class MainWindow : Window
             var runStartedAt = DateTimeOffset.UtcNow;
             output.Text = "";
             latestStructuredResult = null;
+            latestCaptureReport = null;
             latestCaptureGraph = null; captureGraphButton.Visibility = Visibility.Collapsed;
             latestYaraScan = null;
             latestYaraRulesName = null;
@@ -3547,6 +3562,7 @@ public sealed class MainWindow : Window
                         var report = await Task.Run(() => isPcapNg
                             ? PcapNgMetadataAnalyzer.Analyze(capture, runToken, packetFilter)
                             : PcapMetadataAnalyzer.Analyze(capture, runToken, packetFilter), runToken);
+                        latestCaptureReport = report;
                         latestCaptureGraph = CaptureConnectionGraph.Build(report.TopConnections);
                         captureGraphButton.Visibility = latestCaptureGraph.Edges.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
                         var protocolLines = report.ProtocolCounts.Count == 0 ? "нет распознанных пакетов" : string.Join("\n", report.ProtocolCounts.Select(item => $"  {item.Key}: {item.Value:N0}"));
