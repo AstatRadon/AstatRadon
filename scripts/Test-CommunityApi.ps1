@@ -786,6 +786,11 @@ $probe$;
     if($ctHistory.Count -ne 1 -or $ctHistory[0].records.Count -ne 1){throw 'CT history did not return the saved record.'}
     $ctRecord=@($ctHistory[0].records)[0]|ConvertFrom-Json
     if($ctRecord.issuer -ne 'Fixture CA' -or $ctRecord.names[0] -ne 'example.org'){throw 'CT history lost certificate identity fields.'}
+    # A mismatched target/operation pair must never expose another operation's domain.
+    $foreignShadowTarget=[guid]::NewGuid().ToString()
+    Invoke-Sql "INSERT INTO astatradon.black_ops_shadow_ct_targets(id,operation,domain) VALUES('$foreignShadowTarget','$secondOperationId','foreign.example.org'); INSERT INTO astatradon.black_ops_shadow_ct_observations(target,operation,actor,content_hash,records,change_kind) VALUES('$foreignShadowTarget','$operationId','$otherFixtureId',repeat('B',64),'$shadowFixtureJson'::jsonb,'baseline')"
+    $boundShadow=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/shadow/history?domain=foreign.example.org&type=CT") -SkipCertificateCheck -Headers $outsiderHeaders)
+    if($boundShadow.Count -ne 0){throw 'SHADOW history exposed a target belonging to another operation.'}
     Write-Output 'PASS SHADOW CT history preserves certificate issuer and names'
 
 
