@@ -5790,6 +5790,7 @@ try {
                             {
                                 var linkReference = item.TryGetProperty("id", out var linkIdValue) && linkIdValue.TryGetGuid(out var linkId) ? linkId.ToString("D") : "?";
                                 report.AppendLine($"- [LINK {linkReference}] {EntityReference(item, "fromEntity")} → {EntityReference(item, "toEntity")} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "relation"))} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "classification"))} · уверенность {(item.TryGetProperty("confidence", out var linkConfidence) ? linkConfidence.ToString() : "—")}/5 · время: {Timestamp(item, "createdAt")} — {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "explanation"))}");
+                                report.AppendLine($"  - Независимая проверка: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "reviewStatus"))} · время: {Timestamp(item, "reviewedAt")} · ID проверяющего: {(item.TryGetProperty("reviewedBy", out var reviewer) && reviewer.TryGetGuid(out var reviewerId) ? reviewerId.ToString("D") : "—")} · причина: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "reviewReason"))}");
                             }
                         }
                         report.AppendLine();
