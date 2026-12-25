@@ -172,3 +172,5 @@ Release solution build: 0 warnings, 0 errors. Desktop Smoke passed, including cu
 No production state changed.
 
 SHADOW: DNS and CT series now display all results from the current series with server UTC timestamps, change status and SHA-256. Series still stop when leaving the section. Release build had zero warnings or errors; Desktop Smoke and ServerChecks passed. Production was unchanged.
+
+BLACK OPS notifications now require current operation membership, active access and ReadSurface. Integration checks cover permission and access revocation. Server build passed with zero warnings and errors. Production was unchanged.

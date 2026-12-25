@@ -472,6 +472,21 @@ $probe$;
     if(@($assignmentHistory|Where-Object{$_.action -eq 'member_assigned' -and $_.detail -like '*Approved assignment for the isolated integration operation*'}).Count -ne 1){throw 'Operation member assignment reason was not recorded in operation history.'}
     $memberOperations=@(Invoke-RestMethod ($base+'black-ops/operations') -SkipCertificateCheck -Headers $outsiderHeaders)
     if(@($memberOperations|Where-Object{$_.id -eq $operationId -and $_.memberRole -eq 'analyst'}).Count -ne 1){throw 'Assigned BLACK OPS specialist could not see the operation with its scoped role.'}
+    $notificationKey="blackops:visibility-test:$operationId"
+    Invoke-Sql "INSERT INTO astatradon.support_notifications(account,ticket,operation,event_key,summary) VALUES('$outsiderFixtureId',NULL,'$operationId','$notificationKey','Private operation fixture')"
+    try {
+        $visibleNotifications=@(Invoke-RestMethod ($base+'account/notifications') -SkipCertificateCheck -Headers $outsiderHeaders)
+        if(@($visibleNotifications|Where-Object{$_.operationId -eq $operationId -and $_.summary -eq 'Private operation fixture'}).Count -ne 1){throw 'Authorized member cannot see operation notification.'}
+        Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=array_remove(permissions,'ReadSurface') WHERE account='$outsiderFixtureId'"
+        $revokedNotifications=@(Invoke-RestMethod ($base+'account/notifications') -SkipCertificateCheck -Headers $outsiderHeaders)
+        if(@($revokedNotifications|Where-Object{$_.operationId -eq $operationId}).Count -ne 0){throw 'Operation notification disclosed after capability revocation.'}
+        Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=$blackOpsPermissionsSql,enabled=false WHERE account='$outsiderFixtureId'"
+        $disabledNotifications=@(Invoke-RestMethod ($base+'account/notifications') -SkipCertificateCheck -Headers $outsiderHeaders)
+        if(@($disabledNotifications|Where-Object{$_.operationId -eq $operationId}).Count -ne 0){throw 'Operation notification disclosed after access revocation.'}
+    } finally {
+        Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=$blackOpsPermissionsSql,enabled=true WHERE account='$outsiderFixtureId'; DELETE FROM astatradon.support_notifications WHERE account='$outsiderFixtureId' AND event_key='$notificationKey'"
+    }
+    Write-Output 'PASS BLACK OPS notifications require current operation access and ReadSurface'
     $nonLeadAssignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/members") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{accountIdentifier=$fixtureId;role='specialist';reason='Nonlead assignment probe'}|ConvertTo-Json -Compress)
     Assert-Status $nonLeadAssignment 403 'Assigned analyst cannot add members to an operation'
     Write-Output 'PASS BLACK OPS team assignment is lead-only, requires active specialist access and MFA, and scopes the operation to the assigned member'
