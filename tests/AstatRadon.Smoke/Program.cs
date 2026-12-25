@@ -167,6 +167,10 @@ Check(ForensicTimelineImport.NewEvents([timelineEvents[0], timelineEvents[0] wit
     [timelineEvents[0]]).Count == 1, "Timeline import skips exact duplicates and normalizes time zones");
 Check(ForensicTimelineImport.HasConflictingDetails(timelineEvents[0] with { Details = "different" }, timelineEvents) &&
     !ForensicTimelineImport.HasConflictingDetails(timelineEvents[0], timelineEvents), "Timeline review flags differing details without flagging exact matches");
+var timelineCsv = ForensicTimelineImport.ExportCsv([new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "=formula", "a, \"quoted\"", null)]);
+Check(timelineCsv.Contains("\"'=formula\"", StringComparison.Ordinal) && timelineCsv.Contains("\"a, \"\"quoted\"\"\"", StringComparison.Ordinal) &&
+    timelineCsv.StartsWith("event_time_utc,summary,details_and_source,note_saved_at_utc", StringComparison.Ordinal),
+    "Timeline CSV escapes fields and prevents spreadsheet formula evaluation");
 var timelineExport = ForensicTimelineImport.Export(timelineEvents, DateTimeOffset.UnixEpoch);
 Check(ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(timelineExport)).SequenceEqual(timelineEvents),
     "Timeline export round trips event times, summaries and sources");

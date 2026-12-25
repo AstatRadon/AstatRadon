@@ -1556,6 +1556,22 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось экспортировать временную шкалу: " + Explain(ex); }
         }));
+        body.Children.Add(Button("Экспортировать временную шкалу CSV", async () =>
+        {
+            try
+            {
+                var report = ForensicTimelineImport.ExportCsv(events.Select(x => new ImportedTimelineEvent(
+                    x.Time, x.Note.Title.Split(" · ", 3, StringSplitOptions.TrimEntries)[2], x.Note.Content, x.Note.UpdatedAt)));
+                var picker = new FileSavePicker { SuggestedFileName = "astatradon-forensic-timeline" };
+                picker.FileTypeChoices.Add("CSV файл", [".csv"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var destination = await picker.PickSaveFileAsync();
+                if (destination is null) return;
+                await FileIO.WriteTextAsync(destination, report);
+                status.Text = "CSV сохранён локально. Время приведено к UTC; источники введены исследователем.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось экспортировать CSV: " + Explain(ex); }
+        }));
         if (events.Count == 0) Card("Событий пока нет", "Добавьте событие с датой, полученной из вашего источника.");
         foreach (var (at, note) in events.OrderByDescending(x => x.Time))
         {

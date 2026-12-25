@@ -24,6 +24,28 @@ public static class ForensicTimelineImport
         candidates.Any(other => other.EventTime.UtcTicks == item.EventTime.UtcTicks &&
             other.Summary.Trim() == item.Summary.Trim() && other.Details != item.Details);
 
+    public static string ExportCsv(IEnumerable<ImportedTimelineEvent> events)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        var items = events.Take(MaximumEvents + 1).OrderBy(item => item.EventTime).ToArray();
+        if (items.Length is < 1 or > MaximumEvents) throw new ArgumentException("Укажите 1–500 событий для экспорта.");
+        // Use the JSON validator for the same field and size limits as the interchange format.
+        _ = Export(items, DateTimeOffset.UnixEpoch);
+        static string Cell(string value)
+        {
+            var trimmed = value.TrimStart();
+            if ((trimmed.Length > 0 && "=+-@".Contains(trimmed[0])) ||
+                (value.Length > 0 && "\t\r\n".Contains(value[0]))) value = "'" + value;
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
+        }
+        var result = new System.Text.StringBuilder("event_time_utc,summary,details_and_source,note_saved_at_utc\n");
+        foreach (var item in items)
+            result.Append(Cell(item.EventTime.UtcDateTime.ToString("O", CultureInfo.InvariantCulture))).Append(',')
+                .Append(Cell(item.Summary)).Append(',').Append(Cell(item.Details)).Append(',')
+                .Append(Cell(item.NoteSavedAtUtc?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture) ?? "")).Append('\n');
+        return result.ToString();
+    }
+
     public static string Export(IEnumerable<ImportedTimelineEvent> events, DateTimeOffset exportedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(events);
