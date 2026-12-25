@@ -5114,7 +5114,15 @@ try {
         var responsePreview = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = Brush(UiTokens.TextSecondary) };
         body.Children.Add(Button("Проверить план NEMESIS", () =>
         {
-            try { responsePreview.Text = ResponseSummary(); }
+            try
+            {
+                var summary = ResponseSummary();
+                var options = responseOptions.Count == 0 ? new[] { CurrentResponseOption() } : responseOptions.ToArray();
+                var checks = IncidentResponsePlan.Readiness(options);
+                responsePreview.Text = summary + "\n\nПроверка комплектации\n" +
+                    string.Join("\n", checks.Select(item => $"№{item.OptionIndex + 1} · " +
+                        (item.MissingChecks.Count == 0 ? "Все поля отмечены" : "Проверить: " + string.Join(", ", item.MissingChecks))));
+            }
             catch (ArgumentException ex) { responsePreview.Text = ex.Message; }
         }));
         body.Children.Add(responsePreview);

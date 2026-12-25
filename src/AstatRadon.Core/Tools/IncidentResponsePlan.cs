@@ -8,6 +8,8 @@ public sealed record ResponseOption(string Asset, string OwnershipBasis, string 
 
 public sealed record ResponsePriority(int OptionIndex, int Urgency, int Disruption, bool Ready);
 
+public sealed record ResponseReadiness(int OptionIndex, IReadOnlyList<string> MissingChecks);
+
 public sealed record ResponseDecision(int OptionIndex, string Rationale, DateTimeOffset? ReviewAtUtc = null);
 public sealed record IncidentResponseDocument(int SchemaVersion, string Incident, IReadOnlyList<ResponseOption> Options,
     ResponseDecision? Decision = null);
@@ -99,6 +101,20 @@ public static class IncidentResponsePlan
         if (removedIndex < 0) throw new ArgumentOutOfRangeException(nameof(removedIndex));
         if (decision is null || decision.OptionIndex == removedIndex) return null;
         return decision.OptionIndex > removedIndex ? decision with { OptionIndex = decision.OptionIndex - 1 } : decision;
+    }
+
+    /// <summary>Lists missing manual prerequisites for each proposed response.</summary>
+    public static IReadOnlyList<ResponseReadiness> Readiness(IReadOnlyList<ResponseOption> options)
+    {
+        _ = Prioritize(options);
+        return options.Select((option, index) =>
+        {
+            var missing = new List<string>();
+            if (!option.Authorized) missing.Add("Полномочия");
+            if (!option.RecoveryVerified) missing.Add("Восстановление");
+            if (string.IsNullOrWhiteSpace(option.EvidenceReference)) missing.Add("Ссылка на доказательство");
+            return new ResponseReadiness(index, missing);
+        }).ToArray();
     }
 
     public static IReadOnlyList<ResponsePriority> Prioritize(IReadOnlyList<ResponseOption> options)

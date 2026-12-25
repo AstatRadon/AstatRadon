@@ -1864,6 +1864,10 @@ foreach (var invalidReview in new[] { "2026-12-25T12:00:00", "2026-02-30T12:00:0
     try { IncidentResponsePlan.ParseReviewTime(invalidReview); throw new InvalidOperationException("Invalid review accepted."); }
     catch (ArgumentException) { }
 }
+var readiness = IncidentResponsePlan.Readiness(new[] { responseOption with { Authorized = false, RecoveryVerified = false, EvidenceReference = null },
+    responseOption with { Authorized = true, RecoveryVerified = true, EvidenceReference = "fixture" } });
+Check(readiness[0].MissingChecks.Count == 3 && readiness[1].MissingChecks.Count == 0 &&
+    readiness[1].OptionIndex == 1, "NEMESIS identifies missing manual response prerequisites");
 var reviewClock = DateTimeOffset.Parse("2026-12-25T12:00:00Z");
 var reviewDecision = decision with { ReviewAtUtc = reviewClock };
 Check(IncidentResponsePlan.ReviewStatus(null, reviewClock) == "Не назначена" &&
