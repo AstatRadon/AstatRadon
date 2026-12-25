@@ -885,7 +885,9 @@ $probe$;
     Assert-Status $unconfirmedRelease 409 'Legal hold release requires confirmation'
     $stillHeld=Invoke-RestMethod $retentionUrl -SkipCertificateCheck -Headers $outsiderHeaders
     if(!$stillHeld.legalHold){throw 'Unconfirmed release changed hold.'}
-    $releaseBody=@{reviewDueAt='2020-01-01T00:00:00Z';legalHold=$false;reason='Legal review completed';confirmHoldRelease=$true}|ConvertTo-Json -Compress
+    $staleRelease=Invoke-WebRequest $retentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reviewDueAt='2020-01-01T00:00:00Z';legalHold=$false;reason='Legal review completed';confirmHoldRelease=$true;expectedUpdatedAt='2000-01-01T00:00:00Z'}|ConvertTo-Json -Compress)
+    Assert-Status $staleRelease 409 'Stale legal hold confirmation rejected'
+    $releaseBody=@{reviewDueAt='2020-01-01T00:00:00Z';legalHold=$false;reason='Legal review completed';confirmHoldRelease=$true;expectedUpdatedAt=$held.updatedAt}|ConvertTo-Json -Compress
     $released=Invoke-WebRequest $retentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $releaseBody
     Assert-Status $released 200 'Confirmed legal hold release'
     Write-Output 'PASS Black Vault retention scheduling, hold and authorization'

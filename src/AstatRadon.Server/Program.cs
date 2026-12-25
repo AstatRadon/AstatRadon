@@ -3369,10 +3369,15 @@ app.MapPut("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
         Add(check,operationId,materialId,actor.Value);
         if(await check.ExecuteScalarAsync(ct) is not Guid)return Results.StatusCode(403);
     }
-    await using(var currentHold=new NpgsqlCommand("SELECT legal_hold FROM astatradon.black_ops_material_retention WHERE material=$1",connection,transaction)){
+    await using(var currentHold=new NpgsqlCommand("SELECT legal_hold,updated_at FROM astatradon.black_ops_material_retention WHERE material=$1",connection,transaction)){
         Add(currentHold,materialId);
-        if(await currentHold.ExecuteScalarAsync(ct) is true && !request.LegalHold && !request.ConfirmHoldRelease)
-            return Results.Conflict(new{error="legal_hold_release_confirmation_required"});
+        await using var holdReader=await currentHold.ExecuteReaderAsync(ct);
+        if(await holdReader.ReadAsync(ct) && holdReader.GetBoolean(0) && !request.LegalHold)
+        {
+            if(!request.ConfirmHoldRelease)return Results.Conflict(new{error="legal_hold_release_confirmation_required"});
+            if(request.ExpectedUpdatedAt is null || request.ExpectedUpdatedAt.Value.UtcDateTime!=holdReader.GetDateTime(1))
+                return Results.Conflict(new{error="legal_hold_changed_reload_required"});
+        }
     }
     await using(var update=new NpgsqlCommand("""
         INSERT INTO astatradon.black_ops_material_retention(material,review_due_at,legal_hold,reason,updated_by)
@@ -6082,7 +6087,7 @@ record BlackOperationsMaterialFileRequest(string? FileName,string? ContentBase64
 record BlackOperationsMaterialFileRekeyRequest(string? Reason);
 record BlackOperationsMaterialReviewRequest(string? Decision,string? Reason);
 record BlackOperationsMaterialCommentRequest(string? Body);
-record BlackOperationsRetentionRequest(DateTimeOffset ReviewDueAt,bool LegalHold,string? Reason,bool ConfirmHoldRelease=false);
+record BlackOperationsRetentionRequest(DateTimeOffset ReviewDueAt,bool LegalHold,string? Reason,bool ConfirmHoldRelease=false,DateTimeOffset? ExpectedUpdatedAt=null);
 record BlackOperationsEntityRequest(string? Label,string? Kind,string? Summary,string? Classification,int Confidence,string? SourceReference);
 record BlackOperationsEntityReviewRequest(string? Decision,string? Reason);
 record BlackOperationsEntityLinkRequest(Guid FromEntity,Guid ToEntity,string? Relation,string? Explanation,string? Classification,int Confidence);

@@ -6269,7 +6269,7 @@ try {
                                         if (await confirmation.ShowAsync() != ContentDialogResult.Primary) return;
                                         confirmRelease = true;
                                     }
-                                    await account.SetBlackVaultRetentionAsync(operation.Id, materialId, new DateTimeOffset(DateTime.SpecifyKind(parsed, DateTimeKind.Local)).ToUniversalTime(), hold.IsChecked == true, reason.Text.Trim(), confirmRelease);
+                                    await account.SetBlackVaultRetentionAsync(operation.Id, materialId, new DateTimeOffset(DateTime.SpecifyKind(parsed, DateTimeKind.Local)).ToUniversalTime(), hold.IsChecked == true, reason.Text.Trim(), confirmRelease, confirmRelease ? policy.GetProperty("updatedAt").GetDateTimeOffset() : null);
                                     status.Text = "План пересмотра сохранён и записан в журнал.";
                                 }
                                 catch (Exception ex) { status.Text = "Не удалось открыть или сохранить план: " + Explain(ex); }
