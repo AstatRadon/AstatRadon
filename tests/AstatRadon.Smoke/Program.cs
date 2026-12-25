@@ -175,6 +175,18 @@ var vaultDigest = Convert.ToHexString(SHA256.HashData(vaultFixture));
 var vaultOperation = Guid.NewGuid();
 var vaultMaterial = Guid.NewGuid();
 var vaultBackup = BlackVaultBackup.Create(vaultOperation, vaultMaterial, "fixture.txt", vaultFixture, vaultDigest, "long test password");
+using (var backupStream = new MemoryStream(vaultBackup))
+{
+    var streamed = await BlackVaultBackup.OpenAsync(backupStream, "long test password");
+    Check(streamed.Operation == vaultOperation && streamed.Material == vaultMaterial && streamed.Content.SequenceEqual(vaultFixture),
+        "Black Vault bounded stream restores verified content");
+    CryptographicOperations.ZeroMemory(streamed.Content);
+}
+using (var oversizedBackup = new MemoryStream(new byte[BlackVaultBackup.MaximumArchiveBytes + 1]))
+{
+    try { await BlackVaultBackup.OpenAsync(oversizedBackup, "long test password"); throw new InvalidOperationException("Oversized backup accepted."); }
+    catch (InvalidDataException) { }
+}
 var vaultOpened = BlackVaultBackup.Open(vaultBackup, "long test password");
 Check(vaultOpened.Operation == vaultOperation && vaultOpened.Material == vaultMaterial && vaultOpened.Content.SequenceEqual(vaultFixture) && vaultOpened.Sha256 == vaultDigest, "Black Vault backup round-trips identity and verified content");
 CryptographicOperations.ZeroMemory(vaultOpened.Content);

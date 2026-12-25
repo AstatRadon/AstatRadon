@@ -6124,13 +6124,14 @@ try {
                                             var picker = new FileOpenPicker(); picker.FileTypeFilter.Add(".arvb");
                                             InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                                             var file = await picker.PickSingleFileAsync(); if (file is null) return;
-                                            var info = new FileInfo(file.Path); if (info.Length > 4_400_000) { status.Text = "Копия превышает допустимый размер."; return; }
+                                            var info = new FileInfo(file.Path); if (info.Length > AstatRadon.Infrastructure.Persistence.BlackVaultBackup.MaximumArchiveBytes) { status.Text = "Копия превышает допустимый размер."; return; }
                                             var password = new PasswordBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Пароль копии" };
                                             var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка резервной копии", Content = password, PrimaryButtonText = "Проверить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
                                             if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
                                             try
                                             {
-                                                var opened = AstatRadon.Infrastructure.Persistence.BlackVaultBackup.Open(await File.ReadAllBytesAsync(file.Path), password.Password);
+                                                using var backupStream = await file.OpenStreamForReadAsync();
+                                                var opened = await AstatRadon.Infrastructure.Persistence.BlackVaultBackup.OpenAsync(backupStream, password.Password);
                                                 content = opened.Content;
                                                 if (opened.Operation != operation.Id || opened.Material != materialId)
                                                 { status.Text = "Копия относится к другой операции или материалу."; return; }

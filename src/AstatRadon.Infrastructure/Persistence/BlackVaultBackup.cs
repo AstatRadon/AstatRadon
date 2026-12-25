@@ -9,6 +9,7 @@ public static class BlackVaultBackup
 {
     private const int Iterations = 600_000;
     private const int MaxPayload = 2_200_000;
+    public const int MaximumArchiveBytes = MaxPayload * 2;
     private static readonly byte[] Context = Encoding.UTF8.GetBytes("astatradon-black-vault-backup-v1");
     private sealed record Envelope(int Version, byte[] Salt, byte[] Nonce, byte[] Tag, byte[] Ciphertext);
 
@@ -33,11 +34,28 @@ public static class BlackVaultBackup
         finally { CryptographicOperations.ZeroMemory(key); CryptographicOperations.ZeroMemory(payload); }
     }
 
+    public static async Task<(Guid Operation, Guid Material, string FileName, byte[] Content, string Sha256)> OpenAsync(
+        Stream stream, string password, CancellationToken cancellation = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[8192];
+        int read;
+        while ((read = await stream.ReadAsync(chunk.AsMemory(), cancellation)) > 0)
+        {
+            if (buffer.Length + read > MaximumArchiveBytes) throw new InvalidDataException("Backup exceeds size limit.");
+            buffer.Write(chunk, 0, read);
+        }
+        cancellation.ThrowIfCancellationRequested();
+        return Open(buffer.ToArray(), password);
+    }
+
     public static (Guid Operation, Guid Material, string FileName, byte[] Content, string Sha256) Open(byte[] archive, string password)
     {
-        if (archive.Length > MaxPayload * 2) throw new InvalidDataException("Backup exceeds size limit.");
+        if (archive.Length > MaximumArchiveBytes) throw new InvalidDataException("Backup exceeds size limit.");
         var envelope = JsonSerializer.Deserialize<Envelope>(archive) ?? throw new InvalidDataException("Invalid backup.");
-        if (envelope.Version != 1 || envelope.Salt.Length != 16 || envelope.Nonce.Length != 12 || envelope.Tag.Length != 16 || envelope.Ciphertext.Length > MaxPayload)
+        if (envelope.Version != 1 || envelope.Salt is not { Length: 16 } || envelope.Nonce is not { Length: 12 } ||
+            envelope.Tag is not { Length: 16 } || envelope.Ciphertext is not { Length: > 0 and <= MaxPayload })
             throw new InvalidDataException("Unsupported backup.");
         var key = Rfc2898DeriveBytes.Pbkdf2(password, envelope.Salt, Iterations, HashAlgorithmName.SHA256, 32);
         var plaintext = new byte[envelope.Ciphertext.Length];
