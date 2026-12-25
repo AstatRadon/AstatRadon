@@ -3085,13 +3085,14 @@ app.MapGet("/black-ops/operations", async (HttpContext ctx, CancellationToken ct
     return Results.Ok(operations);
 });
 
-app.MapGet("/black-ops/operations/{operationId:guid}/messages/{room?}", async (Guid operationId,string? room,HttpContext ctx,CancellationToken ct)=>{
+app.MapGet("/black-ops/operations/{operationId:guid}/messages/{room?}", async (Guid operationId,string? room,long? before,HttpContext ctx,CancellationToken ct)=>{
+    if(before is <= 0)return Results.BadRequest(new{error="invalid_message_cursor"});
     if(db is null)return Results.StatusCode(503);var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
     room=string.IsNullOrWhiteSpace(room)?"general":room.Trim().ToLowerInvariant();if(room is not ("general" or "intelligence" or "coordination" or "reporting"))return Results.BadRequest(new{error="invalid_black_ops_room"});
     if(!await BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,"Communicate",ct))return Results.StatusCode(403);
     await using(var memberCheck=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(memberCheck,operationId,actor.Value);if(await memberCheck.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
-    await using var command=db.CreateCommand("SELECT msg.id,msg.body,msg.created_at,COALESCE(a.name,'Удалённый аккаунт') FROM astatradon.black_ops_operation_messages msg JOIN astatradon.black_ops_operation_members member ON member.operation=msg.operation AND member.account=$3 LEFT JOIN astatradon.accounts a ON a.id=msg.author WHERE msg.operation=$1 AND msg.room=$2 ORDER BY msg.id DESC LIMIT 100");
-    Add(command,operationId,room,actor.Value);await using var reader=await command.ExecuteReaderAsync(ct);var rows=new List<object>();while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetInt64(0),body=reader.GetString(1),createdAt=reader.GetDateTime(2),author=reader.GetString(3)});rows.Reverse();ctx.Response.Headers.CacheControl="no-store";return Results.Ok(rows);
+    await using var command=db.CreateCommand("SELECT msg.id,msg.body,msg.created_at,COALESCE(a.name,'Удалённый аккаунт') FROM astatradon.black_ops_operation_messages msg JOIN astatradon.black_ops_operation_members member ON member.operation=msg.operation AND member.account=$3 LEFT JOIN astatradon.accounts a ON a.id=msg.author WHERE msg.operation=$1 AND msg.room=$2 AND ($4::bigint IS NULL OR msg.id<$4) ORDER BY msg.id DESC LIMIT 100");
+    Add(command,operationId,room,actor.Value);command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Bigint, Value=(object?)before??DBNull.Value });await using var reader=await command.ExecuteReaderAsync(ct);var rows=new List<object>();while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetInt64(0),body=reader.GetString(1),createdAt=reader.GetDateTime(2),author=reader.GetString(3)});rows.Reverse();ctx.Response.Headers.CacheControl="no-store";return Results.Ok(rows);
 });
 app.MapPost("/black-ops/operations/{operationId:guid}/messages/{room?}",async(Guid operationId,string? room,HttpContext ctx,BlackOperationsMessageRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);var body=request.Body?.Trim();if(string.IsNullOrWhiteSpace(body)||body.Length>4000||body.Contains('\0'))return Results.BadRequest(new{error="invalid_black_ops_message"});

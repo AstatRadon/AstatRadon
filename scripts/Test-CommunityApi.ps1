@@ -758,6 +758,13 @@ $probe$;
     $messageList=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/messages") -SkipCertificateCheck -Headers $otherHeaders)
     $messageId=[long]($messageSent.Content|ConvertFrom-Json).id
     if(@($messageList|Where-Object{$_.id -eq $messageId -and $_.author -and $_.body -eq 'The approved operation begins with a passive review of the declared scope.'}).Count -ne 1){throw 'Operation member could not read the sent message with author attribution.'}
+    $secondMessage=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages/general") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{body='Second history fixture message.'}|ConvertTo-Json -Compress)
+    Assert-Status $secondMessage 201 'BLACK OPS second history fixture'
+    $secondId=[long]($secondMessage.Content|ConvertFrom-Json).id
+    $olderMessages=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/messages/general?before=$secondId") -SkipCertificateCheck -Headers $otherHeaders)
+    if(@($olderMessages|Where-Object{$_.id -eq $messageId}).Count -ne 1 -or @($olderMessages|Where-Object{$_.id -ge $secondId}).Count){throw 'BLACK OPS history cursor returned incorrect messages.'}
+    $invalidCursor=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages/general?before=0") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    Assert-Status $invalidCursor 400 'BLACK OPS history rejects invalid cursor'
     $roomMessage=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages/intelligence") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{body='Passive intelligence notes remain isolated in their operation room.';room='intelligence'}|ConvertTo-Json -Compress)
     Assert-Status $roomMessage 201 'BLACK OPS operation member can post to an explicit operation room'
     $intelligenceMessages=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/messages/intelligence") -SkipCertificateCheck -Headers $otherHeaders)

@@ -5520,18 +5520,50 @@ try {
                     var messageList = new StackPanel { Spacing = 3 };
                     messageRows.Children.Add(roomSelector);
                     messageRows.Children.Add(messageList);
+                    int messageGeneration = 0;
                     async Task RefreshMessages()
                     {
+                        var generation = ++messageGeneration;
                         messageList.Children.Clear();
                         var selectedRoom = Math.Clamp(roomSelector.SelectedIndex, 0, roomNames.Length - 1);
                         var messages = await account.GetBlackOperationsMessagesAsync(operation.Id, roomNames[selectedRoom]);
-                        if (messages.Count == 0) messageList.Children.Add(new TextBlock { Text = "В этой комнате сообщений пока нет.", Foreground = Brush(UiTokens.MutedText) });
-                        foreach (var message in messages)
+                        if (generation != messageGeneration) return;
+                        var entries = new StackPanel { Spacing = 3 };
+                        messageList.Children.Add(entries);
+                        if (messages.Count == 0) entries.Children.Add(new TextBlock { Text = "В этой комнате сообщений пока нет.", Foreground = Brush(UiTokens.MutedText) });
+                        void AddMessages(IEnumerable<JsonElement> page, bool prepend)
                         {
-                            var author = message.TryGetProperty("author", out var authorValue) ? authorValue.GetString() ?? "Участник" : "Участник";
-                            var text = message.TryGetProperty("body", out var bodyValue) ? bodyValue.GetString() ?? "" : "";
-                            var at = message.TryGetProperty("createdAt", out var createdValue) && createdValue.TryGetDateTimeOffset(out var stamp) ? stamp.ToLocalTime().ToString("g") : "";
-                            messageList.Children.Add(new TextBlock { Text = $"{author} · {at}\n{text}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                            var index = 0;
+                            foreach (var message in page)
+                            {
+                                var author = message.TryGetProperty("author", out var authorValue) ? authorValue.GetString() ?? "Участник" : "Участник";
+                                var text = message.TryGetProperty("body", out var bodyValue) ? bodyValue.GetString() ?? "" : "";
+                                var at = message.TryGetProperty("createdAt", out var createdValue) && createdValue.TryGetDateTimeOffset(out var stamp) ? stamp.ToLocalTime().ToString("g") : "";
+                                var entry = new TextBlock { Text = $"{author} · {at}\n{text}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
+                                if (prepend) entries.Children.Insert(index++, entry);
+                                else entries.Children.Add(entry);
+                            }
+                        }
+                        AddMessages(messages, false);
+                        if (messages.Count == 100)
+                        {
+                            long cursor = messages[0].GetProperty("id").GetInt64();
+                            var older = new Button { Content = "Загрузить предыдущие сообщения" };
+                            messageList.Children.Insert(0, older);
+                            older.Click += async (_, _) =>
+                            {
+                                older.IsEnabled = false;
+                                try
+                                {
+                                    var page = await account.GetBlackOperationsMessagesAsync(operation.Id, roomNames[selectedRoom], cursor);
+                                    if (generation != messageGeneration) return;
+                                    AddMessages(page, true);
+                                    if (page.Count > 0) cursor = page[0].GetProperty("id").GetInt64();
+                                    older.Visibility = page.Count == 100 ? Visibility.Visible : Visibility.Collapsed;
+                                }
+                                catch (Exception ex) { status.Text = "Не удалось загрузить сообщения: " + Explain(ex); }
+                                finally { older.IsEnabled = true; }
+                            };
                         }
                     }
                     await RefreshMessages();
