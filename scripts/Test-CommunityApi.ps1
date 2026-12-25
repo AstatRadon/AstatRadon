@@ -612,6 +612,14 @@ $probe$;
     $finalApprovalId=[string]($finalApproval.Content|ConvertFrom-Json).id
     $finalDecision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals/$finalApprovalId/decision") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{decision='approved';reason='Revised scope is clear and authorization is documented'}|ConvertTo-Json -Compress)
     Assert-Status $finalDecision 200 'BLACK OPS reviewer can approve the latest request'
+    Invoke-Sql "UPDATE astatradon.black_ops_access SET enabled=false WHERE account='$outsiderFixtureId'"
+    try {
+        $revokedReviewerActivation=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Reviewer access was revoked'}|ConvertTo-Json -Compress)
+        Assert-Status $revokedReviewerActivation 409 'Activation rejects a reviewer whose access was revoked'
+        if(($revokedReviewerActivation.Content|ConvertFrom-Json).error -ne 'approval_required'){throw 'Revoked reviewer approval was misclassified.'}
+    } finally {
+        Invoke-Sql "UPDATE astatradon.black_ops_access SET enabled=true WHERE account='$outsiderFixtureId'"
+    }
     $statusBody=@{status='active';reason='Approved test transition'}|ConvertTo-Json -Compress
     $statusChanged=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $statusBody
     Assert-Status $statusChanged 200 'BLACK OPS lead can move a draft operation to active'

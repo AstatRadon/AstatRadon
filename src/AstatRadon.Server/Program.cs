@@ -4932,8 +4932,31 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
         if (unfinishedCount > 0) return Results.Conflict(new { error = "black_ops_tasks_not_resolved", unfinishedTaskCount = unfinishedCount });
     }
     if(currentStatus=="draft"&&nextStatus=="active"){
-        await using var approval=new NpgsqlCommand("SELECT status='approved' FROM astatradon.black_ops_operation_approvals WHERE operation=$1 AND invalidated_at IS NULL ORDER BY requested_at DESC,id DESC LIMIT 1",connection,transaction);
-        Add(approval,operationId); if(await approval.ExecuteScalarAsync(ct) is not true)return Results.Conflict(new{error="approval_required"});
+        // The latest decision must still belong to an eligible independent reviewer.
+        // Lock their access and MFA rows until activation commits.
+        await using var approval=new NpgsqlCommand("""
+            SELECT a.id FROM astatradon.black_ops_operation_approvals a
+            JOIN astatradon.black_ops_operation_members member
+              ON member.operation=a.operation AND member.account=a.decided_by
+            JOIN astatradon.black_ops_access access ON access.account=a.decided_by
+            JOIN astatradon.black_ops_roles role ON role.role_key=access.role_key
+              AND role.is_system AND NOT role.assignable
+              AND role.permissions @> ARRAY['AccessBlackOperations']::text[]
+            JOIN astatradon.accounts account ON account.id=access.account
+            JOIN astatradon.account_mfa mfa ON mfa.account=account.id AND mfa.enabled_at IS NOT NULL
+            WHERE a.operation=$1 AND a.id=(
+              SELECT id FROM astatradon.black_ops_operation_approvals
+              WHERE operation=$1 AND invalidated_at IS NULL ORDER BY requested_at DESC,id DESC LIMIT 1)
+              AND a.status='approved' AND member.member_role<>'lead'
+              AND a.decided_by<>a.requested_by AND access.enabled
+              AND access.role_key='BlackOperationsSpecialist'
+              AND access.permissions @> ARRAY['ManageApprovals']::text[]
+              AND account.confirmed AND account.deleted_at IS NULL
+              AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state s
+                WHERE s.account=account.id AND (s.blocked OR s.suspended_until>now()))
+            FOR SHARE OF access, account, mfa, member
+            """,connection,transaction);
+        Add(approval,operationId); if(await approval.ExecuteScalarAsync(ct) is not Guid)return Results.Conflict(new{error="approval_required"});
     }
     await using (var update = new NpgsqlCommand("""
         UPDATE astatradon.black_ops_operations SET status=$2,updated_at=now() WHERE id=$1
