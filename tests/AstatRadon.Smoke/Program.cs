@@ -1872,9 +1872,11 @@ var ctDiff = ShadowSnapshotComparison.Compare("example.org", "CT", "a", [ctBefor
 Check(ctDiff.Added.Contains(ctAfter) && ctDiff.Removed.Contains(ctBefore) && !ctDiff.HashEqual,
     "SHADOW CT comparisons retain issuer and name changes even when certificate ID and expiry match");
 var shadowExport = ShadowSnapshotComparison.ExportJson("example.org", "A", "old", "new", DateTimeOffset.UnixEpoch,
-    DateTimeOffset.UnixEpoch.AddMinutes(1), new ShadowDifference(["new-record"], ["old-record"], false));
+    DateTimeOffset.UnixEpoch.AddMinutes(1), new ShadowDifference(["new-record"], ["old-record"], false), 0, 3);
 using (var exportedShadow = System.Text.Json.JsonDocument.Parse(shadowExport))
     Check(exportedShadow.RootElement.GetProperty("schema").GetString() == "astatradon.shadow.comparison.v1" &&
+        exportedShadow.RootElement.GetProperty("before").GetProperty("dnsStatus").GetInt32() == 0 &&
+        exportedShadow.RootElement.GetProperty("after").GetProperty("dnsStatus").GetInt32() == 3 &&
         exportedShadow.RootElement.GetProperty("difference").GetProperty("Added")[0].GetString() == "new-record",
         "SHADOW comparison export includes provenance and changes");
 bool inconsistentShadowRejected = false;

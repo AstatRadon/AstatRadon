@@ -4,13 +4,13 @@ public sealed record ShadowDifference(IReadOnlyList<string> Added, IReadOnlyList
 public static class ShadowSnapshotComparison
 {
     public static string ExportJson(string domain, string type, string beforeHash, string afterHash,
-        DateTimeOffset beforeTime, DateTimeOffset afterTime, ShadowDifference difference)
+        DateTimeOffset beforeTime, DateTimeOffset afterTime, ShadowDifference difference, int? beforeDnsStatus = null, int? afterDnsStatus = null)
     {
         return System.Text.Json.JsonSerializer.Serialize(new
         {
             schema = "astatradon.shadow.comparison.v1",
-            domain, type, before = new { observedAtUtc = beforeTime.ToUniversalTime(), contentHash = beforeHash },
-            after = new { observedAtUtc = afterTime.ToUniversalTime(), contentHash = afterHash },
+            domain, type, before = new { observedAtUtc = beforeTime.ToUniversalTime(), contentHash = beforeHash, dnsStatus = beforeDnsStatus },
+            after = new { observedAtUtc = afterTime.ToUniversalTime(), contentHash = afterHash, dnsStatus = afterDnsStatus },
             difference
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }

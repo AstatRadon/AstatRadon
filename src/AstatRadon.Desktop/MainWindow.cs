@@ -7215,7 +7215,9 @@ try {
                                 {
                                     var json = ShadowSnapshotComparison.ExportJson(Field(first, "domain"), Field(first, "type"),
                                         Field(first, "contentHash"), Field(second, "contentHash"),
-                                        first.GetProperty("observedAt").GetDateTimeOffset(), second.GetProperty("observedAt").GetDateTimeOffset(), diff);
+                                        first.GetProperty("observedAt").GetDateTimeOffset(), second.GetProperty("observedAt").GetDateTimeOffset(), diff,
+                                        first.TryGetProperty("dnsStatus", out var firstStatus) && firstStatus.ValueKind == JsonValueKind.Number ? firstStatus.GetInt32() : null,
+                                        second.TryGetProperty("dnsStatus", out var secondStatus) && secondStatus.ValueKind == JsonValueKind.Number ? secondStatus.GetInt32() : null);
                                     var picker = new FileSavePicker { SuggestedFileName = "astatradon-shadow-comparison" };
                                     picker.FileTypeChoices.Add("JSON", [".json"]);
                                     InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
