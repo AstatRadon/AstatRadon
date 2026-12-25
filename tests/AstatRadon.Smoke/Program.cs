@@ -1644,7 +1644,8 @@ var exifJpeg = new byte[] { 0xFF, 0xD8, 0xFF, 0xE1, 0, 52, 0x45, 0x78, 0x69, 0x6
 Check(JpegExifInspector.InspectJpegExif("sample.jpg", exifJpeg).Contains("Ширина изображения: 1920", StringComparison.Ordinal),
     "JPEG EXIF reads image dimensions from the linked EXIF subdirectory");
 var badExif = (byte[])exifJpeg.Clone();
-badExif[12 + 18] = 36;
+badExif[12 + 18] = 40;
+badExif[12 + 40] = 1;
 bool badExifRejected = false;
 try { JpegExifInspector.InspectJpegExif("sample.jpg", badExif); }
 catch (InvalidDataException) { badExifRejected = true; }
