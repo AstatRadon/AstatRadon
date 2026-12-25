@@ -5700,7 +5700,7 @@ try {
                             catch (Exception) { unavailable = true; }
                             if (messages.Count == 0 && !unavailable) report.AppendLine("Сообщений нет.");
                             foreach (var message in messages.OrderBy(m => m.GetProperty("id").GetInt64()))
-                                report.AppendLine($"- #{message.GetProperty("id")} · {Timestamp(message, "createdAt")} · {Text(message, "author")}: {Text(message, "body")}");
+                                report.AppendLine($"- #{message.GetProperty("id")} · {Timestamp(message, "createdAt")} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(message, "author"))}: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(message, "body"))}");
                             if (unavailable) report.AppendLine("История комнаты недоступна или загружена частично.");
                             else if (more) report.AppendLine("История могла быть усечена по пределу 5000 сообщений.");
                             report.AppendLine();
@@ -5711,11 +5711,11 @@ try {
                         foreach (var item in materials)
                         {
                             var materialReference = item.TryGetProperty("id", out var referenceId) && referenceId.TryGetGuid(out var parsedReferenceId) ? parsedReferenceId.ToString("D") : "не указан";
-                            report.AppendLine($"- [MATERIAL {materialReference}] **{Text(item, "title")}** · {Text(item, "classification")} · проверка: {Text(item, "reviewStatus")} · уверенность: {(item.TryGetProperty("confidence", out var confidence) ? confidence.ToString() : "—")}/5 · передал: {Text(item, "submittedBy")} · время: {Timestamp(item, "submittedAt")}");
-                            report.AppendLine($"  - Источник: {Text(item, "sourceLabel")}; ссылка/идентификатор: {Text(item, "sourceReference")}");
+                            report.AppendLine($"- [MATERIAL {materialReference}] **{AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "title"))}** · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "classification"))} · проверка: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "reviewStatus"))} · уверенность: {(item.TryGetProperty("confidence", out var confidence) ? confidence.ToString() : "—")}/5 · передал: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "submittedBy"))} · время: {Timestamp(item, "submittedAt")}");
+                            report.AppendLine($"  - Источник: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "sourceLabel"))}; ссылка/идентификатор: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "sourceReference"))}");
                             if (item.TryGetProperty("hasFile", out var attachmentValue) && attachmentValue.ValueKind == JsonValueKind.True)
                                 report.AppendLine("  - Вложение: зашифрованный файл Black Vault присутствует; его байты не включены в Markdown-экспорт.");
-                            report.AppendLine("  - Сводка: " + Text(item, "summary"));
+                            report.AppendLine("  - Сводка: " + AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "summary")));
                             var hash = Text(item, "sha256", "");
                             if (!string.IsNullOrWhiteSpace(hash)) report.AppendLine("  - SHA-256: " + hash);
                             if (item.TryGetProperty("id", out var materialIdElement) && materialIdElement.TryGetGuid(out var reportMaterialId))
@@ -5752,7 +5752,7 @@ try {
                                 catch (Exception) { report.AppendLine("  - План пересмотра хранения недоступен."); }
                             }
                             var reviewReason = Text(item, "reviewReason", "");
-                            if (!string.IsNullOrWhiteSpace(reviewReason)) report.AppendLine($"  - Проверил: {Text(item, "reviewer")} · время: {Timestamp(item, "reviewedAt")} · причина: {reviewReason}");
+                            if (!string.IsNullOrWhiteSpace(reviewReason)) report.AppendLine($"  - Проверил: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "reviewer"))} · время: {Timestamp(item, "reviewedAt")} · причина: {reviewReason}");
                         }
                         report.AppendLine();
                         report.AppendLine("## Задачи");
@@ -5761,8 +5761,8 @@ try {
                         {
                             var taskDueAt = Timestamp(item, "dueAt");
                             var taskReference = item.TryGetProperty("id", out var taskIdValue) && taskIdValue.TryGetGuid(out var taskId) ? taskId.ToString("D") : "не указан";
-                            report.AppendLine($"- [TASK {taskReference}] {Text(item, "title")} · статус: {Text(item, "status")} · приоритет: {(item.TryGetProperty("priority", out var taskPriority) ? taskPriority.ToString() : "—")} · срок UTC: {(taskDueAt == "—" ? "не задан" : taskDueAt)} · создано: {Timestamp(item, "createdAt")} · изменено: {Timestamp(item, "updatedAt")} — {Text(item, "description")}");
-                            report.AppendLine("  - Исполнитель: " + (string.IsNullOrWhiteSpace(Text(item, "assignee", "")) ? "не назначен" : Text(item, "assignee")));
+                            report.AppendLine($"- [TASK {taskReference}] {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "title"))} · статус: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "status"))} · приоритет: {(item.TryGetProperty("priority", out var taskPriority) ? taskPriority.ToString() : "—")} · срок UTC: {(taskDueAt == "—" ? "не задан" : taskDueAt)} · создано: {Timestamp(item, "createdAt")} · изменено: {Timestamp(item, "updatedAt")} — {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "description"))}");
+                            report.AppendLine("  - Исполнитель: " + (string.IsNullOrWhiteSpace(AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "assignee", ""))) ? "не назначен" : AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "assignee"))));
                             if (item.TryGetProperty("assignedTo", out var assignedId) && assignedId.TryGetGuid(out var assignedGuid))
                                 report.AppendLine("  - ID исполнителя: " + assignedGuid.ToString("D"));
                             if (item.TryGetProperty("requiresIndependentReview", out var reviewRequired) && reviewRequired.ValueKind == JsonValueKind.True)
@@ -5779,7 +5779,7 @@ try {
                         else foreach (var item in matrixEntities)
                         {
                             var entityReference = item.TryGetProperty("id", out var entityIdValue) && entityIdValue.TryGetGuid(out var entityId) ? entityId.ToString("D") : "не указан";
-                            report.AppendLine($"- [ENTITY {entityReference}] {Text(item, "label")} · {Text(item, "kind")} · {Text(item, "classification")} · уверенность {(item.TryGetProperty("confidence", out var entityConfidence) ? entityConfidence.ToString() : "—")}/5 · источник: {Text(item, "sourceReference")} · время: {Timestamp(item, "createdAt")} — {Text(item, "summary")}");
+                            report.AppendLine($"- [ENTITY {entityReference}] {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "label"))} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "kind"))} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "classification"))} · уверенность {(item.TryGetProperty("confidence", out var entityConfidence) ? entityConfidence.ToString() : "—")}/5 · источник: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "sourceReference"))} · время: {Timestamp(item, "createdAt")} — {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "summary"))}");
                         }
                         if (matrix.TryGetProperty("links", out var links) && links.ValueKind == JsonValueKind.Array)
                         {
@@ -5787,7 +5787,7 @@ try {
                             report.AppendLine("Связи:");
                             if (links.GetArrayLength() == 0) report.AppendLine("Связи между сущностями не зарегистрированы.");
                             foreach (var item in links.EnumerateArray())
-                                report.AppendLine($"- {EntityReference(item, "fromEntity")} → {EntityReference(item, "toEntity")} · {Text(item, "relation")} · {Text(item, "classification")} · уверенность {(item.TryGetProperty("confidence", out var linkConfidence) ? linkConfidence.ToString() : "—")}/5 · время: {Timestamp(item, "createdAt")} — {Text(item, "explanation")}");
+                                report.AppendLine($"- {EntityReference(item, "fromEntity")} → {EntityReference(item, "toEntity")} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "relation"))} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "classification"))} · уверенность {(item.TryGetProperty("confidence", out var linkConfidence) ? linkConfidence.ToString() : "—")}/5 · время: {Timestamp(item, "createdAt")} — {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "explanation"))}");
                         }
                         report.AppendLine();
                         report.AppendLine("## Ручной инвентарь поверхности атаки");
@@ -5795,7 +5795,7 @@ try {
                         foreach (var item in surfaceAssets)
                         {
                             var assetReference = item.TryGetProperty("id", out var assetIdValue) && assetIdValue.TryGetGuid(out var assetId) ? assetId.ToString("D") : "не указан";
-                            report.AppendLine($"- [ASSET {assetReference}] {Text(item, "assetType")} · {Text(item, "identifier")} · scope: {Text(item, "scopeReference")} · {Text(item, "classification")} · уверенность {(item.TryGetProperty("confidence", out var assetConfidence) ? assetConfidence.ToString() : "—")}/5 · источник: {Text(item, "sourceReference")} · время: {Timestamp(item, "createdAt")} — {Text(item, "details")}");
+                            report.AppendLine($"- [ASSET {assetReference}] {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "assetType"))} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "identifier"))} · scope: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "scopeReference"))} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "classification"))} · уверенность {(item.TryGetProperty("confidence", out var assetConfidence) ? assetConfidence.ToString() : "—")}/5 · источник: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "sourceReference"))} · время: {Timestamp(item, "createdAt")} — {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "details"))}");
                         }
                         report.AppendLine();
                         report.AppendLine("## Согласования");
@@ -5803,7 +5803,7 @@ try {
                         foreach (var item in approvals)
                         {
                             var approvalReference = item.TryGetProperty("id", out var approvalIdValue) && approvalIdValue.TryGetGuid(out var approvalId) ? approvalId.ToString("D") : "не указан";
-                            report.AppendLine($"- [APPROVAL {approvalReference}] {Text(item, "status")} · запросил {Text(item, "requestedBy")} · время: {Timestamp(item, "requestedAt")}: {Text(item, "requestReason")}. Решение: {Text(item, "decisionReason")} · решил {Text(item, "decidedBy")} · время: {Timestamp(item, "decidedAt")}");
+                            report.AppendLine($"- [APPROVAL {approvalReference}] {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "status"))} · запросил {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "requestedBy"))} · время: {Timestamp(item, "requestedAt")}: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "requestReason"))}. Решение: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "decisionReason"))} · решил {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "decidedBy"))} · время: {Timestamp(item, "decidedAt")}");
                         }
                         report.AppendLine();
                         report.AppendLine("## Журнал событий");
@@ -5812,7 +5812,7 @@ try {
                         {
                             var when = item.TryGetProperty("createdAt", out var date) && date.TryGetDateTimeOffset(out var timestamp) ? timestamp.ToString("O") : "время не указано";
                             var eventReference = item.TryGetProperty("id", out var eventIdValue) && eventIdValue.TryGetInt64(out var eventId) ? eventId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "не указан";
-                            report.AppendLine($"- [EVENT {eventReference}] {when} · {Text(item, "actor")} · {Text(item, "action")}: {Text(item, "detail")}");
+                            report.AppendLine($"- [EVENT {eventReference}] {when} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "actor"))} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "action"))}: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "detail"))}");
                         }
                         report.AppendLine();
                         var summaryInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Краткое резюме", PlaceholderText = "Что исследовалось и каков результат", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
