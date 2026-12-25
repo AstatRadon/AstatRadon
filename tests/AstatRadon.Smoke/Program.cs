@@ -153,6 +153,8 @@ Check(ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(ForensicTimelineImport
 Check(ForensicTimelineImport.NewEvents([timelineEvents[0], timelineEvents[0] with { Details = "different" },
     timelineEvents[0] with { EventTime = timelineEvents[0].EventTime.ToOffset(TimeSpan.FromHours(2)), Details = "different" }],
     [timelineEvents[0]]).Count == 1, "Timeline import skips exact duplicates and normalizes time zones");
+Check(ForensicTimelineImport.HasConflictingDetails(timelineEvents[0] with { Details = "different" }, timelineEvents) &&
+    !ForensicTimelineImport.HasConflictingDetails(timelineEvents[0], timelineEvents), "Timeline review flags differing details without flagging exact matches");
 var timelineExport = ForensicTimelineImport.Export(timelineEvents, DateTimeOffset.UnixEpoch);
 Check(ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(timelineExport)).SequenceEqual(timelineEvents),
     "Timeline export round trips event times, summaries and sources");

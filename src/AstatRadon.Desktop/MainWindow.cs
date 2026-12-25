@@ -1507,9 +1507,17 @@ public sealed class MainWindow : Window
                 }
                 var imported = ForensicTimelineImport.NewEvents(parsed, existing);
                 if (imported.Count == 0) { status.Text = "Все события уже присутствуют в локальной шкале."; return; }
+                var reviewed = new List<ImportedTimelineEvent>(existing);
+                var previewLines = new List<string>();
+                foreach (var item in imported)
+                {
+                    var conflict = ForensicTimelineImport.HasConflictingDetails(item, reviewed);
+                    previewLines.Add($"{(conflict ? "⚠ Различаются сведения · " : "")}{item.EventTime:O} · {item.Summary}\n{item.Details}");
+                    reviewed.Add(item);
+                }
                 var preview = new ScrollViewer { MaxHeight = 300, Content = new TextBlock
                 {
-                    Text = string.Join("\n", imported.Select(item => $"{item.EventTime:O} · {item.Summary}")),
+                    Text = string.Join("\n\n", previewLines),
                     TextWrapping = TextWrapping.Wrap
                 }};
                 var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = $"Импорт событий · {imported.Count}", Content = preview,

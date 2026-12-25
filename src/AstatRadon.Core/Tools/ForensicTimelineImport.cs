@@ -19,6 +19,11 @@ public static class ForensicTimelineImport
         return incoming.Where(item => known.Add(Key(item))).ToArray();
     }
 
+    // A shared time and title with different details warrants review, not automatic merging.
+    public static bool HasConflictingDetails(ImportedTimelineEvent item, IEnumerable<ImportedTimelineEvent> candidates) =>
+        candidates.Any(other => other.EventTime.UtcTicks == item.EventTime.UtcTicks &&
+            other.Summary.Trim() == item.Summary.Trim() && other.Details != item.Details);
+
     public static string Export(IEnumerable<ImportedTimelineEvent> events, DateTimeOffset exportedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(events);
