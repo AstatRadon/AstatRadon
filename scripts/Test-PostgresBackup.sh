@@ -21,7 +21,7 @@ python3 scripts/Backup-Postgres.py --database "$source_db" --recipient "$recipie
 (cd "$tmp" && sha256sum -c backup.age.sha256)
 python3 scripts/Verify-PostgresBackup.py --archive "$tmp/backup.age" --identity "$tmp/identity"
 cp "$tmp/backup.age" "$tmp/tampered.age"
-cp "$tmp/backup.age.sha256" "$tmp/tampered.age.sha256"
+(cd "$tmp" && sha256sum backup.age | sed "s/  backup.age/  tampered.age/" > tampered.age.sha256)
 printf 'tamper' >> "$tmp/tampered.age"
 if python3 scripts/Verify-PostgresBackup.py --archive "$tmp/tampered.age" --identity "$tmp/identity"; then
   echo "Tampered archive was unexpectedly accepted" >&2
@@ -30,6 +30,11 @@ fi
 
 if python3 scripts/Backup-Postgres.py --database "$source_db" --recipient "$recipient" --identity "$tmp/identity" --output "$tmp/backup.age"; then
   echo "Existing archive was unexpectedly overwritten" >&2
+  exit 1
+fi
+(cd "$tmp" && sha256sum tampered.age > tampered.age.sha256)
+if python3 scripts/Verify-PostgresBackup.py --archive "$tmp/tampered.age" --identity "$tmp/identity"; then
+  echo "Tampered ciphertext was unexpectedly accepted" >&2
   exit 1
 fi
 createdb "$restore_db"
