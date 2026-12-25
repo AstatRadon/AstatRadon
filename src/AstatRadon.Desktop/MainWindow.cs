@@ -1504,7 +1504,7 @@ public sealed class MainWindow : Window
                     PrimaryButtonText = "Сохранить локально", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
                 if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
                 var notes = imported.Select(item => new Note(Guid.NewGuid().ToString("N"),
-                    $"Timeline · {item.EventTime:O} · {item.Summary}", item.Details, false, false, DateTimeOffset.UtcNow)).ToArray();
+                    $"Timeline · {item.EventTime:O} · {item.Summary}", item.Details, false, false, item.NoteSavedAtUtc ?? DateTimeOffset.UtcNow)).ToArray();
                 await store.SaveNewNotesAsync(notes);
                 await BuildLocalTimelineAsync(store);
                 status.Text = $"Импортировано событий: {imported.Count}. Даты и источники требуют проверки.";
