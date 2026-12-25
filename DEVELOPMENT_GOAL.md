@@ -2942,3 +2942,7 @@ GitHub Quality [#1746](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 Локальная заметка сохраняет сводку и SHA-256 исходных байтов JSONL. Хеш не подтверждает происхождение. Desktop Release и Smoke прошли. Portable r114 SHA-256 22F4B801F6B1EE540FC65108302BABAD29613B0DE83014973F62DF91205E482E.
 
 GitHub Quality [#1748](https://github.com/AstatRadon/AstatRadon/actions/runs/51715913073) успешно завершил Windows и PostgreSQL для 77aac2c.
+
+## BLACK OPS — жизненный цикл CERBERUS · 2026-12-25
+
+Импорт проверяет порядок начала образца и наблюдений, отклоняет повторный запуск и события после отказа от запуска. Smoke прошёл. Portable r115 SHA-256 FFC4181A18B79173A7129E80274DBEE453BAED38065F18E19FCF03C40A474015. Архив размещён на E: из-за ограниченного места на C:.

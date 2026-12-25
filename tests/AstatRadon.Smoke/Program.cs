@@ -2118,13 +2118,23 @@ try
     Directory.CreateDirectory(sandboxProbeDirectory);
     using (var reportStream = new MemoryStream(Encoding.UTF8.GetBytes("""
         {"atUtc":"2026-12-25T10:00:00Z","kind":"monitor started","data":{}}
+        {"atUtc":"2026-12-25T10:00:00Z","kind":"sample process started in sandbox","data":{}}
         {"atUtc":"2026-12-25T10:00:01Z","kind":"process added","data":{"name":"fixture"}}
         {"atUtc":"2026-12-25T10:00:02Z","kind":"monitor ended","data":{}}
         """)))
     {
         var summary = await CerberusObservationReport.ReadAsync(reportStream);
-        Check(summary.Events == 3 && summary.EndObserved && summary.Counts["process added"] == 1 &&
+        Check(summary.Events == 4 && summary.EndObserved && summary.Counts["process added"] == 1 &&
             summary.SourceSha256 == Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(reportStream.ToArray())), "CERBERUS imports bounded guest observations with source hash");
+    }
+    foreach (var invalidLifecycle in new[] {
+        "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"file added\",\"data\":{}}",
+        "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"sample not started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:02Z\",\"kind\":\"monitor ended\",\"data\":{}}"
+    })
+    {
+        using var lifecycleStream = new MemoryStream(Encoding.UTF8.GetBytes(invalidLifecycle));
+        try { await CerberusObservationReport.ReadAsync(lifecycleStream); throw new InvalidOperationException("Invalid lifecycle accepted."); }
+        catch (InvalidDataException) { }
     }
     foreach (var invalidSequence in new[] {
         "{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"process added\",\"data\":{}}",

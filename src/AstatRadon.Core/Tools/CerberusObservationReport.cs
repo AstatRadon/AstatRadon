@@ -36,6 +36,7 @@ public static class CerberusObservationReport
         int total = 0;
         DateTimeOffset? previous = null;
         bool ended = false;
+        bool sampleStarted = false, sampleUnavailable = false;
         using var lines = new StringReader(content);
         while (lines.ReadLine() is { } line)
         {
@@ -55,6 +56,15 @@ public static class CerberusObservationReport
                 if (ended || (total == 1 && name != "monitor started") ||
                     (total > 1 && name == "monitor started") || (previous is { } prior && stamp < prior))
                     throw new InvalidDataException("Нарушена последовательность событий CERBERUS.");
+                bool launch = name == "sample process started in sandbox";
+                bool unavailable = name is "sample not started" or "sample start failed in sandbox";
+                bool observation = name.StartsWith("process ", StringComparison.Ordinal) ||
+                    name.StartsWith("file ", StringComparison.Ordinal) || name.StartsWith("registry ", StringComparison.Ordinal);
+                if ((launch || unavailable) && (sampleStarted || sampleUnavailable) ||
+                    observation && !sampleStarted || name == "monitor ended" && !sampleStarted)
+                    throw new InvalidDataException("Нарушен жизненный цикл наблюдения CERBERUS.");
+                sampleStarted |= launch;
+                sampleUnavailable |= unavailable;
                 previous = stamp;
                 ended = name == "monitor ended";
                 first = first is null || stamp < first ? stamp : first;
