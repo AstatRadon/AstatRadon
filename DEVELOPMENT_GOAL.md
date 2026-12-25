@@ -2882,3 +2882,7 @@ GitHub Quality [#1724](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 Desktop вычисляет SHA-256 исходного захвата и включает его в JSON и локальную заметку. Хеш связывает сводку с байтами файла и не подтверждает происхождение. Desktop Release прошёл. Portable r104 SHA-256 2F046D6434C706E176F6FAC72ABFB841987E77ADF854A7B1D16ABA683291134F.
 
 GitHub Quality [#1726](https://github.com/AstatRadon/AstatRadon/actions/runs/51701068585) успешно завершил Windows и PostgreSQL для a7b6055.
+
+## BLACK OPS — ссылки NEMESIS · 2026-12-25
+
+Варианты реагирования могут содержать ручную ссылку на доказательство. Она сохраняется в JSON и сводке, проверяется длина до 300 символов. Ссылка не подтверждает доказательство. Smoke прошёл. Portable r105 SHA-256 032224E8D667F3194125052E6382DD9FA06B588CD089B0FD0B5E0342ED22C1D7.

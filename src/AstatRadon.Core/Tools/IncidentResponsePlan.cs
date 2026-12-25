@@ -4,7 +4,7 @@ namespace AstatRadon.Core.Tools;
 
 public sealed record ResponseOption(string Asset, string OwnershipBasis, string Action, string Impact,
     string Rollback, string Owner, bool Authorized, bool RecoveryVerified,
-    int Urgency = 0, int Disruption = 0);
+    int Urgency = 0, int Disruption = 0, string? EvidenceReference = null);
 
 public sealed record ResponsePriority(int OptionIndex, int Urgency, int Disruption, bool Ready);
 
@@ -109,9 +109,11 @@ public static class IncidentResponsePlan
             if (option is null || new[] { option.Asset, option.OwnershipBasis, option.Action, option.Impact, option.Rollback, option.Owner }
                 .Any(value => string.IsNullOrWhiteSpace(value) || value.Trim().Length > 300))
                 throw new ArgumentException("Для каждого варианта заполните объект, основание, действие, влияние, откат и ответственного (до 300 символов).");
+            if (option.EvidenceReference is { } evidence && (string.IsNullOrWhiteSpace(evidence) || evidence.Trim().Length > 300))
+                throw new ArgumentException("Ссылка на доказательство должна содержать до 300 символов.");
             var readiness = !option.Authorized ? "Нет подтверждения полномочий" :
                 !option.RecoveryVerified ? "Восстановление не проверено" : "Готово к отдельному решению ответственного";
-            lines.Add($"Объект: {option.Asset.Trim()}\nОснование: {option.OwnershipBasis.Trim()}\nВариант: {option.Action.Trim()}\nВлияние: {option.Impact.Trim()}\nОткат: {option.Rollback.Trim()}\nОтветственный: {option.Owner.Trim()}\n{readiness}");
+            lines.Add($"Объект: {option.Asset.Trim()}\nОснование: {option.OwnershipBasis.Trim()}\nВариант: {option.Action.Trim()}\nВлияние: {option.Impact.Trim()}\nОткат: {option.Rollback.Trim()}\nОтветственный: {option.Owner.Trim()}\nИсточник: {option.EvidenceReference?.Trim() ?? "не указан"}\n{readiness}");
         }
         lines.Add("Порядок рассмотрения по ручным оценкам (готовность, срочность по убыванию, влияние по возрастанию): " +
             string.Join(", ", priorities.Select(item => $"№{item.OptionIndex + 1} ({item.Urgency}/{item.Disruption})")) +

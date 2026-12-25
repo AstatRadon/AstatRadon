@@ -4891,18 +4891,19 @@ try {
         var responseImpact = ResponseField("Ожидаемое влияние");
         var responseRollback = ResponseField("Способ восстановления");
         var responseOwner = ResponseField("Ответственный");
+        var responseEvidence = ResponseField("Ссылка на доказательство (необязательно)");
         ComboBox ResponseRating(string label) => new() { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = label, ItemsSource = new[] { "0 · не оценено", "1 · низкая", "2 · средняя", "3 · высокая" }, SelectedIndex = 0 };
         var responseUrgency = ResponseRating("Срочность рассмотрения");
         var responseDisruption = ResponseRating("Ожидаемое нарушение работы");
         var responseAuthorized = new CheckBox { Content = "Полномочия подтверждены вручную" };
         var responseRecovery = new CheckBox { Content = "Способ восстановления проверен вручную" };
-        foreach (var field in new UIElement[] { incidentName, responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner, responseUrgency, responseDisruption, responseAuthorized, responseRecovery })
+        foreach (var field in new UIElement[] { incidentName, responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner, responseEvidence, responseUrgency, responseDisruption, responseAuthorized, responseRecovery })
             body.Children.Add(field);
         var responseOptions = new List<ResponseOption>();
         var optionList = new StackPanel { Spacing = 6 };
         ResponseOption CurrentResponseOption() => new(responseAsset.Text, responseBasis.Text, responseAction.Text,
             responseImpact.Text, responseRollback.Text, responseOwner.Text,
-            responseAuthorized.IsChecked == true, responseRecovery.IsChecked == true, responseUrgency.SelectedIndex, responseDisruption.SelectedIndex);
+            responseAuthorized.IsChecked == true, responseRecovery.IsChecked == true, responseUrgency.SelectedIndex, responseDisruption.SelectedIndex, string.IsNullOrWhiteSpace(responseEvidence.Text) ? null : responseEvidence.Text.Trim());
         var decisionPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Решение ответственного", SelectedIndex = 0 };
         var decisionReason = ResponseField("Основание выбора варианта");
         decisionPicker.Items.Add("Решение не принято");
@@ -4919,7 +4920,7 @@ try {
             ? new ResponseDecision(decisionPicker.SelectedIndex - 1, decisionReason.Text)
             : string.IsNullOrWhiteSpace(decisionReason.Text) ? null
             : throw new ArgumentException("Выберите вариант для указанного основания.");
-        bool HasResponseDraft() => new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner }
+        bool HasResponseDraft() => new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner, responseEvidence }
             .Any(field => !string.IsNullOrWhiteSpace(field.Text)) || responseAuthorized.IsChecked == true || responseRecovery.IsChecked == true || responseUrgency.SelectedIndex != 0 || responseDisruption.SelectedIndex != 0;
         string ResponseSummary()
         {
@@ -4950,6 +4951,7 @@ try {
                     responseImpact.Text = option.Impact;
                     responseRollback.Text = option.Rollback;
                     responseOwner.Text = option.Owner;
+                    responseEvidence.Text = option.EvidenceReference ?? "";
                     responseUrgency.SelectedIndex = option.Urgency;
                     responseDisruption.SelectedIndex = option.Disruption;
                     responseAuthorized.IsChecked = option.Authorized;
@@ -4976,7 +4978,7 @@ try {
                 _ = IncidentResponsePlan.Summarize(incidentName.Text, responseOptions.Append(option).ToArray());
                 var preserved = PendingDecision();
                 responseOptions.Add(option);
-                foreach (var field in new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner }) field.Text = "";
+                foreach (var field in new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner, responseEvidence }) field.Text = "";
                 responseUrgency.SelectedIndex = 0;
                 responseDisruption.SelectedIndex = 0;
                 responseAuthorized.IsChecked = false;
@@ -5025,7 +5027,7 @@ try {
                 incidentName.Text = document.Incident;
                 responseOptions.Clear();
                 responseOptions.AddRange(document.Options.Select(option => option with { Authorized = false, RecoveryVerified = false }));
-                foreach (var field in new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner }) field.Text = "";
+                foreach (var field in new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner, responseEvidence }) field.Text = "";
                 responseUrgency.SelectedIndex = 0;
                 responseDisruption.SelectedIndex = 0;
                 responseAuthorized.IsChecked = false;

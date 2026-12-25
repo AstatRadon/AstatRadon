@@ -1817,6 +1817,15 @@ var responseOption = new ResponseOption("Owned workstation", "Approved incident 
 Check(mainWindowSource.Contains("restoreChoice == ContentDialogResult.Secondary", StringComparison.Ordinal) &&
     mainWindowSource.Contains("opened.FileName, Convert.ToBase64String(content), opened.Sha256", StringComparison.Ordinal),
     "Black Vault restore uploads verified content only after explicit confirmation");
+var linkedResponse = responseOption with { EvidenceReference = "Vault item 42" };
+var linkedRoundTrip = IncidentResponsePlan.Import(IncidentResponsePlan.Export(new(1, "Fixture incident", [linkedResponse])));
+Check(linkedRoundTrip.Options[0].EvidenceReference == "Vault item 42" &&
+      IncidentResponsePlan.Summarize("Fixture incident", [linkedResponse]).Contains("Vault item 42", StringComparison.Ordinal),
+      "NEMESIS preserves manually supplied evidence references");
+var invalidEvidenceRejected = false;
+try { _ = IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { EvidenceReference = new string('x', 301) }]); }
+catch (ArgumentException) { invalidEvidenceRejected = true; }
+Check(invalidEvidenceRejected, "NEMESIS bounds evidence references");
 var responseDocument = new IncidentResponseDocument(1, "Fixture incident", [responseOption]);
 var responseRoundTrip = IncidentResponsePlan.Import(IncidentResponsePlan.Export(responseDocument));
 Check(responseRoundTrip.Incident == responseDocument.Incident && responseRoundTrip.Options.SequenceEqual(responseDocument.Options),
