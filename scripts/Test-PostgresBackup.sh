@@ -3,7 +3,7 @@ set -Eeuo pipefail
 [[ ${ASTAT_BACKUP_TEST:-} == 1 ]] || { echo "Disposable test environment required" >&2; exit 64; }
 tmp=$(mktemp -d)
 source_db="astat_backup_$$_$RANDOM"
-restore_db="astat_restore_$$_$RANDOM"
+restore_db="astat_verify_$$_$RANDOM"
 source_created=0
 restore_created=0
 cleanup() {
@@ -37,8 +37,15 @@ if python3 scripts/Verify-PostgresBackup.py --archive "$tmp/tampered.age" --iden
   echo "Tampered ciphertext was unexpectedly accepted" >&2
   exit 1
 fi
-createdb "$restore_db"
+bash scripts/Restore-PostgresVerification.sh "$tmp/backup.age" "$tmp/identity" "$restore_db"
 restore_created=1
-age --decrypt --identity "$tmp/identity" "$tmp/backup.age" | pg_restore --exit-on-error --no-owner --no-acl --dbname "$restore_db"
+if bash scripts/Restore-PostgresVerification.sh "$tmp/backup.age" "$tmp/identity" "$restore_db"; then
+  echo "Existing database was unexpectedly accepted" >&2
+  exit 1
+fi
+if bash scripts/Restore-PostgresVerification.sh "$tmp/backup.age" "$tmp/identity" postgres; then
+  echo "Unrestricted database name was unexpectedly accepted" >&2
+  exit 1
+fi
 [[ $(psql -At -d "$restore_db" -c 'SELECT value FROM evidence WHERE id=1') == fixture ]]
 echo 'Encrypted PostgreSQL backup and isolated restore verified'
