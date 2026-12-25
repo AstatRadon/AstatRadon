@@ -5683,11 +5683,12 @@ try {
                         foreach (var room in new[] { "general", "intelligence", "coordination", "reporting" })
                         {
                             report.AppendLine($"### {room}");
+                            var messages = new List<JsonElement>();
+                            long? before = null;
+                            bool more = true;
+                            bool unavailable = false;
                             try
                             {
-                                var messages = new List<JsonElement>();
-                                long? before = null;
-                                bool more = true;
                                 while (more && messages.Count < 5000)
                                 {
                                     var page = await account.GetBlackOperationsMessagesAsync(operation.Id, room, before);
@@ -5695,12 +5696,13 @@ try {
                                     more = page.Count == 100;
                                     if (page.Count > 0) before = page[0].GetProperty("id").GetInt64();
                                 }
-                                if (messages.Count == 0) report.AppendLine("Сообщений нет.");
-                                foreach (var message in messages.OrderBy(m => m.GetProperty("id").GetInt64()))
-                                    report.AppendLine($"- #{message.GetProperty("id")} · {Timestamp(message, "createdAt")} · {Text(message, "author")}: {Text(message, "body")}");
-                                if (more) report.AppendLine("История могла быть усечена по пределу 5000 сообщений.");
                             }
-                            catch (Exception) { report.AppendLine("История комнаты недоступна или загружена частично."); }
+                            catch (Exception) { unavailable = true; }
+                            if (messages.Count == 0 && !unavailable) report.AppendLine("Сообщений нет.");
+                            foreach (var message in messages.OrderBy(m => m.GetProperty("id").GetInt64()))
+                                report.AppendLine($"- #{message.GetProperty("id")} · {Timestamp(message, "createdAt")} · {Text(message, "author")}: {Text(message, "body")}");
+                            if (unavailable) report.AppendLine("История комнаты недоступна или загружена частично.");
+                            else if (more) report.AppendLine("История могла быть усечена по пределу 5000 сообщений.");
                             report.AppendLine();
                         }
                         report.AppendLine("## Материалы и источники");
