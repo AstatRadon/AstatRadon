@@ -2892,3 +2892,5 @@ GitHub Quality [#1728](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 ## BLACK OPS — срок проверки NEMESIS · 2026-12-25
 
 Ручное решение поддерживает необязательный срок повторной проверки с отображением UTC. Дата сохраняется в JSON и сводке. Smoke и сборка Desktop прошли. Portable r106 SHA-256 D3DDD2D0DA23DDFC0AD864C9618C2103C31DFE83C2DAB77E169337E059C1374C.
+
+GitHub Quality [#1730](https://github.com/AstatRadon/AstatRadon/actions/runs/51703708602) успешно завершил Windows и PostgreSQL для 26753c8.
