@@ -493,6 +493,7 @@ if (args.Contains("--migrate"))
             created_at timestamptz NOT NULL DEFAULT now(),
             PRIMARY KEY(operation,task,depends_on),
             CHECK(task<>depends_on));
+        ALTER TABLE astatradon.black_ops_operation_task_dependencies ADD COLUMN IF NOT EXISTS template_protected boolean NOT NULL DEFAULT false;
         CREATE INDEX IF NOT EXISTS black_ops_task_dependencies_prerequisite ON astatradon.black_ops_operation_task_dependencies(operation,depends_on,task);
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_report_versions (
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
@@ -4227,7 +4228,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
             await audit.ExecuteNonQueryAsync(ct);
         }
         if (index == 0) continue;
-        await using (var dependency = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_task_dependencies(operation,task,depends_on,created_by) VALUES($1,$2,$3,$4)", connection, transaction)) {
+        await using (var dependency = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_task_dependencies(operation,task,depends_on,created_by,template_protected) VALUES($1,$2,$3,$4,true)", connection, transaction)) {
             Add(dependency, operationId, taskIds[index], taskIds[index - 1], accountId.Value);
             await dependency.ExecuteNonQueryAsync(ct);
         }
@@ -4296,6 +4297,15 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/depend
             return Results.Conflict(new { error = "black_ops_task_dependency_target_must_be_open" });
         if (reader.GetBoolean(1))
             return Results.Conflict(new { error = "black_ops_independent_review_dependency_required" });
+    }
+    await using (var protection = new NpgsqlCommand("""
+        SELECT template_protected FROM astatradon.black_ops_operation_task_dependencies
+        WHERE operation=$1 AND task=$2 AND depends_on=$3
+        """, connection, transaction)) {
+        Add(protection, operationId, taskId, dependsOn);
+        var protectedEdge = await protection.ExecuteScalarAsync(ct);
+        if (protectedEdge is null) return Results.NotFound();
+        if (protectedEdge is true) return Results.Conflict(new { error = "black_ops_template_dependency_required" });
     }
     await using (var remove = new NpgsqlCommand("""
         DELETE FROM astatradon.black_ops_operation_task_dependencies
