@@ -1444,6 +1444,10 @@ $probe$;
     $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
     $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $closedStatusBody
     Assert-Status $closedStatus 200 'BLACK OPS lead can close an active operation'
+    $closedReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content='Late report';reason='Closed operation report denial';expectedVersion=2}|ConvertTo-Json -Compress)
+    Assert-Status $closedReport 403 'Closed operation rejects new report versions'
+    $closedUpload=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $fileUploadBody
+    Assert-Status $closedUpload 409 'Closed operation rejects attachment uploads'
     $closedTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"evidence_intake_v1"}'
     Assert-Status $closedTemplate 409 'Closed operation rejects workflow template creation'
     $closedMessage=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"body":"This message must not be added after closure."}'

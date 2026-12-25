@@ -3420,6 +3420,10 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
         encryptedContent=BlackVaultEncryption.Encrypt(plaintext,keyRing.ActiveKey.Span,materialId,"content");
     }finally{CryptographicOperations.ZeroMemory(plaintext);}
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+    await using(var operationLock=new NpgsqlCommand("SELECT id FROM astatradon.black_ops_operations WHERE id=$1 AND status<>'closed' FOR UPDATE",connection,transaction)){
+        Add(operationLock,operationId);
+        if(await operationLock.ExecuteScalarAsync(ct) is not Guid)return Results.StatusCode(409);
+    }
     await using(var store=new NpgsqlCommand(""" INSERT INTO astatradon.black_ops_material_files(material,format_version,key_id,filename_nonce,filename_ciphertext,filename_tag,content_nonce,content_ciphertext,content_tag,plaintext_sha256,plaintext_bytes,created_by) SELECT item.id,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$2 FROM astatradon.black_ops_operation_materials item JOIN astatradon.black_ops_operations operation ON operation.id=item.operation AND operation.status<>'closed' JOIN astatradon.black_ops_operation_members member ON member.operation=item.operation AND member.account=$2 WHERE item.id=$1 AND item.operation=$3 AND (item.sha256 IS NULL OR lower(item.sha256)=lower($14)) ON CONFLICT(material) DO NOTHING""",connection,transaction)){
         Add(store,materialId,actor.Value,operationId,BlackVaultEncryption.FormatVersion,keyRing.ActiveKeyId,encryptedName.Nonce,encryptedName.Ciphertext,encryptedName.Tag,encryptedContent.Nonce,encryptedContent.Ciphertext,encryptedContent.Tag,digest,plaintext.Length,digest);
         if(await store.ExecuteNonQueryAsync(ct)!=1){await transaction.RollbackAsync(ct);return Results.StatusCode(409);}
@@ -4816,7 +4820,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (G
     await using (var operationLock = new NpgsqlCommand("""
         SELECT o.id FROM astatradon.black_ops_operations o
         JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 AND m.member_role='lead'
-        WHERE o.id=$1 FOR UPDATE OF o
+        WHERE o.id=$1 AND o.status<>'closed' FOR UPDATE OF o
         """, connection, transaction)) {
         Add(operationLock, operationId, accountId.Value);
         if (await operationLock.ExecuteScalarAsync(ct) is not Guid) return Results.StatusCode(403);
