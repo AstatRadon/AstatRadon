@@ -2924,3 +2924,7 @@ GitHub Quality [#1739](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 Список задач учитывает роль и состояние операции при выдаче признаков доступных действий. Руководителю недоступно выполнение независимой проверки; назначенному проверяющему доступно изменение статуса. Добавлены интеграционные проверки. Server Release прошёл. Portable r111 SHA-256 ABAE64BEA7867D27C2E1C700E4C5BABCEC568247D623FAC03A56D06F48786DAA.
 
 GitHub Quality [#1742](https://github.com/AstatRadon/AstatRadon/actions/runs/51711469275) успешно завершил Windows и PostgreSQL для c362575.
+
+## BLACK OPS — импорт наблюдений CERBERUS · 2026-12-25
+
+Локальный импорт JSONL показывает диапазон UTC и количество событий по типам. Проверяются формат и пределы 16 МиБ / 10 000 записей. Подлинность и полнота не подтверждаются. Desktop Release и Smoke прошли. Portable r112 SHA-256 92B8FB0F1DE7283437FA280C18361F778E3E9909A6CD9DA2E25445EEF2F301C9.

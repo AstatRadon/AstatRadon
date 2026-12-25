@@ -3158,7 +3158,7 @@ public sealed class MainWindow : Window
             ["Domain Analysis"] = [("Анализ DNS", "dns.lookup", "Установлено · системный DNS"), ("Поиск домена RDAP", "rdap.lookup", "Установлено · RDAP"), ("Поиск сертификатов", "cert.search", "Установлено · Certificate Transparency"), ("Проверка HTTPS/TLS", "source.verify", "Установлено · публичный хост")],
             ["IP and ASN Analysis"] = [("Маршруты публичного IP", "ripe.ip", "Установлено · RIPEstat"), ("Обзор ASN", "ripe.asn", "Установлено · RIPEstat")],
             ["Web Security"] = [("Анализ HTTP · разрешённый домен", "http.inspect", "Установлено · с разрешением"), ("Заголовки безопасности", "headers.inspect", "Установлено · ручной ввод"), ("Анализ TLS · разрешённый домен", "tls.inspect", "Установлено · с разрешением"), ("Анализ Cookie", "cookies.inspect", "Установлено · ручной ввод"), ("Анализ URL", "url.inspect", "Установлено"), ("Проверка конфигурации сайта", "web.audit", "Установлено · с разрешением")],
-            ["Digital Forensics"] = [("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("CERBERUS · профиль изолированной лаборатории", "cerberus.prepare", "Экспериментально · Windows Sandbox"), ("Анализ EXIF · JPEG", "file.exif", "Установлено"), ("Анализ PCAP · локально", "pcap.analyze", "Частично · PCAP и PCAP-NG"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
+            ["Digital Forensics"] = [("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("CERBERUS · профиль изолированной лаборатории", "cerberus.prepare", "Экспериментально · Windows Sandbox"), ("CERBERUS · импорт наблюдений", "cerberus.report", "Установлено · локально"), ("Анализ EXIF · JPEG", "file.exif", "Установлено"), ("Анализ PCAP · локально", "pcap.analyze", "Частично · PCAP и PCAP-NG"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
             ["File Analysis"] = [("Метаданные файла", "file.inspect", "Установлено · локально"), ("SHA-256 файла", "file.hash", "Установлено · локально"), ("Сигнатура файла", "file.signature", "Установлено · локально"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("CERBERUS · изолированная лаборатория", "cerberus.prepare", "Экспериментально · Windows Sandbox"), ("EXIF JPEG", "file.exif", "Установлено · локально")],
             ["Log Analysis"] = [("Локальный анализ журнала", "logs.file", "Установлено · только локально")],
             ["Text Analysis"] = [("Анализ текста", "analyze", "Установлено · локально"), ("Проверка регулярного выражения", "regex.test", "Установлено · локально"), ("Кодировка UTF-8", "utf8", "Установлено · локально")],
@@ -3480,6 +3480,19 @@ public sealed class MainWindow : Window
                     var lengthText = await Prompt("Длина пароля (8–128)", string.IsNullOrWhiteSpace(input.Text) ? "24" : input.Text.Trim());
                     if (!int.TryParse(lengthText, out var length) || length is < 8 or > 128) throw new ArgumentException("Введите целую длину от 8 до 128 символов.");
                     output.Text = PasswordGenerator.Generate(new PasswordOptions(length, Count: 1))[0];
+                }
+                else if (entry.Item2 == "cerberus.report")
+                {
+                    var picker = new FileOpenPicker();
+                    picker.FileTypeFilter.Add(".jsonl");
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var file = await picker.PickSingleFileAsync();
+                    if (file is null) return;
+                    using var stream = await file.OpenStreamForReadAsync();
+                    var report = await CerberusObservationReport.ReadAsync(stream, runToken);
+                    output.Text = $"CERBERUS · импорт наблюдений\nЗаписей: {report.Events}\nUTC: {report.FirstUtc:O} — {report.LastUtc:O}\nЗавершение отмечено: {(report.EndObserved ? "да" : "нет")}\n" +
+                        string.Join("\n", report.Counts.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}: {pair.Value}")) +
+                        "\nФайл предоставлен вручную. Подлинность и полнота наблюдений не подтверждены.";
                 }
                 else if (entry.Item2 == "cerberus.prepare")
                 {

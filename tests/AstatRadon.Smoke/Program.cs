@@ -2116,6 +2116,21 @@ try
     Console.WriteLine("PASS YARA scanner rejects rule includes before starting the engine");
     var sandboxProbeDirectory = Path.Combine(yaraSmokeRoot, "sandbox-probe");
     Directory.CreateDirectory(sandboxProbeDirectory);
+    using (var reportStream = new MemoryStream(Encoding.UTF8.GetBytes("""
+        {"atUtc":"2026-12-25T10:00:00Z","kind":"monitor started","data":{}}
+        {"atUtc":"2026-12-25T10:00:01Z","kind":"process added","data":{"name":"fixture"}}
+        {"atUtc":"2026-12-25T10:00:02Z","kind":"monitor ended","data":{}}
+        """)))
+    {
+        var summary = await CerberusObservationReport.ReadAsync(reportStream);
+        Check(summary.Events == 3 && summary.EndObserved && summary.Counts["process added"] == 1, "CERBERUS imports bounded guest observations");
+    }
+    foreach (var invalid in new[] { "{}", """{"atUtc":"2026-12-25T10:00:00Z","kind":"unknown","data":{}}""", "not json" })
+    {
+        using var invalidStream = new MemoryStream(Encoding.UTF8.GetBytes(invalid));
+        try { await CerberusObservationReport.ReadAsync(invalidStream); throw new InvalidOperationException("Invalid report accepted."); }
+        catch (InvalidDataException) { }
+    }
     Check(!CerberusSandboxAvailability.IsAvailable(sandboxProbeDirectory),
         "CERBERUS reports Windows Sandbox unavailable when its executable is missing");
     await File.WriteAllBytesAsync(Path.Combine(sandboxProbeDirectory, CerberusSandboxAvailability.ExecutableName), [0x4D, 0x5A]);

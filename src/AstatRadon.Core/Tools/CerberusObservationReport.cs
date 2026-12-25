@@ -1,0 +1,62 @@
+using System.Text;
+using System.Text.Json;
+
+namespace AstatRadon.Core.Tools;
+
+public sealed record CerberusObservationSummary(int Events, DateTimeOffset FirstUtc, DateTimeOffset LastUtc,
+    IReadOnlyDictionary<string, int> Counts, bool EndObserved);
+
+/// <summary>Reads a manually exported guest observation log as untrusted data.</summary>
+public static class CerberusObservationReport
+{
+    public const int MaximumBytes = 16 * 1024 * 1024;
+    private static readonly HashSet<string> Kinds = new(StringComparer.Ordinal)
+    {
+        "monitor started", "monitor ended", "sample not started", "sample process started in sandbox",
+        "sample start failed in sandbox", "process added", "process changed", "process removed",
+        "file added", "file changed", "file removed", "registry added", "registry changed", "registry removed"
+    };
+
+    public static async Task<CerberusObservationSummary> ReadAsync(Stream stream, CancellationToken cancellation = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[8192];
+        int n;
+        while ((n = await stream.ReadAsync(chunk.AsMemory(), cancellation)) > 0)
+        {
+            if (buffer.Length + n > MaximumBytes) throw new InvalidDataException("Отчёт превышает 16 МиБ.");
+            buffer.Write(chunk, 0, n);
+        }
+        string content;
+        try { content = new UTF8Encoding(false, true).GetString(buffer.GetBuffer(), 0, (int)buffer.Length).TrimStart('\uFEFF'); }
+        catch (DecoderFallbackException ex) { throw new InvalidDataException("Отчёт должен быть в UTF-8.", ex); }
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        DateTimeOffset? first = null, last = null;
+        int total = 0;
+        using var lines = new StringReader(content);
+        while (lines.ReadLine() is { } line)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            if (++total > 10000 || line.Length > 16384) throw new InvalidDataException("Превышен предел записей или длины строки.");
+            try
+            {
+                using var doc = JsonDocument.Parse(line, new JsonDocumentOptions { MaxDepth = 8 });
+                var root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("atUtc", out var time) ||
+                    !time.TryGetDateTimeOffset(out var stamp) || stamp.Offset != TimeSpan.Zero ||
+                    !root.TryGetProperty("kind", out var kind) || kind.ValueKind != JsonValueKind.String ||
+                    kind.GetString() is not { } name || !Kinds.Contains(name) ||
+                    !root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException("Некорректная запись CERBERUS.");
+                first = first is null || stamp < first ? stamp : first;
+                last = last is null || stamp > last ? stamp : last;
+                counts[name] = counts.GetValueOrDefault(name) + 1;
+            }
+            catch (JsonException ex) { throw new InvalidDataException("Некорректный JSONL CERBERUS.", ex); }
+        }
+        if (total == 0 || !counts.ContainsKey("monitor started")) throw new InvalidDataException("Нет начальной записи наблюдения.");
+        return new(total, first!.Value, last!.Value, counts, counts.ContainsKey("monitor ended"));
+    }
+}
