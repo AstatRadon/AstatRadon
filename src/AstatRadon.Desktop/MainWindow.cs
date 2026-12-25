@@ -6194,7 +6194,15 @@ try {
                                                     var destination = new FileSavePicker { SuggestedFileName = "restored-evidence" };
                                                     destination.FileTypeChoices.Add("Файл", [".bin"]);
                                                     InitializeWithWindow.Initialize(destination, WindowNative.GetWindowHandle(this));
-                                                    var output = await destination.PickSaveFileAsync(); if (output is not null) await FileIO.WriteBytesAsync(output, content);
+                                                    var output = await destination.PickSaveFileAsync();
+                                                    if (output is null) return;
+                                                    await FileIO.WriteBytesAsync(output, content);
+                                                    using var restoredStream = await output.OpenStreamForReadAsync();
+                                                    var restoredHash = Convert.ToHexString(await SHA256.HashDataAsync(restoredStream));
+                                                    if (!string.Equals(restoredHash, opened.Sha256, StringComparison.OrdinalIgnoreCase))
+                                                    { status.Text = "Восстановленный файл записан, но SHA-256 не совпал. Не используйте его как проверенную копию."; return; }
+                                                    status.Text = "Файл восстановлен и проверен повторным чтением. SHA-256: " + restoredHash;
+                                                    return;
                                                 }
                                                 status.Text = $"Копия проверена. SHA-256: {opened.Sha256}";
                                             }
