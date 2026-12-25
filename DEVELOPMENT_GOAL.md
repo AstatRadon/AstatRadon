@@ -2922,3 +2922,5 @@ GitHub Quality [#1739](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 ## BLACK OPS — права действий с задачами проверки · 2026-12-25
 
 Список задач учитывает роль и состояние операции при выдаче признаков доступных действий. Руководителю недоступно выполнение независимой проверки; назначенному проверяющему доступно изменение статуса. Добавлены интеграционные проверки. Server Release прошёл. Portable r111 SHA-256 ABAE64BEA7867D27C2E1C700E4C5BABCEC568247D623FAC03A56D06F48786DAA.
+
+GitHub Quality [#1742](https://github.com/AstatRadon/AstatRadon/actions/runs/51711469275) успешно завершил Windows и PostgreSQL для c362575.
