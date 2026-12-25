@@ -1965,3 +1965,5 @@ GitHub Quality [#1754](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 ## BLACK OPS — проверка плана NEMESIS · 2026-12-25
 
 Проверка показывает отсутствующие ручные подтверждения полномочий и восстановления, а также ссылки на доказательства по каждому варианту. Независимая проверка полномочий и исполнение не выполняются. Desktop Release и Smoke прошли. Portable r118 SHA-256 7730BC1D9F47EF5B282882D36226E671FCAE62E1920CFC55F0D0CB28E607C0F5.
+
+GitHub Quality [#1757](https://github.com/AstatRadon/AstatRadon/actions/runs/51721882024) успешно завершил Windows и PostgreSQL для a65da06.
