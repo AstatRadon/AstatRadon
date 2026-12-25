@@ -787,6 +787,12 @@ $probe$;
     $ctRecord=@($ctHistory[0].records)[0]|ConvertFrom-Json
     if($ctRecord.issuer -ne 'Fixture CA' -or $ctRecord.names[0] -ne 'example.org'){throw 'CT history lost certificate identity fields.'}
     # A mismatched target/operation pair must never expose another operation's domain.
+    $dnsShadowTarget=[guid]::NewGuid().ToString()
+    Invoke-Sql "INSERT INTO astatradon.black_ops_shadow_dns_targets(id,operation,domain,record_type) VALUES('$dnsShadowTarget','$operationId','example.org','A'); INSERT INTO astatradon.black_ops_shadow_dns_observations(target,operation,actor,content_hash,records,change_kind,dns_status) VALUES('$dnsShadowTarget','$operationId','$otherFixtureId',repeat('C',64),ARRAY[]::text[],'baseline',3)"
+    $dnsShadowHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/shadow/history?domain=example.org&type=A") -SkipCertificateCheck -Headers $outsiderHeaders)
+    if($dnsShadowHistory.Count -eq 1 -and $dnsShadowHistory[0] -is [array]){$dnsShadowHistory=@($dnsShadowHistory[0])}
+    if($dnsShadowHistory.Count -ne 1 -or $dnsShadowHistory[0].dnsStatus -ne 3){throw 'SHADOW DNS history lost the DNS response code.'}
+    if($ctHistory[0].dnsStatus -ne $null){throw 'CT history must not report a DNS response code.'}
     $foreignShadowTarget=[guid]::NewGuid().ToString()
     Invoke-Sql "INSERT INTO astatradon.black_ops_shadow_ct_targets(id,operation,domain) VALUES('$foreignShadowTarget','$secondOperationId','foreign.example.org'); INSERT INTO astatradon.black_ops_shadow_ct_observations(target,operation,actor,content_hash,records,change_kind) VALUES('$foreignShadowTarget','$operationId','$otherFixtureId',repeat('B',64),'$shadowFixtureJson'::jsonb,'baseline')"
     $boundResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history?domain=foreign.example.org&type=CT") -SkipCertificateCheck -Headers $outsiderHeaders
