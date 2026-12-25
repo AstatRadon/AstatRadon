@@ -60,6 +60,14 @@ public static class IncidentResponsePlan
         var remaining = review.ToUniversalTime() - now.ToUniversalTime();
         return remaining <= TimeSpan.Zero ? "Срок наступил" : "Ожидается";
     }
+    /// <summary>Returns the signed time until a manually scheduled review, using the supplied clock.</summary>
+    public static TimeSpan? TimeUntilReview(ResponseDecision? decision, DateTimeOffset now)
+    {
+        if (decision?.ReviewAtUtc is not { } review) return null;
+        if (review == default) throw new ArgumentException("Укажите корректный срок проверки.", nameof(decision));
+        return review.ToUniversalTime() - now.ToUniversalTime();
+    }
+
     public const int MaximumImportBytes = 262_144;
 
     public static async Task<IncidentResponseDocument> ImportAsync(Stream stream, CancellationToken cancellation = default)

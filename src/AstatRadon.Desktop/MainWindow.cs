@@ -5171,7 +5171,10 @@ try {
             try
             {
                 var decision = CurrentDecision();
-                reviewStatus.Text = "Повторная проверка · " + IncidentResponsePlan.ReviewStatus(decision, DateTimeOffset.UtcNow);
+                var now = DateTimeOffset.UtcNow;
+                var remaining = IncidentResponsePlan.TimeUntilReview(decision, now);
+                reviewStatus.Text = "Повторная проверка · " + IncidentResponsePlan.ReviewStatus(decision, now) +
+                    (remaining is { } span ? $" · {Math.Ceiling(Math.Abs(span.TotalMinutes)):N0} мин. {(span > TimeSpan.Zero ? "до срока" : "после срока")}" : "");
             }
             catch (ArgumentException ex) { reviewStatus.Text = ex.Message; }
         }

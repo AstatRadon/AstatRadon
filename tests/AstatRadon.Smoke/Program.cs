@@ -2065,6 +2065,11 @@ Check(readiness[0].MissingChecks.Count == 3 && readiness[1].MissingChecks.Count 
     readiness[1].OptionIndex == 1, "NEMESIS identifies missing manual response prerequisites");
 var reviewClock = DateTimeOffset.Parse("2026-12-25T12:00:00Z");
 var reviewDecision = decision with { ReviewAtUtc = reviewClock };
+Check(IncidentResponsePlan.TimeUntilReview(null, reviewClock) is null &&
+      IncidentResponsePlan.TimeUntilReview(reviewDecision, reviewClock.AddMinutes(-5)) == TimeSpan.FromMinutes(5) &&
+      IncidentResponsePlan.TimeUntilReview(reviewDecision, reviewClock.AddMinutes(2)) == TimeSpan.FromMinutes(-2),
+    "NEMESIS review countdown preserves overdue and unscheduled states");
+
 Check(IncidentResponsePlan.ReviewStatus(null, reviewClock) == "Не назначена" &&
       IncidentResponsePlan.ReviewStatus(reviewDecision, reviewClock.AddSeconds(-1)) == "Ожидается" &&
       IncidentResponsePlan.ReviewStatus(reviewDecision, reviewClock) == "Срок наступил" &&
