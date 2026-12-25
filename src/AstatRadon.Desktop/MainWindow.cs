@@ -7151,7 +7151,8 @@ try {
                                     var records = item.TryGetProperty("records", out var r) && r.ValueKind == JsonValueKind.Array
                                         ? string.Join("\n", r.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => FormatShadowRecord(snapshotType ?? "", x.GetString() ?? "")))
                                         : "записей нет";
-                                    return $"{time} · {snapshotDomain} · {snapshotType} · {change}\n{records}\nSHA-256: {hash}";
+                                    var dnsStatus = item.TryGetProperty("dnsStatus", out var ds) && ds.ValueKind == JsonValueKind.Number ? $" · DNS RCODE {ds.GetInt32()}" : "";
+                                    return $"{time} · {snapshotDomain} · {snapshotType} · {change}{dnsStatus}\n{records}\nSHA-256: {hash}";
                                 }
                                 var filterDomain = domain.Text.Trim();
                                 var filterType = type.SelectedIndex == 0 ? null : type.SelectedItem as string;
