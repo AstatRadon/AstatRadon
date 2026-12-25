@@ -339,6 +339,11 @@ try {
     Assert-Status (Invoke-Api $ownerToken 'POST' "$sourcePath/transfer" $transfer) 409 'Duplicate transfer rejected'
     $stored = Invoke-Sql "SELECT count(*) FROM astatradon.black_ops_material_files WHERE material='$newId' AND plaintext_sha256='$digest' AND content_ciphertext<>decode('$digest','hex')"
     if ([int]$stored -ne 1) { throw 'Transferred encrypted record missing.' }
+    # Corrupt only the synthetic fixture in this disposable database.
+    Invoke-Sql "UPDATE astatradon.black_ops_material_custody SET detail='Corrupted fixture' WHERE material='$materialId' AND sequence_no=1" | Out-Null
+    $rejected = Invoke-Api $ownerToken 'POST' "$sourcePath/transfer" $transfer
+    Assert-Status $rejected 409 'Corrupted custody rejected'
+    if (($rejected.Content | ConvertFrom-Json).error -ne 'source_custody_invalid') { throw 'Custody failure was not detected.' }
     Write-Output 'PASS BLACK OPS attachment transfer and authorization'
 
 }

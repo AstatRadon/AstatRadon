@@ -33,17 +33,7 @@ public static class BlackVaultCustody
         // PostgreSQL timestamptz stores microseconds. Millisecond precision keeps
         // the canonical value identical before and after the database round trip.
         occurredAt = DateTimeOffset.FromUnixTimeMilliseconds(occurredAt.ToUnixTimeMilliseconds());
-        var existingEvents = new List<CustodyEvent>();
-        await using (var previous = new NpgsqlCommand(
-            "SELECT sequence_no,action,actor,detail,occurred_at,previous_hash,event_hash FROM astatradon.black_ops_material_custody WHERE material=$1 ORDER BY sequence_no FOR UPDATE",
-            connection, transaction))
-        {
-            previous.Parameters.AddWithValue(materialId);
-            await using var reader = await previous.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken))
-                existingEvents.Add(new(reader.GetInt32(0), reader.GetString(1), reader.GetGuid(2), reader.GetString(3), reader.GetFieldValue<DateTimeOffset>(4), reader.GetString(5), reader.GetString(6)));
-        }
-
+        var existingEvents = await ReadLockedAsync(connection, transaction, materialId, cancellationToken);
         if (!Verify(materialId, existingEvents))
             throw new CryptographicException("Black Vault custody history failed integrity verification.");
         var sequence = checked(existingEvents.Count + 1);
@@ -60,6 +50,32 @@ public static class BlackVaultCustody
         insert.Parameters.AddWithValue(previousHash);
         insert.Parameters.AddWithValue(eventHash);
         await insert.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public static async Task<bool> VerifyExistingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid materialId, CancellationToken cancellationToken)
+    {
+        await using var materialLock = new NpgsqlCommand(
+            "SELECT id FROM astatradon.black_ops_operation_materials WHERE id=$1 FOR UPDATE", connection, transaction);
+        materialLock.Parameters.AddWithValue(materialId);
+        if (await materialLock.ExecuteScalarAsync(cancellationToken) is not Guid) return false;
+        var events = await ReadLockedAsync(connection, transaction, materialId, cancellationToken);
+        return events.Count > 0 && Verify(materialId, events);
+    }
+
+    private static async Task<List<CustodyEvent>> ReadLockedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid materialId, CancellationToken cancellationToken)
+    {
+        var existingEvents = new List<CustodyEvent>();
+        await using (var previous = new NpgsqlCommand(
+            "SELECT sequence_no,action,actor,detail,occurred_at,previous_hash,event_hash FROM astatradon.black_ops_material_custody WHERE material=$1 ORDER BY sequence_no FOR UPDATE",
+            connection, transaction))
+        {
+            previous.Parameters.AddWithValue(materialId);
+            await using var reader = await previous.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                existingEvents.Add(new(reader.GetInt32(0), reader.GetString(1), reader.GetGuid(2), reader.GetString(3), reader.GetFieldValue<DateTimeOffset>(4), reader.GetString(5), reader.GetString(6)));
+        }
+
+        return existingEvents;
     }
 
     public static bool Verify(Guid materialId, IReadOnlyList<CustodyEvent> events)
