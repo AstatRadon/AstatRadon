@@ -178,3 +178,5 @@ BLACK OPS notifications now require current operation membership, active access 
 SHADOW rechecks and locks active operation scope and membership before persisting DNS and CT snapshots. A revoked membership or closed operation prevents persistence. Server build and ServerChecks passed. Production was unchanged.
 
 BLACK OPS notifications now scroll to the associated operation card in Desktop when it is available. Desktop Release build passed with zero warnings and errors. Production was unchanged.
+
+Certificate Transparency handlers accept numeric and string crt.sh certificate IDs. Tests cover both formats and invalid values. Release and local tests passed. Production was unchanged.

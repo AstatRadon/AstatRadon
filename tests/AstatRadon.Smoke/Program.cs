@@ -1866,6 +1866,16 @@ Check(trainingHashMatch && !trainingHashMismatch &&
       mainWindowSource.Contains("(\"Вариант B\", \"Training-only-Radon-42!\")", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Учебная фраза: Training-only-Radon-42!", StringComparison.Ordinal),
     "Credential hash lab verifies a selected fixed synthetic PBKDF2 candidate locally without accepting free-form credentials");
+using (var ctFields = System.Text.Json.JsonDocument.Parse("""[{"id":12345,"issuer_name":"CA"},{"id":"678"},{"id":null},42]"""))
+{
+    var rows = ctFields.RootElement.EnumerateArray().ToArray();
+    Check(AstatRadon.Core.Tools.CertificateTransparencyFields.Read(rows[0], "id") == "12345" &&
+          AstatRadon.Core.Tools.CertificateTransparencyFields.Read(rows[0], "issuer_name") == "CA" &&
+          AstatRadon.Core.Tools.CertificateTransparencyFields.Read(rows[1], "id") == "678" &&
+          AstatRadon.Core.Tools.CertificateTransparencyFields.Read(rows[2], "id") is null &&
+          AstatRadon.Core.Tools.CertificateTransparencyFields.Read(rows[3], "id") is null,
+        "CT certificate identifiers accept numeric and string provider values");
+}
 var ctBefore = """{"id":"123","issuer":"Example CA","names":["example.org"],"notAfter":"2027"}""";
 var ctAfter = """{"id":"123","issuer":"Updated CA","names":["example.org"],"notAfter":"2027"}""";
 var ctDiff = ShadowSnapshotComparison.Compare("example.org", "CT", "a", [ctBefore], "example.org", "CT", "b", [ctAfter]);
