@@ -3133,6 +3133,18 @@ public sealed class MainWindow : Window
             await FileIO.WriteTextAsync(file, json);
             status.Text = "Сводка SPECTRE сохранена локально. Пакеты и имя исходного файла не включены.";
         }));
+        resultActions.Children.Add(Button("SPECTRE в расследование", async () =>
+        {
+            if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте PCAP или PCAP-NG."; return; }
+            var title = await Prompt("Название заметки расследования", "SPECTRE · сводка трафика");
+            if (string.IsNullOrWhiteSpace(title)) return;
+            var summary = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
+            var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+            await store.SaveNoteAsync(new Note(Guid.NewGuid().ToString("N"), title.Trim(),
+                $"SPECTRE · локальная сводка UTC {DateTimeOffset.UtcNow:O}\nИсходные пакеты не включены. Проверьте происхождение захвата отдельно.\n\n{summary}",
+                false, false, DateTimeOffset.UtcNow, "Note", "Open", "Normal", "SPECTRE"));
+            status.Text = "Сводка добавлена в локальные расследования. Исходные пакеты не передавались.";
+        }));
         resultActions.Children.Add(captureGraphButton);
         body.Children.Add(resultActions);
         Card("Публичные источники", "Запрошенный IOC передаётся выбранному URLhaus/ThreatFox; введённый публичный IP — RIPEstat для сведений о маршрутизации. Не отправляйте секреты или частные данные. RIPEstat не используется для геолокации или атрибуции.");

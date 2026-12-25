@@ -2870,3 +2870,7 @@ GitHub Quality [#1720](https://github.com/AstatRadon/AstatRadon/actions/runs/516
 Desktop экспортирует структурированную сводку SPECTRE в JSON с версией схемы и временем экспорта. Исходные пакеты и имя файла не включаются. Desktop Release прошёл. Portable r102 SHA-256 9FEED05007CF08F3128B7BE013DFA8388BCE3D2A7BFEB1549F696A7AE8EE1BB7.
 
 GitHub Quality [#1722](https://github.com/AstatRadon/AstatRadon/actions/runs/51698935312) успешно завершил Windows и PostgreSQL для 48902bd.
+
+## BLACK OPS — материалы SPECTRE · 2026-12-25
+
+Desktop сохраняет структурированную сводку SPECTRE в локальную заметку расследования с указанием ограничений. Исходные пакеты не передаются. Desktop Release прошёл. Portable r103b SHA-256 6328586D7DEF8D75F4CE1536F58132F90464C2F1D8FD1B4F8140CF85EB4CFBDC.
