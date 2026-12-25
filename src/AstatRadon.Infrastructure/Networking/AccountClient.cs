@@ -1052,6 +1052,22 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 			{
 			}
 		}
+		else if (response.StatusCode == HttpStatusCode.Conflict)
+		{
+			message = "Данные изменились или действие конфликтует с текущим состоянием. Обновите сведения.";
+			try
+			{
+				using JsonDocument body = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+				if (body.RootElement.TryGetProperty("error", out JsonElement error) && error.ValueKind == JsonValueKind.String)
+					message = error.GetString() switch
+					{
+						"source_custody_invalid" => "Передача отклонена. Проверьте принадлежность материала и цепочку хранения.",
+						"transfer_already_exists" => "Материал уже передан в эту операцию.",
+						_ => message
+					};
+			}
+			catch (JsonException) { }
+		}
 		else if (response.StatusCode == HttpStatusCode.Unauthorized)
 		{
 			try

@@ -1791,6 +1791,22 @@ internal static class ServerChecks
         if (challengeClient.Session is not null) throw new InvalidOperationException("MFA challenge unexpectedly created a client session");
         Console.WriteLine("PASS API client exposes MFA login challenge and stays signed out");
 
+        using var custodyHttp = new HttpClient(new StaticResponseHandler(
+            new HttpResponseMessage(HttpStatusCode.Conflict)
+            {
+                Content = new StringContent("{\"error\":\"source_custody_invalid\"}", System.Text.Encoding.UTF8, "application/json")
+            }));
+        var custodyClient = new AccountClient(custodyHttp);
+        custodyClient.Configure("https://localhost/");
+        custodyClient.Restore(new SessionResponse("access-token", "refresh-token", DateTimeOffset.UtcNow.AddMinutes(5)));
+        try
+        {
+            await custodyClient.TransferBlackOperationsMaterialAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Fixture reason");
+            throw new InvalidOperationException("Invalid custody transfer was treated as successful");
+        }
+        catch (AccountApiException error) when (error.StatusCode == HttpStatusCode.Conflict && error.Message.Contains("цепочку хранения")) { }
+        Console.WriteLine("PASS client explains custody transfer rejection");
+
         using var logoutHttp = new HttpClient(new StaticResponseHandler(
             new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
             {

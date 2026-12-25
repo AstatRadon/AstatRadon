@@ -2003,3 +2003,7 @@ GitHub Quality [#1767](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 ## BLACK OPS — область проверки цепочки · 2026-12-25
 
 Проверка цепочки блокирует только принятый материал указанной операции. ServerChecks и сборка прошли. Portable r124 SHA-256 DD4EEDD1CD7A5D6144B13640E352208C8E5D61D85C01A75549609473ACBF3738. GitHub Quality [#1770](https://github.com/AstatRadon/AstatRadon/actions/runs/51731528908) прошёл Windows и PostgreSQL. Production не изменялся.
+
+## BLACK OPS — сообщения об отказе переноса · 2026-12-25
+
+Desktop различает повреждённую цепочку хранения и повторную передачу. ServerChecks и сборка прошли. Portable r125 SHA-256 89022F78DA6F26794C4E9CA7DEC843D511C50235C1C6F0DB9BB20F69CC6509AE. Production не изменялся.
