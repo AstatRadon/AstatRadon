@@ -5780,7 +5780,7 @@ try {
                             {
                                 RequestedTheme = ElementTheme.Dark,
                                 Title = "Ссылки требуют проверки",
-                                Content = $"Эти ссылки отсутствуют в выгрузке или имеют неверный формат: {string.Join(", ", unknownCitations.Take(10))}. Всего: {unknownCitations.Length}. Можно вернуться к выводам или продолжить. Ссылки не подтверждают достоверность выводов.",
+                                Content = $"Эти ссылки отсутствуют в выгрузке или имеют неверный формат: {string.Join(", ", unknownCitations.Take(10))}. Всего: {unknownCitations.Length}. Сервер отклонит неверный формат и ссылки вне операции. Можно исправить их или продолжить локальный экспорт. Ссылки не подтверждают достоверность выводов.",
                                 PrimaryButtonText = "Продолжить",
                                 CloseButtonText = "Исправить",
                                 DefaultButton = ContentDialogButton.Close,
