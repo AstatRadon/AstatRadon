@@ -1632,7 +1632,7 @@ public sealed class MainWindow : Window
             catch (Exception ex) { status.Text = "Не удалось экспортировать манифест: " + Explain(ex); }
         }));
         string? batchReport = null;
-        bool batchRunning = false;
+        CancellationTokenSource? batchCancellation = null;
         var batchStatus = new TextBlock { Text = "Пакетная проверка не запускалась.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) };
         var exportBatch = Button("Экспортировать результат проверки…", async () =>
         {
@@ -1651,15 +1651,16 @@ public sealed class MainWindow : Window
         });
         body.Children.Add(Button("Проверить все копии SHA-256", async () =>
         {
-            if (batchRunning) return;
-            batchRunning = true;
+            if (batchCancellation is not null) return;
+            using var cancellation = new CancellationTokenSource();
+            batchCancellation = cancellation;
             batchReport = null;
             try
             {
                 var byId = records.ToDictionary(record => record.Id);
                 var progress = new Progress<int>(count => batchStatus.Text = $"Проверено {count} из {records.Length}…");
                 var results = await AstatRadon.Core.Diagnostics.EvidenceVerificationBatch.RunAsync(
-                    records.Select(record => record.Id), async (id, _) => await VerifyEvidenceCopyAsync(byId[id]), progress);
+                    records.Select(record => record.Id), async (id, token) => await VerifyEvidenceCopyAsync(byId[id], token), progress, cancellation.Token);
                 var matched = results.Count(result => result.Match);
                 batchReport = JsonSerializer.Serialize(new
                 {
@@ -1672,8 +1673,13 @@ public sealed class MainWindow : Window
                 }, new JsonSerializerOptions { WriteIndented = true });
                 batchStatus.Text = $"Проверено {results.Count} · совпало {matched} · требуют внимания {results.Count - matched}.";
             }
-            finally { batchRunning = false; }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            {
+                batchStatus.Text = "Проверка отменена. Полный отчёт не создан.";
+            }
+            finally { batchCancellation = null; }
         }));
+        body.Children.Add(Button("Отменить пакетную проверку", () => { batchCancellation?.Cancel(); }));
         body.Children.Add(batchStatus);
         body.Children.Add(exportBatch);
         if (records.Length == 0) Card("Хранилище пусто", "Добавьте файл через Investigations → Добавить доказательство.");
@@ -1695,7 +1701,7 @@ public sealed class MainWindow : Window
         body.Children.Add(Button("К расследованиям", () => { page = "Investigations"; RenderPage(); }));
     }
 
-    private static async Task<(bool Match, string Message)> VerifyEvidenceCopyAsync(Note record)
+    private static async Task<(bool Match, string Message)> VerifyEvidenceCopyAsync(Note record, CancellationToken cancellationToken = default)
     {
         var expectedMatch = Regex.Match(record.Content, "(?m)^SHA-256: ([A-Fa-f0-9]{64})$");
         var pathMatch = Regex.Match(record.Content, "(?m)^Локальная копия: (.+)$");
@@ -1708,7 +1714,7 @@ public sealed class MainWindow : Window
         {
             try
             {
-                var encrypted = await AstatRadon.Infrastructure.Persistence.EvidenceVaultStore.VerifyEncryptedCopyAsync(path, expectedMatch.Groups[1].Value);
+                var encrypted = await AstatRadon.Infrastructure.Persistence.EvidenceVaultStore.VerifyEncryptedCopyAsync(path, expectedMatch.Groups[1].Value, cancellationToken);
                 if (!encrypted.Match) return (false, $"НЕ СОВПАДАЕТ · ожидаемая SHA-256 {expectedMatch.Groups[1].Value.ToUpperInvariant()}, получено {encrypted.Sha256}");
                 return (true, $"Совпадает · SHA-256 {encrypted.Sha256} · {encrypted.Size:N0} байт · DPAPI");
             }
@@ -1719,7 +1725,7 @@ public sealed class MainWindow : Window
         var info = new FileInfo(path);
         if (info.Length > 100L * 1024 * 1024) return (false, "Копия превышает допустимый размер проверки 100 МиБ.");
         await using var stream = File.OpenRead(path);
-        var actual = await SHA256.HashDataAsync(stream);
+        var actual = await SHA256.HashDataAsync(stream, cancellationToken);
         var expected = Convert.FromHexString(expectedMatch.Groups[1].Value);
         var matches = CryptographicOperations.FixedTimeEquals(actual, expected);
         return matches
