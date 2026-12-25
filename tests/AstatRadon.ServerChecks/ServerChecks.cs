@@ -83,6 +83,10 @@ internal static class ServerChecks
             BlackVaultCustody.Verify(custodyMaterial, [custodyEvents[0] with { Detail = "tampered" }, custodyEvents[1]]) ||
             BlackVaultCustody.Verify(custodyMaterial, [custodyEvents[1], custodyEvents[0]]))
             throw new InvalidOperationException("Black Vault custody chain must validate intact events and reject tampering or reordering.");
+        if (!BlackVaultCustody.HasAcceptedHistory(custodyMaterial, custodyEvents) ||
+            BlackVaultCustody.HasAcceptedHistory(custodyMaterial, [custodyEvents[0]]) ||
+            BlackVaultCustody.HasAcceptedHistory(custodyMaterial, [custodyEvents[0] with { Detail = "tampered" }, custodyEvents[1]]))
+            throw new InvalidOperationException("Accepted custody history validation failed.");
         Console.WriteLine("PASS Black Vault custody chain verifies submission, review, attachment and download events and detects tampering/reordering");
         var exportJson = JsonSerializer.SerializeToElement(new
         {

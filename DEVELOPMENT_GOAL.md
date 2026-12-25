@@ -2996,3 +2996,7 @@ Desktop различает повреждённую цепочку хранен�
 ## BLACK OPS — история решения о материале · 2026-12-25
 
 Передача требует события submitted в начале проверенной цепочки и последнего решения accepted. ServerChecks и сборка прошли. Portable r126 SHA-256 D719D54E99DD948048CE3CDBAA511C720D4CF0C1C29028BEEF8AFD733288DA67. GitHub Quality [#1772](https://github.com/AstatRadon/AstatRadon/actions/runs/51733330294) прошёл Windows и PostgreSQL. Production не изменялся.
+
+## BLACK OPS — тест принятой цепочки · 2026-12-25
+
+Проверка принятой истории выделена в отдельную функцию с тестами отсутствующего решения и изменения данных. ServerChecks и сборка прошли. Portable r127 SHA-256 A6FEEF08EA22793D3A48A3B7E921C6DF67D97DBE7705CEFDDB0532873CA9CFC7. GitHub Quality [#1773](https://github.com/AstatRadon/AstatRadon/actions/runs/51733989206) проверяется. Production не изменялся.
