@@ -1953,3 +1953,5 @@ GitHub Quality [#1750](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 ## BLACK OPS — временная шкала CERBERUS · 2026-12-25
 
 Импорт показывает первые 200 отметок UTC и типов событий, число скрытых записей и полные агрегаты. Содержимое data в шкалу не переносится. Desktop Release и Smoke прошли. Portable r116 SHA-256 9B3A890FC3A659BD5723307165AAC4810F985DF3D031BDB8A5EBF5A5EACE44EB, архив на E:.
+
+GitHub Quality [#1752](https://github.com/AstatRadon/AstatRadon/actions/runs/51718885518) успешно завершил Windows и PostgreSQL для c2d1bb6.
