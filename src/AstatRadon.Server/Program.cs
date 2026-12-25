@@ -4956,6 +4956,22 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
               AND a.status='approved' AND member.member_role<>'lead'
               AND a.decided_by<>a.requested_by AND access.enabled
               AND a.decided_at>=access.changed_at
+              AND EXISTS(
+                SELECT 1 FROM astatradon.black_ops_access requester_access
+                JOIN astatradon.accounts requester ON requester.id=requester_access.account
+                JOIN astatradon.account_mfa requester_mfa ON requester_mfa.account=requester.id
+                  AND requester_mfa.enabled_at IS NOT NULL
+                JOIN astatradon.black_ops_operation_members requester_member
+                  ON requester_member.operation=a.operation AND requester_member.account=requester.id
+                WHERE requester.id=a.requested_by AND requester_member.member_role='lead'
+                  AND requester_access.enabled AND requester_access.role_key='BlackOperationsSpecialist'
+                  AND requester_access.permissions @> ARRAY['ManageApprovals']::text[]
+                  AND requester_access.changed_at<=a.requested_at
+                  AND requester.confirmed AND requester.deleted_at IS NULL
+                  AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state s
+                    WHERE s.account=requester.id AND (s.blocked OR s.suspended_until>now()))
+                FOR SHARE OF requester_access, requester, requester_mfa, requester_member
+              )
               AND access.role_key='BlackOperationsSpecialist'
               AND access.permissions @> ARRAY['ManageApprovals']::text[]
               AND account.confirmed AND account.deleted_at IS NULL

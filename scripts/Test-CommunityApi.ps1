@@ -612,6 +612,13 @@ $probe$;
     $finalApprovalId=[string]($finalApproval.Content|ConvertFrom-Json).id
     $finalDecision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals/$finalApprovalId/decision") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{decision='approved';reason='Revised scope is clear and authorization is documented'}|ConvertTo-Json -Compress)
     Assert-Status $finalDecision 200 'BLACK OPS reviewer can approve the latest request'
+    Invoke-Sql "UPDATE astatradon.black_ops_access SET changed_at=changed_at+interval '1 day' WHERE account=(SELECT requested_by FROM astatradon.black_ops_operation_approvals WHERE id='$finalApprovalId')"
+    try {
+        $staleRequester=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Requester authorization changed'}|ConvertTo-Json -Compress)
+        Assert-Status $staleRequester 409 'Activation rejects a request made before an access change'
+    } finally {
+        Invoke-Sql "UPDATE astatradon.black_ops_access SET changed_at=changed_at-interval '1 day' WHERE account=(SELECT requested_by FROM astatradon.black_ops_operation_approvals WHERE id='$finalApprovalId')"
+    }
     Invoke-Sql "UPDATE astatradon.black_ops_access SET enabled=false WHERE account='$outsiderFixtureId'"
     try {
         $revokedReviewerActivation=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Reviewer access was revoked'}|ConvertTo-Json -Compress)
