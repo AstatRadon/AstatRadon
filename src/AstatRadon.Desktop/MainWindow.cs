@@ -38,6 +38,8 @@ public sealed class MainWindow : Window
 {
     private static class UiTokens
     {
+        public const string BlackOpsCrimson = "#C1121F";
+        public const string BlackOpsText = "#F5F5F7";
         public const string Canvas = "#090B10";
         public const string Rail = "#10131A";
         public const string Card = "#151922";
@@ -4862,7 +4864,7 @@ try {
             (20,33,28,17),(28,17,36,33),(23,28,33,28),(24,38,32,38)
         };
         foreach (var s in segments)
-            canvas.Children.Add(new Line { X1=s.X1, Y1=s.Y1, X2=s.X2, Y2=s.Y2, Stroke=Brush("#C1121F"), StrokeThickness=2 });
+            canvas.Children.Add(new Line { X1=s.X1, Y1=s.Y1, X2=s.X2, Y2=s.Y2, Stroke=Brush(UiTokens.BlackOpsCrimson), StrokeThickness=2 });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(canvas, "Эмблема специалиста BLACK OPS");
         return canvas;
     }
@@ -4877,7 +4879,7 @@ try {
 
         var insigniaHeader = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(4, 8, 4, 12) };
         insigniaHeader.Children.Add(BuildBlackOperationsInsignia());
-        insigniaHeader.Children.Add(new TextBlock { Text = "BOS · Специалист BLACK OPS", FontSize = 20, Foreground = Brush("#F5F5F7"), VerticalAlignment = VerticalAlignment.Center });
+        insigniaHeader.Children.Add(new TextBlock { Text = "BOS · Специалист BLACK OPS", FontSize = 20, Foreground = Brush(UiTokens.BlackOpsText), VerticalAlignment = VerticalAlignment.Center });
         body.Children.Add(insigniaHeader);
         Card("ASTAT BLACK OPS · Operation Center", "Создавайте черновики только для разрешённых исследований. Указанная область и основание сохраняются для журнала, но сами по себе не подтверждают разрешение и не запускают сетевые действия.");
         Card("ASTAT HYDRA · редактор защитных tabletop-сценариев", "Сценарии редактируются и сохраняются локально как JSON. Допускаются только текстовые MITRE ID, синтетические события и вопросы для обсуждения; JSON не исполняется, сеть и реальные системы не используются. Это не оценка риска инфраструктуры.");
