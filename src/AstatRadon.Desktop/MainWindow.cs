@@ -5013,6 +5013,8 @@ try {
             catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
             { status.Text = "Не удалось сохранить план: " + ex.Message; }
         }));
+        var importedDecisionPreview = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = Brush(UiTokens.TextSecondary), Visibility = Visibility.Collapsed };
+        body.Children.Add(importedDecisionPreview);
         body.Children.Add(Button("Загрузить локальный план NEMESIS", async () =>
         {
             try
@@ -5038,6 +5040,16 @@ try {
                 responseRecovery.IsChecked = false;
                 RenderResponseOptions();
                 // Imported confirmations and decisions require a fresh human review.
+                if (document.Decision is { } importedDecision)
+                {
+                    importedDecisionPreview.Text = $"Решение из файла · вариант №{importedDecision.OptionIndex + 1}\nОснование: {importedDecision.Rationale}\nСрок UTC: {importedDecision.ReviewAtUtc?.ToUniversalTime().ToString("O") ?? "не назначен"}\nПовторно проверьте полномочия и восстановление перед новым решением.";
+                    importedDecisionPreview.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    importedDecisionPreview.Text = "";
+                    importedDecisionPreview.Visibility = Visibility.Collapsed;
+                }
                 status.Text = "Локальный план загружен. Подтверждения и решение требуют повторной проверки ответственным.";
             }
             catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
