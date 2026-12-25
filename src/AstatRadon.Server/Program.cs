@@ -4825,7 +4825,9 @@ app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (G
         Add(nextVersion, operationId);
         version = Convert.ToInt32(await nextVersion.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
     }
-    if (request.ExpectedVersion is { } expectedVersion && expectedVersion != version - 1)
+    if (request.ExpectedVersion is not { } expectedVersion || expectedVersion < 0)
+        return Results.BadRequest(new { error = "expected_report_version_required" });
+    if (expectedVersion != version - 1)
         return Results.Conflict(new { error = "black_ops_report_changed_reload_required", currentVersion = version - 1 });
     await using (var insert = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_report_versions(operation,version,content,sha256,reason,created_by) VALUES($1,$2,$3,$4,$5,$6)", connection, transaction)) {
         Add(insert, operationId, version, content, hash, reason, accountId.Value);

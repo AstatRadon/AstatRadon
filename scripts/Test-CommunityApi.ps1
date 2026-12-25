@@ -1301,13 +1301,17 @@ $probe$;
     $oversizedReportContent='x' * 250001
     $oversizedReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content=$oversizedReportContent;reason='Reject report content over configured maximum'}|ConvertTo-Json -Compress)
     Assert-Status $oversizedReport 400 'Server report version rejects oversized Markdown snapshots'
-    $reportVersionOne=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason}|ConvertTo-Json -Compress)
+    $missingReportVersion=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason}|ConvertTo-Json -Compress)
+    Assert-Status $missingReportVersion 400 'Report saves require an expected version'
+    $negativeReportVersion=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason;expectedVersion=-1}|ConvertTo-Json -Compress)
+    Assert-Status $negativeReportVersion 400 'Negative report versions are rejected'
+    $reportVersionOne=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason;expectedVersion=0}|ConvertTo-Json -Compress)
     Assert-Status $reportVersionOne 201 'Operation lead can create an append-only server report version'
     $reportVersionOneBody=$reportVersionOne.Content|ConvertFrom-Json
     $expectedReportHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($reportContent)))
     if($reportVersionOneBody.version -ne 1 -or $reportVersionOneBody.sha256 -ne $expectedReportHash){throw 'First report version did not return its monotonic version number and server-computed SHA-256.'}
     $reportContentTwo=$reportContent+"`n`nRevision two."
-    $reportVersionTwo=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content=$reportContentTwo;reason='Save updated analyst findings in second version'}|ConvertTo-Json -Compress)
+    $reportVersionTwo=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content=$reportContentTwo;reason='Save updated analyst findings in second version';expectedVersion=1}|ConvertTo-Json -Compress)
     $staleReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content='Stale report draft';reason='Concurrent report save fixture';expectedVersion=1}|ConvertTo-Json -Compress)
     Assert-Status $staleReport 409 'Stale report version cannot overwrite newer work'
     if(($staleReport.Content|ConvertFrom-Json).currentVersion -ne 2){throw 'Unexpected current report version.'}
