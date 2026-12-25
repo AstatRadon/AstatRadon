@@ -5863,9 +5863,9 @@ try {
                                 InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                                 var file = await picker.PickSaveFileAsync();
                                 if (file is null) return;
-                                await FileIO.WriteTextAsync(file, content);
-                                var exported = await FileIO.ReadTextAsync(file);
-                                if (!AstatRadon.Core.Diagnostics.ReportContentIntegrity.Verify(exported, hash))
+                                await FileIO.WriteBytesAsync(file, System.Text.Encoding.UTF8.GetBytes(content));
+                                using var exported = await file.OpenStreamForReadAsync();
+                                if (!await AstatRadon.Core.Diagnostics.ReportContentIntegrity.VerifyExportAsync(exported, hash))
                                 {
                                     status.Text = "Экспорт записан, но повторная проверка SHA-256 не пройдена. Не используйте файл как проверенную копию.";
                                     return;

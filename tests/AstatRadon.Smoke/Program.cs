@@ -93,6 +93,13 @@ Check(ReportContentIntegrity.Verify(reportText, reportHash.ToLowerInvariant()) &
     !ReportContentIntegrity.Verify(reportText, new string('Z', 64)) &&
     !ReportContentIntegrity.Verify(reportText, null), "Report content integrity validates UTF-8 and rejects tampering");
 
+using (var exportedReport = new MemoryStream(Encoding.UTF8.GetBytes(reportText)))
+    Check(await ReportContentIntegrity.VerifyExportAsync(exportedReport, reportHash), "Export verification checks exact UTF-8 bytes");
+using (var alteredReport = new MemoryStream(Encoding.UTF8.GetBytes(reportText + "!")))
+    Check(!await ReportContentIntegrity.VerifyExportAsync(alteredReport, reportHash), "Export verification rejects altered bytes");
+using (var oversizedReport = new MemoryStream(new byte[1_000_001]))
+    Check(!await ReportContentIntegrity.VerifyExportAsync(oversizedReport, reportHash), "Export verification bounds streamed bytes");
+
 var capturedText = await BoundedTextCapture.ReadAsync(new StringReader(new string('x', 10000)), 10);
 Check(capturedText.StartsWith(new string('x', 10) + "\n") && capturedText.Contains("вывод сокращён"), "Process output capture retains a bounded prefix");
 Check(await BoundedTextCapture.ReadAsync(new StringReader("abc"), 3) == "abc", "Process output at exact limit is not marked truncated");

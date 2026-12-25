@@ -5,6 +5,26 @@ namespace AstatRadon.Core.Diagnostics;
 
 public static class ReportContentIntegrity
 {
+    public static async Task<bool> VerifyExportAsync(Stream stream, string? expectedSha256, CancellationToken cancellationToken = default)
+    {
+        if (expectedSha256 is null || expectedSha256.Length != 64) return false;
+        byte[] expected;
+        try { expected = Convert.FromHexString(expectedSha256); }
+        catch (FormatException) { return false; }
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[8192];
+        int total = 0;
+        while (true)
+        {
+            int read = await stream.ReadAsync(buffer.AsMemory(), cancellationToken);
+            if (read == 0) break;
+            total += read;
+            if (total > 1_000_000) return false;
+            hash.AppendData(buffer, 0, read);
+        }
+        return CryptographicOperations.FixedTimeEquals(hash.GetHashAndReset(), expected);
+    }
+
     public static bool Verify(string content, string? expectedSha256)
     {
         if (expectedSha256 is null || expectedSha256.Length != 64) return false;
