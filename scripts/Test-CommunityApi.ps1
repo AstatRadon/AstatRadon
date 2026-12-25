@@ -1317,7 +1317,7 @@ $probe$;
         Assert-Status $handoffTaskCancelled 200 'BLACK OPS lead can resolve a responsible handoff task in the integration fixture'
     }
     Write-Output 'PASS responsible incident handoff creates five bounded tasks, four dependency edges and nine audit events without automatic external sending'
-    $reportContent="# Operation report fixture`n`nRevision one; report versioning integration probe."
+    $reportContent="[MATERIAL $materialId] Operation report fixture`n`nRevision one; report versioning integration probe."
     $reportReason='Save first immutable operation report snapshot'
     $nonLeadReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason}|ConvertTo-Json -Compress)
     Assert-Status $nonLeadReport 403 'Only an operation lead can create a server report version'
