@@ -2910,3 +2910,5 @@ GitHub Quality [#1734](https://github.com/AstatRadon/AstatRadon/actions/runs/517
 ## BLACK OPS — состояние срока NEMESIS · 2026-12-25
 
 Форма показывает, наступил ли срок повторной проверки. Проверка выполняется при изменении решения и даты; автоматические действия не запускаются. Smoke и portable прошли. Portable r109 SHA-256 1C66E553A28DA025A7886473614EC77AD8309960FFC61641068D8FCC2B623E8A.
+
+GitHub Quality [#1736](https://github.com/AstatRadon/AstatRadon/actions/runs/51707346573) успешно завершил Windows и PostgreSQL для f7279a9.
