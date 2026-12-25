@@ -305,6 +305,7 @@ $probe$;
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/retention-reviews'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/retention'},
         @{method='Put';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/retention';body='{"reviewDueAt":"2020-01-01T00:00:00Z","legalHold":false,"reason":"Authorization boundary probe"}'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/transfers'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/custody'},
         @{method='Get';route='black-ops/vault/key-usage'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/file'},
