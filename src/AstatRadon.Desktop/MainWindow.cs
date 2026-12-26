@@ -3386,6 +3386,29 @@ public sealed class MainWindow : Window
                 false, false, DateTimeOffset.UtcNow, "Note", "Open", "Normal", "SPECTRE"));
             status.Text = "Сводка добавлена в локальные расследования. Исходные пакеты не передавались.";
         }));
+        resultActions.Children.Add(Button("Передать наблюдения CERBERUS в операцию", async () =>
+        {
+            if (latestCerberusReport is not { } report) { status.Text = "Сначала импортируйте журнал CERBERUS."; return; }
+            try
+            {
+                var lead = CerberusObservationReport.CreateMaterial(report);
+                var account = App.Services.GetRequiredService<AstatRadon.Infrastructure.Networking.AccountClient>();
+                var operations = (await account.GetBlackOperationsAsync()).Where(o => o.Status == "active").ToArray();
+                if (operations.Length == 0) { status.Text = "Нет активных доступных операций."; return; }
+                var picker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Операция" };
+                foreach (var operation in operations) picker.Items.Add(new ComboBoxItem { Content = operation.Title, Tag = operation.Id });
+                var preview = new StackPanel { Spacing = 10 };
+                preview.Children.Add(picker);
+                preview.Children.Add(new TextBlock { Text = lead.Summary, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) });
+                var confirm = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Передать сводку на проверку?", Content = new ScrollViewer { Content = preview, MaxHeight = 440 },
+                    PrimaryButtonText = "Отправить", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+                if (picker.SelectedItem is not ComboBoxItem { Tag: Guid operationId }) { status.Text = "Выберите операцию."; return; }
+                await account.SubmitBlackOperationsMaterialAsync(operationId, lead);
+                status.Text = "Сводка CERBERUS отправлена на независимую проверку.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось передать сводку: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Экспорт CERBERUS…", async () =>
         {
             if (latestCerberusReport is not { } report) { status.Text = "Сначала импортируйте отчёт CERBERUS."; return; }

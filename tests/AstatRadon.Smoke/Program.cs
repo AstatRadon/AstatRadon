@@ -219,6 +219,15 @@ Check(PcapTrafficTimeline.FindBursts([new(DateTimeOffset.UnixEpoch, 1000)]).Coun
 try { _ = PcapTrafficTimeline.FindBursts([new(DateTimeOffset.UnixEpoch, -1)]); throw new Exception("Negative packet count accepted"); }
 catch (ArgumentException) { }
 
+var cerberusFixture = new CerberusObservationSummary(3, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(2),
+    new Dictionary<string, int> { ["monitor started"] = 1, ["process added"] = 1, ["monitor ended"] = 1 },
+    true, new string('c', 64), []);
+var cerberusLead = CerberusObservationReport.CreateMaterial(cerberusFixture);
+Check(cerberusLead.Classification == "lead" && cerberusLead.Sha256 == new string('c', 64) &&
+    cerberusLead.Summary.Contains("process added"), "CERBERUS lead retains log hash and event counts");
+try { _ = CerberusObservationReport.CreateMaterial(cerberusFixture with { SourceSha256 = "invalid" }); throw new Exception("Invalid log hash accepted"); }
+catch (ArgumentException) { }
+
 var signalFixture = new PcapMetadataReport("PCAP", "Ethernet", 4, 0, 0, null, null,
     new Dictionary<string, int>(), [], [], [new("DNS response", "example.org · A · NXDOMAIN · 2 пак."),
     new("HTTP response", "503 · 1 пак."), new("HTTP response", "200 · 3 пак.")], "bounded");

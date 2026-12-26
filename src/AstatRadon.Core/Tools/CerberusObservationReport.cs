@@ -12,6 +12,23 @@ public sealed record CerberusObservationSummary(int Events, DateTimeOffset First
 /// <summary>Reads a manually exported guest observation log as untrusted data.</summary>
 public static class CerberusObservationReport
 {
+    /// <summary>Summarizes an already imported guest log for independent review.</summary>
+    public static AstatRadon.Core.Models.BlackOperationsMaterialCreateRequest CreateMaterial(CerberusObservationSummary report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        if (report.SourceSha256.Length != 64 || !report.SourceSha256.All(Uri.IsHexDigit) ||
+            report.Events < 1 || report.FirstUtc > report.LastUtc)
+            throw new ArgumentException("Некорректная сводка CERBERUS.");
+        var counts = string.Join(", ", report.Counts.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key}: {x.Value}"));
+        var summary = $"Импортированный журнал CERBERUS, SHA-256 {report.SourceSha256}. " +
+            $"Период UTC {report.FirstUtc:u} — {report.LastUtc:u}. Событий: {report.Events}. " +
+            $"Завершение наблюдения {(report.EndObserved ? "отмечено" : "не отмечено")}. Категории: {counts}. " +
+            "Происхождение журнала не подтверждено. Содержимое событий и пути исключены. Требуется независимая проверка.";
+        if (summary.Length > 4000) throw new ArgumentException("Сводка слишком длинная.");
+        return new("CERBERUS · наблюдения", "Импортированный журнал CERBERUS", $"SHA-256 {report.SourceSha256}",
+            summary, 1, "lead", report.SourceSha256.ToLowerInvariant());
+    }
+
     public static string ExportJson(CerberusObservationSummary report, DateTimeOffset exportedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(report);
