@@ -1341,6 +1341,10 @@ finally
 
 static void ThrowForDiagnosticLog() => throw new InvalidOperationException("exception-secret-canary");
 
+var jsonCsv = ToolEngine.Execute("json.csv", """[{"name":"a,b","value":"42"},{"value":"hello","name":"next"}]""");
+Check(System.Text.Json.JsonDocument.Parse(CsvTable.ToJson(jsonCsv)).RootElement.GetArrayLength() == 2, "JSON to CSV round trip");
+Check(CsvTable.FromJson("""[{"value":"=1+1"}]""").Contains("'=1+1"), "JSON CSV neutralizes spreadsheet formulas");
+Check(!ToolEngine.ValidateInput("json.csv", """[{"a":"1"},{"b":"2"}]""").IsValid, "JSON CSV rejects inconsistent columns");
 var csvResult = ToolEngine.Execute("csv.json", "name,value\r\n\"a,b\",\"one\"\"two\"\r\nnext,\"line1\nline2\"");
 using (var csvDoc = System.Text.Json.JsonDocument.Parse(csvResult))
 {

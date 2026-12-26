@@ -70,4 +70,53 @@ public static class CsvTable
         }
         return JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true });
     }
+    // Exports a rectangular array of string-valued objects. Prefix spreadsheet formulas.
+    public static string FromJson(string input, CancellationToken cancellation = default)
+    {
+        if (input.Length > ToolEngine.MaxInput) throw new FormatException("JSON превышает допустимый размер.");
+        using var document = JsonDocument.Parse(input, new JsonDocumentOptions { MaxDepth = 8 });
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() is < 1 or > 9999)
+            throw new FormatException("Нужен массив из 1–9999 объектов.");
+        string[]? headers = null;
+        var output = new StringBuilder();
+        void Row(IEnumerable<string> cells)
+        {
+            bool first = true;
+            foreach (var original in cells)
+            {
+                if (!first) output.Append(',');
+                first = false;
+                string value = original;
+                var trimmed = value.TrimStart();
+                if ((trimmed.Length > 0 && "=+-@".Contains(trimmed[0])) ||
+                    (value.Length > 0 && "\t\r\n".Contains(value[0]))) value = "'" + value;
+                output.Append((char)34).Append(value.Replace(((char)34).ToString(), new string((char)34, 2))).Append((char)34);
+                if (output.Length > ToolEngine.MaxInput) throw new FormatException("CSV превышает допустимый размер.");
+            }
+            output.Append("\r\n");
+        }
+        foreach (var item in root.EnumerateArray())
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (item.ValueKind != JsonValueKind.Object) throw new FormatException("Каждая строка должна быть объектом.");
+            var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var property in item.EnumerateObject())
+            {
+                if (fields.Count >= 256 || string.IsNullOrWhiteSpace(property.Name) ||
+                    property.Value.ValueKind != JsonValueKind.String || !fields.TryAdd(property.Name, property.Value.GetString() ?? ""))
+                    throw new FormatException("Нужны уникальные непустые имена и строковые значения, до 256 столбцов.");
+            }
+            if (headers is null)
+            {
+                headers = fields.Keys.ToArray();
+                if (headers.Length == 0) throw new FormatException("Строка не содержит столбцов.");
+                Row(headers);
+            }
+            if (fields.Count != headers.Length || headers.Any(h => !fields.ContainsKey(h)))
+                throw new FormatException("Столбцы объектов должны совпадать.");
+            Row(headers.Select(h => fields[h]));
+        }
+        return output.ToString();
+    }
 }

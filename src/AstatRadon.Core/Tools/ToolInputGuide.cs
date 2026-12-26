@@ -15,6 +15,7 @@ public static class ToolInputGuides
             "binary.decimal" => ("Двоичное целое число.", "101101"),
             "decimal.binary" or "decimal.hex" => ("Десятичное целое число.", "45"),
             "json.unescape" => ("JSON-строка в двойных кавычках.", "\"Hello\""),
+            "json.csv" => ("Массив объектов с одинаковыми столбцами и строковыми значениями.", "[{\"name\":\"example\",\"value\":\"42\"}]"),
             "csv.json" => ("CSV с заголовками, разделитель — запятая.", "name,value\nexample,42"),
             "json.pretty" or "json.minify" or "json.validate" or "json.sort" => ("Документ JSON.", "{\"value\": 1}"),
             "xml.pretty" or "xml.validate" => ("Документ XML.", "<root />"),
