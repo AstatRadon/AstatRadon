@@ -7006,8 +7006,37 @@ try {
                                 var output = new StackPanel { Spacing = 10 };
                                 output.Children.Add(new TextBlock { Text = $"Структура: {(check.IsStructurallyComplete ? "проверена" : "требует проверки")}. Неизвестных ссылок: {check.UnknownRecordIds.Length}. Выводы требуют проверки человеком.", TextWrapping = TextWrapping.Wrap });
                                 output.Children.Add(new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Text = result, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 300 });
-                                var resultDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Результат локального анализа", Content = output, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
-                                await resultDialog.ShowAsync();
+                                var hypotheses = TacticalReviewResponseValidator.ExtractHypotheses(result, chosenMaterials.Select(m => m.Id));
+                                var resultDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Результат локального анализа", Content = new ScrollViewer { Content = output, MaxHeight = 460 }, SecondaryButtonText = hypotheses.Count > 0 ? "Выбрать гипотезу" : "", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                                if (await resultDialog.ShowAsync() == ContentDialogResult.Secondary)
+                                {
+                                    var picker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Строка для проверки", MinWidth = 250 };
+                                    foreach (var hypothesis in hypotheses) picker.Items.Add(hypothesis.Text);
+                                    var edit = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Проверенная и отредактированная гипотеза", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 120, MaxLength = 4000 };
+                                    var references = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.WarningBright) };
+                                    picker.SelectionChanged += (_, _) =>
+                                    {
+                                        if (picker.SelectedIndex < 0) return;
+                                        var hypothesis = hypotheses[picker.SelectedIndex];
+                                        edit.Text = hypothesis.Text.Length > 4000 ? hypothesis.Text[..4000] : hypothesis.Text;
+                                        references.Text = $"Выбранные ID: {string.Join(", ", hypothesis.SelectedReferences)}\nНеизвестные ID: {string.Join(", ", hypothesis.UnknownReferences)}";
+                                    };
+                                    var review = new StackPanel { Spacing = 10 };
+                                    review.Children.Add(new TextBlock { Text = "Сверьте гипотезу и ссылки с исходными материалами. После отправки запись ожидает независимой проверки руководителем.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.WarningBright) });
+                                    review.Children.Add(picker);
+                                    review.Children.Add(references);
+                                    review.Children.Add(edit);
+                                    var submit = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Добавить гипотезу в операцию", Content = review, PrimaryButtonText = "Отправить на проверку", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                                    if (await submit.ShowAsync() == ContentDialogResult.Primary)
+                                    {
+                                        var summary = edit.Text.Trim();
+                                        if (summary.Length < 10) { status.Text = "Введите гипотезу длиной не менее 10 символов."; return; }
+                                        await account.SubmitBlackOperationsMaterialAsync(operation.Id, new BlackOperationsMaterialCreateRequest("Tactical AI · гипотеза", "Локальный анализ с ручной проверкой", "ASTAT Tactical AI", summary, 1, "hypothesis", null));
+                                        status.Text = "Гипотеза отправлена на независимую проверку.";
+                                        await LoadOperations();
+                                        return;
+                                    }
+                                }
                                 status.Text = "Локальный анализ завершён. Проверьте выводы и ссылки.";
                             }
                         }
