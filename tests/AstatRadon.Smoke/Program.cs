@@ -100,6 +100,14 @@ var reportHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(repo
     Check(timelineEntries.Length == 2 && timelineEntries[0].Id == "1" && timelineEntries[1].Time.Offset == TimeSpan.Zero && timelineEntries[1].Id == "2",
         "Report timeline orders UTC timestamps and skips invalid records");
 }
+using (var reviewTimeline = System.Text.Json.JsonDocument.Parse("""[{"id":"00000000-0000-0000-0000-000000000001","submittedAt":"2026-01-01T00:00:00Z","reviewedAt":"2026-01-02T00:00:00Z","title":"Material","reviewStatus":"accepted"},{"id":"00000000-0000-0000-0000-000000000002","submittedAt":"2026-01-01T00:00:00Z","reviewedAt":null}]"""))
+{
+    var items = reviewTimeline.RootElement.EnumerateArray().ToArray();
+    var entries = ReportTimeline.Order(ReportTimeline.Read(items, "MATERIAL", "submittedAt", "title")
+        .Concat(ReportTimeline.Read(items, "MATERIAL_REVIEW", "reviewedAt", "reviewStatus"))).ToArray();
+    Check(entries.Length == 3 && entries[2].Kind == "MATERIAL_REVIEW" && entries[2].Label == "accepted",
+        "Report timeline includes recorded reviews and skips undecided materials");
+}
 Check(ReportContentIntegrity.Verify(reportText, reportHash.ToLowerInvariant()) &&
     !ReportContentIntegrity.Verify(reportText + "!", reportHash) &&
     !ReportContentIntegrity.Verify(reportText, reportHash[..62]) &&

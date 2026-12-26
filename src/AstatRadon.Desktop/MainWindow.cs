@@ -5986,14 +5986,16 @@ try {
                         void AddTimeline(IEnumerable<JsonElement> items, string kind, string timeKey, string labelKey, bool numeric = false) =>
                             timeline.AddRange(AstatRadon.Core.Diagnostics.ReportTimeline.Read(items, kind, timeKey, labelKey, numeric));
                         AddTimeline(materials, "MATERIAL", "submittedAt", "title");
+                        AddTimeline(materials, "MATERIAL_REVIEW", "reviewedAt", "reviewStatus");
                         AddTimeline(tasks, "TASK", "createdAt", "title");
                         AddTimeline(matrixEntities, "ENTITY", "createdAt", "label");
                         if (matrix.TryGetProperty("links", out var timelineLinks) && timelineLinks.ValueKind == JsonValueKind.Array)
                             AddTimeline(timelineLinks.EnumerateArray(), "LINK", "createdAt", "relation");
                         AddTimeline(surfaceAssets, "ASSET", "createdAt", "identifier");
                         AddTimeline(approvals, "APPROVAL", "requestedAt", "status");
+                        AddTimeline(approvals, "APPROVAL_DECISION", "decidedAt", "status");
                         AddTimeline(history, "EVENT", "createdAt", "action", true);
-                        report.AppendLine("По времени создания или запроса доступных записей, UTC. Отсутствующие и некорректные даты пропущены. События изменения приведены в журнале.");
+                        report.AppendLine("По времени создания, запроса и доступных решений, UTC. Отсутствующие и некорректные даты пропущены. Остальные события изменения приведены в журнале.");
                         foreach (var entry in AstatRadon.Core.Diagnostics.ReportTimeline.Order(timeline))
                             report.AppendLine($"- {entry.Time:O} · [{entry.Kind} {entry.Id}] {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(entry.Label)}");
                         if (timeline.Count == 0) report.AppendLine("Нет доступных записей с датой и идентификатором.");
