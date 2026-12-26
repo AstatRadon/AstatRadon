@@ -158,10 +158,14 @@ Check(ReportCitationValidator.FindMalformedReportReferences("[EVENT 42] [TASK in
 using (var reviewMaterials = System.Text.Json.JsonDocument.Parse($$"""[{"id":"{{citationId}}","reviewStatus":"accepted"},{"id":"{{citationId}}","reviewStatus":"rejected"}]"""))
 {
     var reviews = ReportCitationValidator.GetCitedMaterialReviews($"[MATERIAL {citationId}] [MATERIAL 00000000-0000-0000-0000-000000000001]", reviewMaterials.RootElement.EnumerateArray());
+    var conflicting = ReportCitationValidator.GetCitedMaterialReviews($"[MATERIAL {citationId}]", reviewMaterials.RootElement.EnumerateArray());
+    Check(conflicting.Unknown == 1 && conflicting.Accepted == 0 &&
+          ReportCitationValidator.FindMaterialReviewWarnings($"[MATERIAL {citationId}]", reviewMaterials.RootElement.EnumerateArray()).Single().Contains("unknown"),
+        "Conflicting material review statuses remain unknown");
     var warnings = ReportCitationValidator.FindMaterialReviewWarnings($"[MATERIAL {citationId}] [MATERIAL 00000000-0000-0000-0000-000000000001]", reviewMaterials.RootElement.EnumerateArray());
-    Check(warnings.Count == 1 && warnings[0].Contains("00000000-0000-0000-0000-000000000001") && warnings[0].Contains("unknown"),
+    Check(warnings.Count == 2 && warnings.Any(w => w.Contains("00000000-0000-0000-0000-000000000001") && w.Contains("unknown")),
         "Report warnings identify missing cited materials");
-    Check(reviews.Accepted == 1 && reviews.Rejected == 0 && reviews.Unknown == 1,
+    Check(reviews.Accepted == 0 && reviews.Rejected == 0 && reviews.Unknown == 2,
         "Report distinguishes cited material review status and missing records");
 }
 var reportCoverage = ReportCitationValidator.GetFindingCoverage($"[MATERIAL {citationId}] [MATERIAL {citationId}] [EVENT 99]", [$"MATERIAL|{citationId}", "EVENT|42"]);

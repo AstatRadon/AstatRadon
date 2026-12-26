@@ -75,7 +75,9 @@ public static class ReportCitationValidator
                 id.ValueKind != System.Text.Json.JsonValueKind.String || !id.TryGetGuid(out var guid)) continue;
             var status = item.TryGetProperty("reviewStatus", out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String
                 ? value.GetString() : null;
-            statuses.TryAdd(guid.ToString("D"), status is "accepted" or "pending" or "rejected" ? status : "unknown");
+            var key = guid.ToString("D");
+            var normalized = status is "accepted" or "pending" or "rejected" ? status : "unknown";
+            if (!statuses.TryAdd(key, normalized) && statuses[key] != normalized) statuses[key] = "unknown";
         }
         return cited.Select(id => (Id: id, Status: statuses.GetValueOrDefault(id, "unknown")))
             .Where(item => item.Status != "accepted").OrderBy(item => item.Id, StringComparer.OrdinalIgnoreCase)
@@ -89,16 +91,22 @@ public static class ReportCitationValidator
         if (findings.Length > 8000) throw new ArgumentException("Раздел отчёта превышает лимит.", nameof(findings));
         var cited = ExtractReferences(findings).Where(r => r.StartsWith("MATERIAL|", StringComparison.Ordinal))
             .Select(r => r[9..]).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        int accepted = 0, pending = 0, rejected = 0, unknown = 0;
+        var statuses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var material in materials)
         {
             if (material.ValueKind != System.Text.Json.JsonValueKind.Object ||
                 !material.TryGetProperty("id", out var id) || id.ValueKind != System.Text.Json.JsonValueKind.String ||
-                !id.TryGetGuid(out var guid) || !cited.Contains(guid.ToString("D")) || !seen.Add(guid.ToString("D"))) continue;
+                !id.TryGetGuid(out var guid) || !cited.Contains(guid.ToString("D"))) continue;
             var status = material.TryGetProperty("reviewStatus", out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String
                 ? value.GetString() : null;
-            switch (status)
+            var normalized = status is "accepted" or "pending" or "rejected" ? status : "unknown";
+            var key = guid.ToString("D");
+            if (!statuses.TryAdd(key, normalized) && statuses[key] != normalized) statuses[key] = "unknown";
+        }
+        int accepted = 0, pending = 0, rejected = 0, unknown = 0;
+        foreach (var id in cited)
+        {
+            switch (statuses.GetValueOrDefault(id, "unknown"))
             {
                 case "accepted": accepted++; break;
                 case "pending": pending++; break;
@@ -106,7 +114,7 @@ public static class ReportCitationValidator
                 default: unknown++; break;
             }
         }
-        return new(accepted, pending, rejected, unknown + cited.Count - seen.Count);
+        return new(accepted, pending, rejected, unknown);
     }
 
     public sealed record CitationCoverage(int KnownCount, int ReferencedCount, IReadOnlyList<string> Unreferenced);
