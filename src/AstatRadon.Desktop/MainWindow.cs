@@ -7809,6 +7809,21 @@ try {
                                     $"{d.Id ?? "?"} · {d.Issuer ?? "?"} · {d.NotAfterUtc?.ToString("u") ?? "нет даты"} · {d.State switch { "expired" => "срок истёк", "expiring" => "до 30 дней", "valid" => "более 30 дней", _ => "неизвестно" }}");
                                 shadowOutput.Text = $"CT · {domain} · снимок {snapshot.GetProperty("observedAt").GetDateTimeOffset():u}\nSHA-256 подтверждён\n" +
                                     string.Join("\n", lines) + "\nПубликация CT не подтверждает установку сертификата на сервере.";
+                                if (snapshot.TryGetProperty("id", out var idNode) && idNode.TryGetInt64(out var snapshotId) &&
+                                    dates.Any(d => d.State is "expired" or "expiring"))
+                                {
+                                    var lead = ShadowSnapshotComparison.CreateCertificateLead(domain, snapshotId,
+                                        snapshot.GetProperty("observedAt").GetDateTimeOffset(), hash, records, DateTimeOffset.UtcNow);
+                                    var confirm = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Передать оценку в операцию?",
+                                        Content = lead.Summary, PrimaryButtonText = "Отправить на проверку", CloseButtonText = "Закрыть",
+                                        DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot }.ShowAsync();
+                                    if (confirm == ContentDialogResult.Primary)
+                                    {
+                                        await account.SubmitBlackOperationsMaterialAsync(operation.Id, lead);
+                                        status.Text = "Зацепка SHADOW отправлена на независимую проверку.";
+                                        await LoadOperations();
+                                    }
+                                }
                             }
                             catch (Exception ex) { shadowOutput.Text = "Не удалось оценить сроки CT: " + Explain(ex); }
                         }));

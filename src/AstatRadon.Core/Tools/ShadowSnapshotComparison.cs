@@ -36,6 +36,25 @@ public static class ShadowSnapshotComparison
         return result;
     }
 
+    /// <summary>Creates a reviewable lead from a verified stored CT snapshot.</summary>
+    public static AstatRadon.Core.Models.BlackOperationsMaterialCreateRequest CreateCertificateLead(
+        string domain, long snapshotId, DateTimeOffset observedAt, string hash,
+        IReadOnlyList<string> records, DateTimeOffset now)
+    {
+        if (string.IsNullOrWhiteSpace(domain) || domain.Length > 253 || snapshotId <= 0 ||
+            !VerifyCertificateHash(records, hash))
+            throw new ArgumentException("Нужен сохранённый CT-снимок с подтверждённым хешем.");
+        var dates = AssessCertificateDates(records, now, TimeSpan.FromDays(30));
+        var candidates = dates.Where(d => d.State is "expired" or "expiring").OrderBy(d => d.NotAfterUtc).ToArray();
+        if (candidates.Length == 0) throw new ArgumentException("В снимке нет записей с истёкшим или близким сроком.");
+        var details = string.Join("; ", candidates.Take(12).Select(d => $"{d.Id}: {d.NotAfterUtc:u} ({d.State})"));
+        var summary = $"CT-снимок {snapshotId} для {domain}, наблюдение {observedAt.ToUniversalTime():O}, SHA-256 {hash}. " +
+            $"Записи с истёкшим или близким сроком: {candidates.Length}. {details}. " +
+            "Публикация CT не подтверждает установку сертификата. Требуется независимая проверка.";
+        if (summary.Length > 4000) throw new ArgumentException("Сводка превышает допустимый размер.");
+        return new("SHADOW · сроки сертификатов", "Certificate Transparency", $"SHADOW · CT #{snapshotId} · {domain}", summary, 1, "lead", null);
+    }
+
     public static bool VerifyCertificateHash(IEnumerable<string> records, string expectedHash)
     {
         if (expectedHash.Length != 64) return false;

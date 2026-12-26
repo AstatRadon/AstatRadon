@@ -2081,6 +2081,14 @@ using (var verificationExport = System.Text.Json.JsonDocument.Parse(ShadowSnapsh
     Check(!verificationExport.RootElement.GetProperty("before").GetProperty("hashVerified").GetBoolean() &&
           verificationExport.RootElement.GetProperty("after").GetProperty("hashVerified").GetBoolean(),
         "SHADOW exports distinguish verified hashes from legacy unverified snapshots");
+var leadRecord = """{"id":"1","issuer":"CA","loggedAt":null,"notBefore":null,"notAfter":"2020-01-01T00:00:00Z","names":["example.org"]}""";
+var leadHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("[" + leadRecord + "]")));
+var shadowLead = ShadowSnapshotComparison.CreateCertificateLead("example.org", 7, DateTimeOffset.UtcNow, leadHash, [leadRecord], DateTimeOffset.UtcNow);
+Check(shadowLead.Classification == "lead" && shadowLead.Summary.Contains(leadHash) && shadowLead.Summary.Contains("7"),
+    "SHADOW certificate lead retains verified snapshot provenance");
+try { _ = ShadowSnapshotComparison.CreateCertificateLead("example.org", 7, DateTimeOffset.UtcNow, new string('0', 64), [leadRecord], DateTimeOffset.UtcNow); throw new Exception("Invalid CT hash accepted"); }
+catch (ArgumentException) { }
+
 var ctCanonical = """[{"id":"1","issuer":"CA","loggedAt":null,"notBefore":null,"notAfter":null,"names":["example.org"]}]""";
 var ctHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ctCanonical)));
 var ctReordered = """{"names":["example.org"],"notAfter":null,"notBefore":null,"loggedAt":null,"issuer":"CA","id":"1"}""";
