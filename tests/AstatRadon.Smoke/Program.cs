@@ -2965,7 +2965,7 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("Цепочка хранения SHA-256:", StringComparison.Ordinal) &&
       mainWindowSource.Contains("срок UTC:", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Состав команды на момент экспорта", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("var reportMembers = await account.GetBlackOperationsMembersAsync(operation.Id)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var reportMembers = await ReadSection(\"members\", () => account.GetBlackOperationsMembersAsync(operation.Id), emptyPage)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Матрица связей", StringComparison.Ordinal) &&
       mainWindowSource.Contains("EntityReference(item, \"fromEntity\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Ручной инвентарь поверхности атаки", StringComparison.Ordinal) &&
