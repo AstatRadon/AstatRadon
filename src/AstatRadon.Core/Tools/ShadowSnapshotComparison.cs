@@ -11,6 +11,31 @@ public static class ShadowSnapshotComparison
         [property: System.Text.Json.Serialization.JsonPropertyName("notAfter")] string? NotAfter,
         [property: System.Text.Json.Serialization.JsonPropertyName("names")] string[] Names);
 
+    public sealed record CertificateValidity(string? Id, string? Issuer, DateTimeOffset? NotAfterUtc, string State);
+
+    /// <summary>Classifies published CT entries by their recorded end dates, without asserting deployment.</summary>
+    public static IReadOnlyList<CertificateValidity> AssessCertificateDates(IEnumerable<string> records, DateTimeOffset now, TimeSpan warningWindow)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+        if (warningWindow <= TimeSpan.Zero || warningWindow > TimeSpan.FromDays(365))
+            throw new ArgumentOutOfRangeException(nameof(warningWindow));
+        var result = new List<CertificateValidity>();
+        foreach (var record in records)
+        {
+            if (result.Count >= 50) throw new ArgumentException("Слишком много записей CT.", nameof(records));
+            var item = System.Text.Json.JsonSerializer.Deserialize<CertificateRecord>(record);
+            if (item is null) throw new ArgumentException("Некорректная запись CT.", nameof(records));
+            DateTimeOffset? end = null;
+            if (DateTimeOffset.TryParse(item.NotAfter, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var parsed))
+                end = parsed;
+            var state = end is null ? "unknown" : end <= now ? "expired" :
+                end.Value - now <= warningWindow ? "expiring" : "valid";
+            result.Add(new(item.Id, item.Issuer, end, state));
+        }
+        return result;
+    }
+
     public static bool VerifyCertificateHash(IEnumerable<string> records, string expectedHash)
     {
         if (expectedHash.Length != 64) return false;

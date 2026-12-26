@@ -7791,6 +7791,27 @@ try {
                             }
                             catch (Exception ex) { shadowOutput.Text = "Историю загрузить не удалось: " + Explain(ex); }
                         }));
+                        row.Children.Add(Button("Проверить сроки сертификатов CT", async () =>
+                        {
+                            try
+                            {
+                                var domain = reconDomainInput.Text.Trim();
+                                if (domain.Length == 0) { status.Text = "Введите домен для поиска сохранённых CT-снимков."; return; }
+                                var snapshots = await account.GetFilteredBlackOperationsShadowHistoryAsync(operation.Id, domain, "CT");
+                                if (snapshots.Count == 0) { shadowOutput.Text = "Сохранённых CT-снимков нет."; return; }
+                                var snapshot = snapshots[0];
+                                var records = snapshot.GetProperty("records").EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
+                                var hash = snapshot.GetProperty("contentHash").GetString() ?? "";
+                                if (!ShadowSnapshotComparison.VerifyCertificateHash(records, hash))
+                                { shadowOutput.Text = "Хеш CT-снимка не подтверждён. Оценка остановлена."; return; }
+                                var dates = ShadowSnapshotComparison.AssessCertificateDates(records, DateTimeOffset.UtcNow, TimeSpan.FromDays(30));
+                                var lines = dates.OrderBy(d => d.NotAfterUtc ?? DateTimeOffset.MaxValue).Select(d =>
+                                    $"{d.Id ?? "?"} · {d.Issuer ?? "?"} · {d.NotAfterUtc?.ToString("u") ?? "нет даты"} · {d.State switch { "expired" => "срок истёк", "expiring" => "до 30 дней", "valid" => "более 30 дней", _ => "неизвестно" }}");
+                                shadowOutput.Text = $"CT · {domain} · снимок {snapshot.GetProperty("observedAt").GetDateTimeOffset():u}\nSHA-256 подтверждён\n" +
+                                    string.Join("\n", lines) + "\nПубликация CT не подтверждает установку сертификата на сервере.";
+                            }
+                            catch (Exception ex) { shadowOutput.Text = "Не удалось оценить сроки CT: " + Explain(ex); }
+                        }));
                         row.Children.Add(Button("Сравнить снимки SHADOW", async () =>
                         {
                             try

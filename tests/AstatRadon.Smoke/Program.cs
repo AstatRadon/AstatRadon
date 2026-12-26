@@ -26,6 +26,15 @@ if (!LocalTacticalModelClient.IsValidModel("llama3.2:latest") ||
     LocalTacticalModelClient.IsValidModel(new string('a', 101)))
     throw new Exception("Local tactical model name validation failed.");
 
+var shadowDates = ShadowSnapshotComparison.AssessCertificateDates(
+    ["""{"id":"1","issuer":"CA","notAfter":"2026-12-25 00:00:00","names":[]}""",
+     """{"id":"2","issuer":"CA","notAfter":"2027-01-02T00:00:00Z","names":[]}""",
+     """{"id":"3","issuer":"CA","notAfter":"2028-01-01T00:00:00Z","names":[]}""",
+     """{"id":"4","issuer":"CA","notAfter":"unknown","names":[]}"""],
+    DateTimeOffset.Parse("2026-12-26T00:00:00Z"), TimeSpan.FromDays(30));
+if (!shadowDates.Select(x => x.State).SequenceEqual(new[] { "expired", "expiring", "valid", "unknown" }))
+    throw new Exception("SHADOW certificate date assessment failed.");
+
 var manifestFixture = JsonSerializer.SerializeToUtf8Bytes(new { format = EvidenceManifest.Format,
     entries = new[] { new { recordId = "one", name = "original", expectedSha256 = new string('a', 64), recordedSizeBytes = 10 } } });
 var manifestEntries = EvidenceManifest.Parse(manifestFixture);
