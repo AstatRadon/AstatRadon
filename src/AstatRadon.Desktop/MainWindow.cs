@@ -5609,12 +5609,20 @@ try {
                     messageRows.Children.Add(roomSelector);
                     messageRows.Children.Add(messageList);
                     int messageGeneration = 0;
+                    var roomLifetime = new CancellationTokenSource();
+                    var roomToken = roomLifetime.Token;
+                    messageRows.Unloaded += (_, _) =>
+                    {
+                        if (!roomToken.IsCancellationRequested) roomLifetime.Cancel();
+                        messageGeneration++;
+                    };
                     async Task RefreshMessages()
                     {
+                        if (roomToken.IsCancellationRequested) return;
                         var generation = ++messageGeneration;
                         messageList.Children.Clear();
                         var selectedRoom = Math.Clamp(roomSelector.SelectedIndex, 0, roomNames.Length - 1);
-                        var messages = await account.GetBlackOperationsMessagesAsync(operation.Id, roomNames[selectedRoom]);
+                        var messages = await account.GetBlackOperationsMessagesAsync(operation.Id, roomNames[selectedRoom], null, roomToken);
                         if (generation != messageGeneration) return;
                         var entries = new StackPanel { Spacing = 3 };
                         messageList.Children.Add(entries);
@@ -5643,7 +5651,7 @@ try {
                                 older.IsEnabled = false;
                                 try
                                 {
-                                    var page = await account.GetBlackOperationsMessagesAsync(operation.Id, roomNames[selectedRoom], cursor);
+                                    var page = await account.GetBlackOperationsMessagesAsync(operation.Id, roomNames[selectedRoom], cursor, roomToken);
                                     if (generation != messageGeneration) return;
                                     AddMessages(page, true);
                                     if (page.Count > 0) cursor = page[0].GetProperty("id").GetInt64();
@@ -5658,6 +5666,7 @@ try {
                     var refreshRoom = Button("Обновить сообщения комнаты", async () =>
                     {
                         try { await RefreshMessages(); status.Text = "Сообщения комнаты обновлены."; }
+                        catch (OperationCanceledException) when (roomToken.IsCancellationRequested) { }
                         catch (Exception ex) { status.Text = "Не удалось обновить комнату: " + Explain(ex); }
                     });
                     messageRows.Children.Insert(2, refreshRoom);
@@ -5670,14 +5679,15 @@ try {
                         if (refreshingRoom) return;
                         refreshingRoom = true;
                         try { await RefreshMessages(); }
+                        catch (OperationCanceledException) when (roomToken.IsCancellationRequested) { roomTimer.Stop(); }
                         catch (Exception ex) { roomTimer.Stop(); autoRefresh.IsChecked = false; status.Text = "Автообновление остановлено: " + Explain(ex); }
                         finally { refreshingRoom = false; }
                     };
                     autoRefresh.Checked += (_, _) => roomTimer.Start();
                     autoRefresh.Unchecked += (_, _) => roomTimer.Stop();
-                    messageRows.Unloaded += (_, _) => { roomTimer.Stop(); messageGeneration++; };
+                    messageRows.Unloaded += (_, _) => { roomTimer.Stop(); roomLifetime.Dispose(); };
                     messageRows.Children.Insert(3, autoRefresh);
-                    roomSelector.SelectionChanged += async (_, _) => { try { await RefreshMessages(); } catch (Exception ex) { status.Text = "Не удалось загрузить комнату: " + Explain(ex); } };
+                    roomSelector.SelectionChanged += async (_, _) => { try { await RefreshMessages(); } catch (OperationCanceledException) when (roomToken.IsCancellationRequested) { } catch (Exception ex) { status.Text = "Не удалось загрузить комнату: " + Explain(ex); } };
                     var messageInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Сообщение участникам этой операции", PlaceholderText = "Текст до 4000 символов", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 55 };
                     messageRows.Children.Add(messageInput);
                     messageRows.Children.Add(Button("Отправить в операцию", async () =>
