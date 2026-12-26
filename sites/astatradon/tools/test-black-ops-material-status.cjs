@@ -42,4 +42,10 @@ for (const [label, html, required, stale] of [
   for (const phrase of required) if (!html.includes(phrase)) throw new Error(`${label} BLACK OPS page is missing accurate passive tool access status: ${phrase}`);
   for (const phrase of stale) if (html.includes(phrase)) throw new Error(`${label} BLACK OPS page contains stale tool status: ${phrase}`);
 }
+for (const [label, html, required] of [
+  ['Russian', ru, ['локальную базу и зашифрованные материалы', 'того же пользователя Windows', 'резервирование серверного хранилища']],
+  ['English', en, ['local database and encrypted evidence', 'same Windows user', 'server vault backups']],
+]) {
+  for (const phrase of required) if (!html.includes(phrase)) throw new Error(`${label} missing local archive limitation: ${phrase}`);
+}
 console.log('PASS BLACK OPS Intelligence Transfer public status distinguishes encrypted attachment, append-only discussion, evidence custody and remaining limits in RU/EN');
