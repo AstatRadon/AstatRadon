@@ -3333,7 +3333,16 @@ app.MapGet("/black-ops/operations/{operationId:guid}/retention-reviews",async(Gu
         """);
     Add(query,operationId,actor.Value,(object?)afterTime?.ToUniversalTime()??DBNull.Value,(object?)afterId??DBNull.Value);await using var reader=await query.ExecuteReaderAsync(ct);
     var items=new List<object>();while(await reader.ReadAsync(ct))items.Add(new{materialId=reader.GetGuid(0),title=reader.GetString(1),reviewDueAt=reader.GetFieldValue<DateTimeOffset>(2),reason=reader.GetString(3)});
-    ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{items=items.Take(300),truncated=items.Count>300});
+    await reader.DisposeAsync();
+    await using var missing=db.CreateCommand("""
+        SELECT count(*) FROM astatradon.black_ops_operation_materials m
+        JOIN astatradon.black_ops_operation_members member ON member.operation=m.operation AND member.account=$2
+        LEFT JOIN astatradon.black_ops_material_retention r ON r.material=m.id
+        WHERE m.operation=$1 AND r.material IS NULL
+        """);
+    Add(missing,operationId,actor.Value);
+    var unconfigured=Convert.ToInt64(await missing.ExecuteScalarAsync(ct));
+    ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{items=items.Take(300),truncated=items.Count>300,unconfigured});
 });
 app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/retention",async(Guid operationId,Guid materialId,HttpContext ctx,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);

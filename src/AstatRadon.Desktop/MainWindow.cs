@@ -6366,6 +6366,9 @@ try {
                             {
                                 var reviews = await account.GetBlackVaultDueReviewsAsync(operation.Id, afterTime, afterId);
                                 var entries = reviews.GetProperty("items").EnumerateArray().ToArray();
+                                if (afterId is null && reviews.TryGetProperty("unconfigured", out var missing))
+                                    message.Text = $"Материалов без плана пересмотра: {missing.GetInt64():N0}.";
+
                                 foreach (var entry in entries)
                                     panel.Children.Add(new TextBlock { Text = $"{entry.GetProperty("title").GetString()} · {entry.GetProperty("materialId").GetGuid():D}\n{entry.GetProperty("reviewDueAt").GetDateTimeOffset().ToLocalTime():g} · {entry.GetProperty("reason").GetString()}", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
                                 if (entries.Length > 0)
@@ -6373,7 +6376,7 @@ try {
                                     afterTime = entries[^1].GetProperty("reviewDueAt").GetDateTimeOffset();
                                     afterId = entries[^1].GetProperty("materialId").GetGuid();
                                 }
-                                else if (afterId is null) message.Text = "Материалов с наступившим сроком нет.";
+                                else if (afterId is null) message.Text += "\nМатериалов с наступившим сроком нет.";
                                 more.Visibility = reviews.GetProperty("truncated").GetBoolean() ? Visibility.Visible : Visibility.Collapsed;
                             }
                             catch (Exception ex) { message.Text = "Не удалось загрузить страницу: " + Explain(ex); }

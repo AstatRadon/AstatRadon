@@ -913,6 +913,8 @@ $probe$;
     Assert-Status $invalidRetention 400 'Retention requires a reason'
     $savedRetention=Invoke-WebRequest $retentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $retentionBody
     Assert-Status $savedRetention 200 'Lead schedules retention review'
+    $coverage=Invoke-RestMethod ($base+"black-ops/operations/$operationId/retention-reviews") -SkipCertificateCheck -Headers $outsiderHeaders
+    if($null -eq $coverage.unconfigured -or $coverage.unconfigured -lt 0){throw 'Retention coverage count missing.'}
     $dueRetention=Invoke-RestMethod $retentionUrl -SkipCertificateCheck -Headers $outsiderHeaders
     if(!$dueRetention.reviewDue -or $dueRetention.legalHold){throw 'Due retention review not reported.'}
     $dueList=Invoke-RestMethod ($base+"black-ops/operations/$operationId/retention-reviews") -SkipCertificateCheck -Headers $outsiderHeaders
