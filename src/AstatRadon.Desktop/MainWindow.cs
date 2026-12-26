@@ -7566,6 +7566,7 @@ try {
                                 static int? DnsStatus(JsonElement snapshot) =>
                                     snapshot.TryGetProperty("dnsStatus", out var value) && value.ValueKind == JsonValueKind.Number &&
                                     value.TryGetInt32(out var code) ? code : null;
+                                bool HashVerified(JsonElement snapshot) => Field(snapshot, "type") == "CT" || DnsStatus(snapshot).HasValue;
                                 foreach (var snapshot in new[] { first, second })
                                 {
                                     if (Field(snapshot, "type") == "CT" &&
@@ -7580,9 +7581,10 @@ try {
                                 var afterDnsStatus = DnsStatus(second);
                                 var diff = ShadowSnapshotComparison.Compare(Field(first, "domain"), Field(first, "type"), Field(first, "contentHash"), Records(first),
                                     Field(second, "domain"), Field(second, "type"), Field(second, "contentHash"), Records(second), beforeDnsStatus, afterDnsStatus);
+                                var verificationDescription = $"\nПроверка хеша: первый — {(HashVerified(first) ? "подтверждён" : "недоступна")}, второй — {(HashVerified(second) ? "подтверждён" : "недоступна")}.";
                                 var dnsDescription = Field(first, "type") == "CT" ? "" :
                                     "\n" + ShadowSnapshotComparison.DescribeDnsStatus(beforeDnsStatus, afterDnsStatus);
-                                shadowOutput.Text = $"Хеши {(diff.HashEqual ? "совпадают" : "различаются")}\nДобавлено ({diff.Added.Count})\n{string.Join("\n", diff.Added)}\nУдалено ({diff.Removed.Count})\n{string.Join("\n", diff.Removed)}{dnsDescription}";
+                                shadowOutput.Text = $"Хеши {(diff.HashEqual ? "совпадают" : "различаются")}\nДобавлено ({diff.Added.Count})\n{string.Join("\n", diff.Added)}\nУдалено ({diff.Removed.Count})\n{string.Join("\n", diff.Removed)}{dnsDescription}{verificationDescription}";
                                 var exportPanel = new StackPanel { Spacing = 8 };
                                 exportPanel.Children.Add(new TextBlock { Text = "Экспорт содержит домен, тип, время, хеши и различия выбранных снимков.", TextWrapping = TextWrapping.Wrap });
                                 var exportChoice = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение готово",
@@ -7593,7 +7595,7 @@ try {
                                         Field(first, "contentHash"), Field(second, "contentHash"),
                                         first.GetProperty("observedAt").GetDateTimeOffset(), second.GetProperty("observedAt").GetDateTimeOffset(), diff,
                                         first.TryGetProperty("dnsStatus", out var firstStatus) && firstStatus.ValueKind == JsonValueKind.Number ? firstStatus.GetInt32() : null,
-                                        second.TryGetProperty("dnsStatus", out var secondStatus) && secondStatus.ValueKind == JsonValueKind.Number ? secondStatus.GetInt32() : null);
+                                        second.TryGetProperty("dnsStatus", out var secondStatus) && secondStatus.ValueKind == JsonValueKind.Number ? secondStatus.GetInt32() : null, HashVerified(first), HashVerified(second));
                                     var picker = new FileSavePicker { SuggestedFileName = "astatradon-shadow-comparison" };
                                     picker.FileTypeChoices.Add("JSON", [".json"]);
                                     InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));

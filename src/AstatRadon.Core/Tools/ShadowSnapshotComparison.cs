@@ -51,13 +51,14 @@ public static class ShadowSnapshotComparison
     }
 
     public static string ExportJson(string domain, string type, string beforeHash, string afterHash,
-        DateTimeOffset beforeTime, DateTimeOffset afterTime, ShadowDifference difference, int? beforeDnsStatus = null, int? afterDnsStatus = null)
+        DateTimeOffset beforeTime, DateTimeOffset afterTime, ShadowDifference difference, int? beforeDnsStatus = null, int? afterDnsStatus = null,
+        bool beforeHashVerified = false, bool afterHashVerified = false)
     {
         return System.Text.Json.JsonSerializer.Serialize(new
         {
             schema = "astatradon.shadow.comparison.v1",
-            domain, type, before = new { observedAtUtc = beforeTime.ToUniversalTime(), contentHash = beforeHash, dnsStatus = beforeDnsStatus },
-            after = new { observedAtUtc = afterTime.ToUniversalTime(), contentHash = afterHash, dnsStatus = afterDnsStatus },
+            domain, type, before = new { observedAtUtc = beforeTime.ToUniversalTime(), contentHash = beforeHash, hashVerified = beforeHashVerified, dnsStatus = beforeDnsStatus },
+            after = new { observedAtUtc = afterTime.ToUniversalTime(), contentHash = afterHash, hashVerified = afterHashVerified, dnsStatus = afterDnsStatus },
             difference
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }

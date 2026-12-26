@@ -1928,6 +1928,12 @@ using (var ctFields = System.Text.Json.JsonDocument.Parse("""[{"id":12345,"issue
 }
 var ctBefore = """{"id":"123","issuer":"Example CA","names":["example.org"],"notAfter":"2027"}""";
 var ctAfter = """{"id":"123","issuer":"Updated CA","names":["example.org"],"notAfter":"2027"}""";
+using (var verificationExport = System.Text.Json.JsonDocument.Parse(ShadowSnapshotComparison.ExportJson(
+    "example.org", "A", "old", "new", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch,
+    new ShadowDifference([], [], false), null, 0, false, true)))
+    Check(!verificationExport.RootElement.GetProperty("before").GetProperty("hashVerified").GetBoolean() &&
+          verificationExport.RootElement.GetProperty("after").GetProperty("hashVerified").GetBoolean(),
+        "SHADOW exports distinguish verified hashes from legacy unverified snapshots");
 var ctCanonical = """[{"id":"1","issuer":"CA","loggedAt":null,"notBefore":null,"notAfter":null,"names":["example.org"]}]""";
 var ctHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ctCanonical)));
 var ctReordered = """{"names":["example.org"],"notAfter":null,"notBefore":null,"loggedAt":null,"issuer":"CA","id":"1"}""";
