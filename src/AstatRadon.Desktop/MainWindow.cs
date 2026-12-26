@@ -6060,6 +6060,21 @@ try {
                                 var review = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Выводы без ссылок", Content = $"Строки выводов без ссылки на запись выгрузки: {string.Join(", ", unreferencedLines.Take(20))}. Ссылка помогает найти запись и не подтверждает вывод.", PrimaryButtonText = "Продолжить", CloseButtonText = "Исправить", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot }.ShowAsync();
                                 if (review != ContentDialogResult.Primary) continue;
                             }
+                            var citedReviews = AstatRadon.Core.Diagnostics.ReportCitationValidator.GetCitedMaterialReviews(findingsInput.Text, materials);
+                            if (citedReviews.Pending + citedReviews.Rejected + citedReviews.Unknown > 0)
+                            {
+                                var reviewWarning = await new ContentDialog
+                                {
+                                    RequestedTheme = ElementTheme.Dark,
+                                    Title = "Статусы цитируемых материалов",
+                                    Content = $"Ожидают проверки: {citedReviews.Pending}, отклонено: {citedReviews.Rejected}, неизвестно: {citedReviews.Unknown}. Проверьте основания выводов перед передачей отчёта.",
+                                    PrimaryButtonText = "Продолжить",
+                                    CloseButtonText = "Исправить",
+                                    DefaultButton = ContentDialogButton.Close,
+                                    XamlRoot = Content.XamlRoot
+                                }.ShowAsync();
+                                if (reviewWarning != ContentDialogResult.Primary) continue;
+                            }
                             var unknownCitations = citationCheck.Unknown.Concat(citationCheck.Malformed).ToArray();
                             if (unknownCitations.Length == 0) break;
                             var citationWarning = new ContentDialog
