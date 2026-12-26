@@ -32,10 +32,6 @@ public static partial class InvestigationArchiveStore
         if (target.StartsWith(vaultRoot, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Файл резервной копии нельзя сохранить внутри Evidence Vault.");
         var vaultInfo = new DirectoryInfo(vaultRoot.TrimEnd(Path.DirectorySeparatorChar));
         if (vaultInfo.Exists && (vaultInfo.Attributes & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException("Evidence Vault не должен быть ссылкой на другой каталог.");
-        var notes = await store.SearchNotesAsync();
-        var evidenceNotes = notes.Where(note => note.Kind == "Evidence").ToArray();
-        if (evidenceNotes.Length > MaxEvidenceCount) throw new InvalidDataException("В архиве слишком много файлов Evidence Vault.");
-
         var working = Path.Combine(Path.GetTempPath(), "AstatRadon-archive-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(working);
         var databasePath = Path.Combine(working, DatabaseEntry);
@@ -43,6 +39,10 @@ public static partial class InvestigationArchiveStore
         try
         {
             await store.BackupAsync(databasePath);
+            // Derive the manifest from the exact database snapshot included in the archive.
+            var snapshotStore = new LocalStore(databasePath);
+            var evidenceNotes = (await snapshotStore.SearchNotesAsync()).Where(note => note.Kind == "Evidence").ToArray();
+            if (evidenceNotes.Length > MaxEvidenceCount) throw new InvalidDataException("В архиве слишком много файлов Evidence Vault.");
             var evidence = new List<(EvidenceEntry Metadata, string Path)>();
             long totalBytes = new FileInfo(databasePath).Length;
             foreach (var note in evidenceNotes)
