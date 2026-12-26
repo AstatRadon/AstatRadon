@@ -155,6 +155,12 @@ Check(extractedReportRefs.Count == 2 && extractedReportRefs.Contains("EVENT|42")
     "Server report reference extraction deduplicates valid typed references");
 Check(ReportCitationValidator.FindMalformedReportReferences("[EVENT 42] [TASK invalid]\n[ENTITY").Count == 2,
     "Server rejects malformed and incomplete report references");
+using (var reviewMaterials = System.Text.Json.JsonDocument.Parse($$"""[{"id":"{{citationId}}","reviewStatus":"accepted"},{"id":"{{citationId}}","reviewStatus":"rejected"}]"""))
+{
+    var reviews = ReportCitationValidator.GetCitedMaterialReviews($"[MATERIAL {citationId}] [MATERIAL 00000000-0000-0000-0000-000000000001]", reviewMaterials.RootElement.EnumerateArray());
+    Check(reviews.Accepted == 1 && reviews.Rejected == 0 && reviews.Unknown == 1,
+        "Report distinguishes cited material review status and missing records");
+}
 var reportCoverage = ReportCitationValidator.GetFindingCoverage($"[MATERIAL {citationId}] [MATERIAL {citationId}] [EVENT 99]", [$"MATERIAL|{citationId}", "EVENT|42"]);
 Check(reportCoverage.KnownCount == 2 && reportCoverage.ReferencedCount == 1 && reportCoverage.Unreferenced.SequenceEqual(new[] { "EVENT|42" }),
     "Report coverage counts distinct known references only");

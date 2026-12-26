@@ -6076,6 +6076,11 @@ try {
                             break;
                         }
                         var coverage = AstatRadon.Core.Diagnostics.ReportCitationValidator.GetFindingCoverage(findingsInput.Text, knownCitations);
+                        var materialReviews = AstatRadon.Core.Diagnostics.ReportCitationValidator.GetCitedMaterialReviews(findingsInput.Text, materials);
+                        report.AppendLine("## Проверка цитируемых материалов");
+                        report.AppendLine($"Принято при проверке: {materialReviews.Accepted}; ожидают проверки: {materialReviews.Pending}; отклонено: {materialReviews.Rejected}; статус неизвестен: {materialReviews.Unknown}.");
+                        report.AppendLine("Статус проверки материала не подтверждает истинность вывода.");
+                        report.AppendLine();
                         report.AppendLine("## Ссылки выводов на записи");
                         report.AppendLine($"Записей в выгрузке: {coverage.KnownCount}; упомянуто в выводах: {coverage.ReferencedCount}.");
                         report.AppendLine("Отсутствие ссылки не означает, что запись не изучалась. Ссылки не подтверждают достоверность выводов.");

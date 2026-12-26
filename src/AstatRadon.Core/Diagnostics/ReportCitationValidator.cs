@@ -63,6 +63,33 @@ public static class ReportCitationValidator
         return references.Order(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
+    public sealed record MaterialReviewCoverage(int Accepted, int Pending, int Rejected, int Unknown);
+
+    public static MaterialReviewCoverage GetCitedMaterialReviews(string findings, IEnumerable<System.Text.Json.JsonElement> materials)
+    {
+        if (findings.Length > 8000) throw new ArgumentException("Раздел отчёта превышает лимит.", nameof(findings));
+        var cited = ExtractReferences(findings).Where(r => r.StartsWith("MATERIAL|", StringComparison.Ordinal))
+            .Select(r => r[9..]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int accepted = 0, pending = 0, rejected = 0, unknown = 0;
+        foreach (var material in materials)
+        {
+            if (material.ValueKind != System.Text.Json.JsonValueKind.Object ||
+                !material.TryGetProperty("id", out var id) || id.ValueKind != System.Text.Json.JsonValueKind.String ||
+                !id.TryGetGuid(out var guid) || !cited.Contains(guid.ToString("D")) || !seen.Add(guid.ToString("D"))) continue;
+            var status = material.TryGetProperty("reviewStatus", out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String
+                ? value.GetString() : null;
+            switch (status)
+            {
+                case "accepted": accepted++; break;
+                case "pending": pending++; break;
+                case "rejected": rejected++; break;
+                default: unknown++; break;
+            }
+        }
+        return new(accepted, pending, rejected, unknown + cited.Count - seen.Count);
+    }
+
     public sealed record CitationCoverage(int KnownCount, int ReferencedCount, IReadOnlyList<string> Unreferenced);
 
     // Coverage describes references in the supplied findings only, not the truth of conclusions.
