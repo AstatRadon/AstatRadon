@@ -45,6 +45,7 @@ public static partial class InvestigationArchiveStore
             if (evidenceNotes.Length > MaxEvidenceCount) throw new InvalidDataException("В архиве слишком много файлов Evidence Vault.");
             var evidence = new List<(EvidenceEntry Metadata, string Path)>();
             long totalBytes = new FileInfo(databasePath).Length;
+            if (totalBytes > MaxDatabaseBytes) throw new InvalidDataException("База превышает допустимый размер архива.");
             foreach (var note in evidenceNotes)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -68,9 +69,24 @@ public static partial class InvestigationArchiveStore
             {
                 await CopyEntryAsync(zip, DatabaseEntry, databasePath, cancellationToken);
                 var manifest = new ArchiveManifest(1, evidence.Select(item => item.Metadata).ToList());
+                var manifestBytes = JsonSerializer.SerializeToUtf8Bytes(manifest, JsonOptions);
+                if (manifestBytes.Length > 2_000_000 || totalBytes + manifestBytes.Length > MaxArchiveBytes)
+                    throw new InvalidDataException("Манифест или архив превышает допустимый размер.");
                 var manifestFile = zip.CreateEntry(ManifestEntry, CompressionLevel.Optimal);
-                await using (var stream = manifestFile.Open()) await JsonSerializer.SerializeAsync(stream, manifest, JsonOptions, cancellationToken);
+                await using (var stream = manifestFile.Open()) await stream.WriteAsync(manifestBytes, cancellationToken);
                 foreach (var item in evidence) await CopyEntryAsync(zip, item.Metadata.Entry, item.Path, cancellationToken);
+            }
+            // Check the completed archive with the same size limits used on import.
+            using (var completed = new FileStream(temporaryArchive, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                if (completed.Length > MaxArchiveBytes + 10_000_000) throw new InvalidDataException("ZIP превышает допустимый размер.");
+                using var check = new ZipArchive(completed, ZipArchiveMode.Read);
+                if (check.Entries.Sum(entry => entry.Length) > MaxArchiveBytes ||
+                    check.GetEntry(DatabaseEntry)!.Length > MaxDatabaseBytes ||
+                    check.GetEntry(ManifestEntry)!.Length > 2_000_000 ||
+                    check.Entries.Any(entry => entry.FullName.StartsWith("evidence/", StringComparison.Ordinal) &&
+                        entry.Length > EvidenceVaultStore.MaxEvidenceBytes + 1_000_000))
+                    throw new InvalidDataException("Содержимое ZIP превышает допустимый размер.");
             }
             File.Move(temporaryArchive, target, overwrite: true);
         }
