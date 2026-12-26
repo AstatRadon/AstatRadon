@@ -214,6 +214,15 @@ using (var integrityStream = new MemoryStream(integrityFixture))
 var timelineFixture = Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-02T00:00:00Z","summary":"Second","detailsAndSourceReference":"source B"},{"eventTimeAsEntered":"2026-01-01T00:00:00Z","summary":"First","detailsAndSourceReference":"source A"}]}""");
 var timelineEvents = ForensicTimelineImport.Parse(timelineFixture);
 Check(timelineEvents.Count == 2 && timelineEvents[0].Summary == "First" && timelineEvents[0].Details == "source A", "Timeline import preserves sources and sorts event times");
+var offsetEvent = new ImportedTimelineEvent(DateTimeOffset.Parse("2026-01-01T10:00:00+05:30"), "offset", "source",
+    DateTimeOffset.Parse("2026-01-02T10:00:00-04:00"));
+var offsetRoundTrip = ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(
+    ForensicTimelineImport.Export([offsetEvent], DateTimeOffset.UnixEpoch))).Single();
+Check(offsetRoundTrip.EventTime.EqualsExact(offsetEvent.EventTime) &&
+      offsetRoundTrip.NoteSavedAtUtc == offsetEvent.NoteSavedAtUtc &&
+      offsetRoundTrip.NoteSavedAtUtc?.Offset == TimeSpan.Zero &&
+      ForensicTimelineImport.ExportCsv([offsetEvent]).Contains("2026-01-01T04:30:00", StringComparison.Ordinal),
+    "Forensic timeline preserves entered offset in JSON and exports UTC in CSV");
 var savedTimeline = new[] { new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "fixture", "source", DateTimeOffset.UnixEpoch.AddDays(1)) };
 Check(ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(ForensicTimelineImport.Export(savedTimeline, DateTimeOffset.UnixEpoch))).SequenceEqual(savedTimeline),
     "Forensic timeline preserves recorded note time separately from event time");
