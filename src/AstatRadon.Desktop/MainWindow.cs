@@ -5110,9 +5110,23 @@ try {
         ResponseDecision? PendingDecision() => decisionPicker.SelectedIndex > 0
             ? new ResponseDecision(decisionPicker.SelectedIndex - 1, decisionReason.Text, ParseDecisionReview())
             : null;
+        var reviewOutcome = new ComboBox { Header = "Результат повторной проверки", ItemsSource = new[] { "Не записан", "Подтверждено", "Пересмотреть", "Передать на рассмотрение" }, SelectedIndex = 0 };
+        var reviewNotes = ResponseField("Пояснение повторной проверки");
+        ResponseReview? recordedReview = null;
+        IncidentResponseDocument CurrentPlan() => new(1, incidentName.Text,
+            responseOptions.Count == 0 ? new[] { CurrentResponseOption() } : responseOptions.ToArray(), CurrentDecision(), recordedReview);
+        var recordedReviewText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) };
+        void ClearRecordedReview()
+        {
+            recordedReview = null;
+            recordedReviewText.Text = "Результат повторной проверки не записан.";
+            reviewOutcome.SelectedIndex = 0;
+            reviewNotes.Text = "";
+        }
         void RenderResponseOptions(ResponseDecision? preserved = null)
         {
             optionList.Children.Clear();
+            ClearRecordedReview();
             RefreshDecisionOptions(preserved);
             for (var index = 0; index < responseOptions.Count; index++)
             {
@@ -5170,6 +5184,17 @@ try {
         body.Children.Add(decisionPicker);
         body.Children.Add(decisionReason);
         body.Children.Add(decisionReview);
+        decisionPicker.SelectionChanged += (_, _) => ClearRecordedReview();
+        decisionReason.TextChanged += (_, _) => ClearRecordedReview();
+        decisionReview.TextChanged += (_, _) => ClearRecordedReview();
+        responseAuthorized.Checked += (_, _) => ClearRecordedReview();
+        responseAuthorized.Unchecked += (_, _) => ClearRecordedReview();
+        responseRecovery.Checked += (_, _) => ClearRecordedReview();
+        responseRecovery.Unchecked += (_, _) => ClearRecordedReview();
+        responseUrgency.SelectionChanged += (_, _) => ClearRecordedReview();
+        responseDisruption.SelectionChanged += (_, _) => ClearRecordedReview();
+        foreach (var field in new[] { incidentName, responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner, responseEvidence })
+            field.TextChanged += (_, _) => ClearRecordedReview();
         var reviewStatus = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
         void UpdateReviewStatus()
         {
@@ -5186,6 +5211,26 @@ try {
         decisionReview.TextChanged += (_, _) => UpdateReviewStatus();
         decisionPicker.SelectionChanged += (_, _) => UpdateReviewStatus();
         body.Children.Add(reviewStatus);
+        body.Children.Add(reviewOutcome);
+        body.Children.Add(reviewNotes);
+        body.Children.Add(Button("Записать результат ручной проверки", () =>
+        {
+            try
+            {
+                _ = ResponseSummary();
+                if (CurrentDecision() is null || reviewOutcome.SelectedIndex is < 1 or > 3)
+                    throw new ArgumentException("Сначала укажите решение и результат проверки.");
+                var candidate = new ResponseReview(DateTimeOffset.UtcNow,
+                    new[] { "", "confirmed", "reconsider", "escalate" }[reviewOutcome.SelectedIndex], reviewNotes.Text);
+                var plan = CurrentPlan() with { Review = candidate };
+                var description = IncidentResponsePlan.DescribeReview(plan);
+                recordedReview = candidate;
+                recordedReviewText.Text = description;
+            }
+            catch (ArgumentException ex) { status.Text = ex.Message; }
+        }));
+        body.Children.Add(recordedReviewText);
+        ClearRecordedReview();
         UpdateReviewStatus();
         body.Children.Add(Button("Сохранить локальный план NEMESIS", async () =>
         {
@@ -5193,7 +5238,7 @@ try {
             {
                 _ = ResponseSummary();
                 var options = responseOptions.Count == 0 ? new[] { CurrentResponseOption() } : responseOptions.ToArray();
-                var json = IncidentResponsePlan.Export(new(1, incidentName.Text, options, CurrentDecision()));
+                var json = IncidentResponsePlan.Export(CurrentPlan());
                 var picker = new FileSavePicker { SuggestedFileName = "astat-nemesis-plan" };
                 picker.FileTypeChoices.Add("JSON", [".json"]);
                 InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
@@ -5231,10 +5276,13 @@ try {
                 responseAuthorized.IsChecked = false;
                 responseRecovery.IsChecked = false;
                 RenderResponseOptions();
+                ClearRecordedReview();
                 // Imported confirmations and decisions require a fresh human review.
                 if (document.Decision is { } importedDecision)
                 {
                     importedDecisionPreview.Text = $"Решение из файла · вариант №{importedDecision.OptionIndex + 1}\nОснование: {importedDecision.Rationale}\nСрок UTC: {importedDecision.ReviewAtUtc?.ToUniversalTime().ToString("O") ?? "не назначен"}\nПовторно проверьте полномочия и восстановление перед новым решением.";
+                    if (document.Review is not null)
+                        importedDecisionPreview.Text += "\n" + IncidentResponsePlan.DescribeReview(document);
                     importedDecisionPreview.Visibility = Visibility.Visible;
                 }
                 else
@@ -5267,6 +5315,7 @@ try {
             try
             {
                 var summary = ResponseSummary();
+                if (recordedReview is not null) summary += "\n" + IncidentResponsePlan.DescribeReview(CurrentPlan());
                 var api = App.Services.GetRequiredService<AccountClient>();
                 var operations = (await api.GetBlackOperationsAsync()).Where(item => item.Status == "active").ToArray();
                 if (operations.Length == 0) { status.Text = "Нет доступных активных операций."; return; }
@@ -5280,7 +5329,8 @@ try {
                 var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Передать план NEMESIS?", Content = panel, PrimaryButtonText = "Передать", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
                 if (await dialog.ShowAsync() != ContentDialogResult.Primary || (picker.SelectedItem as ComboBoxItem)?.Tag is not Guid id) return;
                 var options = responseOptions.Count == 0 ? new[] { CurrentResponseOption() } : responseOptions.ToArray();
-                var material = IncidentResponsePlan.CreateMaterial(new(1, incidentName.Text, options, CurrentDecision()));
+                var material = IncidentResponsePlan.CreateMaterial(CurrentPlan());
+                if (recordedReview is not null) material = material with { Summary = material.Summary + "\n" + IncidentResponsePlan.DescribeReview(CurrentPlan()) };
                 if (material.Summary != summary) throw new InvalidOperationException("План изменился во время проверки.");
                 await api.SubmitBlackOperationsMaterialAsync(id, material);
                 status.Text = "План передан как гипотеза для проверки. Действия не выполнялись.";

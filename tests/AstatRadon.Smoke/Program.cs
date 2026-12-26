@@ -2107,6 +2107,16 @@ using (var invalidPlan = new MemoryStream(new byte[] { 0xff }))
 }
 var decidedOptions = new[] { responseOption with { RecoveryVerified = true, EvidenceReference = "fixture:evidence" }, responseOption };
 var decision = new ResponseDecision(0, "Manual review completed");
+{
+    var reviewedPlan = new IncidentResponseDocument(1, "Fixture incident", [responseOption with { Authorized = true, RecoveryVerified = true, EvidenceReference = "fixture" }],
+        decision, new ResponseReview(DateTimeOffset.Parse("2026-12-26T12:00:00Z"), "reconsider", "Review again"));
+    var restored = IncidentResponsePlan.Import(IncidentResponsePlan.Export(reviewedPlan));
+    Check(restored.Review == reviewedPlan.Review && IncidentResponsePlan.DescribeReview(restored).Contains("Пересмотреть"),
+        "NEMESIS preserves manual review outcomes");
+    try { IncidentResponsePlan.Export(reviewedPlan with { Decision = null }); throw new InvalidOperationException("Review without decision accepted."); }
+    catch (ArgumentException) { }
+}
+
 try { IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { RecoveryVerified = true }], decision); throw new InvalidOperationException("Decision without evidence accepted."); }
 catch (ArgumentException) { }
 Check(IncidentResponsePlan.ParseReviewTime("2026-12-25T14:00:00+02:00") == DateTimeOffset.Parse("2026-12-25T12:00:00Z") &&

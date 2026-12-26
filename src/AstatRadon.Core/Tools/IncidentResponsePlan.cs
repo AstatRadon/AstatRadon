@@ -11,8 +11,9 @@ public sealed record ResponsePriority(int OptionIndex, int Urgency, int Disrupti
 public sealed record ResponseReadiness(int OptionIndex, IReadOnlyList<string> MissingChecks);
 
 public sealed record ResponseDecision(int OptionIndex, string Rationale, DateTimeOffset? ReviewAtUtc = null);
+public sealed record ResponseReview(DateTimeOffset ReviewedAtUtc, string Outcome, string Notes);
 public sealed record IncidentResponseDocument(int SchemaVersion, string Incident, IReadOnlyList<ResponseOption> Options,
-    ResponseDecision? Decision = null);
+    ResponseDecision? Decision = null, ResponseReview? Review = null);
 
 /// <summary>Checks completeness of a human-authored response plan without executing actions.</summary>
 public static class IncidentResponsePlan
@@ -33,6 +34,19 @@ public static class IncidentResponsePlan
         var summary = Summarize(document.Incident, document.Options, document.Decision);
         return new("NEMESIS · " + document.Incident.Trim(), "Ручной план реагирования", "ASTAT NEMESIS · локальный план",
             summary, 1, "hypothesis", null);
+    }
+
+    public static string DescribeReview(IncidentResponseDocument document)
+    {
+        ValidateDocument(document);
+        if (document.Review is not { } review) return "Результат повторной проверки не записан.";
+        string outcome = review.Outcome switch
+        {
+            "confirmed" => "Подтверждено",
+            "reconsider" => "Пересмотреть",
+            _ => "Передано на рассмотрение"
+        };
+        return $"Проверка UTC: {review.ReviewedAtUtc.ToUniversalTime():O} · {outcome} · {review.Notes.Trim()}";
     }
 
     public static string Export(IncidentResponseDocument document)
@@ -110,6 +124,13 @@ public static class IncidentResponsePlan
         if (document.SchemaVersion != 1 || document.Options is null)
             throw new ArgumentException("Неподдерживаемая версия плана.");
         _ = Summarize(document.Incident, document.Options, document.Decision);
+        if (document.Review is { } review)
+        {
+            if (document.Decision is null || review.ReviewedAtUtc == default ||
+                review.Outcome is not ("confirmed" or "reconsider" or "escalate") ||
+                string.IsNullOrWhiteSpace(review.Notes) || review.Notes.Trim().Length > 300)
+                throw new ArgumentException("Для записи проверки нужны решение, дата, результат и пояснение до 300 символов.");
+        }
     }
 
     /// <summary>Preserves a decision when an unrelated option is removed. Editing the chosen option requires a new decision.</summary>
