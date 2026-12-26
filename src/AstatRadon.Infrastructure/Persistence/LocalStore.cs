@@ -238,7 +238,10 @@ public sealed class LocalStore(string path)
 			using (SqliteConnection backup = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = source, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
 			{
 				backup.Open();
+				// Hold one read snapshot across validation, notes and settings.
+				using SqliteTransaction snapshot = backup.BeginTransaction(deferred: true);
 				using SqliteCommand check = backup.CreateCommand();
+				check.Transaction = snapshot;
 				check.CommandText = "PRAGMA integrity_check";
 				if (check.ExecuteScalar() as string != "ok") throw new InvalidOperationException("Резервная копия повреждена.");
 				check.CommandText = "SELECT MAX(version) FROM schema_version";
