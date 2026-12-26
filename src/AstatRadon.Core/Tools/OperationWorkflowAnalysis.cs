@@ -1,7 +1,7 @@
 namespace AstatRadon.Core.Tools;
 
 public sealed record WorkflowTask(Guid Id, string Status, IReadOnlyList<Guid> Prerequisites, bool ReviewRequired, string? ReviewDecision);
-public sealed record WorkflowTaskState(Guid Id, bool Ready, IReadOnlyList<Guid> Blocking, int Depth);
+public sealed record WorkflowTaskState(Guid Id, bool Ready, IReadOnlyList<Guid> Blocking, int Depth, int DownstreamCount);
 public sealed record WorkflowAnalysis(IReadOnlyList<WorkflowTaskState> Tasks, IReadOnlyList<Guid> LongestChain, bool HasCycle);
 
 public static class OperationWorkflowAnalysis
@@ -35,12 +35,26 @@ public static class OperationWorkflowAnalysis
             }
         }
         bool cycle = visited != tasks.Count;
+        // Count distinct unfinished descendants, including shared descendants only once.
+        int Downstream(Guid root)
+        {
+            var seen = new HashSet<Guid> { root };
+            var pending = new Stack<Guid>(children[root]);
+            int count = 0;
+            while (pending.TryPop(out var child))
+            {
+                if (!seen.Add(child)) continue;
+                if (byId[child].Status == "open" || byId[child].Status == "in_progress") count++;
+                foreach (var next in children[child]) pending.Push(next);
+            }
+            return count;
+        }
         var states = tasks.Select(task =>
         {
             var blocked = task.Prerequisites.Distinct().Where(id => !byId.TryGetValue(id, out var parent) ||
                 parent.Status != "done" || (parent.ReviewRequired && parent.ReviewDecision != "approved")).ToArray();
             return new WorkflowTaskState(task.Id, !cycle && task.Status == "open" && blocked.Length == 0,
-                blocked, depth[task.Id]);
+                blocked, depth[task.Id], Downstream(task.Id));
         }).ToArray();
         var chain = new List<Guid>();
         if (!cycle && tasks.Count > 0)

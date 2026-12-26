@@ -8112,8 +8112,9 @@ try {
                                 var parentNames = graphTasks.Where(parent => dependencies[id].Contains(TaskGraphId(parent)!.Value)).Select(parent => TaskGraphText(parent, "title"));
                                 var childNames = graphTasks.Where(child => dependencies[TaskGraphId(child)!.Value].Contains(id)).Select(child => TaskGraphText(child, "title"));
                                 var state = stateById[id];
+                                var impact = $"Незавершённых последующих задач · {state.DownstreamCount}\n";
                                 var blockers = state.Blocking.Select(parent => byId.TryGetValue(parent, out var item) ? TaskGraphText(item, "title") : parent.ToString());
-                                graphDetail.Text = $"Готовность · {(state.Ready ? "готова" : "не готова к началу")}\nБлокирующие задачи · {string.Join(", ", blockers.DefaultIfEmpty("нет"))}\n" +
+                                graphDetail.Text = impact + $"Готовность · {(state.Ready ? "готова" : "не готова к началу")}\nБлокирующие задачи · {string.Join(", ", blockers.DefaultIfEmpty("нет"))}\n" +
                                     $"{TaskGraphText(task, "title")} · {TaskGraphText(task, "status")}\nПредпосылки в графе · {string.Join(", ", parentNames.DefaultIfEmpty("нет"))}\nСледующие задачи в графе · {string.Join(", ", childNames.DefaultIfEmpty("нет"))}";
                             };
                             Canvas.SetLeft(node, position.X); Canvas.SetTop(node, position.Y); workflowGraph.Children.Add(node);
