@@ -19,6 +19,13 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+if (!LocalTacticalModelClient.IsValidModel("llama3.2:latest") ||
+    LocalTacticalModelClient.IsValidModel("../remote") ||
+    LocalTacticalModelClient.IsValidModel("model\n") ||
+    LocalTacticalModelClient.IsValidModel("https://example.com") ||
+    LocalTacticalModelClient.IsValidModel(new string('a', 101)))
+    throw new Exception("Local tactical model name validation failed.");
+
 var manifestFixture = JsonSerializer.SerializeToUtf8Bytes(new { format = EvidenceManifest.Format,
     entries = new[] { new { recordId = "one", name = "original", expectedSha256 = new string('a', 64), recordedSizeBytes = 10 } } });
 var manifestEntries = EvidenceManifest.Parse(manifestFixture);

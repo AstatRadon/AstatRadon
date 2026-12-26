@@ -6982,13 +6982,33 @@ try {
                             var content = new StackPanel { Spacing = 10 };
                             content.Children.Add(new TextBlock { Text = $"Включены выбранные вами записи: {chosenMaterials.Length}. Вложения и отклонённые/ожидающие материалы не включаются. Приложение не вызывает модель и ничего не отправляет. Если вы вручную скопируете текст во внешний AI-сервис, выбранные сведения покинут устройство; сначала проверьте и при необходимости удалите чувствительные данные.", Foreground = Brush(UiTokens.WarningBright), TextWrapping = TextWrapping.Wrap });
                             content.Children.Add(preview);
-                            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Tactical AI · подготовленный запрос", Content = content, PrimaryButtonText = "Скопировать запрос", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
-                            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+                            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Tactical AI · подготовленный запрос", Content = content, PrimaryButtonText = "Скопировать", SecondaryButtonText = "Локальная модель", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                            var choice = await dialog.ShowAsync();
+                            if (choice == ContentDialogResult.Primary)
                             {
                                 var data = new DataPackage();
                                 data.SetText(brief);
                                 Clipboard.SetContent(data);
-                                status.Text = "Запрос скопирован. Анализ не выполнялся; проверьте текст перед ручной передачей AI-сервису.";
+                                status.Text = "Запрос скопирован.";
+                            }
+                            else if (choice == ContentDialogResult.Secondary)
+                            {
+                                var model = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Имя установленной модели Ollama", PlaceholderText = "Например, llama3.2" };
+                                var localContent = new StackPanel { Spacing = 12 };
+                                localContent.Children.Add(new TextBlock { Text = "Выбранный запрос будет передан локальному Ollama на 127.0.0.1:11434. Модель не получает доступ к инструментам. Проверьте материалы перед запуском.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.WarningBright) });
+                                localContent.Children.Add(model);
+                                var localDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Запустить локальный анализ", Content = localContent, PrimaryButtonText = "Запустить", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                                if (await localDialog.ShowAsync() != ContentDialogResult.Primary) return;
+                                if (!LocalTacticalModelClient.IsValidModel(model.Text.Trim())) { status.Text = "Некорректное имя модели."; return; }
+                                status.Text = "Выполняется локальный анализ…";
+                                var result = await LocalTacticalModelClient.AnalyzeAsync(model.Text.Trim(), brief);
+                                var check = TacticalReviewResponseValidator.Validate(result, chosenMaterials.Select(m => m.Id));
+                                var output = new StackPanel { Spacing = 10 };
+                                output.Children.Add(new TextBlock { Text = $"Структура: {(check.IsStructurallyComplete ? "проверена" : "требует проверки")}. Неизвестных ссылок: {check.UnknownRecordIds.Length}. Выводы требуют проверки человеком.", TextWrapping = TextWrapping.Wrap });
+                                output.Children.Add(new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Text = result, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 300 });
+                                var resultDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Результат локального анализа", Content = output, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                                await resultDialog.ShowAsync();
+                                status.Text = "Локальный анализ завершён. Проверьте выводы и ссылки.";
                             }
                         }
                         catch (ArgumentException ex) { status.Text = ex.Message; }
