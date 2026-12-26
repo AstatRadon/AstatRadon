@@ -34,4 +34,5 @@ foreach ($entry in $entries) {
         throw "Hash mismatch: $($entry.path)"
     }
 }
+& (Join-Path $PSScriptRoot 'Test-BlackOpsSiteCandidate.ps1') -CandidateDirectory $output
 Write-Output "Verified BLACK OPS static candidate: $output"
