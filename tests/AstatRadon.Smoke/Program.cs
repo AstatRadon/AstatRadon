@@ -26,6 +26,10 @@ if (!LocalTacticalModelClient.IsValidModel("llama3.2:latest") ||
     LocalTacticalModelClient.IsValidModel(new string('a', 101)))
     throw new Exception("Local tactical model name validation failed.");
 
+var shadowDigest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("0\n192.0.2.1")));
+Check(ShadowSnapshotComparison.AssessIntegrity("example.org", "A", shadowDigest, ["192.0.2.1"], 0).State == "verified", "SHADOW audit verifies DNS contents");
+Check(ShadowSnapshotComparison.AssessIntegrity("example.org", "A", shadowDigest, ["192.0.2.2"], 0).State == "mismatch", "SHADOW audit detects changed records");
+Check(ShadowSnapshotComparison.AssessIntegrity("example.org", "A", shadowDigest, ["192.0.2.1"], null).State == "unavailable", "SHADOW audit distinguishes legacy missing DNS status");
 var shadowDates = ShadowSnapshotComparison.AssessCertificateDates(
     ["""{"id":"1","issuer":"CA","notAfter":"2026-12-25 00:00:00","names":[]}""",
      """{"id":"2","issuer":"CA","notAfter":"2027-01-02T00:00:00Z","names":[]}""",

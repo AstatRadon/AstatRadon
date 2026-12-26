@@ -7922,6 +7922,40 @@ try {
                             }
                             catch (Exception ex) { shadowOutput.Text = "Не удалось оценить сроки CT: " + Explain(ex); }
                         }));
+                        row.Children.Add(Button("Проверить целостность истории SHADOW", async () =>
+                        {
+                            try
+                            {
+                                var checks = new List<ShadowSnapshotComparison.SnapshotIntegrity>();
+                                for (int offset = 0; offset < 1000; offset += 100)
+                                {
+                                    var page = await account.GetFilteredBlackOperationsShadowHistoryAsync(operation.Id, null, null, offset);
+                                    foreach (var snapshot in page)
+                                    {
+                                        string Field(string key) => snapshot.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+                                        var records = snapshot.TryGetProperty("records", out var array) && array.ValueKind == JsonValueKind.Array
+                                            ? array.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString() ?? "").ToArray() : [];
+                                        int? code = snapshot.TryGetProperty("dnsStatus", out var statusCode) && statusCode.ValueKind == JsonValueKind.Number && statusCode.TryGetInt32(out var n) ? n : null;
+                                        checks.Add(ShadowSnapshotComparison.AssessIntegrity(Field("domain"), Field("type"), Field("contentHash"), records, code));
+                                    }
+                                    if (page.Count < 100) break;
+                                }
+                                shadowOutput.Text = $"Проверено снимков: {checks.Count} (предел 1000).\n" +
+                                    string.Join("\n", checks.GroupBy(x => x.State).Select(g => $"{g.Key}: {g.Count()}")) +
+                                    "\nПроверка хеша не удостоверяет источник.";
+                                var choice = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка истории",
+                                    Content = shadowOutput.Text, PrimaryButtonText = "Экспорт JSON", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                                if (choice == ContentDialogResult.Primary)
+                                {
+                                    var picker = new FileSavePicker { SuggestedFileName = "shadow-integrity" };
+                                    picker.FileTypeChoices.Add("JSON", new[] { ".json" });
+                                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                    var file = await picker.PickSaveFileAsync();
+                                    if (file is not null) await FileIO.WriteTextAsync(file, ShadowSnapshotComparison.ExportIntegrityAudit(checks, DateTimeOffset.UtcNow));
+                                }
+                            }
+                            catch (Exception ex) { shadowOutput.Text = "Не удалось проверить историю: " + Explain(ex); }
+                        }));
                         row.Children.Add(Button("Сравнить снимки SHADOW", async () =>
                         {
                             try

@@ -55,6 +55,34 @@ public static class ShadowSnapshotComparison
         return new("SHADOW · сроки сертификатов", "Certificate Transparency", $"SHADOW · CT #{snapshotId} · {domain}", summary, 1, "lead", null);
     }
 
+    public sealed record SnapshotIntegrity(string Domain, string Type, string Hash, string State);
+
+    /// <summary>Checks stored snapshot contents against their recorded digest.</summary>
+    public static SnapshotIntegrity AssessIntegrity(string domain, string type, string hash,
+        IReadOnlyList<string> records, int? dnsStatus)
+    {
+        if (string.IsNullOrWhiteSpace(domain) || domain.Length > 253 || records.Count > 50)
+            return new(domain, type, hash, "invalid");
+        if (hash.Length != 64 || !hash.All(Uri.IsHexDigit)) return new(domain, type, hash, "invalid");
+        if (type == "CT") return new(domain, type, hash, VerifyCertificateHash(records, hash) ? "verified" : "mismatch");
+        if (type is not ("A" or "AAAA" or "CNAME" or "MX" or "NS" or "TXT")) return new(domain, type, hash, "invalid");
+        if (!dnsStatus.HasValue) return new(domain, type, hash, "unavailable");
+        return new(domain, type, hash, VerifyDnsHash(dnsStatus.Value, records, hash) ? "verified" : "mismatch");
+    }
+
+    public static string ExportIntegrityAudit(IEnumerable<SnapshotIntegrity> results, DateTimeOffset checkedAt)
+    {
+        var items = results.Take(1001).ToArray();
+        if (items.Length > 1000) throw new ArgumentException("Предел проверки — 1000 снимков.");
+        return System.Text.Json.JsonSerializer.Serialize(new
+        {
+            schema = "astatradon.shadow.integrity.v1",
+            checkedAtUtc = checkedAt.ToUniversalTime(),
+            snapshots = items,
+            limitation = "Проверка хеша не удостоверяет источник и полноту истории."
+        }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+    }
+
     public static bool VerifyCertificateHash(IEnumerable<string> records, string expectedHash)
     {
         if (expectedHash.Length != 64) return false;
