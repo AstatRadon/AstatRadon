@@ -8005,7 +8005,24 @@ try {
                 var taskRows = new StackPanel { Spacing = 4 };
                 try
                 {
-                    var tasks = await account.GetBlackOperationsTasksAsync(operation.Id);
+                    var tasks = new List<JsonElement>();
+                    bool tasksMayBeIncomplete = true;
+                    // Bound work for the interactive graph. A full final page may have more results.
+                    while (tasksMayBeIncomplete && tasks.Count < 1000)
+                    {
+                        var page = await account.GetBlackOperationsTaskPageAsync(operation.Id, tasks.Count);
+                        var existingIds = tasks.Select(t => t.GetProperty("id").GetGuid()).ToHashSet();
+                        var unique = page.Where(t => existingIds.Add(t.GetProperty("id").GetGuid())).ToArray();
+                        tasks.AddRange(unique);
+                        tasksMayBeIncomplete = page.Count == 200;
+                        if (unique.Length != page.Count)
+                        {
+                            tasksMayBeIncomplete = true;
+                            break;
+                        }
+                    }
+                    if (tasksMayBeIncomplete)
+                        taskRows.Children.Add(new TextBlock { Text = "Загружена неполная выборка задач. Готовность и цепочки могут быть неполными. Обновите список для повторной загрузки.", Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap });
                     if (tasks.Count == 0) taskRows.Children.Add(new TextBlock { Text = "Задач пока нет.", Foreground = Brush(UiTokens.MutedText) });
                     else
                     {
@@ -8058,7 +8075,7 @@ try {
                         var readyCount = analysis.Tasks.Count(t => t.Ready);
                         graphPanel.Children.Add(new TextBlock
                         {
-                            Text = analysis.HasCycle ? "Обнаружен цикл зависимостей. Готовность задач не определена." :
+                            Text = tasksMayBeIncomplete ? "Граф рассчитан по неполной выборке. Готовность требует проверки сервером." : analysis.HasCycle ? "Обнаружен цикл зависимостей. Готовность задач не определена." :
                                 $"Готовы к работе · {readyCount} из {analysis.Tasks.Count}. Самая длинная цепочка · {analysis.LongestChain.Count} задач.",
                             Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap
                         });
@@ -8114,7 +8131,7 @@ try {
                                 var state = stateById[id];
                                 var impact = $"Незавершённых последующих задач · {state.DownstreamCount}\n";
                                 var blockers = state.Blocking.Select(parent => byId.TryGetValue(parent, out var item) ? TaskGraphText(item, "title") : parent.ToString());
-                                graphDetail.Text = impact + $"Готовность · {(state.Ready ? "готова" : "не готова к началу")}\nБлокирующие задачи · {string.Join(", ", blockers.DefaultIfEmpty("нет"))}\n" +
+                                graphDetail.Text = impact + (tasksMayBeIncomplete ? "Выборка неполна · готовность не подтверждена сервером.\n" : "") + $"Готовность · {(state.Ready ? "готова" : "не готова к началу")}\nБлокирующие задачи · {string.Join(", ", blockers.DefaultIfEmpty("нет"))}\n" +
                                     $"{TaskGraphText(task, "title")} · {TaskGraphText(task, "status")}\nПредпосылки в графе · {string.Join(", ", parentNames.DefaultIfEmpty("нет"))}\nСледующие задачи в графе · {string.Join(", ", childNames.DefaultIfEmpty("нет"))}";
                             };
                             Canvas.SetLeft(node, position.X); Canvas.SetTop(node, position.Y); workflowGraph.Children.Add(node);
