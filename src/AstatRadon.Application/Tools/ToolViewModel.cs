@@ -60,17 +60,21 @@ public partial class ToolViewModel : ObservableObject
 		try
 		{
 			bool finished = false;
+            var progressGate = new object();
             var progress = new Progress<ToolRunProgress>(step =>
             {
-                if (!finished && !ct.IsCancellationRequested)
+                lock (progressGate)
                 {
-                    RunStage = step.Stage;
-                    Message = step.Message;
+                    if (!finished && !ct.IsCancellationRequested)
+                    {
+                        RunStage = step.Stage;
+                        Message = step.Message;
+                    }
                 }
             });
             ToolExecutionResult result;
             try { result = await ToolExecutionSession.RunAsync(operation, source, progress, ct); }
-            finally { finished = true; }
+            finally { lock (progressGate) finished = true; }
             ct.ThrowIfCancellationRequested();
             StructuredResult = result;
             Output = result.Result;
