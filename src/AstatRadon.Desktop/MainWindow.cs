@@ -5774,7 +5774,7 @@ try {
                         if (unavailableSections.Contains("materials")) report.AppendLine("Раздел недоступен или загружен частично.");
                         report.AppendLine("Для ссылок из выводов используйте идентификаторы записей в квадратных скобках; идентификатор связывает текст отчёта с записью этой операции, но не подтверждает достоверность содержания.");
                         if (materials.Count == 0 && !unavailableSections.Contains("materials")) report.AppendLine("Материалы не зарегистрированы.");
-                        if (materialsTruncated) report.AppendLine("История материалов могла быть усечена по пределу 5000 записей.");
+                        if (materialsTruncated && !unavailableSections.Contains("materials")) report.AppendLine("История материалов могла быть усечена по пределу 5000 записей.");
 
                         foreach (var item in materials)
                         {
@@ -5867,7 +5867,7 @@ try {
                         report.AppendLine("## Задачи");
                         if (unavailableSections.Contains("tasks")) report.AppendLine("Раздел недоступен или загружен частично.");
                         if (tasks.Count == 0 && !unavailableSections.Contains("tasks")) report.AppendLine("Задачи не зарегистрированы.");
-                        if (tasksTruncated) report.AppendLine("История задач могла быть усечена по пределу 5000 записей.");
+                        if (tasksTruncated && !unavailableSections.Contains("tasks")) report.AppendLine("История задач могла быть усечена по пределу 5000 записей.");
 
                         foreach (var item in tasks)
                         {
@@ -5888,7 +5888,7 @@ try {
                         report.AppendLine();
                         report.AppendLine("## Матрица связей");
                         if (unavailableSections.Contains("matrix")) report.AppendLine("Раздел недоступен или загружен частично.");
-                        if (matrixTruncated) report.AppendLine("Матрица могла быть усечена по пределу 5000 сущностей и 5000 связей.");
+                        if (matrixTruncated && !unavailableSections.Contains("matrix")) report.AppendLine("Матрица могла быть усечена по пределу 5000 сущностей и 5000 связей.");
 
                         if (matrixEntities.Length == 0 && !unavailableSections.Contains("matrix")) report.AppendLine("Сущности не зарегистрированы.");
                         else foreach (var item in matrixEntities)
@@ -5913,7 +5913,7 @@ try {
                         report.AppendLine("## Ручной инвентарь поверхности атаки");
                         if (unavailableSections.Contains("surface")) report.AppendLine("Раздел недоступен или загружен частично.");
                         if (surfaceAssets.Count == 0 && !unavailableSections.Contains("surface")) report.AppendLine("Активы не зарегистрированы.");
-                        if (surfaceTruncated) report.AppendLine("Инвентарь поверхности мог быть усечён по пределу 5000 записей.");
+                        if (surfaceTruncated && !unavailableSections.Contains("surface")) report.AppendLine("Инвентарь поверхности мог быть усечён по пределу 5000 записей.");
 
                         foreach (var item in surfaceAssets)
                         {
@@ -5924,7 +5924,7 @@ try {
                         report.AppendLine("## Согласования");
                         if (unavailableSections.Contains("approvals")) report.AppendLine("Раздел недоступен или загружен частично.");
                         if (approvals.Count == 0 && !unavailableSections.Contains("approvals")) report.AppendLine("Запросы согласования не зарегистрированы.");
-                        if (approvalsTruncated) report.AppendLine("История согласований могла быть усечена по пределу 5000 записей.");
+                        if (approvalsTruncated && !unavailableSections.Contains("approvals")) report.AppendLine("История согласований могла быть усечена по пределу 5000 записей.");
 
                         foreach (var item in approvals)
                         {
@@ -6039,8 +6039,18 @@ try {
                         report.AppendLine(string.IsNullOrWhiteSpace(limitationsInput.Text) ? "Методика и ограничения не указаны. Полнота и применимость выводов требуют отдельной проверки." : limitationsInput.Text.Trim());
                         report.AppendLine();
                         report.AppendLine("## Ограничения автоматической выгрузки");
+                        var limitedSections = new List<string>();
+                        if (materialsTruncated && !unavailableSections.Contains("materials")) limitedSections.Add("материалы");
+                        if (tasksTruncated && !unavailableSections.Contains("tasks")) limitedSections.Add("задачи");
+                        if (historyTruncated && !unavailableSections.Contains("history")) limitedSections.Add("журнал");
+                        if (approvalsTruncated && !unavailableSections.Contains("approvals")) limitedSections.Add("согласования");
+                        if (matrixTruncated && !unavailableSections.Contains("matrix")) limitedSections.Add("матрица");
+                        if (surfaceTruncated && !unavailableSections.Contains("surface")) limitedSections.Add("инвентарь");
+                        if (limitedSections.Count > 0) report.AppendLine("Достигнут предел загрузки для разделов: " + string.Join(", ", limitedSections) + ".");
+                        if (unavailableSections.Count > 0) report.AppendLine("Часть разделов не удалось загрузить полностью. Повторите экспорт после восстановления доступа к данным.");
+
                         report.AppendLine("Это локально сформированный снимок данных, доступных текущему участнику на момент экспорта. История показана в хронологическом порядке и ограничена 5000 событиями. Серверная версия сохраняет переданный текст с SHA-256 и временем приёма, однако не подтверждает полноту, содержание или юридическую силу и не является сертифицированным хранением доказательств. Область и основание сохранены со слов создателя; сервер не проверяет документ разрешения. Отсутствие записи не доказывает отсутствие события. Материалы, задачи, сущности и связи ограничены серверными лимитами выдачи; проверьте исходные записи перед публикацией или передачей отчёта.");
-                        if (historyTruncated) report.AppendLine("История могла быть усечена по пределу 5000 событий.");
+                        if (historyTruncated && !unavailableSections.Contains("history")) report.AppendLine("История могла быть усечена по пределу 5000 событий.");
                         var reportText = report.ToString();
                         IReadOnlyList<JsonElement> latestReportVersions = Array.Empty<JsonElement>();
                         bool versionAvailable = operation.MemberRole == "lead";
