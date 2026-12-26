@@ -8427,30 +8427,107 @@ try {
                     {
                         try
                         {
-                            var editor = new TextBox
+                            var draft = new List<AstatRadon.Core.Tools.CustomWorkflowStep>
                             {
-                                RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),
-                                Header = "JSON шагов · DependsOn содержит индексы предыдущих шагов с нуля",
-                                AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 220,
-                                MaxLength = 50000,
-                                Text = """
-                                [
-                                  {"title":"Проверить источники","description":"Зафиксировать источник и ограничения.","priority":1,"dependsOn":[],"requiresIndependentReview":false},
-                                  {"title":"Независимая проверка","description":"Проверить выводы и основание операции.","priority":2,"dependsOn":[0],"requiresIndependentReview":true}
-                                ]
-                                """
+                                new("Проверить источники", "Зафиксировать источник и ограничения.", 1, [], false),
+                                new("Независимая проверка", "Проверить выводы и основание операции.", 2, [0], true)
                             };
-                            var message = new TextBlock { TextWrapping = TextWrapping.Wrap };
+                            int selected = 0;
                             var panel = new StackPanel { Spacing = 8 };
-                            panel.Children.Add(editor);
+                            var stepPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Шаг" };
+                            var title = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Название", MaxLength = 160 };
+                            var description = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Описание", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxLength = 2000, MinHeight = 75 };
+                            var priority = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Приоритет" };
+                            foreach (var label in new[] { "Высокий", "Средний", "Низкий" }) priority.Items.Add(label);
+                            var review = new CheckBox { Content = "Требуется независимая проверка" };
+                            var dependencies = new StackPanel { Spacing = 3 };
+                            var checks = new List<(int Index, CheckBox Box)>();
+                            var message = new TextBlock { TextWrapping = TextWrapping.Wrap };
+                            bool loading = false;
+                            void SaveStep()
+                            {
+                                if (loading) return;
+                                draft[selected] = new(title.Text, description.Text, priority.SelectedIndex + 1,
+                                    checks.Where(c => c.Box.IsChecked == true).Select(c => c.Index).ToArray(), review.IsChecked == true);
+                            }
+                            void LoadStep(int index)
+                            {
+                                loading = true;
+                                selected = index;
+                                var step = draft[index];
+                                title.Text = step.Title ?? "";
+                                description.Text = step.Description ?? "";
+                                priority.SelectedIndex = step.Priority - 1;
+                                review.IsChecked = step.RequiresIndependentReview;
+                                dependencies.Children.Clear();
+                                checks.Clear();
+                                for (int j = 0; j < index; j++)
+                                {
+                                    var box = new CheckBox { Content = $"{j + 1}. {draft[j].Title}", IsChecked = step.DependsOn?.Contains(j) == true };
+                                    checks.Add((j, box));
+                                    dependencies.Children.Add(box);
+                                }
+                                if (index == 0) dependencies.Children.Add(new TextBlock { Text = "Первый шаг не имеет предпосылок." });
+                                loading = false;
+                            }
+                            void RefreshPicker()
+                            {
+                                loading = true;
+                                stepPicker.Items.Clear();
+                                for (int j = 0; j < draft.Count; j++) stepPicker.Items.Add($"{j + 1}. {draft[j].Title}");
+                                stepPicker.SelectedIndex = selected;
+                                loading = false;
+                                LoadStep(selected);
+                            }
+                            RefreshPicker();
+                            stepPicker.SelectionChanged += (_, _) =>
+                            {
+                                if (loading || stepPicker.SelectedIndex < 0 || stepPicker.SelectedIndex == selected) return;
+                                var next = stepPicker.SelectedIndex;
+                                SaveStep();
+                                LoadStep(next);
+                            };
+                            panel.Children.Add(stepPicker);
+                            panel.Children.Add(title);
+                            panel.Children.Add(description);
+                            panel.Children.Add(priority);
+                            panel.Children.Add(review);
+                            panel.Children.Add(new TextBlock { Text = "Предыдущие шаги, необходимые для этого шага" });
+                            panel.Children.Add(dependencies);
+                            panel.Children.Add(Button("Добавить шаг", () =>
+                            {
+                                if (draft.Count >= 20) { message.Text = "Максимум 20 шагов."; return; }
+                                SaveStep();
+                                draft.Add(new("Новый шаг", "Укажите описание шага.", 2, [draft.Count - 1], false));
+                                selected = draft.Count - 1;
+                                RefreshPicker();
+                            }));
+                            panel.Children.Add(Button("Удалить выбранный шаг", () =>
+                            {
+                                if (draft.Count <= 2) { message.Text = "Нужно минимум два шага."; return; }
+                                int removed = selected;
+                                draft.RemoveAt(removed);
+                                for (int j = 0; j < draft.Count; j++)
+                                    draft[j] = draft[j] with { DependsOn = (draft[j].DependsOn ?? []).Where(x => x != removed).Select(x => x > removed ? x - 1 : x).ToArray() };
+                                selected = Math.Min(removed, draft.Count - 1);
+                                RefreshPicker();
+                                message.Text = "Шаг удалён. Проверьте оставшиеся зависимости.";
+                            }));
                             panel.Children.Add(message);
-                            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Пользовательский Operation Workflow", Content = panel,
+                            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Пользовательский Operation Workflow",
+                                Content = new ScrollViewer { Content = panel, MaxHeight = 480 },
                                 PrimaryButtonText = "Создать", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                            dialog.PrimaryButtonClick += (_, args) =>
+                            {
+                                SaveStep();
+                                if (!AstatRadon.Core.Tools.CustomWorkflowDefinition.IsValid(draft))
+                                {
+                                    message.Text = "Проверьте названия и описания всех шагов.";
+                                    args.Cancel = true;
+                                }
+                            };
                             if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
-                            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true, MaxDepth = 16 };
-                            var steps = JsonSerializer.Deserialize<AstatRadon.Core.Tools.CustomWorkflowStep[]>(editor.Text, options);
-                            if (!AstatRadon.Core.Tools.CustomWorkflowDefinition.IsValid(steps))
-                                throw new InvalidDataException("Проверьте 2–20 шагов, приоритеты 1–3 и ссылки на предыдущие шаги.");
+                            var steps = draft.ToArray();
                             await account.CreateCustomWorkflowAsync(operation.Id, steps!);
                             status.Text = "Процесс создан. Задачи и защищённые зависимости записаны в аудит.";
                             await LoadOperations();
