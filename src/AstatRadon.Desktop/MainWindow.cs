@@ -6025,12 +6025,22 @@ try {
                         report.AppendLine("Это локально сформированный снимок данных, доступных текущему участнику на момент экспорта. История показана в хронологическом порядке и ограничена 5000 событиями. Серверная версия сохраняет переданный текст с SHA-256 и временем приёма, однако не подтверждает полноту, содержание или юридическую силу и не является сертифицированным хранением доказательств. Область и основание сохранены со слов создателя; сервер не проверяет документ разрешения. Отсутствие записи не доказывает отсутствие события. Материалы, задачи, сущности и связи ограничены серверными лимитами выдачи; проверьте исходные записи перед публикацией или передачей отчёта.");
                         if (historyTruncated) report.AppendLine("История могла быть усечена по пределу 5000 событий.");
                         var reportText = report.ToString();
-                        var latestReportVersions = operation.MemberRole == "lead"
-                            ? await account.GetBlackOperationsReportVersionsAsync(operation.Id)
-                            : Array.Empty<JsonElement>();
+                        IReadOnlyList<JsonElement> latestReportVersions = Array.Empty<JsonElement>();
+                        bool versionAvailable = operation.MemberRole == "lead";
+                        if (versionAvailable)
+                        {
+                            try { latestReportVersions = await account.GetBlackOperationsReportVersionsAsync(operation.Id); }
+                            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException ||
+                                ex is AccountApiException api && api.StatusCode is HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable)
+                            {
+                                versionAvailable = false;
+                            }
+                        }
                         var expectedReportVersion = latestReportVersions.Count == 0 ? 0 : latestReportVersions[0].GetProperty("version").GetInt32();
-                        bool canSaveToServer = operation.MemberRole == "lead" && reportText.Length <= 250000;
-                        if (operation.MemberRole == "lead" && !canSaveToServer)
+                        bool canSaveToServer = versionAvailable && reportText.Length <= 250000;
+                        if (operation.MemberRole == "lead" && !versionAvailable)
+                            status.Text = "История серверных версий недоступна. Доступен локальный экспорт.";
+                        if (versionAvailable && reportText.Length > 250000)
                             status.Text = "Отчёт превышает предел серверной версии. Доступен локальный экспорт.";
                         var saveReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина сохранения серверной версии", PlaceholderText = "Минимум 8 символов", MaxLength = 500 };
                         var savePanel = new StackPanel { Spacing = 8 };
