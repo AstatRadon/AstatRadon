@@ -5769,6 +5769,29 @@ try {
                                 }
                                 catch (Exception) { report.AppendLine("  - План пересмотра хранения недоступен."); }
                             }
+                            if (item.TryGetProperty("id", out var transferMaterialId) && transferMaterialId.TryGetGuid(out var transferMaterial))
+                            {
+                                int offset = 0;
+                                bool more = true;
+                                try
+                                {
+                                    while (more && offset < 1000)
+                                    {
+                                        var page = await account.GetBlackOperationsMaterialTransfersAsync(operation.Id, transferMaterial, offset);
+                                        foreach (var transfer in page)
+                                        {
+                                            report.AppendLine($"  - Передача в операцию {Text(transfer, "destinationOperation")} · материал {Text(transfer, "destinationMaterial")} · {Timestamp(transfer, "createdAt")}");
+                                            report.AppendLine($"    - Причина: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(transfer, "reason"))}");
+                                            report.AppendLine($"    - Проверка: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(transfer, "reviewStatus"))} · {Timestamp(transfer, "reviewedAt")} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(transfer, "reviewReason"))}");
+                                        }
+                                        offset += page.Count;
+                                        more = page.Count == 200;
+                                    }
+                                    if (more) report.AppendLine("  - История передач ограничена 1000 записями.");
+                                }
+                                catch (Exception) { report.AppendLine("  - История доступных передач загружена частично или недоступна."); }
+                                report.AppendLine("  - История передач содержит только операции с текущим доступом.");
+                            }
                             var reviewReason = Text(item, "reviewReason", "");
                             if (!string.IsNullOrWhiteSpace(reviewReason)) report.AppendLine($"  - Проверил: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "reviewer"))} · время: {Timestamp(item, "reviewedAt")} · причина: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(reviewReason)}");
                         }
