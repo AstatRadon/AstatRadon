@@ -3832,7 +3832,7 @@ public sealed class MainWindow : Window
                         var data = await ReadLocalFileBoundedAsync(file.Path, 20L * 1024 * 1024, runToken);
                         try
                         {
-                            output.Text = JpegExifInspector.InspectJpegExif(file.Name, data);
+                            output.Text = $"SHA-256: {Convert.ToHexString(SHA256.HashData(data))}\n{JpegExifInspector.InspectJpegExif(file.Name, data)}";
                         }
                         finally { CryptographicOperations.ZeroMemory(data); }
                     }

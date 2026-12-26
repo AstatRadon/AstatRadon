@@ -4,23 +4,57 @@ namespace AstatRadon.Core.Tools;
 
 public static class JpegExifInspector
 {
+    public static (int Width, int Height)? ReadFrameDimensions(byte[] jpeg)
+    {
+        if (jpeg.Length < 4 || jpeg[0] != 0xff || jpeg[1] != 0xd8)
+            throw new ArgumentException("Ожидается JPEG.");
+        int position = 2;
+        while (position < jpeg.Length)
+        {
+            if (jpeg[position++] != 0xff) throw new InvalidDataException("Некорректный маркер JPEG.");
+            while (position < jpeg.Length && jpeg[position] == 0xff) position++;
+            if (position >= jpeg.Length) throw new InvalidDataException("Обрезанный маркер JPEG.");
+            int marker = jpeg[position++];
+            if (marker is 0xda or 0xd9) return null;
+            if (marker is 0x01 or >= 0xd0 and <= 0xd7) continue;
+            if (position + 2 > jpeg.Length) throw new InvalidDataException("Обрезанный сегмент JPEG.");
+            int size = (jpeg[position] << 8) | jpeg[position + 1];
+            if (size < 2 || position + size > jpeg.Length) throw new InvalidDataException("Некорректная длина сегмента JPEG.");
+            if (marker is >= 0xc0 and <= 0xcf && marker is not (0xc4 or 0xc8 or 0xcc))
+            {
+                if (size < 8) throw new InvalidDataException("Обрезанный заголовок кадра JPEG.");
+                int height = (jpeg[position + 3] << 8) | jpeg[position + 4];
+                int width = (jpeg[position + 5] << 8) | jpeg[position + 6];
+                if (width == 0) throw new InvalidDataException("Некорректная ширина JPEG.");
+                return (width, height);
+            }
+            position += size;
+        }
+        return null;
+    }
+
     public static string InspectJpegExif(string name, byte[] jpeg)
     {
         if (jpeg.Length < 4 || jpeg[0] != 0xFF || jpeg[1] != 0xD8) throw new ArgumentException("EXIF Inspector принимает JPEG. Исходный файл не изменяется.");
+        var dimensions = ReadFrameDimensions(jpeg);
+        var frame = dimensions is { } d ? $"Размер кадра JPEG: {d.Width} × {(d.Height == 0 ? "не указан" : d.Height.ToString())}\n" : "Размер кадра JPEG: не найден\n";
         var position = 2;
         while (position + 4 <= jpeg.Length)
         {
             if (jpeg[position++] != 0xFF) break;
+            while (position < jpeg.Length && jpeg[position] == 0xff) position++;
+            if (position >= jpeg.Length) break;
             var marker = jpeg[position++];
+            if (marker is 0x01 or >= 0xd0 and <= 0xd7) continue;
             if (marker is 0xD9 or 0xDA) break;
             var size = (jpeg[position] << 8) | jpeg[position + 1];
             if (size < 2 || position + size > jpeg.Length) break;
             var start = position + 2; var payloadLength = size - 2;
             if (marker == 0xE1 && payloadLength >= 14 && Encoding.ASCII.GetString(jpeg, start, 6) == "Exif\0\0")
-                return ReadExifDirectory(name, jpeg, start + 6, payloadLength - 6);
+                return frame + ReadExifDirectory(name, jpeg, start + 6, payloadLength - 6);
             position += size;
         }
-        return $"Файл: {name}\nEXIF APP1: не найден\nВозможно, метаданные удалены или формат не содержит EXIF.";
+        return frame + $"Файл: {name}\nEXIF APP1: не найден\nВозможно, метаданные удалены или формат не содержит EXIF.";
     }
 
     private static string ReadExifDirectory(string name, byte[] bytes, int tiff, int length)

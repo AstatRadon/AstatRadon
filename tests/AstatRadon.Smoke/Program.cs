@@ -1763,6 +1763,14 @@ Check(mainWindowSource.Contains("GetBlackOperationsMessagesAsync(operation.Id, r
       mainWindowSource.Contains("Сообщение участникам этой операции", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Communicate", StringComparison.Ordinal),
     "BLACK OPS tactical communications are operation-scoped and use a separately assigned capability");
+var frameJpeg = new byte[] { 0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, 240, 1, 64, 1, 1, 0x11, 0, 0xff, 0xd9 };
+Check(JpegExifInspector.ReadFrameDimensions(frameJpeg) == (320, 240) &&
+      JpegExifInspector.InspectJpegExif("frame.jpg", frameJpeg).Contains("320 × 240"),
+      "JPEG frame dimensions work without EXIF");
+bool truncatedFrameRejected = false;
+try { JpegExifInspector.ReadFrameDimensions(frameJpeg[..9]); }
+catch (InvalidDataException) { truncatedFrameRejected = true; }
+Check(truncatedFrameRejected, "JPEG rejects truncated frame segments");
 // JPEG APP1 contains an IFD0 pointer to the EXIF subdirectory.
 var exifTiff = new byte[44];
 exifTiff[0] = 0x49; exifTiff[1] = 0x49; exifTiff[2] = 42; exifTiff[4] = 8;
