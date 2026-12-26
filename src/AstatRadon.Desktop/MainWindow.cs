@@ -5933,20 +5933,9 @@ try {
                         }
                         report.AppendLine();
                         report.AppendLine("## Сводная временная линия");
-                        var timeline = new List<(DateTimeOffset Time, string Kind, string Id, string Label)>();
-                        void AddTimeline(IEnumerable<JsonElement> items, string kind, string timeKey, string labelKey, bool numeric = false)
-                        {
-                            foreach (var item in items)
-                            {
-                                if (!item.TryGetProperty(timeKey, out var time) || !time.TryGetDateTimeOffset(out var stamp)) continue;
-                                if (!item.TryGetProperty("id", out var id)) continue;
-                                string identifier = numeric
-                                    ? id.TryGetInt64(out var number) ? number.ToString(System.Globalization.CultureInfo.InvariantCulture) : ""
-                                    : id.TryGetGuid(out var guid) ? guid.ToString("D") : "";
-                                if (identifier.Length == 0) continue;
-                                timeline.Add((stamp.ToUniversalTime(), kind, identifier, Text(item, labelKey)));
-                            }
-                        }
+                        var timeline = new List<AstatRadon.Core.Diagnostics.ReportTimelineEntry>();
+                        void AddTimeline(IEnumerable<JsonElement> items, string kind, string timeKey, string labelKey, bool numeric = false) =>
+                            timeline.AddRange(AstatRadon.Core.Diagnostics.ReportTimeline.Read(items, kind, timeKey, labelKey, numeric));
                         AddTimeline(materials, "MATERIAL", "submittedAt", "title");
                         AddTimeline(tasks, "TASK", "createdAt", "title");
                         AddTimeline(matrixEntities, "ENTITY", "createdAt", "label");
@@ -5956,7 +5945,7 @@ try {
                         AddTimeline(approvals, "APPROVAL", "requestedAt", "status");
                         AddTimeline(history, "EVENT", "createdAt", "action", true);
                         report.AppendLine("По времени создания или запроса доступных записей, UTC. Отсутствующие и некорректные даты пропущены. События изменения приведены в журнале.");
-                        foreach (var entry in timeline.OrderBy(x => x.Time).ThenBy(x => x.Kind, StringComparer.Ordinal).ThenBy(x => x.Id, StringComparer.Ordinal))
+                        foreach (var entry in AstatRadon.Core.Diagnostics.ReportTimeline.Order(timeline))
                             report.AppendLine($"- {entry.Time:O} · [{entry.Kind} {entry.Id}] {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(entry.Label)}");
                         if (timeline.Count == 0) report.AppendLine("Нет доступных записей с датой и идентификатором.");
                         report.AppendLine();
