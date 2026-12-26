@@ -24,19 +24,22 @@ public sealed class LocalTacticalModelClient
         if (!IsValidModel(model)) throw new ArgumentException("Invalid local model name.", nameof(model));
         if (string.IsNullOrWhiteSpace(prompt) || prompt.Length > TacticalReviewPromptBuilder.MaximumPromptCharacters)
             throw new ArgumentException("Invalid prompt length.", nameof(prompt));
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromMinutes(3));
+        var token = deadline.Token;
         using var request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:11434/api/generate")
         {
             Content = JsonContent.Create(new { model, prompt, stream = false, options = new { num_predict = 4096 } })
         };
-        using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
         response.EnsureSuccessStatusCode();
         const int maxBytes = 512_000;
         if (response.Content.Headers.ContentLength > maxBytes) throw new InvalidDataException("Local response is too large.");
-        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var stream = await response.Content.ReadAsStreamAsync(token);
         using var buffer = new MemoryStream();
         var chunk = new byte[8192];
         int count;
-        while ((count = await stream.ReadAsync(chunk, cancellationToken)) > 0)
+        while ((count = await stream.ReadAsync(chunk, token)) > 0)
         {
             if (buffer.Length + count > maxBytes) throw new InvalidDataException("Local response is too large.");
             buffer.Write(chunk, 0, count);
