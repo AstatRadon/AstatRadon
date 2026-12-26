@@ -17,5 +17,24 @@ if ! age --decrypt --identity "$identity" "$archive" | pg_restore --exit-on-erro
   echo "Restore failed. The newly created database remains for inspection: $database" >&2
   exit 1
 fi
-psql -v ON_ERROR_STOP=1 --dbname "$database" -c "SELECT current_database(), count(*) AS user_tables FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog','information_schema') AND table_type='BASE TABLE';"
+# A syntactically valid but empty dump is not a useful verification restore.
+if ! psql -v ON_ERROR_STOP=1 --dbname "$database" <<'SQL'
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema NOT IN ('pg_catalog','information_schema')
+      AND table_type = 'BASE TABLE'
+  ) THEN
+    RAISE EXCEPTION 'Restored database has no user tables';
+  END IF;
+END;
+$$;
+SELECT current_database(), count(*) AS user_tables FROM information_schema.tables
+WHERE table_schema NOT IN ('pg_catalog','information_schema') AND table_type='BASE TABLE';
+SQL
+then
+  echo "Restore validation failed. Database remains for inspection: $database" >&2
+  exit 1
+fi
 echo "Verification restore completed: $database"
