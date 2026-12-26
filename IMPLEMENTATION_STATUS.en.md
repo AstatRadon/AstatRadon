@@ -1,3 +1,7 @@
+## ASTAT BLACK OPS — Operation Workflow public documentation
+
+RU/EN website and documentation describe custom workflows, visual editing, local drafts and graph limits. Production publication remains separate.
+
 # Implementation status — English
 
 ## ASTAT BLACK OPS — Immutable operation audit · 2026-12-23
