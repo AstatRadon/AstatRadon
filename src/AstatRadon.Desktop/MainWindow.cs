@@ -1671,6 +1671,45 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось экспортировать манифест: " + Explain(ex); }
         }));
+        body.Children.Add(Button("Сравнить манифест с локальными записями…", async () =>
+        {
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSingleFileAsync();
+                if (file is null) return;
+                await using var stream = await file.OpenStreamForReadAsync();
+                using var buffer = new MemoryStream();
+                var chunk = new byte[8192];
+                int read;
+                while ((read = await stream.ReadAsync(chunk)) > 0)
+                {
+                    if (buffer.Length + read > AstatRadon.Core.Diagnostics.EvidenceManifest.MaximumBytes)
+                        throw new InvalidDataException("Манифест превышает предел 8 МБ.");
+                    buffer.Write(chunk, 0, read);
+                }
+                var previous = AstatRadon.Core.Diagnostics.EvidenceManifest.Parse(buffer.ToArray());
+                var current = records.ToDictionary(record => record.Id, record =>
+                {
+                    var hash = Regex.Match(record.Content, "(?m)^SHA-256: ([A-Fa-f0-9]{64})$");
+                    var size = Regex.Match(record.Content, "(?m)^Размер: ([0-9]+) байт$");
+                    return new AstatRadon.Core.Diagnostics.EvidenceManifestEntry(record.Id, record.Title["Evidence · ".Length..],
+                        hash.Success ? hash.Groups[1].Value.ToUpperInvariant() : null,
+                        size.Success && long.TryParse(size.Groups[1].Value, out var bytes) ? bytes : null);
+                });
+                var changes = AstatRadon.Core.Diagnostics.EvidenceManifest.Compare(previous, current);
+                var panel = new StackPanel { Spacing = 6 };
+                panel.Children.Add(new TextBlock { Text = $"Изменений метаданных: {changes.Count}. Файлы не проверялись.", TextWrapping = TextWrapping.Wrap });
+                foreach (var change in changes.Take(200))
+                    panel.Children.Add(new TextBlock { Text = $"{change.RecordId} · {change.Description}", TextWrapping = TextWrapping.Wrap });
+                if (changes.Count > 200) panel.Children.Add(new TextBlock { Text = $"Ещё изменений: {changes.Count - 200}." });
+                await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение манифеста", Content = new ScrollViewer { Content = panel, MaxHeight = 480 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException or FormatException or ArgumentException)
+            { status.Text = "Не удалось сравнить манифест: " + Explain(ex); }
+        }));
         string? batchReport = null;
         CancellationTokenSource? batchCancellation = null;
         var batchStatus = new TextBlock { Text = "Пакетная проверка не запускалась.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) };

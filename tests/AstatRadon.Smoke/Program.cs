@@ -19,6 +19,24 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+var manifestFixture = JsonSerializer.SerializeToUtf8Bytes(new { format = EvidenceManifest.Format,
+    entries = new[] { new { recordId = "one", name = "original", expectedSha256 = new string('a', 64), recordedSizeBytes = 10 } } });
+var manifestEntries = EvidenceManifest.Parse(manifestFixture);
+var manifestCurrent = new Dictionary<string, EvidenceManifestEntry> {
+    ["one"] = new("one", "renamed", new string('A', 64), 11),
+    ["two"] = new("two", "new", null, null)
+};
+var manifestChanges = EvidenceManifest.Compare(manifestEntries, manifestCurrent);
+Check(manifestChanges.Count == 2 && manifestChanges[0].Description.Contains("размер") &&
+    !manifestChanges[0].Description.Contains("SHA-256"), "Evidence manifest compares metadata without hash case differences");
+Check(EvidenceManifest.Compare(manifestCurrent, manifestEntries).Any(x => x.RecordId == "two" && x.Description == "Запись отсутствует"),
+    "Evidence manifest identifies missing records");
+bool duplicateManifestRejected = false;
+try { EvidenceManifest.Parse(JsonSerializer.SerializeToUtf8Bytes(new { format = EvidenceManifest.Format,
+    entries = new[] { new { recordId = "x", name = "a" }, new { recordId = "x", name = "b" } } })); }
+catch (InvalidDataException) { duplicateManifestRejected = true; }
+Check(duplicateManifestRejected, "Evidence manifest rejects duplicate IDs");
+
 var reportFixture = JsonSerializer.SerializeToUtf8Bytes(new
 {
     format = EvidenceVerificationReport.Format, total = 1, matched = 1,
