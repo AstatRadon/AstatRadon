@@ -222,6 +222,9 @@ catch (ArgumentException) { }
 var signalFixture = new PcapMetadataReport("PCAP", "Ethernet", 4, 0, 0, null, null,
     new Dictionary<string, int>(), [], [], [new("DNS response", "example.org · A · NXDOMAIN · 2 пак."),
     new("HTTP response", "503 · 1 пак."), new("HTTP response", "200 · 3 пак.")], "bounded");
+var signalLead = SpectreMaterialSummary.Create(signalFixture, new string('b', 64));
+Check(signalLead.Summary.Contains("Ошибка DNS") && signalLead.Summary.Contains("Ошибка HTTP") &&
+    !signalLead.Summary.Contains("example.org"), "SPECTRE lead includes signal categories without queried names");
 var observedSignals = SpectreObservedSignals.Evaluate(signalFixture);
 Check(observedSignals.Count == 2 && observedSignals.All(s => s.Limitation.Length > 0),
     "SPECTRE flags observed DNS and HTTP errors with explicit limitations");
