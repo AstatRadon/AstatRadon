@@ -5716,6 +5716,24 @@ try {
                             if (item.TryGetProperty("hasFile", out var attachmentValue) && attachmentValue.ValueKind == JsonValueKind.True)
                                 report.AppendLine("  - Вложение: зашифрованный файл Black Vault присутствует; его байты не включены в Markdown-экспорт.");
                             report.AppendLine("  - Сводка: " + AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "summary")));
+                            if (item.TryGetProperty("surfaceAssetId", out var assetId) && assetId.TryGetGuid(out var linkedAsset))
+                                report.AppendLine($"  - Связанный актив: {linkedAsset:D}");
+                            var transferJson = Text(item, "sourceTransfer", "");
+                            if (!string.IsNullOrEmpty(transferJson))
+                            {
+                                try
+                                {
+                                    using var transferDocument = JsonDocument.Parse(transferJson);
+                                    var transfer = transferDocument.RootElement;
+                                    var sourceOperation = transfer.TryGetProperty("operationId", out var opId) ? opId.ToString() : "—";
+                                    var sourceMaterial = transfer.TryGetProperty("materialId", out var matId) ? matId.ToString() : "—";
+                                    report.AppendLine($"  - Исходная операция: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(sourceOperation)} · материал: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(sourceMaterial)}");
+                                    report.AppendLine($"  - Причина передачи: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(transfer, "reason"))}");
+                                }
+                                catch (JsonException) { report.AppendLine("  - Метаданные исходной передачи недоступны."); }
+                            }
+                            if (item.TryGetProperty("transferred", out var transferred) && transferred.ValueKind == JsonValueKind.True)
+                                report.AppendLine("  - Материал получен через передачу между операциями.");
                             var hash = Text(item, "sha256", "");
                             if (!string.IsNullOrWhiteSpace(hash)) report.AppendLine("  - SHA-256: " + hash);
                             if (item.TryGetProperty("id", out var materialIdElement) && materialIdElement.TryGetGuid(out var reportMaterialId))
@@ -5745,14 +5763,14 @@ try {
                                         var hold = retention.TryGetProperty("legalHold", out var held) && held.ValueKind == JsonValueKind.True;
                                         var due = retention.TryGetProperty("reviewDue", out var dueValue) && dueValue.ValueKind == JsonValueKind.True;
                                         report.AppendLine($"  - Пересмотр хранения UTC: {Timestamp(retention, "reviewDueAt")} · юридическое удержание: {(hold ? "да" : "нет")} · пересмотр наступил: {(due ? "да" : "нет")}");
-                                        report.AppendLine($"  - Причина: {Text(retention, "reason")} · изменено: {Timestamp(retention, "updatedAt")}");
+                                        report.AppendLine($"  - Причина: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(retention, "reason"))} · изменено: {Timestamp(retention, "updatedAt")}");
                                     }
                                     else report.AppendLine("  - План пересмотра хранения не задан.");
                                 }
                                 catch (Exception) { report.AppendLine("  - План пересмотра хранения недоступен."); }
                             }
                             var reviewReason = Text(item, "reviewReason", "");
-                            if (!string.IsNullOrWhiteSpace(reviewReason)) report.AppendLine($"  - Проверил: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "reviewer"))} · время: {Timestamp(item, "reviewedAt")} · причина: {reviewReason}");
+                            if (!string.IsNullOrWhiteSpace(reviewReason)) report.AppendLine($"  - Проверил: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "reviewer"))} · время: {Timestamp(item, "reviewedAt")} · причина: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(reviewReason)}");
                         }
                         report.AppendLine();
                         report.AppendLine("## Задачи");
