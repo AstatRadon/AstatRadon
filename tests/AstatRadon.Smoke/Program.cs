@@ -2407,9 +2407,10 @@ Check(tacticalReviewBrief.Contains("Access log observation", StringComparison.Or
       mainWindowSource.Contains("Выберите до 25 независимо принятых записей", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Подготовить предпросмотр", StringComparison.Ordinal) &&
       mainWindowSource.Contains("reviewStatus\"), \"accepted\"", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("ничего не отправляет", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Локальная модель запускается только после подтверждения", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await localDialog.ShowAsync()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Clipboard.SetContent(data)", StringComparison.Ordinal),
-    "Tactical Review prepares a bounded prompt from accepted records only, with explicit manual human review and no model call");
+    "Tactical Review prepares a bounded prompt from accepted records only, with explicit consent and human review");
 try { _ = TacticalReviewPromptBuilder.Build([new TacticalReviewMaterial(Guid.NewGuid(), "Pending", "Source", "", "Summary", "fact", 3, "pending", "")]); throw new InvalidOperationException("Tactical Review accepted an unreviewed-only set."); }
 catch (ArgumentException) { }
 try { _ = TacticalReviewPromptBuilder.Build(Enumerable.Range(0, TacticalReviewPromptBuilder.MaximumMaterials + 1).Select(_ => new TacticalReviewMaterial(Guid.NewGuid(), "Accepted", "Source", "", "Summary", "fact", 3, "accepted", ""))); throw new InvalidOperationException("Tactical Review accepted too many records."); }
