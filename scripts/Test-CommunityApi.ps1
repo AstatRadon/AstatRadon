@@ -911,10 +911,19 @@ $probe$;
     Assert-Status $deniedRetention 403 'Only operation leads may change retention'
     $invalidRetention=Invoke-WebRequest $retentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reviewDueAt='2020-01-01T00:00:00Z';legalHold=$false;reason='short'}|ConvertTo-Json -Compress)
     Assert-Status $invalidRetention 400 'Retention requires a reason'
+    $initialMissing=Invoke-RestMethod ($base+"black-ops/operations/$operationId/retention-unconfigured") -SkipCertificateCheck -Headers $outsiderHeaders
+    if(@($initialMissing.items|Where-Object{$_.materialId -eq $materialId}).Count -ne 1){throw 'Unconfigured material missing from list.'}
     $savedRetention=Invoke-WebRequest $retentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $retentionBody
     Assert-Status $savedRetention 200 'Lead schedules retention review'
     $coverage=Invoke-RestMethod ($base+"black-ops/operations/$operationId/retention-reviews") -SkipCertificateCheck -Headers $outsiderHeaders
     if($null -eq $coverage.unconfigured -or $coverage.unconfigured -lt 0){throw 'Retention coverage count missing.'}
+    $missingUrl=$base+"black-ops/operations/$operationId/retention-unconfigured"
+    $missingBefore=Invoke-RestMethod $missingUrl -SkipCertificateCheck -Headers $outsiderHeaders
+    if(@($missingBefore.items|Where-Object{$_.materialId -eq $materialId}).Count -ne 0){throw 'Configured material listed as missing.'}
+    $missingDenied=Invoke-WebRequest $missingUrl -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    Assert-Status $missingDenied 403 'Nonmembers cannot list unconfigured retention'
+    $missingNext=Invoke-RestMethod ($missingUrl+"?afterId=$materialId") -SkipCertificateCheck -Headers $outsiderHeaders
+    if(@($missingNext.items|Where-Object{$_.materialId -eq $materialId}).Count -ne 0){throw 'Unconfigured cursor repeated boundary.'}
     $dueRetention=Invoke-RestMethod $retentionUrl -SkipCertificateCheck -Headers $outsiderHeaders
     if(!$dueRetention.reviewDue -or $dueRetention.legalHold){throw 'Due retention review not reported.'}
     $dueList=Invoke-RestMethod ($base+"black-ops/operations/$operationId/retention-reviews") -SkipCertificateCheck -Headers $outsiderHeaders

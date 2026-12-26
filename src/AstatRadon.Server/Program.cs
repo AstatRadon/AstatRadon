@@ -3344,6 +3344,26 @@ app.MapGet("/black-ops/operations/{operationId:guid}/retention-reviews",async(Gu
     var unconfigured=Convert.ToInt64(await missing.ExecuteScalarAsync(ct));
     ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{items=items.Take(300),truncated=items.Count>300,unconfigured});
 });
+app.MapGet("/black-ops/operations/{operationId:guid}/retention-unconfigured",async(Guid operationId,Guid? afterId,HttpContext ctx,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+    if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"ReadMaterials",ct))return Results.StatusCode(403);
+    if(afterId==Guid.Empty)return Results.BadRequest(new{error="invalid_retention_cursor"});
+    await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){
+        Add(member,operationId,actor.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);
+    }
+    await using var query=db.CreateCommand("""
+        SELECT m.id,m.title FROM astatradon.black_ops_operation_materials m
+        JOIN astatradon.black_ops_operation_members member ON member.operation=m.operation AND member.account=$2
+        LEFT JOIN astatradon.black_ops_material_retention r ON r.material=m.id
+        WHERE m.operation=$1 AND r.material IS NULL AND ($3::uuid IS NULL OR m.id>$3::uuid)
+        ORDER BY m.id LIMIT 301
+        """);
+    Add(query,operationId,actor.Value,(object?)afterId??DBNull.Value);
+    await using var reader=await query.ExecuteReaderAsync(ct);
+    var items=new List<object>();while(await reader.ReadAsync(ct))items.Add(new{materialId=reader.GetGuid(0),title=reader.GetString(1)});
+    ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{items=items.Take(300),truncated=items.Count>300});
+});
 app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/retention",async(Guid operationId,Guid materialId,HttpContext ctx,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();

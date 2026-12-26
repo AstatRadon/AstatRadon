@@ -527,6 +527,14 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/retention-reviews{cursor}", null, ct);
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
+	public async Task<JsonElement> GetBlackVaultUnconfiguredAsync(Guid operationId, Guid? afterId = null, CancellationToken ct = default)
+	{
+		if (afterId == Guid.Empty) throw new ArgumentException("Invalid retention cursor.");
+		var cursor = afterId.HasValue ? $"?afterId={afterId:D}" : "";
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/retention-unconfigured{cursor}", null, ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
 	public async Task<JsonElement> GetBlackVaultRetentionAsync(Guid operationId, Guid materialId, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/materials/{materialId:D}/retention", null, ct);

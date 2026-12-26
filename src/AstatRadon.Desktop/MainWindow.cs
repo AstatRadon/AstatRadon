@@ -6391,6 +6391,37 @@ try {
                     }
                     catch (Exception ex) { status.Text = "Не удалось загрузить сроки: " + Explain(ex); }
                 }));
+                row.Children.Add(Button("Материалы без плана хранения", async () =>
+                {
+                    var layout = new StackPanel { Spacing = 8 };
+                    var message = new TextBlock { TextWrapping = TextWrapping.Wrap };
+                    var list = new StackPanel { Spacing = 5 };
+                    Guid? cursor = null;
+                    Button more = null!;
+                    async Task LoadMissing()
+                    {
+                        more.IsEnabled = false;
+                        try
+                        {
+                            var page = await account.GetBlackVaultUnconfiguredAsync(operation.Id, cursor);
+                            var entries = page.GetProperty("items").EnumerateArray().ToArray();
+                            message.Text = entries.Length == 0 && cursor is null ? "Все материалы имеют план." : "";
+                            foreach (var item in entries)
+                            {
+                                var id = item.GetProperty("materialId").GetGuid();
+                                list.Children.Add(new TextBlock { Text = $"{item.GetProperty("title").GetString()} · {id:D}", IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap });
+                                cursor = id;
+                            }
+                            more.Visibility = page.GetProperty("truncated").GetBoolean() ? Visibility.Visible : Visibility.Collapsed;
+                        }
+                        catch (Exception ex) { message.Text = "Не удалось загрузить список: " + Explain(ex); }
+                        finally { more.IsEnabled = true; }
+                    }
+                    more = Button("Загрузить ещё", async () => await LoadMissing());
+                    await LoadMissing();
+                    layout.Children.Add(message); layout.Children.Add(list); layout.Children.Add(more);
+                    await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Материалы без плана хранения", Content = new ScrollViewer { Content = layout, MaxHeight = 500 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                }));
                 var materialRows = new StackPanel { Spacing = 5 };
                 try
                 {
