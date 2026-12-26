@@ -1184,6 +1184,13 @@ $probe$;
         $persistedTemplateTask=@($templateRead|Where-Object{$_.id -eq $templateTask.id -and $_.title -eq $templateTask.title})
         if($persistedTemplateTask.Count -ne 1){throw "Template task was not persisted: $($templateTask.id)."}
     }
+    $taskPage=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/tasks?offset=0") -SkipCertificateCheck -Headers $otherHeaders)
+    $legacyTasks=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/tasks") -SkipCertificateCheck -Headers $otherHeaders)
+    if($taskPage.Count -ne $legacyTasks.Count -or @($taskPage|Where-Object {$_.id -notin $legacyTasks.id}).Count){throw 'Task page differs from legacy listing for small fixture.'}
+    $emptyTaskPage=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/tasks?offset=$($legacyTasks.Count)") -SkipCertificateCheck -Headers $otherHeaders)
+    if($emptyTaskPage.Count){throw 'Task page beyond fixture should be empty.'}
+    $badTaskPage=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks?offset=-1") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    Assert-Status $badTaskPage 400 'BLACK OPS tasks reject negative page offsets'
     $templateExpectedEdges=@(for($templateIndex=1;$templateIndex -lt $templateTasks.Count;$templateIndex++){"('$($templateTasks[$templateIndex].id)','$($templateTasks[$templateIndex-1].id)')"})
     $templateEdgeCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND (task,depends_on) IN ($($templateExpectedEdges -join ','))")
     if($templateEdgeCount -ne 3){throw "Evidence intake template should persist its three exact sequential edges; found $templateEdgeCount."}

@@ -4115,6 +4115,13 @@ app.MapPost("/black-ops/operations/{operationId:guid}/recon/ptr",async(Guid oper
 
 app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operationId, HttpContext ctx, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    int? pageOffset = null;
+    if (ctx.Request.Query.ContainsKey("offset"))
+    {
+        if (!int.TryParse(ctx.Request.Query["offset"], out var parsedOffset) || parsedOffset < 0 || parsedOffset > 1000000)
+            return Results.BadRequest(new { error = "invalid_task_offset" });
+        pageOffset = parsedOffset;
+    }
     var authorization = ctx.Request.Headers.Authorization.ToString();
     if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50) return Results.Unauthorized();
     Guid? accountId = null;
@@ -4148,9 +4155,11 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
         JOIN astatradon.black_ops_operations o ON o.id=t.operation
         JOIN astatradon.black_ops_operation_members member ON member.operation=t.operation AND member.account=$2
         LEFT JOIN astatradon.accounts a ON a.id=t.assigned_to
-        WHERE t.operation=$1 ORDER BY t.priority,t.created_at DESC
+        WHERE t.operation=$1 ORDER BY t.priority,t.created_at DESC,t.id LIMIT $3 OFFSET $4
         """);
     Add(command, operationId, accountId.Value);
+    command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Integer, Value=pageOffset.HasValue ? (object)200 : DBNull.Value });
+    command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Integer, Value=pageOffset ?? 0 });
     await using var reader = await command.ExecuteReaderAsync(ct);
     var tasks = new List<object>();
     while (await reader.ReadAsync(ct)) tasks.Add(new {

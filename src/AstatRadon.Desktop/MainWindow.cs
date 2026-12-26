@@ -5643,7 +5643,14 @@ try {
                                 materialIdCursor = last.GetProperty("id").GetGuid();
                             }
                         }
-                        var tasks = await account.GetBlackOperationsTasksAsync(operation.Id);
+                        var tasks = new List<JsonElement>();
+                        bool tasksTruncated = true;
+                        while (tasksTruncated && tasks.Count < 5000)
+                        {
+                            var page = await account.GetBlackOperationsTaskPageAsync(operation.Id, tasks.Count);
+                            tasks.AddRange(page);
+                            tasksTruncated = page.Count == 200;
+                        }
                         var history = (await account.GetBlackOperationsHistoryAsync(operation.Id)).ToList();
                         bool historyTruncated = history.Count == 200;
                         while (historyTruncated && history.Count < 5000)
@@ -5815,6 +5822,8 @@ try {
                         report.AppendLine();
                         report.AppendLine("## Задачи");
                         if (tasks.Count == 0) report.AppendLine("Задачи не зарегистрированы.");
+                        if (tasksTruncated) report.AppendLine("История задач могла быть усечена по пределу 5000 записей.");
+
                         foreach (var item in tasks)
                         {
                             var taskDueAt = Timestamp(item, "dueAt");
