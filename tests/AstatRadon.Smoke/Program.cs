@@ -2652,6 +2652,9 @@ try
     try { await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraMatch, CancellationToken.None); throw new InvalidOperationException("YARA include was accepted."); }
     catch (InvalidDataException ex) when (ex.Message.Contains("include", StringComparison.OrdinalIgnoreCase)) { }
     Console.WriteLine("PASS YARA scanner rejects rule includes before starting the engine");
+    Check(CerberusSandboxMonitorScript.Content.Contains("$script:eventCount -ge ($script:maxEvents - 1)") &&
+        CerberusSandboxMonitorScript.Content.Contains("$eventCount -ge ($maxEvents - 1)"),
+        "CERBERUS reserves space for the termination marker at the event limit");
     var sandboxProbeDirectory = Path.Combine(yaraSmokeRoot, "sandbox-probe");
     Directory.CreateDirectory(sandboxProbeDirectory);
     using (var reportStream = new MemoryStream(Encoding.UTF8.GetBytes("""

@@ -13,7 +13,9 @@ $maxEvents = 10000
 $eventCount = 0
 
 function Write-Observation([string]$Kind, [object]$Data) {
-    if ($script:eventCount -ge $script:maxEvents) { return $false }
+    # Reserve the final record for the monitor termination marker.
+    if ($script:eventCount -ge $script:maxEvents -or
+        ($Kind -ne 'monitor ended' -and $script:eventCount -ge ($script:maxEvents - 1))) { return $false }
     $item = [ordered]@{ atUtc = [DateTimeOffset]::UtcNow.ToString('O'); kind = $Kind; data = $Data }
     Add-Content -LiteralPath $script:report -Value (ConvertTo-Json -InputObject $item -Compress -Depth 4) -Encoding UTF8
     $script:eventCount++
@@ -92,7 +94,7 @@ try {
 }
 
 $deadline = [DateTimeOffset]::UtcNow.AddSeconds($limit)
-while ([DateTimeOffset]::UtcNow -lt $deadline -and $eventCount -lt $maxEvents) {
+while ([DateTimeOffset]::UtcNow -lt $deadline -and $eventCount -lt ($maxEvents - 1)) {
     Start-Sleep -Seconds 2
     $nextProcesses = Get-ProcessState
     Write-StateChanges 'process' $processState $nextProcesses
@@ -104,7 +106,7 @@ while ([DateTimeOffset]::UtcNow -lt $deadline -and $eventCount -lt $maxEvents) {
     Write-StateChanges 'registry' $registryState $nextRegistry
     $registryState = $nextRegistry
 }
-Write-Observation 'monitor ended' @{ reason = if ($eventCount -ge $maxEvents) { 'event limit' } else { 'five-minute limit' } } | Out-Null
+Write-Observation 'monitor ended' @{ reason = if ($eventCount -ge ($maxEvents - 1)) { 'event limit' } else { 'five-minute limit' } } | Out-Null
 Write-Host "Наблюдения сохранены только внутри гостевой Windows Sandbox: $report"
 Write-Host 'До закрытия Sandbox скопируйте только нужный отчёт вручную. Закрытие Sandbox уничтожит гостевое состояние.'
 """;
