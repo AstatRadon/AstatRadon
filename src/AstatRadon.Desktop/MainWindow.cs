@@ -5861,6 +5861,8 @@ try {
                         }
                         report.AppendLine();
                         report.AppendLine("## Матрица связей");
+                        if (matrixTruncated) report.AppendLine("Матрица могла быть усечена по пределу 5000 сущностей и 5000 связей.");
+
                         if (matrixEntities.Length == 0) report.AppendLine("Сущности не зарегистрированы.");
                         else foreach (var item in matrixEntities)
                         {
