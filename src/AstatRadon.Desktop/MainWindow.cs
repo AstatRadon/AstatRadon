@@ -5627,7 +5627,22 @@ try {
                 {
                     try
                     {
-                        var materials = await account.GetBlackOperationsMaterialsAsync(operation.Id);
+                        var materials = new List<JsonElement>();
+                        DateTime? materialTime = null;
+                        Guid? materialIdCursor = null;
+                        bool materialsTruncated = true;
+                        while (materialsTruncated && materials.Count < 5000)
+                        {
+                            var page = await account.GetBlackOperationsMaterialPageAsync(operation.Id, materialTime, materialIdCursor);
+                            materials.AddRange(page);
+                            materialsTruncated = page.Count == 200;
+                            if (materialsTruncated)
+                            {
+                                var last = page[^1];
+                                materialTime = last.GetProperty("submittedAt").GetDateTime();
+                                materialIdCursor = last.GetProperty("id").GetGuid();
+                            }
+                        }
                         var tasks = await account.GetBlackOperationsTasksAsync(operation.Id);
                         var history = (await account.GetBlackOperationsHistoryAsync(operation.Id)).ToList();
                         bool historyTruncated = history.Count == 200;
@@ -5708,6 +5723,8 @@ try {
                         report.AppendLine("## Материалы и источники");
                         report.AppendLine("Для ссылок из выводов используйте идентификаторы записей в квадратных скобках; идентификатор связывает текст отчёта с записью этой операции, но не подтверждает достоверность содержания.");
                         if (materials.Count == 0) report.AppendLine("Материалы не зарегистрированы.");
+                        if (materialsTruncated) report.AppendLine("История материалов могла быть усечена по пределу 5000 записей.");
+
                         foreach (var item in materials)
                         {
                             var materialReference = item.TryGetProperty("id", out var referenceId) && referenceId.TryGetGuid(out var parsedReferenceId) ? parsedReferenceId.ToString("D") : "не указан";

@@ -473,6 +473,16 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 
+    public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsMaterialPageAsync(Guid operationId, DateTime? beforeTime, Guid? beforeId, CancellationToken ct = default)
+    {
+        if (beforeTime.HasValue != beforeId.HasValue) throw new ArgumentException("Both cursor fields are required.");
+        var cursor = beforeTime.HasValue
+            ? $"?beforeTime={Uri.EscapeDataString(beforeTime.Value.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture))}&beforeId={beforeId:D}"
+            : "";
+        using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/materials{cursor}", null, ct);
+        return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+    }
+
     public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsAssetMaterialsAsync(Guid operationId, Guid assetId, DateTime? beforeTime, Guid? beforeId, CancellationToken ct = default)
     {
         if (beforeTime.HasValue != beforeId.HasValue) throw new ArgumentException("Both cursor fields are required.");
