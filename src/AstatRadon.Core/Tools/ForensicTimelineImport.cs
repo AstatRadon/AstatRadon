@@ -62,6 +62,17 @@ public static class ForensicTimelineImport
         return System.Text.Encoding.UTF8.GetString(bytes);
     }
 
+    private static bool TryTimestamp(JsonElement value, out DateTimeOffset timestamp)
+    {
+        timestamp = default;
+        if (value.ValueKind != JsonValueKind.String) return false;
+        var text = value.GetString() ?? "";
+        // Require an explicit zone so importing on another workstation preserves the instant.
+        bool explicitZone = text.EndsWith("Z", StringComparison.OrdinalIgnoreCase) ||
+            (text.Length >= 6 && (text[^6] == '+' || text[^6] == '-') && text[^3] == ':');
+        return explicitZone && value.TryGetDateTimeOffset(out timestamp);
+    }
+
     public static IReadOnlyList<ImportedTimelineEvent> Parse(ReadOnlyMemory<byte> bytes)
     {
         if (bytes.Length is 0 or > MaximumBytes)
@@ -79,7 +90,7 @@ public static class ForensicTimelineImport
         {
             if (item.ValueKind != JsonValueKind.Object ||
                 !item.TryGetProperty("eventTimeAsEntered", out var time) || time.ValueKind != JsonValueKind.String ||
-                !time.TryGetDateTimeOffset(out var timestamp) ||
+                !TryTimestamp(time, out var timestamp) ||
                 !item.TryGetProperty("summary", out var summary) || summary.ValueKind != JsonValueKind.String ||
                 !item.TryGetProperty("detailsAndSourceReference", out var details) || details.ValueKind != JsonValueKind.String)
                 throw new ArgumentException("Событие содержит неверную дату или поля.");
@@ -90,7 +101,7 @@ public static class ForensicTimelineImport
             DateTimeOffset? savedAt = null;
             if (item.TryGetProperty("noteSavedAtUtc", out var saved) && saved.ValueKind != JsonValueKind.Null)
             {
-                if (saved.ValueKind != JsonValueKind.String || !saved.TryGetDateTimeOffset(out var parsed))
+                if (saved.ValueKind != JsonValueKind.String || !TryTimestamp(saved, out var parsed))
                     throw new ArgumentException("Некорректное время сохранения заметки.");
                 savedAt = parsed.ToUniversalTime();
             }

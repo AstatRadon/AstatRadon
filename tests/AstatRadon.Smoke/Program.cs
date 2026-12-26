@@ -226,6 +226,13 @@ var timelineCsv = ForensicTimelineImport.ExportCsv([new ImportedTimelineEvent(Da
 Check(timelineCsv.Contains("\"'=formula\"", StringComparison.Ordinal) && timelineCsv.Contains("\"a, \"\"quoted\"\"\"", StringComparison.Ordinal) &&
     timelineCsv.StartsWith("event_time_utc,summary,details_and_source,note_saved_at_utc", StringComparison.Ordinal),
     "Timeline CSV escapes fields and prevents spreadsheet formula evaluation");
+var ambiguousTimelineRejected = false;
+try
+{
+    ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-01T10:00:00","summary":"x","detailsAndSourceReference":""}]}"""));
+}
+catch (ArgumentException) { ambiguousTimelineRejected = true; }
+Check(ambiguousTimelineRejected, "Forensic timeline rejects timestamps without explicit time zones");
 var timelineExport = ForensicTimelineImport.Export(timelineEvents, DateTimeOffset.UnixEpoch);
 Check(ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(timelineExport)).SequenceEqual(timelineEvents),
     "Timeline export round trips event times, summaries and sources");
