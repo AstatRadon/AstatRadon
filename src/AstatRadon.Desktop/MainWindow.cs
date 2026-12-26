@@ -8513,6 +8513,13 @@ try {
                                 RefreshPicker();
                                 message.Text = "Шаг удалён. Проверьте оставшиеся зависимости.";
                             }));
+                            panel.Children.Add(Button("Проверить процесс", () =>
+                            {
+                                SaveStep();
+                                var errors = AstatRadon.Core.Tools.CustomWorkflowDefinition.Validate(draft);
+                                message.Text = errors.Count > 0 ? string.Join("\n", errors) :
+                                    $"Проверка пройдена · шагов {draft.Count} · независимых проверок {draft.Count(t => t.RequiresIndependentReview)} · связей {draft.Sum(t => t.DependsOn?.Length ?? 0)}.";
+                            }));
                             panel.Children.Add(Button("Сохранить черновик JSON", async () =>
                             {
                                 try
@@ -8567,9 +8574,10 @@ try {
                             dialog.PrimaryButtonClick += (_, args) =>
                             {
                                 SaveStep();
-                                if (!AstatRadon.Core.Tools.CustomWorkflowDefinition.IsValid(draft))
+                                var errors = AstatRadon.Core.Tools.CustomWorkflowDefinition.Validate(draft);
+                                if (errors.Count > 0)
                                 {
-                                    message.Text = "Проверьте названия и описания всех шагов.";
+                                    message.Text = string.Join("\n", errors);
                                     args.Cancel = true;
                                 }
                             };

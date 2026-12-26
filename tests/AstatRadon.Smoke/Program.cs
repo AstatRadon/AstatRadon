@@ -117,6 +117,8 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
 {
     CustomWorkflowStep[] valid = [new("Sources", "Record source details", 1, [], false),
         new("Review", "Independent review", 2, [0], true)];
+    Check(CustomWorkflowDefinition.Validate([valid[0], valid[1] with { Title = "", Priority = 9 }]).Count == 2,
+        "Custom workflow validation identifies step errors");
     Check(CustomWorkflowDefinition.IsValid(valid), "Custom workflow accepts ordered review steps");
     Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { DependsOn = [1] }]),
         "Custom workflow rejects cyclic dependencies");
