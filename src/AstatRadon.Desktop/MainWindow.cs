@@ -5609,6 +5609,7 @@ try {
                     messageRows.Children.Add(roomSelector);
                     messageRows.Children.Add(messageList);
                     int messageGeneration = 0;
+                    var seenByRoom = new Dictionary<string, long>(StringComparer.Ordinal);
                     var roomLifetime = new CancellationTokenSource();
                     var roomToken = roomLifetime.Token;
                     messageRows.Unloaded += (_, _) =>
@@ -5624,6 +5625,11 @@ try {
                         var selectedRoom = Math.Clamp(roomSelector.SelectedIndex, 0, roomNames.Length - 1);
                         var messages = await account.GetBlackOperationsMessagesAsync(operation.Id, roomNames[selectedRoom], null, roomToken);
                         if (generation != messageGeneration) return;
+                        var roomName = roomNames[selectedRoom];
+                        bool previouslyViewed = seenByRoom.TryGetValue(roomName, out long previous);
+                        long latest = messages.Count == 0 ? previous : messages[^1].GetProperty("id").GetInt64();
+                        var newIds = !previouslyViewed ? Array.Empty<long>() : messages.Select(m => m.GetProperty("id").GetInt64()).Where(id => id > previous).ToArray();
+                        seenByRoom[roomName] = Math.Max(previous, latest);
                         var entries = new StackPanel { Spacing = 3 };
                         messageList.Children.Add(entries);
                         if (messages.Count == 0) entries.Children.Add(new TextBlock { Text = "В этой комнате сообщений пока нет.", Foreground = Brush(UiTokens.MutedText) });
@@ -5641,6 +5647,11 @@ try {
                             }
                         }
                         AddMessages(messages, false);
+                        if (newIds.Length > 0)
+                        {
+                            int firstNewIndex = messages.ToList().FindIndex(m => m.GetProperty("id").GetInt64() > previous);
+                            entries.Children.Insert(firstNewIndex, new TextBlock { Text = $"Новых сообщений с последнего просмотра · {newIds.Length}", Foreground = Brush(UiTokens.Accent) });
+                        }
                         if (messages.Count == 100)
                         {
                             long cursor = messages[0].GetProperty("id").GetInt64();
