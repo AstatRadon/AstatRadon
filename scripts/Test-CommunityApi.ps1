@@ -1016,6 +1016,13 @@ $probe$;
     Assert-Status $linkReviewRepeat 403 'Target Matrix does not allow overwriting a completed relationship review'
     $matrix=Invoke-RestMethod ($base+"black-ops/operations/$operationId/matrix") -SkipCertificateCheck -Headers $otherHeaders
     if(@($matrix.entities|Where-Object{$_.id -eq $entityOneId -and $_.classification -eq 'fact' -and $_.reviewStatus -eq 'accepted' -and $_.reviewReason -like '*Independent source and scope*' -and $_.reviewedBy -eq $otherFixtureId}).Count -ne 1 -or @($matrix.entities|Where-Object{$_.id -eq $entityTwoId -and $_.classification -eq 'hypothesis' -and $_.reviewStatus -eq 'pending'}).Count -ne 1 -or @($matrix.links|Where-Object{$_.id -eq $entityLinkId -and $_.fromEntity -eq $entityOneId -and $_.toEntity -eq $entityTwoId -and $_.classification -eq 'hypothesis' -and $_.reviewStatus -eq 'accepted' -and $_.reviewReason -like '*Independent relationship evidence*' -and $_.reviewedBy -eq $otherFixtureId}).Count -ne 1){throw 'Target Matrix did not preserve independent review state, entities, relationship, or fact/hypothesis labels.'}
+    $matrixPageResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix?offset=0") -SkipCertificateCheck -Headers $otherHeaders
+    $matrixPage=$matrixPageResponse.Content|ConvertFrom-Json
+    if(@($matrixPage.entities).Count -ne @($matrix.entities).Count -or @($matrixPage.links).Count -ne @($matrix.links).Count){throw 'Matrix first page differs from legacy fixture.'}
+    $matrixEmpty=Invoke-RestMethod ($base+"black-ops/operations/$operationId/matrix?offset=5000") -SkipCertificateCheck -Headers $otherHeaders
+    if(@($matrixEmpty.entities).Count -or @($matrixEmpty.links).Count){throw 'Matrix page beyond fixture should be empty.'}
+    $matrixBad=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix?offset=-1") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    Assert-Status $matrixBad 400 'BLACK OPS matrix rejects negative offsets'
     $nonmemberMatrix=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $nonmemberMatrix 403 'A nonmember cannot read the operation Target Matrix'
     $matrixHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)

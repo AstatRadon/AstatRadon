@@ -573,6 +573,14 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+    public async Task<JsonElement> GetBlackOperationsMatrixPageAsync(Guid operationId, int offset, CancellationToken ct = default)
+    {
+        if (offset < 0 || offset > 1000000) throw new ArgumentOutOfRangeException(nameof(offset));
+        using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get,
+            $"black-ops/operations/{operationId:D}/matrix?offset={offset}", null, ct);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+    }
+
 	public async Task<JsonElement> GetBlackOperationsMatrixAsync(Guid operationId, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/matrix", null, ct);

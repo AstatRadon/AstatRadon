@@ -5662,7 +5662,19 @@ try {
                         }
                         var approvals = await account.GetBlackOperationsApprovalsAsync(operation.Id);
                         var reportMembers = await account.GetBlackOperationsMembersAsync(operation.Id);
-                        var matrix = await account.GetBlackOperationsMatrixAsync(operation.Id);
+                        var allEntities = new List<JsonElement>();
+                        var allLinks = new List<JsonElement>();
+                        bool matrixTruncated = true;
+                        for (int offset = 0; matrixTruncated && offset < 5000; offset += 200)
+                        {
+                            var page = await account.GetBlackOperationsMatrixPageAsync(operation.Id, offset);
+                            var entitiesPage = page.GetProperty("entities");
+                            var linksPage = page.GetProperty("links");
+                            allEntities.AddRange(entitiesPage.EnumerateArray());
+                            allLinks.AddRange(linksPage.EnumerateArray());
+                            matrixTruncated = entitiesPage.GetArrayLength() == 200 || linksPage.GetArrayLength() == 200;
+                        }
+                        var matrix = JsonSerializer.SerializeToElement(new { entities = allEntities, links = allLinks });
                         var surfaceAssets = new List<JsonElement>();
                         bool surfaceTruncated = true;
                         while (surfaceTruncated && surfaceAssets.Count < 5000)
