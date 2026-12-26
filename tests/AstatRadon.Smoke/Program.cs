@@ -2100,6 +2100,17 @@ try { _ = ShadowSnapshotComparison.CreateDnsChangeLead("example.org", "A", 1, 2,
     ["192.0.2.1"], ["192.0.2.1"]); throw new Exception("Unchanged DNS accepted"); }
 catch (ArgumentException) { }
 
+var shadowCtBefore = """{"id":"1","issuer":"CA","loggedAt":null,"notBefore":null,"notAfter":null,"names":["example.org"]}""";
+var shadowCtAfter = shadowCtBefore.Replace("CA", "Other CA");
+string CtHash(string record) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("[" + record + "]")));
+var ctLead = ShadowSnapshotComparison.CreateCertificateChangeLead("example.org", 1, 2, DateTimeOffset.UnixEpoch,
+    DateTimeOffset.UnixEpoch.AddMinutes(1), CtHash(shadowCtBefore), CtHash(shadowCtAfter), [shadowCtBefore], [shadowCtAfter]);
+Check(ctLead.Classification == "lead" && ctLead.Summary.Contains(CtHash(shadowCtAfter)), "SHADOW CT changes retain verified provenance");
+try { _ = ShadowSnapshotComparison.CreateCertificateChangeLead("example.org", 1, 2, DateTimeOffset.UnixEpoch,
+    DateTimeOffset.UnixEpoch.AddMinutes(1), CtHash(shadowCtBefore), CtHash(shadowCtBefore), [shadowCtBefore], [shadowCtAfter]);
+    throw new Exception("Invalid CT hash accepted"); }
+catch (ArgumentException) { }
+
 var ctCanonical = """[{"id":"1","issuer":"CA","loggedAt":null,"notBefore":null,"notAfter":null,"names":["example.org"]}]""";
 var ctHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ctCanonical)));
 var ctReordered = """{"names":["example.org"],"notAfter":null,"notBefore":null,"loggedAt":null,"issuer":"CA","id":"1"}""";

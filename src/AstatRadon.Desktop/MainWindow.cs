@@ -7884,16 +7884,21 @@ try {
                                 exportPanel.Children.Add(new TextBlock { Text = "Экспорт содержит домен, тип, время, хеши и различия выбранных снимков.", TextWrapping = TextWrapping.Wrap });
                                 var exportChoice = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение готово",
                                     Content = exportPanel, PrimaryButtonText = "Экспорт JSON",
-                                    SecondaryButtonText = Field(first, "type") != "CT" && beforeDnsStatus.HasValue && afterDnsStatus.HasValue && !diff.HashEqual ? "Передать в операцию" : "",
+                                    SecondaryButtonText = !diff.HashEqual && (Field(first, "type") == "CT" || beforeDnsStatus.HasValue && afterDnsStatus.HasValue) ? "Передать в операцию" : "",
                                     CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
                                 if (exportChoice == ContentDialogResult.Secondary)
                                 {
-                                    var lead = ShadowSnapshotComparison.CreateDnsChangeLead(Field(first, "domain"), Field(first, "type"),
-                                        first.GetProperty("id").GetInt64(), second.GetProperty("id").GetInt64(),
-                                        first.GetProperty("observedAt").GetDateTimeOffset(), second.GetProperty("observedAt").GetDateTimeOffset(),
-                                        Field(first, "contentHash"), Field(second, "contentHash"), beforeDnsStatus!.Value, afterDnsStatus!.Value,
-                                        Records(first).ToArray(), Records(second).ToArray());
-                                    var confirm = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Передать DNS-изменение на проверку?",
+                                    var lead = Field(first, "type") == "CT"
+                                        ? ShadowSnapshotComparison.CreateCertificateChangeLead(Field(first, "domain"),
+                                            first.GetProperty("id").GetInt64(), second.GetProperty("id").GetInt64(),
+                                            first.GetProperty("observedAt").GetDateTimeOffset(), second.GetProperty("observedAt").GetDateTimeOffset(),
+                                            Field(first, "contentHash"), Field(second, "contentHash"), Records(first).ToArray(), Records(second).ToArray())
+                                        : ShadowSnapshotComparison.CreateDnsChangeLead(Field(first, "domain"), Field(first, "type"),
+                                            first.GetProperty("id").GetInt64(), second.GetProperty("id").GetInt64(),
+                                            first.GetProperty("observedAt").GetDateTimeOffset(), second.GetProperty("observedAt").GetDateTimeOffset(),
+                                            Field(first, "contentHash"), Field(second, "contentHash"), beforeDnsStatus!.Value, afterDnsStatus!.Value,
+                                            Records(first).ToArray(), Records(second).ToArray());
+                                    var confirm = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Передать изменение SHADOW на проверку?",
                                         Content = lead.Summary, PrimaryButtonText = "Отправить", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close,
                                         XamlRoot = Content.XamlRoot }.ShowAsync();
                                     if (confirm == ContentDialogResult.Primary)

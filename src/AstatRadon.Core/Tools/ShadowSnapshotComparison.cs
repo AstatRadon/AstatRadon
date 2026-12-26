@@ -76,6 +76,27 @@ public static class ShadowSnapshotComparison
         catch (System.Text.Json.JsonException) { return false; }
     }
 
+    public static AstatRadon.Core.Models.BlackOperationsMaterialCreateRequest CreateCertificateChangeLead(
+        string domain, long beforeId, long afterId, DateTimeOffset beforeTime, DateTimeOffset afterTime,
+        string beforeHash, string afterHash, IReadOnlyList<string> before, IReadOnlyList<string> after)
+    {
+        if (string.IsNullOrWhiteSpace(domain) || domain.Length > 253 || beforeId <= 0 || afterId <= 0 ||
+            beforeId == afterId || beforeTime >= afterTime ||
+            !VerifyCertificateHash(before, beforeHash) || !VerifyCertificateHash(after, afterHash))
+            throw new ArgumentException("Нужны два последовательных CT-снимка с подтверждёнными хешами.");
+        // Compare canonical records so PostgreSQL jsonb property ordering does not create false changes.
+        static string Canonical(string record) => System.Text.Json.JsonSerializer.Serialize(
+            System.Text.Json.JsonSerializer.Deserialize<CertificateRecord>(record));
+        var diff = Compare(domain, "CT", beforeHash, before.Select(Canonical), domain, "CT", afterHash, after.Select(Canonical));
+        if (diff.HashEqual) throw new ArgumentException("Изменений CT не обнаружено.");
+        var summary = $"CT · {domain}. Снимок #{beforeId} {beforeTime.ToUniversalTime():O}, SHA-256 {beforeHash}. " +
+            $"Снимок #{afterId} {afterTime.ToUniversalTime():O}, SHA-256 {afterHash}. " +
+            $"Добавлено записей: {diff.Added.Count}, удалено: {diff.Removed.Count}. " +
+            "Публикации CT не подтверждают установку сертификатов. Требуется независимая проверка.";
+        return new("SHADOW · изменение CT", "Certificate Transparency", $"SHADOW · {domain} · #{beforeId} → #{afterId}",
+            summary, 1, "lead", null);
+    }
+
     public static AstatRadon.Core.Models.BlackOperationsMaterialCreateRequest CreateDnsChangeLead(
         string domain, string type, long beforeId, long afterId, DateTimeOffset beforeTime, DateTimeOffset afterTime,
         string beforeHash, string afterHash, int beforeStatus, int afterStatus,
