@@ -1201,6 +1201,50 @@ $probe$;
     if(@($listedTasks|Where-Object{$_.id -eq $taskId -and @($_.dependsOn) -contains $prerequisiteTaskId}).Count -ne 1){throw 'Task listing did not include its prerequisite.'}
     $dependencyAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_dependency_added' AND position('$taskId' in detail)>0")
     if($dependencyAuditCount -ne 1){$dependencyAuditRows=Read-Sql "SELECT COALESCE(string_agg(action || ':' || detail,' | '),'none') FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_dependency_added'";throw "Task prerequisite audit expected one row containing $taskId; matched $dependencyAuditCount. Rows: $dependencyAuditRows"}
+    $customBody = @{
+        templateId='custom_v1'
+        steps=@(
+            @{title='Custom sources';description='Record source details';priority=1;dependsOn=@();requiresIndependentReview=$false},
+            @{title='Custom review';description='Review source details';priority=2;dependsOn=@(0);requiresIndependentReview=$true},
+            @{title='Custom summary';description='Summarize reviewed details';priority=2;dependsOn=@(0,1);requiresIndependentReview=$false}
+        )
+    } | ConvertTo-Json -Depth 6 -Compress
+    $customDenied=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $customBody
+    Assert-Status $customDenied 403 'Custom workflows require operation lead membership'
+    $invalidCustom=$customBody | ConvertFrom-Json
+    $invalidCustom.steps[1].dependsOn=@(1)
+    $invalidResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body ($invalidCustom|ConvertTo-Json -Depth 6 -Compress)
+    Assert-Status $invalidResponse 400 'Custom workflows reject cyclic dependencies'
+    $customResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $customBody
+    Assert-Status $customResponse 201 'Lead creates custom workflow'
+    $customTasks=@(($customResponse.Content|ConvertFrom-Json).tasks)
+    if($customTasks.Count -ne 3 -or @($customTasks[2].dependsOn).Count -ne 2){throw 'Custom workflow response has incorrect dependencies.'}
+    $customIds=($customTasks.id | ForEach-Object {"'$_'::uuid"}) -join ','
+    $customEdges=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND task IN ($customIds) AND template_protected")
+    $customReviews=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE operation='$operationId' AND id IN ($customIds) AND requires_independent_review")
+    $customAudit=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND detail LIKE 'Template custom_v1%'")
+    if($customEdges -ne 3 -or $customReviews -ne 1 -or $customAudit -ne 6){throw 'Custom workflow did not persist protected edges, review and audit.'}
+    foreach($customTask in $customTasks){
+        if($customTask.id -eq $customTasks[1].id){continue}
+        $cleanup=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($customTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"cancelled","reason":"Resolve isolated custom workflow fixture"}'
+        Assert-Status $cleanup 200 'Resolve custom workflow fixture task'
+    }
+    $customReviewId=$customTasks[1].id
+    $customAssignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$customReviewId/assignee") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$outsiderFixtureId;reason='Assign isolated custom independent review'}|ConvertTo-Json -Compress)
+    Assert-Status $customAssignment 200 'Assign custom independent review'
+    $customCancel=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$customReviewId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"cancelled","reason":"Verify mandatory review restriction"}'
+    Assert-Status $customCancel 409 'Mandatory custom review cannot be cancelled'
+    foreach($state in @('in_progress','done')){
+        # The prerequisite was cancelled above. Reopen and complete it before starting review.
+        if($state -eq 'in_progress'){
+            foreach($sourceState in @('open','in_progress','done')){
+                $source=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($customTasks[0].id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status=$sourceState;reason='Complete custom workflow prerequisite fixture'}|ConvertTo-Json -Compress)
+                Assert-Status $source 200 'Complete custom workflow prerequisite'
+            }
+        }
+        $review=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$customReviewId/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status=$state;reason='Complete custom independent review fixture';reviewDecision=$(if($state -eq 'done'){'approved'}else{$null})}|ConvertTo-Json -Compress)
+        Assert-Status $review 200 'Complete custom independent review'
+    }
     $templateNonLead=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"templateId":"evidence_intake_v1"}'
     Assert-Status $templateNonLead 403 'BLACK OPS task templates are lead-only'
     $templateInvalid=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"unknown"}'
