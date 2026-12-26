@@ -5627,13 +5627,24 @@ try {
                 {
                     try
                     {
+                        var unavailableSections = new HashSet<string>();
+                        async Task<T> ReadSection<T>(string section, Func<Task<T>> read, T fallback)
+                        {
+                            try { return await read(); }
+                            catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or InvalidDataException or TaskCanceledException || ex is AccountApiException api && api.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable)
+                            {
+                                unavailableSections.Add(section);
+                                return fallback;
+                            }
+                        }
+                        var emptyPage = (IReadOnlyList<JsonElement>)Array.Empty<JsonElement>();
                         var materials = new List<JsonElement>();
                         DateTime? materialTime = null;
                         Guid? materialIdCursor = null;
                         bool materialsTruncated = true;
                         while (materialsTruncated && materials.Count < 5000)
                         {
-                            var page = await account.GetBlackOperationsMaterialPageAsync(operation.Id, materialTime, materialIdCursor);
+                            var page = await ReadSection("materials", () => account.GetBlackOperationsMaterialPageAsync(operation.Id, materialTime, materialIdCursor), emptyPage);
                             materials.AddRange(page);
                             materialsTruncated = page.Count == 200;
                             if (materialsTruncated)
@@ -5647,16 +5658,16 @@ try {
                         bool tasksTruncated = true;
                         while (tasksTruncated && tasks.Count < 5000)
                         {
-                            var page = await account.GetBlackOperationsTaskPageAsync(operation.Id, tasks.Count);
+                            var page = await ReadSection("tasks", () => account.GetBlackOperationsTaskPageAsync(operation.Id, tasks.Count), emptyPage);
                             tasks.AddRange(page);
                             tasksTruncated = page.Count == 200;
                         }
-                        var history = (await account.GetBlackOperationsHistoryAsync(operation.Id)).ToList();
+                        var history = (await ReadSection("history", () => account.GetBlackOperationsHistoryAsync(operation.Id), emptyPage)).ToList();
                         bool historyTruncated = history.Count == 200;
                         while (historyTruncated && history.Count < 5000)
                         {
                             var cursor = history[^1].GetProperty("id").GetInt64();
-                            var page = await account.GetBlackOperationsHistoryAsync(operation.Id, cursor);
+                            var page = await ReadSection("history", () => account.GetBlackOperationsHistoryAsync(operation.Id, cursor), emptyPage);
                             history.AddRange(page);
                             historyTruncated = page.Count == 200;
                         }
@@ -5664,17 +5675,17 @@ try {
                         bool approvalsTruncated = true;
                         while (approvalsTruncated && approvals.Count < 5000)
                         {
-                            var page = await account.GetBlackOperationsApprovalPageAsync(operation.Id, approvals.Count);
+                            var page = await ReadSection("approvals", () => account.GetBlackOperationsApprovalPageAsync(operation.Id, approvals.Count), emptyPage);
                             approvals.AddRange(page);
                             approvalsTruncated = page.Count == 200;
                         }
-                        var reportMembers = await account.GetBlackOperationsMembersAsync(operation.Id);
+                        var reportMembers = await ReadSection("members", () => account.GetBlackOperationsMembersAsync(operation.Id), emptyPage);
                         var allEntities = new List<JsonElement>();
                         var allLinks = new List<JsonElement>();
                         bool matrixTruncated = true;
                         for (int offset = 0; matrixTruncated && offset < 5000; offset += 200)
                         {
-                            var page = await account.GetBlackOperationsMatrixPageAsync(operation.Id, offset);
+                            var page = await ReadSection("matrix", () => account.GetBlackOperationsMatrixPageAsync(operation.Id, offset), JsonSerializer.SerializeToElement(new { entities = Array.Empty<int>(), links = Array.Empty<int>() }));
                             var entitiesPage = page.GetProperty("entities");
                             var linksPage = page.GetProperty("links");
                             allEntities.AddRange(entitiesPage.EnumerateArray());
@@ -5686,7 +5697,7 @@ try {
                         bool surfaceTruncated = true;
                         while (surfaceTruncated && surfaceAssets.Count < 5000)
                         {
-                            var page = await account.GetBlackOperationsSurfacePageAsync(operation.Id, surfaceAssets.Count);
+                            var page = await ReadSection("surface", () => account.GetBlackOperationsSurfacePageAsync(operation.Id, surfaceAssets.Count), emptyPage);
                             surfaceAssets.AddRange(page);
                             surfaceTruncated = page.Count == 200;
                         }
@@ -5714,6 +5725,11 @@ try {
                         report.AppendLine($"Название: {operation.Title}");
                         report.AppendLine($"Ответственный: {operation.Creator}");
                         report.AppendLine();
+                        if (unavailableSections.Count > 0)
+                        {
+                            report.AppendLine("> Внимание: часть разделов недоступна или загружена частично. Экспорт неполный.");
+                            report.AppendLine();
+                        }
                         report.AppendLine("## Цель и разрешённая область");
                         report.AppendLine(operation.Objective);
                         report.AppendLine();
@@ -5722,7 +5738,8 @@ try {
                         report.AppendLine("**Основание, указанное при создании:** " + operation.AuthorizationBasis);
                         report.AppendLine();
                         report.AppendLine("## Состав команды на момент экспорта");
-                        if (reportMembers.Count == 0) report.AppendLine("Состав участников недоступен или пуст.");
+                        if (unavailableSections.Contains("members")) report.AppendLine("Раздел недоступен или загружен частично.");
+                        if (reportMembers.Count == 0 && !unavailableSections.Contains("members")) report.AppendLine("Состав участников пуст.");
                         foreach (var member in reportMembers)
                             report.AppendLine($"- {Text(member, "userName")} · роль в операции: {Text(member, "role")} · ASTAT ID: {(member.TryGetProperty("astatId", out var memberAstatId) ? "#" + memberAstatId.ToString() : "—")}");
                         report.AppendLine();
@@ -5754,8 +5771,9 @@ try {
                             report.AppendLine();
                         }
                         report.AppendLine("## Материалы и источники");
+                        if (unavailableSections.Contains("materials")) report.AppendLine("Раздел недоступен или загружен частично.");
                         report.AppendLine("Для ссылок из выводов используйте идентификаторы записей в квадратных скобках; идентификатор связывает текст отчёта с записью этой операции, но не подтверждает достоверность содержания.");
-                        if (materials.Count == 0) report.AppendLine("Материалы не зарегистрированы.");
+                        if (materials.Count == 0 && !unavailableSections.Contains("materials")) report.AppendLine("Материалы не зарегистрированы.");
                         if (materialsTruncated) report.AppendLine("История материалов могла быть усечена по пределу 5000 записей.");
 
                         foreach (var item in materials)
@@ -5847,7 +5865,8 @@ try {
                         }
                         report.AppendLine();
                         report.AppendLine("## Задачи");
-                        if (tasks.Count == 0) report.AppendLine("Задачи не зарегистрированы.");
+                        if (unavailableSections.Contains("tasks")) report.AppendLine("Раздел недоступен или загружен частично.");
+                        if (tasks.Count == 0 && !unavailableSections.Contains("tasks")) report.AppendLine("Задачи не зарегистрированы.");
                         if (tasksTruncated) report.AppendLine("История задач могла быть усечена по пределу 5000 записей.");
 
                         foreach (var item in tasks)
@@ -5868,9 +5887,10 @@ try {
                         }
                         report.AppendLine();
                         report.AppendLine("## Матрица связей");
+                        if (unavailableSections.Contains("matrix")) report.AppendLine("Раздел недоступен или загружен частично.");
                         if (matrixTruncated) report.AppendLine("Матрица могла быть усечена по пределу 5000 сущностей и 5000 связей.");
 
-                        if (matrixEntities.Length == 0) report.AppendLine("Сущности не зарегистрированы.");
+                        if (matrixEntities.Length == 0 && !unavailableSections.Contains("matrix")) report.AppendLine("Сущности не зарегистрированы.");
                         else foreach (var item in matrixEntities)
                         {
                             var entityReference = item.TryGetProperty("id", out var entityIdValue) && entityIdValue.TryGetGuid(out var entityId) ? entityId.ToString("D") : "не указан";
@@ -5881,7 +5901,7 @@ try {
                         {
                             report.AppendLine();
                             report.AppendLine("Связи:");
-                            if (links.GetArrayLength() == 0) report.AppendLine("Связи между сущностями не зарегистрированы.");
+                            if (links.GetArrayLength() == 0 && !unavailableSections.Contains("matrix")) report.AppendLine("Связи между сущностями не зарегистрированы.");
                             foreach (var item in links.EnumerateArray())
                             {
                                 var linkReference = item.TryGetProperty("id", out var linkIdValue) && linkIdValue.TryGetGuid(out var linkId) ? linkId.ToString("D") : "?";
@@ -5891,7 +5911,8 @@ try {
                         }
                         report.AppendLine();
                         report.AppendLine("## Ручной инвентарь поверхности атаки");
-                        if (surfaceAssets.Count == 0) report.AppendLine("Активы не зарегистрированы.");
+                        if (unavailableSections.Contains("surface")) report.AppendLine("Раздел недоступен или загружен частично.");
+                        if (surfaceAssets.Count == 0 && !unavailableSections.Contains("surface")) report.AppendLine("Активы не зарегистрированы.");
                         if (surfaceTruncated) report.AppendLine("Инвентарь поверхности мог быть усечён по пределу 5000 записей.");
 
                         foreach (var item in surfaceAssets)
@@ -5901,7 +5922,8 @@ try {
                         }
                         report.AppendLine();
                         report.AppendLine("## Согласования");
-                        if (approvals.Count == 0) report.AppendLine("Запросы согласования не зарегистрированы.");
+                        if (unavailableSections.Contains("approvals")) report.AppendLine("Раздел недоступен или загружен частично.");
+                        if (approvals.Count == 0 && !unavailableSections.Contains("approvals")) report.AppendLine("Запросы согласования не зарегистрированы.");
                         if (approvalsTruncated) report.AppendLine("История согласований могла быть усечена по пределу 5000 записей.");
 
                         foreach (var item in approvals)
@@ -5911,7 +5933,8 @@ try {
                         }
                         report.AppendLine();
                         report.AppendLine("## Журнал событий");
-                        if (history.Count == 0) report.AppendLine("События не зарегистрированы.");
+                        if (unavailableSections.Contains("history")) report.AppendLine("Раздел недоступен или загружен частично.");
+                        if (history.Count == 0 && !unavailableSections.Contains("history")) report.AppendLine("События не зарегистрированы.");
                         foreach (var item in history.AsEnumerable().Reverse())
                         {
                             var when = item.TryGetProperty("createdAt", out var date) && date.TryGetDateTimeOffset(out var timestamp) ? timestamp.ToString("O") : "время не указано";
