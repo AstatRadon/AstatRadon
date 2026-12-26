@@ -356,6 +356,13 @@ Check(ForensicTimelineImport.NewEvents([timelineEvents[0], timelineEvents[0] wit
     [timelineEvents[0]]).Count == 1, "Timeline import skips exact duplicates and normalizes time zones");
 Check(ForensicTimelineImport.HasConflictingDetails(timelineEvents[0] with { Details = "different" }, timelineEvents) &&
     !ForensicTimelineImport.HasConflictingDetails(timelineEvents[0], timelineEvents), "Timeline review flags differing details without flagging exact matches");
+var csvEvents = new[] { new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "Event", "line 1, \"quoted\"\nline 2", DateTimeOffset.UnixEpoch) };
+var csvRoundTrip = ForensicTimelineImport.ParseCsv(Encoding.UTF8.GetBytes(ForensicTimelineImport.ExportCsv(csvEvents)));
+Check(csvRoundTrip.SequenceEqual(csvEvents), "Forensic CSV round trip preserves quoted multiline details and UTC timestamps");
+bool badCsvRejected = false;
+try { ForensicTimelineImport.ParseCsv(Encoding.UTF8.GetBytes("wrong,header\n")); }
+catch (ArgumentException) { badCsvRejected = true; }
+Check(badCsvRejected, "Forensic CSV rejects unknown headers");
 var timelineCsv = ForensicTimelineImport.ExportCsv([new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "=formula", "a, \"quoted\"", null)]);
 Check(timelineCsv.Contains("\"'=formula\"", StringComparison.Ordinal) && timelineCsv.Contains("\"a, \"\"quoted\"\"\"", StringComparison.Ordinal) &&
     timelineCsv.StartsWith("event_time_utc,summary,details_and_source,note_saved_at_utc", StringComparison.Ordinal),

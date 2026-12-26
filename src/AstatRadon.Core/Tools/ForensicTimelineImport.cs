@@ -62,6 +62,53 @@ public static class ForensicTimelineImport
         return System.Text.Encoding.UTF8.GetString(bytes);
     }
 
+    public static IReadOnlyList<ImportedTimelineEvent> ParseCsv(ReadOnlyMemory<byte> bytes)
+    {
+        if (bytes.Length is 0 or > MaximumBytes)
+            throw new ArgumentException("Размер CSV должен быть от 1 байта до 1 МиБ.");
+        string content;
+        try { content = new System.Text.UTF8Encoding(false, true).GetString(bytes.Span).TrimStart('\uFEFF'); }
+        catch (System.Text.DecoderFallbackException ex) { throw new ArgumentException("CSV должен быть в UTF-8.", ex); }
+        using var parser = new Microsoft.VisualBasic.FileIO.TextFieldParser(new StringReader(content))
+        {
+            TextFieldType = Microsoft.VisualBasic.FileIO.FieldType.Delimited,
+            HasFieldsEnclosedInQuotes = true,
+            TrimWhiteSpace = false
+        };
+        parser.SetDelimiters(",");
+        var header = parser.ReadFields();
+        if (header is null || !header.SequenceEqual(new[] { "event_time_utc", "summary", "details_and_source", "note_saved_at_utc" }))
+            throw new ArgumentException("Заголовок CSV не соответствует формату ASTAT.");
+        var result = new List<ImportedTimelineEvent>();
+        try
+        {
+            while (!parser.EndOfData)
+            {
+                if (result.Count >= MaximumEvents) throw new ArgumentException("CSV содержит более 500 событий.");
+                var fields = parser.ReadFields();
+                if (fields is null || fields.Length != 4 ||
+                    !DateTimeOffset.TryParseExact(fields[0], "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ||
+                    time.Offset != TimeSpan.Zero)
+                    throw new ArgumentException("Некорректная дата или число столбцов CSV.");
+                DateTimeOffset? saved = null;
+                if (fields[3].Length != 0)
+                {
+                    if (!DateTimeOffset.TryParseExact(fields[3], "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var stamp) ||
+                        stamp.Offset != TimeSpan.Zero) throw new ArgumentException("Некорректное время сохранения CSV.");
+                    saved = stamp;
+                }
+                var title = fields[1].Trim();
+                if (title.Length is < 1 or > 160 || title.Any(char.IsControl) || fields[2].Length > 4000)
+                    throw new ArgumentException("Некорректное название или описание CSV.");
+                result.Add(new(time, title, fields[2], saved));
+            }
+        }
+        catch (Microsoft.VisualBasic.FileIO.MalformedLineException ex)
+        { throw new ArgumentException("Некорректные кавычки в CSV.", ex); }
+        if (result.Count == 0) throw new ArgumentException("CSV не содержит событий.");
+        return result.OrderBy(item => item.EventTime).ToArray();
+    }
+
     private static bool TryTimestamp(JsonElement value, out DateTimeOffset timestamp)
     {
         timestamp = default;
