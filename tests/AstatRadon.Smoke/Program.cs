@@ -101,12 +101,12 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     Check(!result.HasCycle && result.LongestChain.SequenceEqual(new[] { a, b, c }) &&
         result.Tasks.Single(t => t.Id == b).Ready && result.Tasks.Single(t => t.Id == c).Blocking.Contains(b),
         "Workflow identifies ready tasks and longest dependency chain");
-    Check(result.Tasks.Single(t => t.Id == a).DownstreamCount == 2 &&
-        result.Tasks.Single(t => t.Id == c).DownstreamCount == 0, "Workflow counts downstream unfinished tasks");
-    var diamond = OperationWorkflowAnalysis.Analyze([new(a, "open", [], false, null),
+    Check(OperationWorkflowAnalysis.CountDownstream(tasks, a) == 2 &&
+        OperationWorkflowAnalysis.CountDownstream(tasks, c) == 0, "Workflow counts downstream unfinished tasks");
+    WorkflowTask[] diamond = [new(a, "open", [], false, null),
         new(b, "open", [a], false, null), new(c, "open", [a], false, null),
-        new(Guid.Empty, "open", [b, c], false, null)]);
-    Check(diamond.Tasks.Single(t => t.Id == a).DownstreamCount == 3, "Workflow counts shared descendants once");
+        new(Guid.Empty, "open", [b, c], false, null)];
+    Check(OperationWorkflowAnalysis.CountDownstream(diamond, a) == 3, "Workflow counts shared descendants once");
     var rejected = OperationWorkflowAnalysis.Analyze([new(a, "done", [], true, "rejected"), tasks[1]]);
     Check(!rejected.Tasks.Single(t => t.Id == b).Ready, "Workflow requires approved independent review");
     var cyclic = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null), new(b, "open", [a], false, null)]);

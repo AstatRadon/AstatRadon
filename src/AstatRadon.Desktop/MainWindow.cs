@@ -8059,10 +8059,6 @@ try {
                         graphFocus.SelectedIndex = 0;
                         taskRows.Children.Add(graphFocus);
                         taskRows.Children.Add(graphPanel);
-                        void RenderWorkflowGraph(Guid? focus)
-                        {
-                        graphPanel.Children.Clear();
-
                         var analysisTasks = candidates.Select(task => new WorkflowTask(TaskGraphId(task)!.Value,
                             TaskGraphText(task, "status"),
                             task.TryGetProperty("dependsOn", out var parents) && parents.ValueKind == JsonValueKind.Array
@@ -8073,6 +8069,10 @@ try {
                         var stateById = analysis.Tasks.ToDictionary(t => t.Id);
                         var chainIds = analysis.LongestChain.ToHashSet();
                         var readyCount = analysis.Tasks.Count(t => t.Ready);
+                        void RenderWorkflowGraph(Guid? focus)
+                        {
+                        graphPanel.Children.Clear();
+
                         graphPanel.Children.Add(new TextBlock
                         {
                             Text = tasksMayBeIncomplete ? "Граф рассчитан по неполной выборке. Готовность требует проверки сервером." : analysis.HasCycle ? "Обнаружен цикл зависимостей. Готовность задач не определена." :
@@ -8129,7 +8129,7 @@ try {
                                 var parentNames = graphTasks.Where(parent => dependencies[id].Contains(TaskGraphId(parent)!.Value)).Select(parent => TaskGraphText(parent, "title"));
                                 var childNames = graphTasks.Where(child => dependencies[TaskGraphId(child)!.Value].Contains(id)).Select(child => TaskGraphText(child, "title"));
                                 var state = stateById[id];
-                                var impact = $"Незавершённых последующих задач · {state.DownstreamCount}\n";
+                                var impact = $"Незавершённых последующих задач · {OperationWorkflowAnalysis.CountDownstream(analysisTasks, id)}\n";
                                 var blockers = state.Blocking.Select(parent => byId.TryGetValue(parent, out var item) ? TaskGraphText(item, "title") : parent.ToString());
                                 graphDetail.Text = impact + (tasksMayBeIncomplete ? "Выборка неполна · готовность не подтверждена сервером.\n" : "") + $"Готовность · {(state.Ready ? "готова" : "не готова к началу")}\nБлокирующие задачи · {string.Join(", ", blockers.DefaultIfEmpty("нет"))}\n" +
                                     $"{TaskGraphText(task, "title")} · {TaskGraphText(task, "status")}\nПредпосылки в графе · {string.Join(", ", parentNames.DefaultIfEmpty("нет"))}\nСледующие задачи в графе · {string.Join(", ", childNames.DefaultIfEmpty("нет"))}";
