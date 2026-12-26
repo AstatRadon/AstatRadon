@@ -6061,13 +6061,14 @@ try {
                                 if (review != ContentDialogResult.Primary) continue;
                             }
                             var citedReviews = AstatRadon.Core.Diagnostics.ReportCitationValidator.GetCitedMaterialReviews(findingsInput.Text, materials);
+                            var reviewReferences = AstatRadon.Core.Diagnostics.ReportCitationValidator.FindMaterialReviewWarnings(findingsInput.Text, materials);
                             if (citedReviews.Pending + citedReviews.Rejected + citedReviews.Unknown > 0)
                             {
                                 var reviewWarning = await new ContentDialog
                                 {
                                     RequestedTheme = ElementTheme.Dark,
                                     Title = "Статусы цитируемых материалов",
-                                    Content = $"Ожидают проверки: {citedReviews.Pending}, отклонено: {citedReviews.Rejected}, неизвестно: {citedReviews.Unknown}. Проверьте основания выводов перед передачей отчёта.",
+                                    Content = $"Ожидают проверки: {citedReviews.Pending}, отклонено: {citedReviews.Rejected}, неизвестно: {citedReviews.Unknown}.\n{string.Join("\n", reviewReferences.Take(10))}\nПроверьте основания выводов перед передачей отчёта.",
                                     PrimaryButtonText = "Продолжить",
                                     CloseButtonText = "Исправить",
                                     DefaultButton = ContentDialogButton.Close,

@@ -158,6 +158,9 @@ Check(ReportCitationValidator.FindMalformedReportReferences("[EVENT 42] [TASK in
 using (var reviewMaterials = System.Text.Json.JsonDocument.Parse($$"""[{"id":"{{citationId}}","reviewStatus":"accepted"},{"id":"{{citationId}}","reviewStatus":"rejected"}]"""))
 {
     var reviews = ReportCitationValidator.GetCitedMaterialReviews($"[MATERIAL {citationId}] [MATERIAL 00000000-0000-0000-0000-000000000001]", reviewMaterials.RootElement.EnumerateArray());
+    var warnings = ReportCitationValidator.FindMaterialReviewWarnings($"[MATERIAL {citationId}] [MATERIAL 00000000-0000-0000-0000-000000000001]", reviewMaterials.RootElement.EnumerateArray());
+    Check(warnings.Count == 1 && warnings[0].Contains("00000000-0000-0000-0000-000000000001") && warnings[0].Contains("unknown"),
+        "Report warnings identify missing cited materials");
     Check(reviews.Accepted == 1 && reviews.Rejected == 0 && reviews.Unknown == 1,
         "Report distinguishes cited material review status and missing records");
 }

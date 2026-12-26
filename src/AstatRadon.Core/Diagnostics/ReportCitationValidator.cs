@@ -63,6 +63,25 @@ public static class ReportCitationValidator
         return references.Order(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
+    public static IReadOnlyList<string> FindMaterialReviewWarnings(string findings, IEnumerable<System.Text.Json.JsonElement> materials)
+    {
+        if (findings.Length > 8000) throw new ArgumentException("Раздел отчёта превышает лимит.", nameof(findings));
+        var cited = ExtractReferences(findings).Where(r => r.StartsWith("MATERIAL|", StringComparison.Ordinal))
+            .Select(r => r[9..]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var statuses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in materials)
+        {
+            if (item.ValueKind != System.Text.Json.JsonValueKind.Object || !item.TryGetProperty("id", out var id) ||
+                id.ValueKind != System.Text.Json.JsonValueKind.String || !id.TryGetGuid(out var guid)) continue;
+            var status = item.TryGetProperty("reviewStatus", out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String
+                ? value.GetString() : null;
+            statuses.TryAdd(guid.ToString("D"), status is "accepted" or "pending" or "rejected" ? status : "unknown");
+        }
+        return cited.Select(id => (Id: id, Status: statuses.GetValueOrDefault(id, "unknown")))
+            .Where(item => item.Status != "accepted").OrderBy(item => item.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(item => $"{item.Id} · {item.Status}").ToArray();
+    }
+
     public sealed record MaterialReviewCoverage(int Accepted, int Pending, int Rejected, int Unknown);
 
     public static MaterialReviewCoverage GetCitedMaterialReviews(string findings, IEnumerable<System.Text.Json.JsonElement> materials)
