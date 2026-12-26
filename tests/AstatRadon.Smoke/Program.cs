@@ -356,6 +356,16 @@ Check(ForensicTimelineImport.NewEvents([timelineEvents[0], timelineEvents[0] wit
     [timelineEvents[0]]).Count == 1, "Timeline import skips exact duplicates and normalizes time zones");
 Check(ForensicTimelineImport.HasConflictingDetails(timelineEvents[0] with { Details = "different" }, timelineEvents) &&
     !ForensicTimelineImport.HasConflictingDetails(timelineEvents[0], timelineEvents), "Timeline review flags differing details without flagging exact matches");
+var windowsEventXml = """
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Fixture"/><EventID>4625</EventID><TimeCreated SystemTime="2026-01-01T10:00:00Z"/><EventRecordID>42</EventRecordID></System><EventData><Data>private-content</Data></EventData></Event>
+""";
+var windowsEvents = ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes(windowsEventXml));
+Check(windowsEvents.Count == 1 && windowsEvents[0].Summary.Contains("4625") &&
+    !windowsEvents[0].Details.Contains("private-content"), "Windows event XML imports system metadata only");
+bool xmlDtdRejected = false;
+try { ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes("<!DOCTYPE Event [<!ENTITY x SYSTEM 'file:///invalid'>]>" + windowsEventXml)); }
+catch (ArgumentException) { xmlDtdRejected = true; }
+Check(xmlDtdRejected, "Windows event XML rejects DTDs");
 var csvEvents = new[] { new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "Event", "line 1, \"quoted\"\nline 2", DateTimeOffset.UnixEpoch) };
 var csvRoundTrip = ForensicTimelineImport.ParseCsv(Encoding.UTF8.GetBytes(ForensicTimelineImport.ExportCsv(csvEvents)));
 Check(csvRoundTrip.SequenceEqual(csvEvents), "Forensic CSV round trip preserves quoted multiline details and UTC timestamps");

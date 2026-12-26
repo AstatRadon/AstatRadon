@@ -1482,13 +1482,14 @@ public sealed class MainWindow : Window
             await BuildLocalTimelineAsync(store);
             status.Text = "Событие сохранено локально с введённой временной меткой.";
         }));
-        body.Children.Add(Button("Импортировать временную шкалу JSON / CSV", async () =>
+        body.Children.Add(Button("Импортировать временную шкалу JSON / CSV / XML", async () =>
         {
             try
             {
                 var picker = new FileOpenPicker();
                 picker.FileTypeFilter.Add(".json");
                 picker.FileTypeFilter.Add(".csv");
+                picker.FileTypeFilter.Add(".xml");
                 InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                 var file = await picker.PickSingleFileAsync();
                 if (file is null) return;
@@ -1501,8 +1502,12 @@ public sealed class MainWindow : Window
                     if (buffer.Length + read > ForensicTimelineImport.MaximumBytes) throw new ArgumentException("Файл превышает 1 МиБ.");
                     buffer.Write(chunk, 0, read);
                 }
-                var parsed = file.FileType.Equals(".csv", StringComparison.OrdinalIgnoreCase)
-                    ? ForensicTimelineImport.ParseCsv(buffer.ToArray()) : ForensicTimelineImport.Parse(buffer.ToArray());
+                var parsed = file.FileType.ToLowerInvariant() switch
+                {
+                    ".csv" => ForensicTimelineImport.ParseCsv(buffer.ToArray()),
+                    ".xml" => ForensicTimelineImport.ParseWindowsEvents(buffer.ToArray()),
+                    _ => ForensicTimelineImport.Parse(buffer.ToArray())
+                };
                 var existing = new List<ImportedTimelineEvent>();
                 foreach (var note in await store.SearchNotesAsync("Timeline · "))
                 {

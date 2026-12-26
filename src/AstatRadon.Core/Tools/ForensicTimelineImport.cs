@@ -62,6 +62,48 @@ public static class ForensicTimelineImport
         return System.Text.Encoding.UTF8.GetString(bytes);
     }
 
+    // Accept Windows Event Viewer XML exports without resolving external entities.
+    public static IReadOnlyList<ImportedTimelineEvent> ParseWindowsEvents(ReadOnlyMemory<byte> bytes)
+    {
+        if (bytes.Length is 0 or > MaximumBytes) throw new ArgumentException("Размер XML должен быть до 1 МиБ.");
+        using var stream = new MemoryStream(bytes.ToArray(), writable: false);
+        using var reader = System.Xml.XmlReader.Create(stream, new System.Xml.XmlReaderSettings
+        {
+            DtdProcessing = System.Xml.DtdProcessing.Prohibit,
+            XmlResolver = null,
+            MaxCharactersInDocument = MaximumBytes
+        });
+        var result = new List<ImportedTimelineEvent>();
+        try
+        {
+            var document = System.Xml.Linq.XDocument.Load(reader);
+            var root = document.Root ?? throw new ArgumentException("Пустой XML.");
+            System.Xml.Linq.XNamespace ns = "http://schemas.microsoft.com/win/2004/08/events/event";
+            if (root.Name != ns + "Event" && root.Name != ns + "Events")
+                throw new ArgumentException("Ожидается XML событий Windows.");
+            var events = root.Name == ns + "Event" ? new[] { root } : root.Elements(ns + "Event").ToArray();
+            if (events.Length is < 1 or > MaximumEvents) throw new ArgumentException("Ожидается 1–500 событий Windows.");
+            foreach (var item in events)
+            {
+                var system = item.Element(ns + "System");
+                var stamp = (string?)system?.Element(ns + "TimeCreated")?.Attribute("SystemTime");
+                var id = (string?)system?.Element(ns + "EventID");
+                var provider = (string?)system?.Element(ns + "Provider")?.Attribute("Name");
+                if (stamp is null || !TryTimestamp(System.Text.Json.JsonSerializer.SerializeToElement(stamp), out var time) ||
+                    !uint.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var eventId) ||
+                    string.IsNullOrWhiteSpace(provider) || provider.Length > 100 || provider.Any(char.IsControl))
+                    throw new ArgumentException("Некорректные поля System события Windows.");
+                var record = (string?)system?.Element(ns + "EventRecordID");
+                if (record is not null && !ulong.TryParse(record, NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                    throw new ArgumentException("Некорректный EventRecordID.");
+                result.Add(new(time, $"Windows · {eventId} · {provider}",
+                    $"Windows Event XML; Provider={provider}; EventID={eventId}; RecordID={record ?? "не указан"}. Содержимое события исключено."));
+            }
+        }
+        catch (System.Xml.XmlException ex) { throw new ArgumentException("Некорректный или запрещённый XML.", ex); }
+        return result.OrderBy(item => item.EventTime).ToArray();
+    }
+
     public static IReadOnlyList<ImportedTimelineEvent> ParseCsv(ReadOnlyMemory<byte> bytes)
     {
         if (bytes.Length is 0 or > MaximumBytes)
