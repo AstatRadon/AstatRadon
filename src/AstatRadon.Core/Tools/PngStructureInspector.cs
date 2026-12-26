@@ -4,7 +4,10 @@ using System.Text;
 namespace AstatRadon.Core.Tools;
 
 public sealed record PngStructure(int Width, int Height, byte BitDepth, byte ColorType,
-    int ChunkCount, int CrcErrors, IReadOnlyList<string> MetadataChunks, bool HasEnd, int TrailingBytes);
+    int ChunkCount, int CrcErrors, IReadOnlyList<string> MetadataChunks, bool HasEnd, int TrailingBytes)
+{
+    public IReadOnlyList<string> StructureWarnings { get; init; } = [];
+}
 
 /// <summary>Inspects PNG container structure without decompressing or executing content.</summary>
 public static class PngStructureInspector
@@ -22,7 +25,8 @@ public static class PngStructureInspector
             throw new ArgumentException("Ожидается PNG.");
         int position = 8, count = 0, errors = 0, width = 0, height = 0;
         byte depth = 0, color = 0;
-        bool end = false;
+        bool end = false, imageData = false, imageDataEnded = false, palette = false;
+        var warnings = new HashSet<string>(StringComparer.Ordinal);
         var metadata = new HashSet<string>(StringComparer.Ordinal);
         while (position < bytes.Length)
         {
@@ -43,8 +47,33 @@ public static class PngStructureInspector
                 uint h = BinaryPrimitives.ReadUInt32BigEndian(bytes.Slice(position + 12, 4));
                 if (w == 0 || h == 0 || w > int.MaxValue || h > int.MaxValue) throw new InvalidDataException("Некорректный размер PNG.");
                 width = (int)w; height = (int)h; depth = bytes[position + 16]; color = bytes[position + 17];
+                bool validDepth = color switch
+                {
+                    0 => depth is 1 or 2 or 4 or 8 or 16,
+                    2 or 4 or 6 => depth is 8 or 16,
+                    3 => depth is 1 or 2 or 4 or 8,
+                    _ => false
+                };
+                if (!validDepth) warnings.Add("Недопустимое сочетание типа цвета и глубины.");
+                if (bytes[position + 18] != 0 || bytes[position + 19] != 0 || bytes[position + 20] > 1)
+                    warnings.Add("Неизвестный метод сжатия, фильтрации или чересстрочной развёртки.");
             }
             else if (type == "IHDR") throw new InvalidDataException("Повторный IHDR.");
+            if (type == "IDAT")
+            {
+                if (imageDataEnded) warnings.Add("Блоки IDAT не идут подряд.");
+                imageData = true;
+            }
+            else if (imageData) imageDataEnded = true;
+            if (type == "PLTE")
+            {
+                if (palette || imageData || size == 0 || size > 768 || size % 3 != 0 || color is 0 or 4)
+                    warnings.Add("Некорректная палитра PLTE.");
+                palette = true;
+            }
+            if ((typeBytes[2] & 32) != 0) warnings.Add("Установлен зарезервированный бит типа блока.");
+            if ((typeBytes[0] & 32) == 0 && type is not ("IHDR" or "PLTE" or "IDAT" or "IEND"))
+                warnings.Add("Неизвестный критический блок: " + type);
             uint crc = uint.MaxValue;
             foreach (byte b in bytes.Slice(position + 4, size + 4))
                 crc = CrcTable[(crc ^ b) & 255] ^ (crc >> 8);
@@ -57,6 +86,10 @@ public static class PngStructureInspector
                 end = true; break;
             }
         }
-        return new(width, height, depth, color, count, errors, metadata.Order(StringComparer.Ordinal).ToArray(), end, bytes.Length - position);
+        if (!imageData) warnings.Add("Блоки данных изображения IDAT отсутствуют.");
+        if (color == 3 && !palette) warnings.Add("Для индексированного цвета отсутствует PLTE.");
+        if (!end) warnings.Add("IEND отсутствует.");
+        return new(width, height, depth, color, count, errors, metadata.Order(StringComparer.Ordinal).ToArray(), end, bytes.Length - position)
+        { StructureWarnings = warnings.Order(StringComparer.Ordinal).ToArray() };
     }
 }

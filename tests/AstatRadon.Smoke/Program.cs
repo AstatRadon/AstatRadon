@@ -1912,6 +1912,12 @@ var frameJpeg = new byte[] { 0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, 240, 1, 64, 1,
 var pngFixture = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=");
 var pngStructure = PngStructureInspector.Inspect(pngFixture);
 Check(pngStructure.Width == 1 && pngStructure.Height == 1 && pngStructure.HasEnd, "PNG structure reads dimensions and end marker");
+Check(pngStructure.StructureWarnings.Count == 0, "Valid PNG has no structural warnings");
+var invalidColorPng = (byte[])pngFixture.Clone();
+invalidColorPng[25] = 7;
+Check(PngStructureInspector.Inspect(invalidColorPng).StructureWarnings.Count > 0, "PNG flags invalid color type");
+var missingDataPng = pngFixture[..33];
+Check(PngStructureInspector.Inspect(missingDataPng).StructureWarnings.Count >= 2, "PNG flags missing IDAT and IEND");
 var corruptedPng = (byte[])pngFixture.Clone();
 corruptedPng[29] ^= 1;
 Check(PngStructureInspector.Inspect(corruptedPng).CrcErrors > pngStructure.CrcErrors, "PNG detects corrupted CRC");
