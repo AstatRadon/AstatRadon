@@ -1188,6 +1188,18 @@ finally
 
 static void ThrowForDiagnosticLog() => throw new InvalidOperationException("exception-secret-canary");
 
+var csvResult = ToolEngine.Execute("csv.json", "name,value\r\n\"a,b\",\"one\"\"two\"\r\nnext,\"line1\nline2\"");
+using (var csvDoc = System.Text.Json.JsonDocument.Parse(csvResult))
+{
+    Check(csvDoc.RootElement.GetArrayLength() == 2 &&
+          csvDoc.RootElement[0].GetProperty("name").GetString() == "a,b" &&
+          csvDoc.RootElement[0].GetProperty("value").GetString() == "one\"two" &&
+          csvDoc.RootElement[1].GetProperty("value").GetString() == "line1\nline2",
+          "CSV preserves quoted fields and multiline values");
+}
+Check(new[] { "a,a\n1,2", "a,b\n1", "a\n\"unclosed", "a\n\"x\"z", "a\nb\"c" }
+    .All(value => !ToolEngine.ValidateInput("csv.json", value).IsValid), "CSV rejects malformed tables");
+
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");

@@ -26,7 +26,7 @@ public static partial class ToolEngine
 
 	private static readonly UTF8Encoding Utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-	public static IReadOnlyList<ToolOperation> Operations { get; } = Array.AsReadOnly(new ToolOperation[42]
+	public static IReadOnlyList<ToolOperation> Operations { get; } = Array.AsReadOnly(new ToolOperation[43]
 	{
 		new ToolOperation("recon.dns", "Разведка", "DNS: адреса домена"),
 		new ToolOperation("recon.ip", "Разведка", "Разбор IP-адреса"),
@@ -60,6 +60,7 @@ public static partial class ToolEngine
 		new ToolOperation("decimal.binary", "Кодинг", "Decimal → Binary"),
 		new ToolOperation("decimal.hex", "Кодинг", "Decimal → Hex"),
 		new ToolOperation("code.template", "Кодинг", "Шаблон кода (язык во вводе)"),
+		new ToolOperation("csv.json", "Кодинг", "CSV → JSON"),
 		new ToolOperation("json.pretty", "Кодинг", "JSON Pretty Print"),
 		new ToolOperation("json.minify", "Кодинг", "JSON Minify"),
 		new ToolOperation("json.validate", "Кодинг", "JSON Validation"),
@@ -86,7 +87,11 @@ public static partial class ToolEngine
 		{
 			switch (operation)
 			{
-				case "bytes":
+				case "csv.json":
+                    try { _ = CsvTable.ToJson(input); }
+                    catch (FormatException ex) { return ToolInputValidationResult.Invalid(ex.Message); }
+                    break;
+                case "bytes":
 					if (string.IsNullOrWhiteSpace(input)) break;
 					int length = int.Parse(input, NumberStyles.Integer, CultureInfo.InvariantCulture);
 					if (length is < 1 or > 65536) return ToolInputValidationResult.Invalid("Укажите длину от 1 до 65 536 байт.");
@@ -184,7 +189,8 @@ public static partial class ToolEngine
 			"sha512" => Convert.ToHexString(SHA512.HashData(bytes)), 
 			"sha1" => Convert.ToHexString(SHA1.HashData(bytes)), 
 			"md5" => Convert.ToHexString(MD5.HashData(bytes)), 
-			"json.pretty" => Json(input, pretty: true, sorted: false), 
+			"csv.json" => CsvTable.ToJson(input, cancellation),
+			"json.pretty" => Json(input, pretty: true, sorted: false),
 			"json.minify" => Json(input, pretty: false, sorted: false), 
 			"json.sort" => Json(input, pretty: true, sorted: true), 
 			"json.validate" => ValidateJson(input), 
