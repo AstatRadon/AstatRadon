@@ -4,10 +4,15 @@ using System.Text.Json;
 namespace AstatRadon.Core.Tools;
 
 public sealed record CerberusTimelineEntry(DateTimeOffset AtUtc, string Kind);
+public sealed record CerberusActivityMinute(DateTimeOffset StartUtc, int Observations);
 
 public sealed record CerberusObservationSummary(int Events, DateTimeOffset FirstUtc, DateTimeOffset LastUtc,
     IReadOnlyDictionary<string, int> Counts, bool EndObserved, string SourceSha256,
-    IReadOnlyList<CerberusTimelineEntry> Timeline);
+    IReadOnlyList<CerberusTimelineEntry> Timeline)
+{
+    public IReadOnlyList<CerberusActivityMinute> ActivityMinutes { get; init; } = [];
+    public int OmittedActivityEvents { get; init; }
+}
 
 /// <summary>Reads a manually exported guest observation log as untrusted data.</summary>
 public static class CerberusObservationReport
@@ -43,12 +48,15 @@ public static class CerberusObservationReport
             report.EndObserved,
             report.Counts,
             report.Timeline,
+            report.ActivityMinutes,
+            report.OmittedActivityEvents,
             omittedTimelineEvents = report.Events - report.Timeline.Count,
             provenanceVerified = false
         }, new JsonSerializerOptions { WriteIndented = true });
     }
 
     public const int TimelineLimit = 200;
+    public const int ActivityMinuteLimit = 120;
     public const int MaximumBytes = 16 * 1024 * 1024;
     private static readonly HashSet<string> Kinds = new(StringComparer.Ordinal)
     {
@@ -74,6 +82,8 @@ public static class CerberusObservationReport
         catch (DecoderFallbackException ex) { throw new InvalidDataException("Отчёт должен быть в UTF-8.", ex); }
         var timeline = new List<CerberusTimelineEntry>();
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        var minutes = new SortedDictionary<DateTimeOffset, int>();
+        int omittedActivityEvents = 0;
         DateTimeOffset? first = null, last = null;
         int total = 0;
         DateTimeOffset? previous = null;
@@ -112,12 +122,23 @@ public static class CerberusObservationReport
                 first = first is null || stamp < first ? stamp : first;
                 last = last is null || stamp > last ? stamp : last;
                 counts[name] = counts.GetValueOrDefault(name) + 1;
+                if (observation)
+                {
+                    var minute = new DateTimeOffset(stamp.Ticks - stamp.Ticks % TimeSpan.TicksPerMinute, TimeSpan.Zero);
+                    if (minutes.ContainsKey(minute) || minutes.Count < ActivityMinuteLimit)
+                        minutes[minute] = minutes.GetValueOrDefault(minute) + 1;
+                    else omittedActivityEvents++;
+                }
                 if (timeline.Count < TimelineLimit) timeline.Add(new(stamp, name));
             }
             catch (JsonException ex) { throw new InvalidDataException("Некорректный JSONL CERBERUS.", ex); }
         }
         if (total == 0 || !counts.ContainsKey("monitor started")) throw new InvalidDataException("Нет начальной записи наблюдения.");
         var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(buffer.GetBuffer().AsSpan(0, (int)buffer.Length)));
-        return new(total, first!.Value, last!.Value, counts, counts.ContainsKey("monitor ended"), digest, timeline);
+        return new(total, first!.Value, last!.Value, counts, counts.ContainsKey("monitor ended"), digest, timeline)
+        {
+            ActivityMinutes = minutes.Select(pair => new CerberusActivityMinute(pair.Key, pair.Value)).ToArray(),
+            OmittedActivityEvents = omittedActivityEvents
+        };
     }
 }

@@ -2682,6 +2682,19 @@ try
     {
         var limited = await CerberusObservationReport.ReadAsync(longStream);
         Check(limited.Events == 207 && limited.Timeline.Count == CerberusObservationReport.TimelineLimit, "CERBERUS timeline is bounded");
+        Check(limited.ActivityMinutes.Count == 1 && limited.ActivityMinutes[0].Observations == 205 &&
+            limited.OmittedActivityEvents == 0, "CERBERUS activity includes observations beyond the timeline limit");
+    }
+    var minuteReport = string.Join("\n", new[] {
+        System.Text.Json.JsonSerializer.Serialize(new { atUtc = DateTimeOffset.UnixEpoch, kind = "monitor started", data = new { } }),
+        System.Text.Json.JsonSerializer.Serialize(new { atUtc = DateTimeOffset.UnixEpoch, kind = "sample process started in sandbox", data = new { } })
+    }.Concat(Enumerable.Range(0, 121).Select(i =>
+        System.Text.Json.JsonSerializer.Serialize(new { atUtc = DateTimeOffset.UnixEpoch.AddMinutes(i), kind = "file added", data = new { } }))));
+    using (var minuteStream = new MemoryStream(Encoding.UTF8.GetBytes(minuteReport)))
+    {
+        var activity = await CerberusObservationReport.ReadAsync(minuteStream);
+        Check(activity.ActivityMinutes.Count == 120 && activity.OmittedActivityEvents == 1,
+            "CERBERUS activity limits distinct minutes and counts omitted observations");
     }
     foreach (var invalidLifecycle in new[] {
         "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"file added\",\"data\":{}}",

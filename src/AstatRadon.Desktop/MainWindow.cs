@@ -3802,6 +3802,9 @@ public sealed class MainWindow : Window
                         "\n\nВременная шкала (UTC):\n" +
                         string.Join("\n", report.Timeline.Select(item => $"{item.AtUtc:O} · {item.Kind}")) +
                         (report.Events > report.Timeline.Count ? $"\nСкрыто записей: {report.Events - report.Timeline.Count}" : "") +
+                        "\nАктивность по минутам (UTC):\n" +
+                        string.Join("\n", report.ActivityMinutes.Select(item => $"{item.StartUtc:yyyy-MM-dd HH:mm} · {item.Observations}")) +
+                        (report.OmittedActivityEvents > 0 ? $"\nЗа пределами лимита минут: {report.OmittedActivityEvents}" : "") +
                         "\nФайл предоставлен вручную. Подлинность и полнота наблюдений не подтверждены.";
                 }
                 else if (entry.Item2 == "cerberus.prepare")
