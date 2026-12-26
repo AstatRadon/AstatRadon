@@ -8513,6 +8513,53 @@ try {
                                 RefreshPicker();
                                 message.Text = "Шаг удалён. Проверьте оставшиеся зависимости.";
                             }));
+                            panel.Children.Add(Button("Сохранить черновик JSON", async () =>
+                            {
+                                try
+                                {
+                                    SaveStep();
+                                    if (!AstatRadon.Core.Tools.CustomWorkflowDefinition.IsValid(draft))
+                                    { message.Text = "Перед сохранением заполните все шаги."; return; }
+                                    var picker = new FileSavePicker { SuggestedFileName = "astat-operation-workflow" };
+                                    picker.FileTypeChoices.Add("JSON", [".json"]);
+                                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                    var file = await picker.PickSaveFileAsync();
+                                    if (file is null) return;
+                                    await FileIO.WriteTextAsync(file, JsonSerializer.Serialize(draft, new JsonSerializerOptions { WriteIndented = true }));
+                                    message.Text = "Черновик сохранён локально.";
+                                }
+                                catch (Exception ex) { message.Text = "Не удалось сохранить: " + Explain(ex); }
+                            }));
+                            panel.Children.Add(Button("Загрузить черновик JSON", async () =>
+                            {
+                                try
+                                {
+                                    var picker = new FileOpenPicker();
+                                    picker.FileTypeFilter.Add(".json");
+                                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                    var file = await picker.PickSingleFileAsync();
+                                    if (file is null) return;
+                                    using var stream = await file.OpenStreamForReadAsync();
+                                    using var buffer = new MemoryStream();
+                                    var chunk = new byte[4096];
+                                    int count;
+                                    while ((count = await stream.ReadAsync(chunk.AsMemory())) > 0)
+                                    {
+                                        if (buffer.Length + count > 100000) throw new InvalidDataException("Файл слишком большой.");
+                                        buffer.Write(chunk, 0, count);
+                                    }
+                                    var loaded = JsonSerializer.Deserialize<AstatRadon.Core.Tools.CustomWorkflowStep[]>(buffer.ToArray(),
+                                        new JsonSerializerOptions { MaxDepth = 16 });
+                                    if (!AstatRadon.Core.Tools.CustomWorkflowDefinition.IsValid(loaded))
+                                        throw new InvalidDataException("Некорректные шаги или зависимости.");
+                                    draft.Clear();
+                                    draft.AddRange(loaded!);
+                                    selected = 0;
+                                    RefreshPicker();
+                                    message.Text = "Черновик загружен. Проверьте шаги перед созданием процесса.";
+                                }
+                                catch (Exception ex) { message.Text = "Не удалось загрузить: " + Explain(ex); }
+                            }));
                             panel.Children.Add(message);
                             var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Пользовательский Operation Workflow",
                                 Content = new ScrollViewer { Content = panel, MaxHeight = 480 },
