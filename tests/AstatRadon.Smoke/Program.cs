@@ -1928,6 +1928,10 @@ using (var ctFields = System.Text.Json.JsonDocument.Parse("""[{"id":12345,"issue
 }
 var ctBefore = """{"id":"123","issuer":"Example CA","names":["example.org"],"notAfter":"2027"}""";
 var ctAfter = """{"id":"123","issuer":"Updated CA","names":["example.org"],"notAfter":"2027"}""";
+Check(ShadowSnapshotComparison.DescribeDnsStatus(0, 3).Contains("NXDOMAIN") &&
+      ShadowSnapshotComparison.DescribeDnsStatus(null, 2).Contains("не сохранён") &&
+      ShadowSnapshotComparison.DescribeDnsStatus(0, 0).Contains("NOERROR"),
+      "SHADOW distinguishes DNS response status from record differences");
 var ctDiff = ShadowSnapshotComparison.Compare("example.org", "CT", "a", [ctBefore], "example.org", "CT", "b", [ctAfter]);
 Check(ctDiff.Added.Contains(ctAfter) && ctDiff.Removed.Contains(ctBefore) && !ctDiff.HashEqual,
     "SHADOW CT comparisons retain issuer and name changes even when certificate ID and expiry match");

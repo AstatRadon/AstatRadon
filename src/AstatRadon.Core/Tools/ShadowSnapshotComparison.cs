@@ -3,6 +3,16 @@ namespace AstatRadon.Core.Tools;
 public sealed record ShadowDifference(IReadOnlyList<string> Added, IReadOnlyList<string> Removed, bool HashEqual);
 public static class ShadowSnapshotComparison
 {
+    public static string DescribeDnsStatus(int? before, int? after)
+    {
+        static string Name(int? value) => value switch
+        {
+            null => "не сохранён", 0 => "0 · NOERROR", 2 => "2 · SERVFAIL",
+            3 => "3 · NXDOMAIN", 5 => "5 · REFUSED", _ => value.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        };
+        return $"DNS RCODE: {Name(before)} → {Name(after)}";
+    }
+
     public static string ExportJson(string domain, string type, string beforeHash, string afterHash,
         DateTimeOffset beforeTime, DateTimeOffset afterTime, ShadowDifference difference, int? beforeDnsStatus = null, int? afterDnsStatus = null)
     {

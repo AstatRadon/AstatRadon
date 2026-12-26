@@ -7565,7 +7565,14 @@ try {
                                 IEnumerable<string> Records(JsonElement h) => h.GetProperty("records").EnumerateArray().Select(r => r.GetString() ?? "");
                                 var diff = ShadowSnapshotComparison.Compare(Field(first, "domain"), Field(first, "type"), Field(first, "contentHash"), Records(first),
                                     Field(second, "domain"), Field(second, "type"), Field(second, "contentHash"), Records(second));
-                                shadowOutput.Text = $"Хеши {(diff.HashEqual ? "совпадают" : "различаются")}\nДобавлено ({diff.Added.Count})\n{string.Join("\n", diff.Added)}\nУдалено ({diff.Removed.Count})\n{string.Join("\n", diff.Removed)}";
+                                static int? DnsStatus(JsonElement snapshot) =>
+                                    snapshot.TryGetProperty("dnsStatus", out var value) && value.ValueKind == JsonValueKind.Number &&
+                                    value.TryGetInt32(out var code) ? code : null;
+                                var beforeDnsStatus = DnsStatus(first);
+                                var afterDnsStatus = DnsStatus(second);
+                                var dnsDescription = Field(first, "type") == "CT" ? "" :
+                                    "\n" + ShadowSnapshotComparison.DescribeDnsStatus(beforeDnsStatus, afterDnsStatus);
+                                shadowOutput.Text = $"Хеши {(diff.HashEqual ? "совпадают" : "различаются")}\nДобавлено ({diff.Added.Count})\n{string.Join("\n", diff.Added)}\nУдалено ({diff.Removed.Count})\n{string.Join("\n", diff.Removed)}{dnsDescription}";
                                 var exportPanel = new StackPanel { Spacing = 8 };
                                 exportPanel.Children.Add(new TextBlock { Text = "Экспорт содержит домен, тип, время, хеши и различия выбранных снимков.", TextWrapping = TextWrapping.Wrap });
                                 var exportChoice = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение готово",
