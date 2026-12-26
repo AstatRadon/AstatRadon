@@ -6284,12 +6284,25 @@ try {
                             var diffText = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = Brush(UiTokens.Text) };
                             versionsPanel.Children.Add(from);
                             versionsPanel.Children.Add(to);
+                            string? comparisonExport = null;
                             versionsPanel.Children.Add(Button("Сравнить версии", () =>
                             {
                                 if (from.SelectedItem is not string a || to.SelectedItem is not string b) return;
                                 var before = verifiedVersions.Single(v => v.Number.ToString() == a).Content;
                                 var after = verifiedVersions.Single(v => v.Number.ToString() == b).Content;
                                 var diff = AstatRadon.Core.Diagnostics.ReportVersionComparison.CompareChanges(before, after);
+                                var beforeVersion = verifiedVersions.Single(v => v.Number.ToString() == a);
+                                var afterVersion = verifiedVersions.Single(v => v.Number.ToString() == b);
+                                comparisonExport = JsonSerializer.Serialize(new
+                                {
+                                    format = "astatradon-report-comparison-v1", comparedAtUtc = DateTimeOffset.UtcNow,
+                                    operationId = operation.Id,
+                                    before = new { version = beforeVersion.Number, sha256 = beforeVersion.Hash },
+                                    after = new { version = afterVersion.Number, sha256 = afterVersion.Hash },
+                                    diff.UsedSingleRangeFallback, diff.Changes,
+                                    limitation = "Сравнение показывает изменения текста. Хеши не удостоверяют происхождение отчёта."
+                                }, new JsonSerializerOptions { WriteIndented = true });
+
                                 var lines = diff.Changes.SelectMany(change =>
                                     new[] { $"Строки {change.BeforeLine} → {change.AfterLine}" }
                                     .Concat(change.Removed.Select(l => "− " + l))
@@ -6300,6 +6313,23 @@ try {
                                     (lines.Length > 200 ? "\nПоказаны первые 200 строк изменений." : "");
                             }));
                             versionsPanel.Children.Add(diffText);
+                            var exportComparison = Button("Экспортировать сравнение JSON", async () =>
+                            {
+                                if (comparisonExport is null) { status.Text = "Сначала сравните версии."; return; }
+                                try
+                                {
+                                    var picker = new FileSavePicker { SuggestedFileName = $"black-ops-operation-{operation.Id:N}-report-comparison" };
+                                    picker.FileTypeChoices.Add("JSON", [".json"]);
+                                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                    var file = await picker.PickSaveFileAsync();
+                                    if (file is null) return;
+                                    await FileIO.WriteTextAsync(file, comparisonExport);
+                                    status.Text = "Сравнение версий сохранено локально.";
+                                }
+                                catch (Exception ex) { status.Text = "Не удалось экспортировать сравнение: " + Explain(ex); }
+                            });
+                            versionsPanel.Children.Add(exportComparison);
+
                         }
                             if (!historyEnded && versions.Count > 0 && versions.Count % 20 == 0)
                             {
