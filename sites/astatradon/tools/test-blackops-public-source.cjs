@@ -93,3 +93,7 @@ if (!ru.includes('Для решения нужны подтверждения п
     !en.includes('A decision requires authority and recovery confirmations and an evidence reference'))
   throw new Error('NEMESIS public pages must disclose evidence requirements for decisions');
 console.log('PASS NEMESIS decision evidence disclosure');
+if (!ru.includes('результат ручной повторной проверки') || !en.includes('manual follow-up review') ||
+    !ru.includes('4000 символов') || !en.includes('4,000-character limit'))
+  throw new Error('NEMESIS must disclose manual follow-up results and transfer size limit');
+console.log('PASS NEMESIS follow-up review disclosure');
