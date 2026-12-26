@@ -94,6 +94,20 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     .Select(t => t.Item1).SequenceEqual(["late", "soon", "later", "none", "finished"]),
     "Task deadline ordering keeps finished tasks last");
 
+{
+    var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid();
+    WorkflowTask[] tasks = [new(a, "done", [], true, "approved"), new(b, "open", [a], false, null), new(c, "open", [b], false, null)];
+    var result = OperationWorkflowAnalysis.Analyze(tasks);
+    Check(!result.HasCycle && result.LongestChain.SequenceEqual(new[] { a, b, c }) &&
+        result.Tasks.Single(t => t.Id == b).Ready && result.Tasks.Single(t => t.Id == c).Blocking.Contains(b),
+        "Workflow identifies ready tasks and longest dependency chain");
+    var rejected = OperationWorkflowAnalysis.Analyze([new(a, "done", [], true, "rejected"), tasks[1]]);
+    Check(!rejected.Tasks.Single(t => t.Id == b).Ready, "Workflow requires approved independent review");
+    var cyclic = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null), new(b, "open", [a], false, null)]);
+    Check(cyclic.HasCycle && cyclic.LongestChain.Count == 0, "Workflow detects cycles");
+    var missing = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null)]);
+    Check(!missing.Tasks[0].Ready, "Workflow treats missing prerequisites as blockers");
+}
 var difference = ReportVersionComparison.Compare("a\r\nb\r\nc", "a\nx\nc");
 Check(difference.FirstChangedLine == 2 && difference.Removed.SequenceEqual(new[] { "b" }) &&
     difference.Added.SequenceEqual(new[] { "x" }), "Report version comparison identifies changed lines");

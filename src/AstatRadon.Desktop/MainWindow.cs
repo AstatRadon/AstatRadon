@@ -8045,6 +8045,28 @@ try {
                         void RenderWorkflowGraph(Guid? focus)
                         {
                         graphPanel.Children.Clear();
+
+                        var analysisTasks = candidates.Select(task => new WorkflowTask(TaskGraphId(task)!.Value,
+                            TaskGraphText(task, "status"),
+                            task.TryGetProperty("dependsOn", out var parents) && parents.ValueKind == JsonValueKind.Array
+                                ? parents.EnumerateArray().Where(v => v.TryGetGuid(out _)).Select(v => v.GetGuid()).ToArray() : [],
+                            task.TryGetProperty("requiresIndependentReview", out var review) && review.ValueKind == JsonValueKind.True,
+                            TaskGraphText(task, "reviewDecision"))).ToArray();
+                        var analysis = OperationWorkflowAnalysis.Analyze(analysisTasks);
+                        var stateById = analysis.Tasks.ToDictionary(t => t.Id);
+                        var chainIds = analysis.LongestChain.ToHashSet();
+                        var readyCount = analysis.Tasks.Count(t => t.Ready);
+                        graphPanel.Children.Add(new TextBlock
+                        {
+                            Text = analysis.HasCycle ? "Обнаружен цикл зависимостей. Готовность задач не определена." :
+                                $"Готовы к работе · {readyCount} из {analysis.Tasks.Count}. Самая длинная цепочка · {analysis.LongestChain.Count} задач.",
+                            Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap
+                        });
+                        graphPanel.Children.Add(new TextBlock
+                        {
+                            Text = "Цепочка · " + string.Join(" → ", analysis.LongestChain.Select(id => TaskGraphText(byId[id], "title"))),
+                            Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap
+                        });
                         var graphTasks = Nearby(focus).Take(60).ToArray();
                         var graphIds = graphTasks.Select(task => TaskGraphId(task)!.Value).ToHashSet();
                         var dependencies = graphTasks.ToDictionary(task => TaskGraphId(task)!.Value, task => task.TryGetProperty("dependsOn", out var deps) && deps.ValueKind == JsonValueKind.Array
@@ -8084,12 +8106,15 @@ try {
                         {
                             var id = TaskGraphId(task)!.Value;
                             var position = positions[id];
-                            var node = new Microsoft.UI.Xaml.Controls.Button { Width = graphNodeWidth, Height = graphNodeHeight, Content = new TextBlock { Text = TaskGraphText(task, "title"), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis }, BorderBrush = Brush(UiTokens.Accent), BorderThickness = new Thickness(1) };
+                            var node = new Microsoft.UI.Xaml.Controls.Button { Width = graphNodeWidth, Height = graphNodeHeight, Content = new TextBlock { Text = TaskGraphText(task, "title"), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis }, BorderBrush = Brush(chainIds.Contains(id) ? UiTokens.Accent : UiTokens.CardBorder), BorderThickness = new Thickness(chainIds.Contains(id) ? 2 : 1) };
                             node.Click += (_, _) =>
                             {
                                 var parentNames = graphTasks.Where(parent => dependencies[id].Contains(TaskGraphId(parent)!.Value)).Select(parent => TaskGraphText(parent, "title"));
                                 var childNames = graphTasks.Where(child => dependencies[TaskGraphId(child)!.Value].Contains(id)).Select(child => TaskGraphText(child, "title"));
-                                graphDetail.Text = $"{TaskGraphText(task, "title")} · {TaskGraphText(task, "status")}\nПредпосылки в графе · {string.Join(", ", parentNames.DefaultIfEmpty("нет"))}\nСледующие задачи в графе · {string.Join(", ", childNames.DefaultIfEmpty("нет"))}";
+                                var state = stateById[id];
+                                var blockers = state.Blocking.Select(parent => byId.TryGetValue(parent, out var item) ? TaskGraphText(item, "title") : parent.ToString());
+                                graphDetail.Text = $"Готовность · {(state.Ready ? "готова" : "не готова к началу")}\nБлокирующие задачи · {string.Join(", ", blockers.DefaultIfEmpty("нет"))}\n" +
+                                    $"{TaskGraphText(task, "title")} · {TaskGraphText(task, "status")}\nПредпосылки в графе · {string.Join(", ", parentNames.DefaultIfEmpty("нет"))}\nСледующие задачи в графе · {string.Join(", ", childNames.DefaultIfEmpty("нет"))}";
                             };
                             Canvas.SetLeft(node, position.X); Canvas.SetTop(node, position.Y); workflowGraph.Children.Add(node);
                         }
