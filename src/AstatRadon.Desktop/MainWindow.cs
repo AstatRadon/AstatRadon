@@ -7568,6 +7568,9 @@ try {
                                     value.TryGetInt32(out var code) ? code : null;
                                 foreach (var snapshot in new[] { first, second })
                                 {
+                                    if (Field(snapshot, "type") == "CT" &&
+                                        !ShadowSnapshotComparison.VerifyCertificateHash(Records(snapshot), Field(snapshot, "contentHash")))
+                                        throw new InvalidDataException("Хеш CT-снимка не соответствует сохранённым данным.");
                                     var code = DnsStatus(snapshot);
                                     if (Field(snapshot, "type") != "CT" && code.HasValue &&
                                         !ShadowSnapshotComparison.VerifyDnsHash(code.Value, Records(snapshot), Field(snapshot, "contentHash")))

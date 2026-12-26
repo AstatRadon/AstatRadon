@@ -3,6 +3,35 @@ namespace AstatRadon.Core.Tools;
 public sealed record ShadowDifference(IReadOnlyList<string> Added, IReadOnlyList<string> Removed, bool HashEqual);
 public static class ShadowSnapshotComparison
 {
+    private sealed record CertificateRecord(
+        [property: System.Text.Json.Serialization.JsonPropertyName("id")] string? Id,
+        [property: System.Text.Json.Serialization.JsonPropertyName("issuer")] string? Issuer,
+        [property: System.Text.Json.Serialization.JsonPropertyName("loggedAt")] string? LoggedAt,
+        [property: System.Text.Json.Serialization.JsonPropertyName("notBefore")] string? NotBefore,
+        [property: System.Text.Json.Serialization.JsonPropertyName("notAfter")] string? NotAfter,
+        [property: System.Text.Json.Serialization.JsonPropertyName("names")] string[] Names);
+
+    public static bool VerifyCertificateHash(IEnumerable<string> records, string expectedHash)
+    {
+        if (expectedHash.Length != 64) return false;
+        try
+        {
+            var parsed = new List<CertificateRecord>();
+            foreach (var record in records)
+            {
+                if (parsed.Count >= 50) return false;
+                var item = System.Text.Json.JsonSerializer.Deserialize<CertificateRecord>(record);
+                if (item?.Names is null || item.Names.Length > 20) return false;
+                parsed.Add(item);
+            }
+            // PostgreSQL jsonb may reorder object properties. Restore the server's serialization order.
+            var canonical = System.Text.Json.JsonSerializer.Serialize(parsed);
+            var actual = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(canonical)));
+            return string.Equals(actual, expectedHash, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (System.Text.Json.JsonException) { return false; }
+    }
+
     public static bool VerifyDnsHash(int status, IEnumerable<string> records, string expectedHash)
     {
         if (status is < 0 or > 15 || expectedHash.Length != 64) return false;

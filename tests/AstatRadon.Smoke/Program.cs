@@ -1928,6 +1928,13 @@ using (var ctFields = System.Text.Json.JsonDocument.Parse("""[{"id":12345,"issue
 }
 var ctBefore = """{"id":"123","issuer":"Example CA","names":["example.org"],"notAfter":"2027"}""";
 var ctAfter = """{"id":"123","issuer":"Updated CA","names":["example.org"],"notAfter":"2027"}""";
+var ctCanonical = """[{"id":"1","issuer":"CA","loggedAt":null,"notBefore":null,"notAfter":null,"names":["example.org"]}]""";
+var ctHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ctCanonical)));
+var ctReordered = """{"names":["example.org"],"notAfter":null,"notBefore":null,"loggedAt":null,"issuer":"CA","id":"1"}""";
+Check(ShadowSnapshotComparison.VerifyCertificateHash([ctReordered], ctHash) &&
+      !ShadowSnapshotComparison.VerifyCertificateHash([ctReordered.Replace("CA", "other")], ctHash) &&
+      !ShadowSnapshotComparison.VerifyCertificateHash(["invalid json"], ctHash),
+    "SHADOW verifies CT hashes despite jsonb property reordering");
 var dnsHashFixture = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("0\n192.0.2.1")));
 Check(ShadowSnapshotComparison.VerifyDnsHash(0, ["192.0.2.1"], dnsHashFixture) &&
       !ShadowSnapshotComparison.VerifyDnsHash(3, ["192.0.2.1"], dnsHashFixture) &&
