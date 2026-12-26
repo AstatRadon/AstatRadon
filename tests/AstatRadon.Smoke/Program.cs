@@ -1829,8 +1829,11 @@ Check(mainWindowSource.Contains("Я подтверждаю отправку IOC 
       communityApiClientSource.Contains("LookupBlackOperationsThreatFoxAsync", StringComparison.Ordinal) &&
       communityApiClientSource.Contains("LookupBlackOperationsUrlhausAsync", StringComparison.Ordinal),
     "BLACK OPS IOC Hunter requires explicit external-query consent and keeps material submission a separate user action");
-Check(mainWindowSource.Contains("GetBlackOperationsMessagesAsync(operation.Id, roomNames[selectedRoom])", StringComparison.Ordinal) &&
+Check(mainWindowSource.Contains("GetBlackOperationsMessagesAsync(operation.Id, roomNames[selectedRoom], null, roomToken)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("SendBlackOperationsMessageAsync(operation.Id, messageInput.Text, roomNames[selectedRoom])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("messageRows.Unloaded", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("roomLifetime.Cancel()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("roomTimer.Stop()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сообщение участникам этой операции", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Communicate", StringComparison.Ordinal),
     "BLACK OPS tactical communications are operation-scoped and use a separately assigned capability");
