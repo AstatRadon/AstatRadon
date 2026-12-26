@@ -76,6 +76,26 @@ public static class ShadowSnapshotComparison
         catch (System.Text.Json.JsonException) { return false; }
     }
 
+    public static AstatRadon.Core.Models.BlackOperationsMaterialCreateRequest CreateDnsChangeLead(
+        string domain, string type, long beforeId, long afterId, DateTimeOffset beforeTime, DateTimeOffset afterTime,
+        string beforeHash, string afterHash, int beforeStatus, int afterStatus,
+        IReadOnlyList<string> before, IReadOnlyList<string> after)
+    {
+        if (string.IsNullOrWhiteSpace(domain) || domain.Length > 253 ||
+            type is not ("A" or "AAAA" or "CNAME" or "MX" or "NS" or "TXT") ||
+            beforeId <= 0 || afterId <= 0 || beforeId == afterId || beforeTime >= afterTime ||
+            !VerifyDnsHash(beforeStatus, before, beforeHash) || !VerifyDnsHash(afterStatus, after, afterHash))
+            throw new ArgumentException("Нужны два последовательных DNS-снимка с подтверждёнными хешами.");
+        var diff = Compare(domain, type, beforeHash, before, domain, type, afterHash, after, beforeStatus, afterStatus);
+        if (diff.HashEqual) throw new ArgumentException("Изменений DNS не обнаружено.");
+        var summary = $"DNS {type} · {domain}. Снимок #{beforeId} {beforeTime.ToUniversalTime():O}, SHA-256 {beforeHash}. " +
+            $"Снимок #{afterId} {afterTime.ToUniversalTime():O}, SHA-256 {afterHash}. " +
+            $"{DescribeDnsStatus(beforeStatus, afterStatus)}. Добавлено: {diff.Added.Count}, удалено: {diff.Removed.Count}. " +
+            "Изменение публичного ответа не подтверждает инцидент. Требуется независимая проверка.";
+        return new("SHADOW · изменение DNS", "Публичный DNS", $"SHADOW · {domain} · {type} · #{beforeId} → #{afterId}",
+            summary, 1, "lead", null);
+    }
+
     public static bool VerifyDnsHash(int status, IEnumerable<string> records, string expectedHash)
     {
         if (status is < 0 or > 15 || expectedHash.Length != 64) return false;

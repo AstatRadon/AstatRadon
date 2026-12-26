@@ -2089,6 +2089,17 @@ Check(shadowLead.Classification == "lead" && shadowLead.Summary.Contains(leadHas
 try { _ = ShadowSnapshotComparison.CreateCertificateLead("example.org", 7, DateTimeOffset.UtcNow, new string('0', 64), [leadRecord], DateTimeOffset.UtcNow); throw new Exception("Invalid CT hash accepted"); }
 catch (ArgumentException) { }
 
+string DnsHash(string record) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("0\n" + record)));
+var dnsLead = ShadowSnapshotComparison.CreateDnsChangeLead("example.org", "A", 1, 2,
+    DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddMinutes(1), DnsHash("192.0.2.1"), DnsHash("192.0.2.2"),
+    0, 0, ["192.0.2.1"], ["192.0.2.2"]);
+Check(dnsLead.Classification == "lead" && dnsLead.Summary.Contains(DnsHash("192.0.2.2")),
+    "SHADOW DNS change lead retains verified snapshot provenance");
+try { _ = ShadowSnapshotComparison.CreateDnsChangeLead("example.org", "A", 1, 2, DateTimeOffset.UnixEpoch,
+    DateTimeOffset.UnixEpoch.AddMinutes(1), DnsHash("192.0.2.1"), DnsHash("192.0.2.1"), 0, 0,
+    ["192.0.2.1"], ["192.0.2.1"]); throw new Exception("Unchanged DNS accepted"); }
+catch (ArgumentException) { }
+
 var ctCanonical = """[{"id":"1","issuer":"CA","loggedAt":null,"notBefore":null,"notAfter":null,"names":["example.org"]}]""";
 var ctHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ctCanonical)));
 var ctReordered = """{"names":["example.org"],"notAfter":null,"notBefore":null,"loggedAt":null,"issuer":"CA","id":"1"}""";
