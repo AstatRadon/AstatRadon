@@ -3839,6 +3839,7 @@ try
         await archiveSource.SaveNoteAsync(new Note("archive-evidence", "Evidence · sample", $"SHA-256: {savedEvidence.Sha256}\nЛокальная копия: {archiveBlob}", false, false, DateTimeOffset.UtcNow, "Evidence"));
         var archivePath = Path.Combine(directory.FullName, "investigation.arvbackup");
         await InvestigationArchiveStore.ExportAsync(archiveSource, archivePath, archiveVault);
+        Check(await InvestigationArchiveStore.ValidateAsync(archivePath) == 1, "Investigation archive validates without importing");
         var archiveTarget = new LocalStore(Path.Combine(directory.FullName, "archive-target.sqlite"));
         await archiveTarget.InitializeAsync();
         await archiveTarget.SaveNoteAsync(new Note("archive-case", "Local case", "Keep this version", false, false, DateTimeOffset.UtcNow, "Case"));
@@ -3864,6 +3865,10 @@ try
                 else input.CopyTo(output);
             }
         }
+        bool invalidPreviewRejected = false;
+        try { await InvestigationArchiveStore.ValidateAsync(malformedArchive); }
+        catch (InvalidDataException ex) { invalidPreviewRejected = ex.Message.Contains("один файл архива"); }
+        Check(invalidPreviewRejected, "Archive preview rejects duplicate evidence references");
         bool duplicateArchiveRejected = false;
         try { await InvestigationArchiveStore.ImportAsync(archiveTarget, malformedArchive, restoredVault); }
         catch (InvalidDataException ex) { duplicateArchiveRejected = ex.Message.Contains("один файл архива"); }

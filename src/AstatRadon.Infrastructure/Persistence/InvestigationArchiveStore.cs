@@ -103,15 +103,21 @@ public static partial class InvestigationArchiveStore
         }
     }
 
-    public static async Task<int> ImportAsync(LocalStore targetStore, string archivePath, string vaultDirectory, CancellationToken cancellationToken = default)
+    public static Task<int> ImportAsync(LocalStore targetStore, string archivePath, string vaultDirectory, CancellationToken cancellationToken = default) =>
+        RestoreAsync(targetStore ?? throw new ArgumentNullException(nameof(targetStore)), archivePath, vaultDirectory, false, cancellationToken);
+
+    /// <summary>Validates the archive and protected evidence without changing the target database or vault.</summary>
+    public static Task<int> ValidateAsync(string archivePath, CancellationToken cancellationToken = default) =>
+        RestoreAsync(null, archivePath, "", true, cancellationToken);
+
+    private static async Task<int> RestoreAsync(LocalStore? targetStore, string archivePath, string vaultDirectory, bool validateOnly, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(targetStore);
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Восстановление Evidence Vault требует Windows DPAPI.");
         if (new FileInfo(archivePath).Length > MaxArchiveBytes + 10_000_000) throw new InvalidDataException("Размер ZIP-архива превышает допустимый предел.");
         var working = Path.Combine(Path.GetTempPath(), "AstatRadon-restore-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(working);
         var databasePath = Path.Combine(working, DatabaseEntry);
-        var vaultRoot = Path.GetFullPath(vaultDirectory);
+        var vaultRoot = validateOnly ? string.Empty : Path.GetFullPath(vaultDirectory);
         var createdEvidence = new List<string>();
         try
         {
@@ -172,7 +178,9 @@ public static partial class InvestigationArchiveStore
             if (entries.Keys.Any(name => name.StartsWith("evidence/", StringComparison.Ordinal) && manifest.Evidence.All(item => item.Entry != name))) throw new InvalidDataException("В архиве есть Evidence-файл без записи манифеста.");
             if (entries.Keys.Any(name => name != DatabaseEntry && name != ManifestEntry && !name.StartsWith("evidence/", StringComparison.Ordinal))) throw new InvalidDataException("Архив содержит неизвестные файлы.");
 
-            var existing = (await targetStore.SearchNotesAsync()).Select(note => note.Id).ToHashSet(StringComparer.Ordinal);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (validateOnly) return manifest.Evidence.Count;
+            var existing = (await targetStore!.SearchNotesAsync()).Select(note => note.Id).ToHashSet(StringComparer.Ordinal);
             var pathMap = new Dictionary<string, string>(StringComparer.Ordinal);
             Directory.CreateDirectory(vaultRoot);
             if ((File.GetAttributes(vaultRoot) & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException("Evidence Vault не должен быть ссылкой на другой каталог.");
@@ -184,7 +192,7 @@ public static partial class InvestigationArchiveStore
                 createdEvidence.Add(destination);
                 pathMap.Add(item.NoteId, destination);
             }
-            int imported = await targetStore.ImportBackupAsync(databasePath, note =>
+            int imported = await targetStore!.ImportBackupAsync(databasePath, note =>
             {
                 if (!pathMap.TryGetValue(note.Id, out var newPath)) return note;
                 var content = LocalCopyLine().Replace(note.Content, "Локальная копия: " + newPath, 1);

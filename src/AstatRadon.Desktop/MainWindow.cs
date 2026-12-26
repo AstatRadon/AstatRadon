@@ -9295,6 +9295,20 @@ try {
             try { await AstatRadon.Infrastructure.Persistence.InvestigationArchiveStore.ExportAsync(store, file.Path, vault); status.Text = "Архив кейсов и зашифрованных доказательств сохранён локально."; }
             catch (Exception ex) { status.Text = "Не удалось сохранить резервную копию: " + Explain(ex); }
         }));
+        body.Children.Add(Button("Проверить архив без восстановления…", async () =>
+        {
+            var picker = new FileOpenPicker();
+            picker.FileTypeFilter.Add(".arvbackup");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var file = await picker.PickSingleFileAsync();
+            if (file is null) return;
+            try
+            {
+                var count = await AstatRadon.Infrastructure.Persistence.InvestigationArchiveStore.ValidateAsync(file.Path);
+                status.Text = $"Архив проверен. Зашифрованных доказательств: {count}. Локальная база не изменена.";
+            }
+            catch (Exception ex) { status.Text = "Проверка архива не пройдена: " + Explain(ex); }
+        }));
         body.Children.Add(Button("Импортировать резервную копию…", async () =>
         {
             var picker = new FileOpenPicker();
