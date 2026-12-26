@@ -1932,6 +1932,20 @@ Check(ShadowSnapshotComparison.DescribeDnsStatus(0, 3).Contains("NXDOMAIN") &&
       ShadowSnapshotComparison.DescribeDnsStatus(null, 2).Contains("не сохранён") &&
       ShadowSnapshotComparison.DescribeDnsStatus(0, 0).Contains("NOERROR"),
       "SHADOW distinguishes DNS response status from record differences");
+try
+{
+    ShadowSnapshotComparison.Compare("example.org", "A", "same", [], "example.org", "A", "same", [], 0, 3);
+    throw new InvalidOperationException("Inconsistent DNS statuses accepted.");
+}
+catch (InvalidDataException) { }
+try
+{
+    ShadowSnapshotComparison.Compare("example.org", "A", "a", [], "example.org", "A", "b", [], 16, null);
+    throw new InvalidOperationException("Invalid DNS status accepted.");
+}
+catch (InvalidDataException) { }
+Check(!ShadowSnapshotComparison.Compare("example.org", "A", "a", [], "example.org", "A", "b", [], null, 3).HashEqual,
+    "SHADOW supports older snapshots without DNS status");
 var ctDiff = ShadowSnapshotComparison.Compare("example.org", "CT", "a", [ctBefore], "example.org", "CT", "b", [ctAfter]);
 Check(ctDiff.Added.Contains(ctAfter) && ctDiff.Removed.Contains(ctBefore) && !ctDiff.HashEqual,
     "SHADOW CT comparisons retain issuer and name changes even when certificate ID and expiry match");

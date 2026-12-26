@@ -26,7 +26,8 @@ public static class ShadowSnapshotComparison
     }
 
     public static ShadowDifference Compare(string firstDomain, string firstType, string firstHash, IEnumerable<string> first,
-        string secondDomain, string secondType, string secondHash, IEnumerable<string> second)
+        string secondDomain, string secondType, string secondHash, IEnumerable<string> second,
+        int? firstDnsStatus = null, int? secondDnsStatus = null)
     {
         if (!string.Equals(firstDomain, secondDomain, StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(firstType, secondType, StringComparison.OrdinalIgnoreCase))
@@ -36,6 +37,10 @@ public static class ShadowSnapshotComparison
         var added = after.Except(before).Order(StringComparer.Ordinal).ToArray();
         var removed = before.Except(after).Order(StringComparer.Ordinal).ToArray();
         var hashEqual = string.Equals(firstHash, secondHash, StringComparison.OrdinalIgnoreCase);
+        if (firstDnsStatus is < 0 or > 15 || secondDnsStatus is < 0 or > 15)
+            throw new InvalidDataException("Недопустимый код ответа DNS.");
+        if (hashEqual && firstDnsStatus.HasValue && secondDnsStatus.HasValue && firstDnsStatus != secondDnsStatus)
+            throw new InvalidDataException("Одинаковые хеши сопровождаются разными кодами DNS. Проверьте снимки.");
         if (hashEqual && (added.Length != 0 || removed.Length != 0))
             throw new InvalidDataException("Одинаковые хеши сопровождаются различными записями. Проверьте снимки.");
         return new(added, removed, hashEqual);

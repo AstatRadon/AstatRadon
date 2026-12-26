@@ -7563,13 +7563,13 @@ try {
                                     before.SelectedItem is not ComboBoxItem { Tag: JsonElement first } ||
                                     after.SelectedItem is not ComboBoxItem { Tag: JsonElement second }) return;
                                 IEnumerable<string> Records(JsonElement h) => h.GetProperty("records").EnumerateArray().Select(r => r.GetString() ?? "");
-                                var diff = ShadowSnapshotComparison.Compare(Field(first, "domain"), Field(first, "type"), Field(first, "contentHash"), Records(first),
-                                    Field(second, "domain"), Field(second, "type"), Field(second, "contentHash"), Records(second));
                                 static int? DnsStatus(JsonElement snapshot) =>
                                     snapshot.TryGetProperty("dnsStatus", out var value) && value.ValueKind == JsonValueKind.Number &&
                                     value.TryGetInt32(out var code) ? code : null;
                                 var beforeDnsStatus = DnsStatus(first);
                                 var afterDnsStatus = DnsStatus(second);
+                                var diff = ShadowSnapshotComparison.Compare(Field(first, "domain"), Field(first, "type"), Field(first, "contentHash"), Records(first),
+                                    Field(second, "domain"), Field(second, "type"), Field(second, "contentHash"), Records(second), beforeDnsStatus, afterDnsStatus);
                                 var dnsDescription = Field(first, "type") == "CT" ? "" :
                                     "\n" + ShadowSnapshotComparison.DescribeDnsStatus(beforeDnsStatus, afterDnsStatus);
                                 shadowOutput.Text = $"Хеши {(diff.HashEqual ? "совпадают" : "различаются")}\nДобавлено ({diff.Added.Count})\n{string.Join("\n", diff.Added)}\nУдалено ({diff.Removed.Count})\n{string.Join("\n", diff.Removed)}{dnsDescription}";
