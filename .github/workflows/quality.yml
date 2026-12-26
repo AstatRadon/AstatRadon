@@ -154,6 +154,10 @@ jobs:
       - name: Run Desktop smoke checks
         run: dotnet run --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj -c Release --no-build
 
+      - name: Verify BLACK OPS site package validation
+        shell: pwsh
+        run: ./scripts/Test-BlackOpsSiteCandidate.Tests.ps1
+
       - name: Verify public legal release gate
         shell: pwsh
         run: ./tests/Test-PublicLegalGate.ps1

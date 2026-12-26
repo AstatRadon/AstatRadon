@@ -10,13 +10,23 @@ $expected = @(
     'black-ops/contacts.js'
 )
 $manifestPath = Join-Path $root 'manifest.json'
+# Check the root and manifest before reading any candidate content.
+$rootItem = Get-Item -LiteralPath $root -Force
+$manifestItem = Get-Item -LiteralPath $manifestPath -Force
+foreach ($item in @($rootItem, $manifestItem)) {
+    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Reparse points are not allowed.' }
+}
+if ($manifestItem.PSIsContainer -or $manifestItem.Length -gt 16384) { throw 'Invalid manifest file.' }
+
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-if ($manifest.schema -ne 'astatradon.blackops.site-candidate.v1' -or @($manifest.files).Count -ne $expected.Count) {
+if ($manifest.schema -cne 'astatradon.blackops.site-candidate.v1' -or @($manifest.files).Count -ne $expected.Count) {
     throw 'Invalid BLACK OPS candidate manifest.'
 }
 $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 foreach ($entry in $manifest.files) {
-    if ($entry.path -notin $expected -or !$seen.Add([string]$entry.path)) { throw 'Unexpected or duplicate path.' }
+    if ($entry.path -cnotin $expected -or !$seen.Add([string]$entry.path)) { throw 'Unexpected or duplicate path.' }
+    if ($entry.sha256 -isnot [string] -or $entry.sha256 -notmatch '^[0-9A-Fa-f]{64}$' -or
+        $entry.bytes -isnot [long] -or $entry.bytes -lt 0) { throw 'Invalid file metadata.' }
     $path = Join-Path $root $entry.path
     $item = Get-Item -LiteralPath $path
     $cursor = $item
@@ -31,6 +41,16 @@ foreach ($entry in $manifest.files) {
         throw "Candidate file mismatch: $($entry.path)"
     }
 }
-$actual = @(Get-ChildItem -LiteralPath $root -Recurse -Force -File)
+$actual = [Collections.Generic.List[IO.FileInfo]]::new()
+$directories = [Collections.Generic.Stack[IO.DirectoryInfo]]::new()
+$directories.Push($rootItem)
+while ($directories.Count -gt 0) {
+    $directory = $directories.Pop()
+    foreach ($child in $directory.EnumerateFileSystemInfos()) {
+        if ($child.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Reparse points are not allowed.' }
+        if ($child -is [IO.DirectoryInfo]) { $directories.Push($child) }
+        elseif ($child -is [IO.FileInfo]) { $actual.Add($child) }
+    }
+}
 if ($actual.Count -ne ($expected.Count + 1)) { throw 'Unexpected candidate files.' }
 Write-Output "Verified $($seen.Count) BLACK OPS files."
