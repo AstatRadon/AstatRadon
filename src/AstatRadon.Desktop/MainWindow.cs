@@ -8423,6 +8423,40 @@ try {
                         }
                         catch (Exception ex) { status.Text = "Не удалось подготовить NEMESIS: " + Explain(ex); }
                     }));
+                    row.Children.Add(Button("Создать свой процесс задач…", async () =>
+                    {
+                        try
+                        {
+                            var editor = new TextBox
+                            {
+                                RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),
+                                Header = "JSON шагов · DependsOn содержит индексы предыдущих шагов с нуля",
+                                AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 220,
+                                MaxLength = 50000,
+                                Text = """
+                                [
+                                  {"title":"Проверить источники","description":"Зафиксировать источник и ограничения.","priority":1,"dependsOn":[],"requiresIndependentReview":false},
+                                  {"title":"Независимая проверка","description":"Проверить выводы и основание операции.","priority":2,"dependsOn":[0],"requiresIndependentReview":true}
+                                ]
+                                """
+                            };
+                            var message = new TextBlock { TextWrapping = TextWrapping.Wrap };
+                            var panel = new StackPanel { Spacing = 8 };
+                            panel.Children.Add(editor);
+                            panel.Children.Add(message);
+                            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Пользовательский Operation Workflow", Content = panel,
+                                PrimaryButtonText = "Создать", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true, MaxDepth = 16 };
+                            var steps = JsonSerializer.Deserialize<AstatRadon.Core.Tools.CustomWorkflowStep[]>(editor.Text, options);
+                            if (!AstatRadon.Core.Tools.CustomWorkflowDefinition.IsValid(steps))
+                                throw new InvalidDataException("Проверьте 2–20 шагов, приоритеты 1–3 и ссылки на предыдущие шаги.");
+                            await account.CreateCustomWorkflowAsync(operation.Id, steps!);
+                            status.Text = "Процесс создан. Задачи и защищённые зависимости записаны в аудит.";
+                            await LoadOperations();
+                        }
+                        catch (Exception ex) { status.Text = "Не удалось создать процесс: " + Explain(ex); }
+                    }));
                     row.Children.Add(Button("Связать этапы подразделений", async () =>
                     {
                         try

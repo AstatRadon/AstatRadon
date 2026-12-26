@@ -114,6 +114,17 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     var missing = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null)]);
     Check(!missing.Tasks[0].Ready, "Workflow treats missing prerequisites as blockers");
 }
+{
+    CustomWorkflowStep[] valid = [new("Sources", "Record source details", 1, [], false),
+        new("Review", "Independent review", 2, [0], true)];
+    Check(CustomWorkflowDefinition.IsValid(valid), "Custom workflow accepts ordered review steps");
+    Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { DependsOn = [1] }]),
+        "Custom workflow rejects cyclic dependencies");
+    Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { DependsOn = [0, 0] }]),
+        "Custom workflow rejects duplicate dependencies");
+    Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { Priority = 4 }]),
+        "Custom workflow rejects invalid priority");
+}
 var difference = ReportVersionComparison.Compare("a\r\nb\r\nc", "a\nx\nc");
 Check(difference.FirstChangedLine == 2 && difference.Removed.SequenceEqual(new[] { "b" }) &&
     difference.Added.SequenceEqual(new[] { "x" }), "Report version comparison identifies changed lines");

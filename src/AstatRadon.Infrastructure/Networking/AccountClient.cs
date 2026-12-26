@@ -822,6 +822,14 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task<JsonElement> CreateCustomWorkflowAsync(Guid operationId, AstatRadon.Core.Tools.CustomWorkflowStep[] steps, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post,
+			$"black-ops/operations/{operationId:D}/task-templates",
+			JsonContent.Create(new { templateId = "custom_v1", steps }), ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
 	public async Task<JsonElement> CreateBlackOperationsTaskTemplateAsync(Guid operationId, string templateId,
 		CancellationToken ct = default)
 	{

@@ -4275,6 +4275,9 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var authorization = ctx.Request.Headers.Authorization.ToString();
     if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50) return Results.Unauthorized();
+    bool custom = request.TemplateId == "custom_v1";
+    if (custom && !AstatRadon.Core.Tools.CustomWorkflowDefinition.IsValid(request.Steps))
+        return Results.BadRequest(new { error = "invalid_custom_workflow" });
     var steps = request.TemplateId switch
     {
         "division_handoff_v1" => new (string Title, string Description, int Priority)[] {
@@ -4339,6 +4342,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
             ("Минимизировать данные и проверить вложения", "Удалить из копии ненужные персональные данные, учётные данные, токены и секреты; сохранить неизменный оригинал отдельно. Проверить, что каждый файл нужен выбранному получателю.", 2),
             ("Получить независимую проверку перед передачей", "Другой ответственный специалист проверяет основание, область, адресата, факты, гипотезы, ограничения и состав вложений. Экспорт и внешняя отправка выполняются отдельно вне этого шаблона.", 2)
         },
+        "custom_v1" => request.Steps!.Select(step => (Title: step.Title!.Trim(), Description: step.Description!.Trim(), Priority: step.Priority)).ToArray(),
         _ => Array.Empty<(string Title, string Description, int Priority)>()
     };
     if (steps.Length == 0) return Results.BadRequest(new { error = "invalid_black_ops_task_template" });
@@ -4360,20 +4364,23 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
     for (var index = 0; index < steps.Length; index++) {
         var step = steps[index];
         await using (var insert = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_tasks(id,operation,title,description,priority,created_by,requires_independent_review) VALUES($1,$2,$3,$4,$5,$6,$7)", connection, transaction)) {
-            Add(insert, taskIds[index], operationId, step.Title, step.Description, step.Priority, accountId.Value, (request.TemplateId == "division_handoff_v1" && index == 2) || (request.TemplateId == "nemesis_response_coordination_v1" && index == 3));
+            Add(insert, taskIds[index], operationId, step.Title, step.Description, step.Priority, accountId.Value, (custom && request.Steps![index].RequiresIndependentReview) || (request.TemplateId == "division_handoff_v1" && index == 2) || (request.TemplateId == "nemesis_response_coordination_v1" && index == 3));
             await insert.ExecuteNonQueryAsync(ct);
         }
         await using (var audit = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'task_created',$3)", connection, transaction)) {
             Add(audit, operationId, accountId.Value, $"Template {request.TemplateId} · task {taskIds[index]:D} · step {index + 1}/{steps.Length} · {step.Title}");
             await audit.ExecuteNonQueryAsync(ct);
         }
-        if (index == 0) continue;
-        await using (var dependency = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_task_dependencies(operation,task,depends_on,created_by,template_protected) VALUES($1,$2,$3,$4,true)", connection, transaction)) {
-            Add(dependency, operationId, taskIds[index], taskIds[index - 1], accountId.Value);
-            await dependency.ExecuteNonQueryAsync(ct);
-        }
-        await using (var audit = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'task_dependency_added',$3)", connection, transaction)) {
-            Add(audit, operationId, accountId.Value, $"Template {request.TemplateId} · task {taskIds[index]:D} depends on {taskIds[index - 1]:D}");
+        var parents = custom ? request.Steps![index].DependsOn! : index == 0 ? Array.Empty<int>() : new[] { index - 1 };
+        foreach (var parent in parents)
+        {
+            await using (var dependency = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_task_dependencies(operation,task,depends_on,created_by,template_protected) VALUES($1,$2,$3,$4,true)", connection, transaction))
+            {
+                Add(dependency, operationId, taskIds[index], taskIds[parent], accountId.Value);
+                await dependency.ExecuteNonQueryAsync(ct);
+            }
+            await using var audit = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'task_dependency_added',$3)", connection, transaction);
+            Add(audit, operationId, accountId.Value, $"Template {request.TemplateId} · task {taskIds[index]:D} depends on {taskIds[parent]:D}");
             await audit.ExecuteNonQueryAsync(ct);
         }
     }
@@ -4381,7 +4388,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Created($"/black-ops/operations/{operationId:D}/tasks", new {
         templateId = request.TemplateId,
-        tasks = steps.Select((step, index) => new { id = taskIds[index], title = step.Title, description = step.Description, priority = step.Priority, dependsOn = index == 0 ? Array.Empty<Guid>() : new[] { taskIds[index - 1] } }).ToArray()
+        tasks = steps.Select((step, index) => new { id = taskIds[index], title = step.Title, description = step.Description, priority = step.Priority, dependsOn = custom ? request.Steps![index].DependsOn!.Select(parent => taskIds[parent]).ToArray() : index == 0 ? Array.Empty<Guid>() : new[] { taskIds[index - 1] } }).ToArray()
     });
 });
 
@@ -6221,7 +6228,7 @@ record BlackOperationsTaskStatusRequest(string? Status,string? Reason,string? Re
 record BlackOperationsTaskAssigneeRequest(Guid? AssignedTo,string? Reason);
 record BlackOperationsTaskDueDateRequest(DateTimeOffset? DueAt,string? Reason);
 record BlackOperationsTaskDependencyRequest(Guid DependsOn,string? Reason);
-record BlackOperationsTaskTemplateRequest(string? TemplateId);
+record BlackOperationsTaskTemplateRequest(string? TemplateId, AstatRadon.Core.Tools.CustomWorkflowStep[]? Steps = null);
 record BlackOperationsApprovalRequest(string? Reason);
 record BlackOperationsApprovalDecisionRequest(string? Decision,string? Reason);
 record BlackOperationsMaterialRequest(string? Title,string? SourceLabel,string? SourceReference,string? Summary,int Confidence,string? Classification,string? Sha256,Guid? SurfaceAssetId = null);
