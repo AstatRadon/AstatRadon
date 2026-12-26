@@ -219,6 +219,16 @@ Check(PcapTrafficTimeline.FindBursts([new(DateTimeOffset.UnixEpoch, 1000)]).Coun
 try { _ = PcapTrafficTimeline.FindBursts([new(DateTimeOffset.UnixEpoch, -1)]); throw new Exception("Negative packet count accepted"); }
 catch (ArgumentException) { }
 
+var spectreFixture = new PcapMetadataReport("PCAP", "Ethernet", 3, 0, 0, DateTimeOffset.UnixEpoch,
+    DateTimeOffset.UnixEpoch.AddMinutes(2), new Dictionary<string, int> { ["TCP"] = 3 },
+    [new("192.0.2.1", 3)], [], [], "bounded") { SummaryPacketCount = 3 };
+var spectreLead = SpectreMaterialSummary.Create(spectreFixture, new string('a', 64));
+Check(spectreLead.Classification == "lead" && spectreLead.Sha256 == new string('a', 64) &&
+    !spectreLead.Summary.Contains("192.0.2.1") && spectreLead.Summary.Contains("TCP"),
+    "SPECTRE operation summary preserves capture hash without endpoint addresses");
+try { _ = SpectreMaterialSummary.Create(spectreFixture, "invalid"); throw new Exception("Invalid capture hash accepted"); }
+catch (ArgumentException) { }
+
 var csvTimeline = PcapTrafficTimeline.ExportCsv([new(DateTimeOffset.UnixEpoch.AddMinutes(1), 2), new(DateTimeOffset.UnixEpoch, 3)]);
 Check(csvTimeline == "minute_utc,packets\n1970-01-01T00:00:00Z,3\n1970-01-01T00:01:00Z,2\n", "Capture timeline CSV exports all buckets in UTC order");
 
