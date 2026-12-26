@@ -5110,7 +5110,7 @@ try {
         ResponseDecision? PendingDecision() => decisionPicker.SelectedIndex > 0
             ? new ResponseDecision(decisionPicker.SelectedIndex - 1, decisionReason.Text, ParseDecisionReview())
             : null;
-        var reviewOutcome = new ComboBox { Header = "Результат повторной проверки", ItemsSource = new[] { "Не записан", "Подтверждено", "Пересмотреть", "Передать на рассмотрение" }, SelectedIndex = 0 };
+        var reviewOutcome = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Результат повторной проверки", ItemsSource = new[] { "Не записан", "Подтверждено", "Пересмотреть", "Передать на рассмотрение" }, SelectedIndex = 0 };
         var reviewNotes = ResponseField("Пояснение повторной проверки");
         ResponseReview? recordedReview = null;
         IncidentResponseDocument CurrentPlan() => new(1, incidentName.Text,
