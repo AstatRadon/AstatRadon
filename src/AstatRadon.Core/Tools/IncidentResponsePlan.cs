@@ -32,6 +32,9 @@ public static class IncidentResponsePlan
     {
         ValidateDocument(document);
         var summary = Summarize(document.Incident, document.Options, document.Decision);
+        if (document.Review is not null) summary += "\n" + DescribeReview(document);
+        if (summary.Length > 4000)
+            throw new ArgumentException("Сводка с результатом проверки превышает серверный предел 4000 символов. Сократите план.");
         return new("NEMESIS · " + document.Incident.Trim(), "Ручной план реагирования", "ASTAT NEMESIS · локальный план",
             summary, 1, "hypothesis", null);
     }

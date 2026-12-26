@@ -5314,8 +5314,9 @@ try {
         {
             try
             {
-                var summary = ResponseSummary();
-                if (recordedReview is not null) summary += "\n" + IncidentResponsePlan.DescribeReview(CurrentPlan());
+                _ = ResponseSummary();
+                var material = IncidentResponsePlan.CreateMaterial(CurrentPlan());
+                var summary = material.Summary;
                 var api = App.Services.GetRequiredService<AccountClient>();
                 var operations = (await api.GetBlackOperationsAsync()).Where(item => item.Status == "active").ToArray();
                 if (operations.Length == 0) { status.Text = "Нет доступных активных операций."; return; }
@@ -5328,10 +5329,8 @@ try {
                 panel.Children.Add(new ScrollViewer { MaxHeight = 300, Content = new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap } });
                 var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Передать план NEMESIS?", Content = panel, PrimaryButtonText = "Передать", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
                 if (await dialog.ShowAsync() != ContentDialogResult.Primary || (picker.SelectedItem as ComboBoxItem)?.Tag is not Guid id) return;
-                var options = responseOptions.Count == 0 ? new[] { CurrentResponseOption() } : responseOptions.ToArray();
-                var material = IncidentResponsePlan.CreateMaterial(CurrentPlan());
-                if (recordedReview is not null) material = material with { Summary = material.Summary + "\n" + IncidentResponsePlan.DescribeReview(CurrentPlan()) };
-                if (material.Summary != summary) throw new InvalidOperationException("План изменился во время проверки.");
+                var currentMaterial = IncidentResponsePlan.CreateMaterial(CurrentPlan());
+                if (currentMaterial != material) throw new InvalidOperationException("План изменился во время проверки.");
                 await api.SubmitBlackOperationsMaterialAsync(id, material);
                 status.Text = "План передан как гипотеза для проверки. Действия не выполнялись.";
             }

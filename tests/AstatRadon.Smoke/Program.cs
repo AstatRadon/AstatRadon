@@ -2110,6 +2110,9 @@ var decision = new ResponseDecision(0, "Manual review completed");
 {
     var reviewedPlan = new IncidentResponseDocument(1, "Fixture incident", [responseOption with { Authorized = true, RecoveryVerified = true, EvidenceReference = "fixture" }],
         decision, new ResponseReview(DateTimeOffset.Parse("2026-12-26T12:00:00Z"), "reconsider", "Review again"));
+    Check(IncidentResponsePlan.CreateMaterial(reviewedPlan).Summary.Contains("Пересмотреть") &&
+          !IncidentResponsePlan.CreateMaterial(reviewedPlan with { Review = null }).Summary.Contains("Пересмотреть"),
+          "NEMESIS transfer includes the recorded review");
     var restored = IncidentResponsePlan.Import(IncidentResponsePlan.Export(reviewedPlan));
     Check(restored.Review == reviewedPlan.Review && IncidentResponsePlan.DescribeReview(restored).Contains("Пересмотреть"),
         "NEMESIS preserves manual review outcomes");
