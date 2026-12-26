@@ -5655,6 +5655,28 @@ try {
                         }
                     }
                     await RefreshMessages();
+                    var refreshRoom = Button("Обновить сообщения комнаты", async () =>
+                    {
+                        try { await RefreshMessages(); status.Text = "Сообщения комнаты обновлены."; }
+                        catch (Exception ex) { status.Text = "Не удалось обновить комнату: " + Explain(ex); }
+                    });
+                    messageRows.Children.Insert(2, refreshRoom);
+                    var autoRefresh = new CheckBox { Content = "Обновлять комнату каждые 30 секунд", IsChecked = false };
+                    var roomTimer = DispatcherQueue.CreateTimer();
+                    roomTimer.Interval = TimeSpan.FromSeconds(30);
+                    bool refreshingRoom = false;
+                    roomTimer.Tick += async (_, _) =>
+                    {
+                        if (refreshingRoom) return;
+                        refreshingRoom = true;
+                        try { await RefreshMessages(); }
+                        catch (Exception ex) { roomTimer.Stop(); autoRefresh.IsChecked = false; status.Text = "Автообновление остановлено: " + Explain(ex); }
+                        finally { refreshingRoom = false; }
+                    };
+                    autoRefresh.Checked += (_, _) => roomTimer.Start();
+                    autoRefresh.Unchecked += (_, _) => roomTimer.Stop();
+                    messageRows.Unloaded += (_, _) => { roomTimer.Stop(); messageGeneration++; };
+                    messageRows.Children.Insert(3, autoRefresh);
                     roomSelector.SelectionChanged += async (_, _) => { try { await RefreshMessages(); } catch (Exception ex) { status.Text = "Не удалось загрузить комнату: " + Explain(ex); } };
                     var messageInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Сообщение участникам этой операции", PlaceholderText = "Текст до 4000 символов", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 55 };
                     messageRows.Children.Add(messageInput);
