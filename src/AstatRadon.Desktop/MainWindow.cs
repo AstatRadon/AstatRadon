@@ -5660,7 +5660,14 @@ try {
                             history.AddRange(page);
                             historyTruncated = page.Count == 200;
                         }
-                        var approvals = await account.GetBlackOperationsApprovalsAsync(operation.Id);
+                        var approvals = new List<JsonElement>();
+                        bool approvalsTruncated = true;
+                        while (approvalsTruncated && approvals.Count < 5000)
+                        {
+                            var page = await account.GetBlackOperationsApprovalPageAsync(operation.Id, approvals.Count);
+                            approvals.AddRange(page);
+                            approvalsTruncated = page.Count == 200;
+                        }
                         var reportMembers = await account.GetBlackOperationsMembersAsync(operation.Id);
                         var allEntities = new List<JsonElement>();
                         var allLinks = new List<JsonElement>();
@@ -5895,6 +5902,8 @@ try {
                         report.AppendLine();
                         report.AppendLine("## Согласования");
                         if (approvals.Count == 0) report.AppendLine("Запросы согласования не зарегистрированы.");
+                        if (approvalsTruncated) report.AppendLine("История согласований могла быть усечена по пределу 5000 записей.");
+
                         foreach (var item in approvals)
                         {
                             var approvalReference = item.TryGetProperty("id", out var approvalIdValue) && approvalIdValue.TryGetGuid(out var approvalId) ? approvalId.ToString("D") : "не указан";

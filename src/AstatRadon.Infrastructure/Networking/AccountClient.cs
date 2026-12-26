@@ -449,6 +449,14 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+    public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsApprovalPageAsync(Guid operationId, int offset, CancellationToken ct = default)
+    {
+        if (offset < 0 || offset > 1000000) throw new ArgumentOutOfRangeException(nameof(offset));
+        using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get,
+            $"black-ops/operations/{operationId:D}/approvals?offset={offset}", null, ct);
+        return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+    }
+
 	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsApprovalsAsync(Guid operationId, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/approvals", null, ct);

@@ -4968,6 +4968,8 @@ app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (G
 
 app.MapGet("/black-ops/operations/{operationId:guid}/approvals", async (Guid operationId, HttpContext ctx, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
+    int? pageOffset=null;
+    if(ctx.Request.Query.ContainsKey("offset")){if(!int.TryParse(ctx.Request.Query["offset"],out var parsed)||parsed<0||parsed>1000000)return Results.BadRequest(new{error="invalid_approval_offset"});pageOffset=parsed;}
     var auth=ctx.Request.Headers.Authorization.ToString();
     if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
     Guid? actorId=null;
@@ -4980,8 +4982,10 @@ app.MapGet("/black-ops/operations/{operationId:guid}/approvals", async (Guid ope
           EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members m WHERE m.operation=a.operation AND m.account=$2 AND m.member_role<>'lead' AND m.account<>a.requested_by AND a.invalidated_at IS NULL)
         FROM astatradon.black_ops_operation_approvals a JOIN astatradon.black_ops_operation_members mine ON mine.operation=a.operation AND mine.account=$2
         LEFT JOIN astatradon.accounts requester ON requester.id=a.requested_by LEFT JOIN astatradon.accounts decider ON decider.id=a.decided_by
-        WHERE a.operation=$1 ORDER BY a.requested_at DESC
-        """); Add(command,operationId,actorId.Value); await using var reader=await command.ExecuteReaderAsync(ct); var rows=new List<object>();
+        WHERE a.operation=$1 ORDER BY a.requested_at DESC,a.id LIMIT $3 OFFSET $4
+        """); Add(command,operationId,actorId.Value);
+    command.Parameters.Add(new Npgsql.NpgsqlParameter{NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Integer,Value=pageOffset.HasValue?(object)200:DBNull.Value});
+    Add(command,pageOffset??0); await using var reader=await command.ExecuteReaderAsync(ct); var rows=new List<object>();
     while(await reader.ReadAsync(ct)) rows.Add(new {id=reader.GetGuid(0),status=reader.GetString(1),requestReason=reader.GetString(2),requestedAt=reader.GetDateTime(3),requestedBy=reader.GetString(4),decisionReason=reader.IsDBNull(5)?null:reader.GetString(5),decidedAt=reader.IsDBNull(6)?(DateTime?)null:reader.GetDateTime(6),decidedBy=reader.IsDBNull(7)?null:reader.GetString(7),canDecide=reader.GetBoolean(8)});
     ctx.Response.Headers.CacheControl="no-store"; return Results.Ok(rows);
 });

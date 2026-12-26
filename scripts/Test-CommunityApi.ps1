@@ -627,6 +627,13 @@ $probe$;
     if(($pendingApprovalDuplicate.Content|ConvertFrom-Json).error -ne 'approval_already_pending'){throw 'A duplicate pending approval returned the wrong conflict reason.'}
     $selfDecision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals/$approvalId/decision") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{decision='approved';reason='Lead self-approval probe'}|ConvertTo-Json -Compress)
     Assert-Status $selfDecision 403 'BLACK OPS lead cannot decide their own approval request'
+    $approvalPageResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals?offset=0") -SkipCertificateCheck -Headers $outsiderHeaders
+    $approvalPage=@(ConvertFrom-Json -InputObject $approvalPageResponse.Content)
+    if(!($approvalPage|Where-Object {$_.id -eq $approvalId})){throw 'Approval page omitted the requested approval.'}
+    $approvalEmpty=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals?offset=$($approvalPage.Count)") -SkipCertificateCheck -Headers $outsiderHeaders
+    if(@(ConvertFrom-Json -InputObject $approvalEmpty.Content).Count){throw 'Approval page beyond fixture should be empty.'}
+    $approvalBad=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals?offset=-1") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    Assert-Status $approvalBad 400 'BLACK OPS approvals reject negative offsets'
     $memberApprovals=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/approvals") -SkipCertificateCheck -Headers $outsiderHeaders)
     if(@($memberApprovals|Where-Object{$_.id -eq $approvalId -and $_.status -eq 'requested' -and $_.canDecide}).Count -ne 1){throw 'Independent reviewer could not read and decide the approval request.'}
     Invoke-Sql "UPDATE astatradon.black_ops_access SET changed_at=changed_at+interval '1 day' WHERE account=(SELECT requested_by FROM astatradon.black_ops_operation_approvals WHERE id='$approvalId')"
