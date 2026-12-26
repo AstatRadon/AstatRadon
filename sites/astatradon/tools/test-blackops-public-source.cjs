@@ -97,3 +97,10 @@ if (!ru.includes('результат ручной повторной прове�
     !ru.includes('4000 символов') || !en.includes('4,000-character limit'))
   throw new Error('NEMESIS must disclose manual follow-up results and transfer size limit');
 console.log('PASS NEMESIS follow-up review disclosure');
+
+if (!ru.includes("системные поля XML событий Windows без EventData") ||
+    !en.includes("Windows event XML system fields without EventData") ||
+    !ru.includes("результаты по домену и типу, до 1000 снимков") ||
+    !en.includes("results by domain and type, up to 1,000 snapshots"))
+  throw new Error("Digital Forensics and SHADOW public capabilities must match current implementation");
+console.log("PASS forensic imports and SHADOW audit disclosure");
