@@ -3,6 +3,14 @@ namespace AstatRadon.Core.Tools;
 public sealed record ShadowDifference(IReadOnlyList<string> Added, IReadOnlyList<string> Removed, bool HashEqual);
 public static class ShadowSnapshotComparison
 {
+    public static bool VerifyDnsHash(int status, IEnumerable<string> records, string expectedHash)
+    {
+        if (status is < 0 or > 15 || expectedHash.Length != 64) return false;
+        var canonical = status.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n" + string.Join("\n", records);
+        var actual = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(canonical)));
+        return string.Equals(actual, expectedHash, StringComparison.OrdinalIgnoreCase);
+    }
+
     public static string DescribeDnsStatus(int? before, int? after)
     {
         static string Name(int? value) => value switch

@@ -7566,6 +7566,13 @@ try {
                                 static int? DnsStatus(JsonElement snapshot) =>
                                     snapshot.TryGetProperty("dnsStatus", out var value) && value.ValueKind == JsonValueKind.Number &&
                                     value.TryGetInt32(out var code) ? code : null;
+                                foreach (var snapshot in new[] { first, second })
+                                {
+                                    var code = DnsStatus(snapshot);
+                                    if (Field(snapshot, "type") != "CT" && code.HasValue &&
+                                        !ShadowSnapshotComparison.VerifyDnsHash(code.Value, Records(snapshot), Field(snapshot, "contentHash")))
+                                        throw new InvalidDataException("Хеш DNS-снимка не соответствует сохранённым данным.");
+                                }
                                 var beforeDnsStatus = DnsStatus(first);
                                 var afterDnsStatus = DnsStatus(second);
                                 var diff = ShadowSnapshotComparison.Compare(Field(first, "domain"), Field(first, "type"), Field(first, "contentHash"), Records(first),

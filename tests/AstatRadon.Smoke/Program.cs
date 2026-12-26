@@ -1928,6 +1928,12 @@ using (var ctFields = System.Text.Json.JsonDocument.Parse("""[{"id":12345,"issue
 }
 var ctBefore = """{"id":"123","issuer":"Example CA","names":["example.org"],"notAfter":"2027"}""";
 var ctAfter = """{"id":"123","issuer":"Updated CA","names":["example.org"],"notAfter":"2027"}""";
+var dnsHashFixture = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("0\n192.0.2.1")));
+Check(ShadowSnapshotComparison.VerifyDnsHash(0, ["192.0.2.1"], dnsHashFixture) &&
+      !ShadowSnapshotComparison.VerifyDnsHash(3, ["192.0.2.1"], dnsHashFixture) &&
+      !ShadowSnapshotComparison.VerifyDnsHash(0, ["192.0.2.2"], dnsHashFixture) &&
+      !ShadowSnapshotComparison.VerifyDnsHash(16, [], dnsHashFixture),
+    "SHADOW verifies DNS snapshot content against the server hash");
 Check(ShadowSnapshotComparison.DescribeDnsStatus(0, 3).Contains("NXDOMAIN") &&
       ShadowSnapshotComparison.DescribeDnsStatus(null, 2).Contains("не сохранён") &&
       ShadowSnapshotComparison.DescribeDnsStatus(0, 0).Contains("NOERROR"),
