@@ -158,6 +158,9 @@ jobs:
         shell: pwsh
         run: ./scripts/Test-BlackOpsSiteCandidate.Tests.ps1
 
+      - name: Verify BLACK OPS responsive accessibility
+        run: node sites/astatradon/tools/test-blackops-browser.cjs
+
       - name: Verify public legal release gate
         shell: pwsh
         run: ./tests/Test-PublicLegalGate.ps1
