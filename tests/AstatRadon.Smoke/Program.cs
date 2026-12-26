@@ -30,6 +30,13 @@ var shadowDigest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashD
 Check(ShadowSnapshotComparison.AssessIntegrity("example.org", "A", shadowDigest, ["192.0.2.1"], 0).State == "verified", "SHADOW audit verifies DNS contents");
 Check(ShadowSnapshotComparison.AssessIntegrity("example.org", "A", shadowDigest, ["192.0.2.2"], 0).State == "mismatch", "SHADOW audit detects changed records");
 Check(ShadowSnapshotComparison.AssessIntegrity("example.org", "A", shadowDigest, ["192.0.2.1"], null).State == "unavailable", "SHADOW audit distinguishes legacy missing DNS status");
+var integrityGroups = ShadowSnapshotComparison.SummarizeIntegrity([
+    new("example.org", "A", shadowDigest, "verified") { SnapshotId = 1, ObservedAtUtc = DateTimeOffset.UnixEpoch },
+    new("example.org", "A", shadowDigest, "mismatch") { SnapshotId = 2, ObservedAtUtc = DateTimeOffset.UnixEpoch.AddDays(1) },
+    new("example.org", "CT", shadowDigest, "unavailable")
+]);
+Check(integrityGroups.Count == 2 && integrityGroups[0].Verified == 1 && integrityGroups[0].Mismatch == 1 &&
+    integrityGroups[0].LatestObservationUtc == DateTimeOffset.UnixEpoch.AddDays(1), "SHADOW audit groups results and retains latest observation");
 var shadowDates = ShadowSnapshotComparison.AssessCertificateDates(
     ["""{"id":"1","issuer":"CA","notAfter":"2026-12-25 00:00:00","names":[]}""",
      """{"id":"2","issuer":"CA","notAfter":"2027-01-02T00:00:00Z","names":[]}""",

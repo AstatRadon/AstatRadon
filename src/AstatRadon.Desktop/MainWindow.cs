@@ -7936,12 +7936,16 @@ try {
                                         var records = snapshot.TryGetProperty("records", out var array) && array.ValueKind == JsonValueKind.Array
                                             ? array.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString() ?? "").ToArray() : [];
                                         int? code = snapshot.TryGetProperty("dnsStatus", out var statusCode) && statusCode.ValueKind == JsonValueKind.Number && statusCode.TryGetInt32(out var n) ? n : null;
-                                        checks.Add(ShadowSnapshotComparison.AssessIntegrity(Field("domain"), Field("type"), Field("contentHash"), records, code));
+                                        var integrity = ShadowSnapshotComparison.AssessIntegrity(Field("domain"), Field("type"), Field("contentHash"), records, code);
+                                        long? id = snapshot.TryGetProperty("id", out var idNode) && idNode.ValueKind == JsonValueKind.Number && idNode.TryGetInt64(out var number) ? number : null;
+                                        DateTimeOffset? observed = snapshot.TryGetProperty("observedAt", out var timeNode) && timeNode.ValueKind == JsonValueKind.String && timeNode.TryGetDateTimeOffset(out var stamp) ? stamp.ToUniversalTime() : null;
+                                        checks.Add(integrity with { SnapshotId = id, ObservedAtUtc = observed });
                                     }
                                     if (page.Count < 100) break;
                                 }
                                 shadowOutput.Text = $"Проверено снимков: {checks.Count} (предел 1000).\n" +
-                                    string.Join("\n", checks.GroupBy(x => x.State).Select(g => $"{g.Key}: {g.Count()}")) +
+                                    string.Join("\n", ShadowSnapshotComparison.SummarizeIntegrity(checks).Select(g =>
+                                        $"{g.Domain} · {g.Type} · проверено {g.Verified}, расхождений {g.Mismatch}, недоступно {g.Unavailable}, некорректно {g.Invalid}")) +
                                     "\nПроверка хеша не удостоверяет источник.";
                                 var choice = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка истории",
                                     Content = shadowOutput.Text, PrimaryButtonText = "Экспорт JSON", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();

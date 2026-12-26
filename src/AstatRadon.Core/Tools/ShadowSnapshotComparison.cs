@@ -55,7 +55,21 @@ public static class ShadowSnapshotComparison
         return new("SHADOW · сроки сертификатов", "Certificate Transparency", $"SHADOW · CT #{snapshotId} · {domain}", summary, 1, "lead", null);
     }
 
-    public sealed record SnapshotIntegrity(string Domain, string Type, string Hash, string State);
+    public sealed record SnapshotIntegrity(string Domain, string Type, string Hash, string State)
+    {
+        public long? SnapshotId { get; init; }
+        public DateTimeOffset? ObservedAtUtc { get; init; }
+    }
+
+    public sealed record IntegrityTrend(string Domain, string Type, int Verified, int Mismatch,
+        int Unavailable, int Invalid, DateTimeOffset? LatestObservationUtc);
+
+    public static IReadOnlyList<IntegrityTrend> SummarizeIntegrity(IEnumerable<SnapshotIntegrity> results) =>
+        results.GroupBy(x => (x.Domain, x.Type)).Select(group => new IntegrityTrend(group.Key.Domain, group.Key.Type,
+            group.Count(x => x.State == "verified"), group.Count(x => x.State == "mismatch"),
+            group.Count(x => x.State == "unavailable"), group.Count(x => x.State == "invalid"),
+            group.Max(x => x.ObservedAtUtc))).OrderBy(x => x.Domain, StringComparer.Ordinal)
+            .ThenBy(x => x.Type, StringComparer.Ordinal).ToArray();
 
     /// <summary>Checks stored snapshot contents against their recorded digest.</summary>
     public static SnapshotIntegrity AssessIntegrity(string domain, string type, string hash,
@@ -79,6 +93,7 @@ public static class ShadowSnapshotComparison
             schema = "astatradon.shadow.integrity.v1",
             checkedAtUtc = checkedAt.ToUniversalTime(),
             snapshots = items,
+            groups = SummarizeIntegrity(items),
             limitation = "Проверка хеша не удостоверяет источник и полноту истории."
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
