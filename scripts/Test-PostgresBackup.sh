@@ -16,6 +16,16 @@ age-keygen -o "$tmp/identity" 2>/dev/null
 recipient=$(age-keygen -y "$tmp/identity")
 createdb "$source_db"
 source_created=1
+# Empty dumps must fail the post-restore validation. Use a separate new name.
+empty_restore="astat_verify_empty_$$_$RANDOM"
+python3 scripts/Backup-Postgres.py --database "$source_db" --recipient "$recipient" --identity "$tmp/identity" --output "$tmp/empty.age"
+if bash scripts/Restore-PostgresVerification.sh "$tmp/empty.age" "$tmp/identity" "$empty_restore"; then
+  echo "Empty database was unexpectedly accepted" >&2
+  exit 1
+fi
+# The restore intentionally leaves the newly created database for inspection.
+[[ $(psql -At -d postgres -c "SELECT count(*) FROM pg_database WHERE datname='$empty_restore'") == 1 ]]
+dropdb -- "$empty_restore"
 psql -v ON_ERROR_STOP=1 -d "$source_db" -c "CREATE TABLE evidence(id integer PRIMARY KEY, value text); INSERT INTO evidence VALUES (1,'fixture');"
 python3 scripts/Backup-Postgres.py --database "$source_db" --recipient "$recipient" --identity "$tmp/identity" --output "$tmp/backup.age"
 (cd "$tmp" && sha256sum -c backup.age.sha256)
