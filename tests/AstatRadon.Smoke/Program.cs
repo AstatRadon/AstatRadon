@@ -110,6 +110,26 @@ var largeComparison = ReportVersionComparison.CompareChanges(string.Concat(Enume
 Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count == 1,
     "Report comparison bounds memory for large line counts");
 
+{
+    var id = Guid.NewGuid();
+    const string before = "a\nb";
+    const string after = "a\nx";
+    static string HashReport(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    var diff = ReportVersionComparison.CompareChanges(before, after);
+    var artifact = System.Text.Json.JsonSerializer.Serialize(new
+    {
+        format = "astatradon-report-comparison-v1", comparedAtUtc = DateTimeOffset.UtcNow, operationId = id,
+        before = new { version = 1, sha256 = HashReport(before) },
+        after = new { version = 2, sha256 = HashReport(after) },
+        diff.UsedSingleRangeFallback, diff.Changes
+    });
+    bool VerifyArtifact(string value) => ReportComparisonArtifact.Verify(value, id, 1, before, HashReport(before), 2, after, HashReport(after));
+    Check(VerifyArtifact(artifact), "Report comparison artifact verifies against source versions");
+    Check(!VerifyArtifact(artifact.Replace("\"Added\":[\"x\"]", "\"Added\":[\"y\"]")), "Report comparison rejects altered changes");
+    Check(!ReportComparisonArtifact.Verify(artifact, Guid.NewGuid(), 1, before, HashReport(before), 2, after, HashReport(after)), "Report comparison rejects another operation");
+    Check(!VerifyArtifact("{"), "Report comparison rejects malformed JSON");
+}
+
 var reportText = "Отчёт\nEvidence";
 var reportHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reportText)));
 {

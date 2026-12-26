@@ -1,0 +1,37 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace AstatRadon.Core.Diagnostics;
+
+public static class ReportComparisonArtifact
+{
+    public const int MaximumBytes = 8_000_000;
+
+    public static bool Verify(string json, Guid operationId, int beforeVersion, string before,
+        string? beforeHash, int afterVersion, string after, string? afterHash)
+    {
+        if (json.Length > MaximumBytes || !ReportContentIntegrity.Verify(before, beforeHash) ||
+            !ReportContentIntegrity.Verify(after, afterHash)) return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 32 });
+            var root = doc.RootElement;
+            if (root.GetProperty("format").GetString() != "astatradon-report-comparison-v1" ||
+                root.GetProperty("operationId").GetGuid() != operationId ||
+                !root.GetProperty("comparedAtUtc").TryGetDateTimeOffset(out _)) return false;
+            static bool Matches(JsonElement e, int version, string? hash) =>
+                e.GetProperty("version").GetInt32() == version &&
+                string.Equals(e.GetProperty("sha256").GetString(), hash, StringComparison.OrdinalIgnoreCase);
+            if (!Matches(root.GetProperty("before"), beforeVersion, beforeHash) ||
+                !Matches(root.GetProperty("after"), afterVersion, afterHash)) return false;
+            var expected = ReportVersionComparison.CompareChanges(before, after);
+            if (root.GetProperty("UsedSingleRangeFallback").GetBoolean() != expected.UsedSingleRangeFallback) return false;
+            var supplied = JsonNode.Parse(root.GetProperty("Changes").GetRawText());
+            return JsonNode.DeepEquals(supplied, JsonSerializer.SerializeToNode(expected.Changes));
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or ArgumentException)
+        {
+            return false;
+        }
+    }
+}

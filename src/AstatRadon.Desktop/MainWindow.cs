@@ -6329,6 +6329,36 @@ try {
                                 catch (Exception ex) { status.Text = "Не удалось экспортировать сравнение: " + Explain(ex); }
                             });
                             versionsPanel.Children.Add(exportComparison);
+                            versionsPanel.Children.Add(Button("Проверить JSON сравнения", async () =>
+                            {
+                                if (from.SelectedItem is not string a || to.SelectedItem is not string b) return;
+                                var before = verifiedVersions.Single(v => v.Number.ToString() == a);
+                                var after = verifiedVersions.Single(v => v.Number.ToString() == b);
+                                try
+                                {
+                                    var picker = new FileOpenPicker();
+                                    picker.FileTypeFilter.Add(".json");
+                                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                    var file = await picker.PickSingleFileAsync();
+                                    if (file is null) return;
+                                    using var stream = await file.OpenStreamForReadAsync();
+                                    using var buffer = new MemoryStream();
+                                    var chunk = new byte[8192];
+                                    int count;
+                                    while ((count = await stream.ReadAsync(chunk.AsMemory())) > 0)
+                                    {
+                                        if (buffer.Length + count > AstatRadon.Core.Diagnostics.ReportComparisonArtifact.MaximumBytes)
+                                            throw new InvalidDataException("Файл слишком большой.");
+                                        buffer.Write(chunk, 0, count);
+                                    }
+                                    var json = System.Text.Encoding.UTF8.GetString(buffer.ToArray()).TrimStart('\uFEFF');
+                                    bool valid = AstatRadon.Core.Diagnostics.ReportComparisonArtifact.Verify(json, operation.Id,
+                                        before.Number, before.Content, before.Hash, after.Number, after.Content, after.Hash);
+                                    diffText.Text = valid ? "JSON соответствует выбранным серверным версиям и их изменениям." :
+                                        "JSON не соответствует выбранным версиям или повреждён.";
+                                }
+                                catch (Exception ex) { diffText.Text = "Не удалось проверить JSON: " + Explain(ex); }
+                            }));
 
                         }
                             if (!historyEnded && versions.Count > 0 && versions.Count % 20 == 0)
