@@ -3843,6 +3843,31 @@ try
         await archiveTarget.InitializeAsync();
         await archiveTarget.SaveNoteAsync(new Note("archive-case", "Local case", "Keep this version", false, false, DateTimeOffset.UtcNow, "Case"));
         Check(await InvestigationArchiveStore.ImportAsync(archiveTarget, archivePath, restoredVault) == 1, "Investigation archive restores only non-conflicting records");
+        var malformedArchive = Path.Combine(directory.FullName, "duplicate-entry.arvbackup");
+        using (var originalZip = System.IO.Compression.ZipFile.OpenRead(archivePath))
+        using (var invalidZip = System.IO.Compression.ZipFile.Open(malformedArchive, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            foreach (var entry in originalZip.Entries)
+            {
+                var copy = invalidZip.CreateEntry(entry.FullName);
+                using var output = copy.Open();
+                using var input = entry.Open();
+                if (entry.FullName == "manifest.json")
+                {
+                    var node = System.Text.Json.Nodes.JsonNode.Parse(input)!;
+                    var evidence = node["Evidence"]!.AsArray();
+                    var duplicate = evidence[0]!.DeepClone();
+                    duplicate["NoteId"] = "another-record";
+                    evidence.Add(duplicate);
+                    System.Text.Json.JsonSerializer.Serialize(output, node);
+                }
+                else input.CopyTo(output);
+            }
+        }
+        bool duplicateArchiveRejected = false;
+        try { await InvestigationArchiveStore.ImportAsync(archiveTarget, malformedArchive, restoredVault); }
+        catch (InvalidDataException ex) { duplicateArchiveRejected = ex.Message.Contains("один файл архива"); }
+        Check(duplicateArchiveRejected, "Investigation archive rejects shared evidence entries before restoring");
         var restoredEvidence = (await archiveTarget.SearchNotesAsync()).Single(note => note.Id == "archive-evidence");
         var restoredEvidencePath = restoredEvidence.Content.Split('\n').Single(line => line.StartsWith("Локальная копия: ", StringComparison.Ordinal))["Локальная копия: ".Length..];
         var restoredVerification = await EvidenceVaultStore.VerifyEncryptedCopyAsync(restoredEvidencePath, savedEvidence.Sha256);

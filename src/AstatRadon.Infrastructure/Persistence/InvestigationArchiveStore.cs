@@ -133,11 +133,22 @@ public static partial class InvestigationArchiveStore
                 await CopyBoundedAsync(source, destination, MaxDatabaseBytes, cancellationToken);
 
             ArchiveManifest? manifest;
-            await using (var stream = manifestEntry.Open()) manifest = await JsonSerializer.DeserializeAsync<ArchiveManifest>(stream, JsonOptions, cancellationToken);
+            using (var manifestBuffer = new MemoryStream())
+            {
+                await using var stream = manifestEntry.Open();
+                await CopyBoundedAsync(stream, manifestBuffer, 2_000_000, cancellationToken);
+                manifestBuffer.Position = 0;
+                manifest = await JsonSerializer.DeserializeAsync<ArchiveManifest>(manifestBuffer, JsonOptions, cancellationToken);
+            }
             if (manifest is null || manifest.Version != 1 || manifest.Evidence is null || manifest.Evidence.Count > MaxEvidenceCount) throw new InvalidDataException("Версия или содержимое манифеста не поддерживается.");
             var sourceStore = new LocalStore(databasePath);
             var sourceNotes = await sourceStore.SearchNotesAsync();
             var notesById = sourceNotes.ToDictionary(note => note.Id, StringComparer.Ordinal);
+            if (manifest.Evidence.Any(item => item is null || string.IsNullOrWhiteSpace(item.NoteId) ||
+                    string.IsNullOrWhiteSpace(item.Sha256) || string.IsNullOrWhiteSpace(item.Entry)))
+                throw new InvalidDataException("В манифесте отсутствуют обязательные поля Evidence.");
+            if (manifest.Evidence.Select(item => item.Entry).Distinct(StringComparer.Ordinal).Count() != manifest.Evidence.Count)
+                throw new InvalidDataException("Несколько записей Evidence ссылаются на один файл архива.");
             if (manifest.Evidence.Select(item => item.NoteId).Distinct(StringComparer.Ordinal).Count() != manifest.Evidence.Count) throw new InvalidDataException("Манифест содержит повторяющиеся записи Evidence.");
             if (notesById.Values.Count(note => note.Kind == "Evidence") != manifest.Evidence.Count) throw new InvalidDataException("Манифест не описывает все записи Evidence Vault в базе.");
 
