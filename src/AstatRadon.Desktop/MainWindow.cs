@@ -5663,7 +5663,14 @@ try {
                         var approvals = await account.GetBlackOperationsApprovalsAsync(operation.Id);
                         var reportMembers = await account.GetBlackOperationsMembersAsync(operation.Id);
                         var matrix = await account.GetBlackOperationsMatrixAsync(operation.Id);
-                        var surfaceAssets = await account.GetBlackOperationsSurfaceAssetsAsync(operation.Id);
+                        var surfaceAssets = new List<JsonElement>();
+                        bool surfaceTruncated = true;
+                        while (surfaceTruncated && surfaceAssets.Count < 5000)
+                        {
+                            var page = await account.GetBlackOperationsSurfacePageAsync(operation.Id, surfaceAssets.Count);
+                            surfaceAssets.AddRange(page);
+                            surfaceTruncated = page.Count == 200;
+                        }
                         var matrixEntities = matrix.TryGetProperty("entities", out var entityArray) && entityArray.ValueKind == JsonValueKind.Array
                             ? entityArray.EnumerateArray().ToArray() : Array.Empty<JsonElement>();
                         var entityLabels = matrixEntities
@@ -5864,6 +5871,8 @@ try {
                         report.AppendLine();
                         report.AppendLine("## Ручной инвентарь поверхности атаки");
                         if (surfaceAssets.Count == 0) report.AppendLine("Активы не зарегистрированы.");
+                        if (surfaceTruncated) report.AppendLine("Инвентарь поверхности мог быть усечён по пределу 5000 записей.");
+
                         foreach (var item in surfaceAssets)
                         {
                             var assetReference = item.TryGetProperty("id", out var assetIdValue) && assetIdValue.TryGetGuid(out var assetId) ? assetId.ToString("D") : "не указан";

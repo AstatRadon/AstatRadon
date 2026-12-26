@@ -1045,6 +1045,13 @@ $probe$;
     if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_surface_asset_revisions WHERE operation='$operationId' AND asset='$surfaceId' AND previous_classification='fact' AND classification='hypothesis' AND previous_confidence=4 AND confidence=3") -ne '1'){throw 'Attack Surface revision history did not preserve both prior and updated assessment values.'}
     $crossOperationSurfaceRevision=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/surface/$surfaceId") -Method Patch -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $surfaceRevisionBody
     Assert-Status $crossOperationSurfaceRevision 403 'A foreign operation asset cannot be revised through another operation URL'
+    $surfacePageResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface?offset=0") -SkipCertificateCheck -Headers $otherHeaders
+    $surfacePage=@(ConvertFrom-Json -InputObject $surfacePageResponse.Content)
+    if($surfacePage.Count -ne $surfaceAssetsAfterRevision.Count -or @($surfacePage|Where-Object {$_.id -notin $surfaceAssetsAfterRevision.id}).Count){throw 'Surface page differs from legacy fixture.'}
+    $surfaceEmpty=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface?offset=$($surfacePage.Count)") -SkipCertificateCheck -Headers $otherHeaders
+    if(@(ConvertFrom-Json -InputObject $surfaceEmpty.Content).Count){throw 'Surface page beyond fixture should be empty.'}
+    $surfaceBad=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface?offset=-1") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    Assert-Status $surfaceBad 400 'BLACK OPS surface rejects negative offsets'
     $nonmemberSurface=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $nonmemberSurface 403 'A nonmember cannot read the operation Attack Surface inventory'
     $surfaceHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
