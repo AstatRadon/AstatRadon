@@ -3302,6 +3302,21 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось экспортировать хронологию: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("Оценить признаки SPECTRE", async () =>
+        {
+            if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте захват."; return; }
+            try
+            {
+                var signals = SpectreObservedSignals.Evaluate(report);
+                var details = signals.Count == 0 ? "В доступной сводке признаки не найдены." :
+                    string.Join("\n\n", signals.Select(signal => $"{signal.Category} · {signal.Observation}\n{signal.Limitation}"));
+                await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Наблюдаемые признаки",
+                    Content = new ScrollViewer { MaxHeight = 440, Content = new TextBlock {
+                        Text = details + "\n\nПроверены только доступные метаданные. Признаки требуют ручной проверки.",
+                        TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) } }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+            }
+            catch (Exception ex) { status.Text = "Не удалось оценить признаки: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Проверить всплески SPECTRE", async () =>
         {
             if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте захват."; return; }

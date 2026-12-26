@@ -219,6 +219,12 @@ Check(PcapTrafficTimeline.FindBursts([new(DateTimeOffset.UnixEpoch, 1000)]).Coun
 try { _ = PcapTrafficTimeline.FindBursts([new(DateTimeOffset.UnixEpoch, -1)]); throw new Exception("Negative packet count accepted"); }
 catch (ArgumentException) { }
 
+var signalFixture = new PcapMetadataReport("PCAP", "Ethernet", 4, 0, 0, null, null,
+    new Dictionary<string, int>(), [], [], [new("DNS response", "example.org · A · NXDOMAIN · 2 пак."),
+    new("HTTP response", "503 · 1 пак."), new("HTTP response", "200 · 3 пак.")], "bounded");
+var observedSignals = SpectreObservedSignals.Evaluate(signalFixture);
+Check(observedSignals.Count == 2 && observedSignals.All(s => s.Limitation.Length > 0),
+    "SPECTRE flags observed DNS and HTTP errors with explicit limitations");
 var spectreFixture = new PcapMetadataReport("PCAP", "Ethernet", 3, 0, 0, DateTimeOffset.UnixEpoch,
     DateTimeOffset.UnixEpoch.AddMinutes(2), new Dictionary<string, int> { ["TCP"] = 3 },
     [new("192.0.2.1", 3)], [], [], "bounded") { SummaryPacketCount = 3 };
