@@ -209,6 +209,16 @@ using (var alteredReport = new MemoryStream(Encoding.UTF8.GetBytes(reportText + 
 using (var oversizedReport = new MemoryStream(new byte[1_000_001]))
     Check(!await ReportContentIntegrity.VerifyExportAsync(oversizedReport, reportHash), "Export verification bounds streamed bytes");
 
+var bursts = PcapTrafficTimeline.FindBursts([
+    new(DateTimeOffset.UnixEpoch, 10), new(DateTimeOffset.UnixEpoch.AddMinutes(1), 12),
+    new(DateTimeOffset.UnixEpoch.AddMinutes(2), 120)]);
+Check(bursts.Count == 1 && bursts[0].Packets == 120 && bursts[0].Ratio == 10,
+    "SPECTRE flags bounded traffic bursts against observed-minute median");
+Check(PcapTrafficTimeline.FindBursts([new(DateTimeOffset.UnixEpoch, 1000)]).Count == 0,
+    "SPECTRE does not infer a baseline from insufficient minutes");
+try { _ = PcapTrafficTimeline.FindBursts([new(DateTimeOffset.UnixEpoch, -1)]); throw new Exception("Negative packet count accepted"); }
+catch (ArgumentException) { }
+
 var csvTimeline = PcapTrafficTimeline.ExportCsv([new(DateTimeOffset.UnixEpoch.AddMinutes(1), 2), new(DateTimeOffset.UnixEpoch, 3)]);
 Check(csvTimeline == "minute_utc,packets\n1970-01-01T00:00:00Z,3\n1970-01-01T00:01:00Z,2\n", "Capture timeline CSV exports all buckets in UTC order");
 

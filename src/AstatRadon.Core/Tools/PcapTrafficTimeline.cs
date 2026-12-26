@@ -19,6 +19,25 @@ public sealed class PcapTrafficTimeline
         else Truncated = true;
     }
 
+    public sealed record TrafficBurst(DateTimeOffset MinuteUtc, int Packets, double Baseline, double Ratio);
+
+    /// <summary>Flags unusually busy observed minutes against the median of observed minutes.</summary>
+    public static IReadOnlyList<TrafficBurst> FindBursts(IReadOnlyList<PcapTrafficMinute> minutes, int minimumPackets = 100, double minimumRatio = 3)
+    {
+        ArgumentNullException.ThrowIfNull(minutes);
+        if (minutes.Count > MaximumBuckets || minimumPackets < 1 || !double.IsFinite(minimumRatio) || minimumRatio < 1 ||
+            minutes.Any(m => m.Packets < 0) || minutes.Select(m => m.MinuteUtc).Distinct().Count() != minutes.Count)
+            throw new ArgumentException("Некорректная сводка минут.");
+        if (minutes.Count < 3) return [];
+        var counts = minutes.Select(m => m.Packets).Order().ToArray();
+        double median = counts.Length % 2 == 1 ? counts[counts.Length / 2] :
+            ((double)counts[counts.Length / 2 - 1] + counts[counts.Length / 2]) / 2;
+        var baseline = Math.Max(1, median);
+        return minutes.Where(m => m.Packets >= minimumPackets && m.Packets / baseline >= minimumRatio)
+            .Select(m => new TrafficBurst(m.MinuteUtc.ToUniversalTime(), m.Packets, baseline, m.Packets / baseline))
+            .OrderByDescending(m => m.Ratio).ThenBy(m => m.MinuteUtc).ToArray();
+    }
+
     public static string ExportCsv(IReadOnlyList<PcapTrafficMinute> minutes)
     {
         if (minutes.Count > MaximumBuckets) throw new ArgumentException("Слишком много минут.", nameof(minutes));

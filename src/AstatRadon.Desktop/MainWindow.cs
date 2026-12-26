@@ -3302,6 +3302,23 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось экспортировать хронологию: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("Проверить всплески SPECTRE", async () =>
+        {
+            if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте захват."; return; }
+            try
+            {
+                var bursts = PcapTrafficTimeline.FindBursts(report.TrafficTimeline);
+                var details = bursts.Count == 0 ? "Всплесков по заданному порогу нет." :
+                    string.Join("\n", bursts.Select(b => $"{b.MinuteUtc:u} · {b.Packets} пакетов · {b.Ratio:F1}× медианы"));
+                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Всплески трафика",
+                    Content = new ScrollViewer { MaxHeight = 420, Content = new TextBlock { Text =
+                        $"Порог: от 100 пакетов и 3× медианы наблюдаемых минут. Найдено: {bursts.Count}.\n" +
+                        $"Фильтры захвата сохраняются. {(report.TrafficTimelineTruncated ? "Хронология неполная. " : "")}Всплеск сам по себе не доказывает инцидент.\n\n" + details,
+                        TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) } }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                await dialog.ShowAsync();
+            }
+            catch (Exception ex) { status.Text = "Не удалось оценить всплески: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Экспорт соединений SPECTRE (CSV)", async () =>
         {
             if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте захват."; return; }
