@@ -1909,6 +1909,15 @@ Check(mainWindowSource.Contains("GetBlackOperationsMessagesAsync(operation.Id, r
       mainWindowSource.Contains("Communicate", StringComparison.Ordinal),
     "BLACK OPS tactical communications are operation-scoped and use a separately assigned capability");
 var frameJpeg = new byte[] { 0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, 240, 1, 64, 1, 1, 0x11, 0, 0xff, 0xd9 };
+var pngFixture = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=");
+var pngStructure = PngStructureInspector.Inspect(pngFixture);
+Check(pngStructure.Width == 1 && pngStructure.Height == 1 && pngStructure.HasEnd, "PNG structure reads dimensions and end marker");
+var corruptedPng = (byte[])pngFixture.Clone();
+corruptedPng[29] ^= 1;
+Check(PngStructureInspector.Inspect(corruptedPng).CrcErrors > pngStructure.CrcErrors, "PNG detects corrupted CRC");
+bool truncatedPngRejected = false;
+try { PngStructureInspector.Inspect(pngFixture[..15]); } catch (InvalidDataException) { truncatedPngRejected = true; }
+Check(truncatedPngRejected, "PNG rejects truncated chunks");
 Check(JpegExifInspector.ReadFrameDimensions(frameJpeg) == (320, 240) &&
       JpegExifInspector.InspectJpegExif("frame.jpg", frameJpeg).Contains("320 × 240"),
       "JPEG frame dimensions work without EXIF");
