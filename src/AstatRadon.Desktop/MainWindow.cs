@@ -5610,6 +5610,7 @@ try {
                     messageRows.Children.Add(messageList);
                     int messageGeneration = 0;
                     var seenByRoom = new Dictionary<string, long>(StringComparer.Ordinal);
+                    var cachedByRoom = new Dictionary<string, SortedDictionary<long, JsonElement>>(StringComparer.Ordinal);
                     var roomLifetime = new CancellationTokenSource();
                     var roomToken = roomLifetime.Token;
                     messageRows.Unloaded += (_, _) =>
@@ -5630,9 +5631,13 @@ try {
                         long latest = messages.Count == 0 ? previous : messages[^1].GetProperty("id").GetInt64();
                         var newIds = !previouslyViewed ? Array.Empty<long>() : messages.Select(m => m.GetProperty("id").GetInt64()).Where(id => id > previous).ToArray();
                         seenByRoom[roomName] = Math.Max(previous, latest);
+                        if (!cachedByRoom.TryGetValue(roomName, out var cached))
+                            cachedByRoom[roomName] = cached = new();
+                        foreach (var item in messages) cached[item.GetProperty("id").GetInt64()] = item;
+                        while (cached.Count > 1000) cached.Remove(cached.Keys.First());
                         var entries = new StackPanel { Spacing = 3 };
                         messageList.Children.Add(entries);
-                        if (messages.Count == 0) entries.Children.Add(new TextBlock { Text = "В этой комнате сообщений пока нет.", Foreground = Brush(UiTokens.MutedText) });
+                        if (cached.Count == 0) entries.Children.Add(new TextBlock { Text = "В этой комнате сообщений пока нет.", Foreground = Brush(UiTokens.MutedText) });
                         void AddMessages(IEnumerable<JsonElement> page, bool prepend)
                         {
                             var index = 0;
@@ -5646,15 +5651,17 @@ try {
                                 else entries.Children.Add(entry);
                             }
                         }
-                        AddMessages(messages, false);
+                        var displayed = cached.Values.ToArray();
+                        AddMessages(displayed, false);
                         if (newIds.Length > 0)
                         {
-                            int firstNewIndex = messages.ToList().FindIndex(m => m.GetProperty("id").GetInt64() > previous);
-                            entries.Children.Insert(firstNewIndex, new TextBlock { Text = $"Новых сообщений с последнего просмотра · {newIds.Length}", Foreground = Brush(UiTokens.Accent) });
+                            int firstNewIndex = Array.FindIndex(displayed, m => m.GetProperty("id").GetInt64() > previous);
+                            if (firstNewIndex >= 0)
+                                entries.Children.Insert(firstNewIndex, new TextBlock { Text = $"Новых сообщений с последнего просмотра · {newIds.Length}", Foreground = Brush(UiTokens.Accent) });
                         }
-                        if (messages.Count == 100)
+                        if (displayed.Length > 0 && (messages.Count == 100 || displayed.Length > messages.Count))
                         {
-                            long cursor = messages[0].GetProperty("id").GetInt64();
+                            long cursor = displayed[0].GetProperty("id").GetInt64();
                             var older = new Button { Content = "Загрузить предыдущие сообщения" };
                             messageList.Children.Insert(0, older);
                             older.Click += async (_, _) =>
@@ -5664,10 +5671,14 @@ try {
                                 {
                                     var page = await account.GetBlackOperationsMessagesAsync(operation.Id, roomNames[selectedRoom], cursor, roomToken);
                                     if (generation != messageGeneration) return;
-                                    AddMessages(page, true);
+                                    var additions = page.Where(item => !cached.ContainsKey(item.GetProperty("id").GetInt64())).ToArray();
+                                    foreach (var item in additions) cached[item.GetProperty("id").GetInt64()] = item;
+                                    AddMessages(additions, true);
                                     if (page.Count > 0) cursor = page[0].GetProperty("id").GetInt64();
                                     older.Visibility = page.Count == 100 ? Visibility.Visible : Visibility.Collapsed;
+                                    while (cached.Count > 1000) cached.Remove(cached.Keys.Last());
                                 }
+                                catch (OperationCanceledException) when (roomToken.IsCancellationRequested) { }
                                 catch (Exception ex) { status.Text = "Не удалось загрузить сообщения: " + Explain(ex); }
                                 finally { older.IsEnabled = true; }
                             };
