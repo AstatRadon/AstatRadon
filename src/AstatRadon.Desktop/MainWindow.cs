@@ -5780,6 +5780,7 @@ try {
                         {
                             var entityReference = item.TryGetProperty("id", out var entityIdValue) && entityIdValue.TryGetGuid(out var entityId) ? entityId.ToString("D") : "не указан";
                             report.AppendLine($"- [ENTITY {entityReference}] {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "label"))} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "kind"))} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "classification"))} · уверенность {(item.TryGetProperty("confidence", out var entityConfidence) ? entityConfidence.ToString() : "—")}/5 · источник: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "sourceReference"))} · время: {Timestamp(item, "createdAt")} — {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "summary"))}");
+                            report.AppendLine($"  - Независимая проверка: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "reviewStatus"))} · время: {Timestamp(item, "reviewedAt")} · ID проверяющего: {(item.TryGetProperty("reviewedBy", out var reviewer) && reviewer.TryGetGuid(out var reviewerId) ? reviewerId.ToString("D") : "—")} · причина: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(item, "reviewReason"))}");
                         }
                         if (matrix.TryGetProperty("links", out var links) && links.ValueKind == JsonValueKind.Array)
                         {
