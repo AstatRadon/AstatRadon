@@ -56,12 +56,18 @@ public static partial class InvestigationArchiveStore
                 if (!source.StartsWith(vaultRoot, StringComparison.OrdinalIgnoreCase) || !File.Exists(source) || !EvidenceVaultStore.IsEncryptedCopy(source))
                     throw new InvalidDataException($"Зашифрованный файл Evidence для «{note.Title}» не найден в локальном хранилище.");
                 if ((File.GetAttributes(source) & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException("Файл Evidence является ссылкой и не был включён в архив.");
-                var verified = await EvidenceVaultStore.VerifyEncryptedCopyAsync(source, hashMatch.Groups[1].Value, cancellationToken);
+                // Verify the exact encrypted bytes that will be written into the archive.
+                var staged = Path.Combine(working, Guid.NewGuid().ToString("N") + ".arve");
+                var remaining = Math.Min(MaxArchiveBytes - totalBytes, EvidenceVaultStore.MaxEvidenceBytes + 1_000_000);
+                if (remaining <= 0) throw new InvalidDataException("Суммарный размер локальных данных превышает лимит архива 1 ГБ.");
+                await using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true))
+                await using (var output = new FileStream(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024, useAsync: true))
+                    await CopyBoundedAsync(input, output, remaining, cancellationToken);
+                var verified = await EvidenceVaultStore.VerifyEncryptedCopyAsync(staged, hashMatch.Groups[1].Value, cancellationToken);
                 if (!verified.Match) throw new InvalidDataException($"SHA-256 Evidence «{note.Title}» не совпадает; архив не создан.");
-                totalBytes += new FileInfo(source).Length;
-                if (totalBytes > MaxArchiveBytes) throw new InvalidDataException("Суммарный размер локальных данных превышает лимит архива 1 ГБ.");
+                totalBytes += new FileInfo(staged).Length;
                 var entryName = "evidence/" + Guid.NewGuid().ToString("N") + ".arve";
-                evidence.Add((new EvidenceEntry(note.Id, hashMatch.Groups[1].Value.ToUpperInvariant(), entryName), source));
+                evidence.Add((new EvidenceEntry(note.Id, hashMatch.Groups[1].Value.ToUpperInvariant(), entryName), staged));
             }
 
             await using (var file = new FileStream(temporaryArchive, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 64 * 1024, useAsync: true))
