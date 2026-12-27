@@ -9,7 +9,10 @@ for (const lang of ["ru", "en"]) {
  const categories = {updates:["Выпуски","Releases"], fixes:["Исправления","Fixes"], threats:["Категории угроз","Threat categories"], research:["Исследования","Research"], reports:["Обращения","Security reports"], infrastructure:["Инфраструктура","Infrastructure"], privacy:["Конфиденциальность","Privacy"], pricing:["Тарифы","Pricing"], tools:["Инструменты","Tools"]};
  const entries = feed.reports.map(r => {
    const url = new URL(r.source);
-   if (url.protocol !== "https:" || !categories[r.category]) throw Error("Invalid report");
+   if (url.protocol !== "https:" || !url.hostname || url.username || url.password ||
+       /[\s\u0000-\u001f\\]/.test(r.source) || !Object.hasOwn(categories, r.category) ||
+       !["id","publishedAt","title","summary"].every(k => typeof r[k] === "string" && r[k].trim()))
+     throw Error("Invalid report");
    return '<article><h3>'+escape(r.title)+'</h3><p>'+escape(categories[r.category][lang==="ru"?0:1])+' · '+escape(r.publishedAt)+'</p><p>'+escape(r.summary)+'</p><a href="'+escape(url.href)+'">'+(lang==="ru"?"Источник":"Source")+'</a></article>';
  }).join("");
  const empty = lang==="ru"?"Проверенных сводных отчётов пока нет.":"No verified aggregate reports have been published.";
