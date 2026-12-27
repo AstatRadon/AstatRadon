@@ -242,3 +242,5 @@ Operation Center and reports detect duplicate task IDs across pages. Offset pagi
 Task pagination supports an operation-scoped creation-time and ID cursor. It is not a transactional snapshot.
 
 Report headers, scope and team fields are escaped for inline Markdown. Multiline values are flattened.
+
+Room report pagination advances using the oldest message ID and stops on a non-advancing cursor.

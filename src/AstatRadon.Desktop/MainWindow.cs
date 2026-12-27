@@ -6148,7 +6148,12 @@ try {
                                     var page = await account.GetBlackOperationsMessagesAsync(operation.Id, room, before);
                                     messages.AddRange(page);
                                     more = page.Count == 100;
-                                    if (page.Count > 0) before = page[0].GetProperty("id").GetInt64();
+                                    if (page.Count > 0)
+                                    {
+                                        var next = page[^1].GetProperty("id").GetInt64();
+                                        if (before.HasValue && next >= before.Value) { unavailable = true; break; }
+                                        before = next;
+                                    }
                                 }
                             }
                             catch (Exception) { unavailable = true; }
