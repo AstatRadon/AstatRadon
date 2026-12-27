@@ -2792,6 +2792,24 @@ var extractedHypotheses = TacticalReviewResponseValidator.ExtractHypotheses(
 Check(extractedHypotheses.Count == 1 && extractedHypotheses[0].SelectedReferences.Contains(tacticalReviewAllowedId) &&
       extractedHypotheses[0].UnknownReferences.Contains(tacticalReviewUnknownId),
     "Tactical review separates selected and unknown references in proposed hypotheses");
+var reviewedHypothesis = new TacticalReviewResponseValidator.HypothesisReview(
+    "Reviewed hypothesis", [tacticalReviewAllowedId], []);
+var hypothesisMaterial = TacticalHypothesisMaterial.Create("Reviewed hypothesis", reviewedHypothesis);
+Check(hypothesisMaterial.Classification == "hypothesis" &&
+      hypothesisMaterial.Summary.Contains(tacticalReviewAllowedId.ToString("D"), StringComparison.Ordinal),
+    "Tactical hypothesis preserves selected source references");
+try
+{
+    _ = TacticalHypothesisMaterial.Create("Reviewed hypothesis", extractedHypotheses[0]);
+    throw new InvalidOperationException("Unknown references accepted.");
+}
+catch (ArgumentException) { }
+try
+{
+    _ = TacticalHypothesisMaterial.Create(new string('x', 4000), reviewedHypothesis);
+    throw new InvalidOperationException("Oversized hypothesis accepted.");
+}
+catch (ArgumentException) { }
 var tacticalReviewUnknownCitation = TacticalReviewResponseValidator.Validate(tacticalReviewResponse + "\n" + tacticalReviewUnknownId.ToString("D"), [tacticalReviewAllowedId]);
 var tacticalReviewMissingSection = TacticalReviewResponseValidator.Validate("## Record review\n" + tacticalReviewAllowedId.ToString("D"), [tacticalReviewAllowedId]);
 Check(tacticalReviewResponseCheck.IsStructurallyComplete && tacticalReviewResponseCheck.CitedRecordIds.SequenceEqual([tacticalReviewAllowedId]) &&

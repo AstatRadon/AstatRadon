@@ -2871,3 +2871,8 @@ Added a candidate daily Nginx log rotation rule with 30 rotated files and a
 Desktop now shows a cancellable progress dialog during local inference.
 Cancellation stops the HTTP wait. Whether computation stops immediately depends
 on the local model server. Windows Release build passed.
+
+## Tactical AI · hypothesis references
+
+Reviewed hypothesis submissions retain selected record IDs and reject unknown
+references. Added validation tests for references and storage length.

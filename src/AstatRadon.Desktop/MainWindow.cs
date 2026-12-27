@@ -7321,8 +7321,9 @@ try {
                                     if (await submit.ShowAsync() == ContentDialogResult.Primary)
                                     {
                                         var summary = edit.Text.Trim();
-                                        if (summary.Length < 10) { status.Text = "Введите гипотезу длиной не менее 10 символов."; return; }
-                                        await account.SubmitBlackOperationsMaterialAsync(operation.Id, new BlackOperationsMaterialCreateRequest("Tactical AI · гипотеза", "Локальный анализ с ручной проверкой", "ASTAT Tactical AI", summary, 1, "hypothesis", null));
+                                        if (picker.SelectedIndex < 0) { status.Text = "Выберите гипотезу."; return; }
+                                        var material = TacticalHypothesisMaterial.Create(summary, hypotheses[picker.SelectedIndex]);
+                                        await account.SubmitBlackOperationsMaterialAsync(operation.Id, material);
                                         status.Text = "Гипотеза отправлена на независимую проверку.";
                                         await LoadOperations();
                                         return;
