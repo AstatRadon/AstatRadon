@@ -1833,7 +1833,10 @@ public sealed class MainWindow : Window
         var root = Path.GetFullPath(Path.Combine(App.DataDirectory, "EvidenceVault")) + Path.DirectorySeparatorChar;
         var path = Path.GetFullPath(pathMatch.Groups[1].Value.Trim());
         if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return (false, "Путь выходит за пределы локального Evidence Vault; файл не открывался.");
-        if (!File.Exists(path)) return (false, "Локальная копия не найдена.");
+        try { path = AstatRadon.Infrastructure.Persistence.EvidenceVaultPaths.ValidateExistingFile(Path.Combine(App.DataDirectory, "EvidenceVault"), path); }
+        catch (InvalidDataException ex) { return (false, Safe(ex.Message)); }
+        catch (IOException ex) { return (false, "Не удалось проверить путь копии: " + Safe(ex.Message)); }
+        catch (UnauthorizedAccessException) { return (false, "Нет доступа к пути копии."); }
         if (AstatRadon.Infrastructure.Persistence.EvidenceVaultStore.IsEncryptedCopy(path))
         {
             try

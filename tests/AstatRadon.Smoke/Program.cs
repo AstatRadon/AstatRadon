@@ -4095,6 +4095,30 @@ try
 {
     if (OperatingSystem.IsWindows())
     {
+        var pathVault = Directory.CreateDirectory(Path.Combine(directory.FullName, "path-vault")).FullName;
+        var pathFixture = Path.Combine(pathVault, "fixture.arve");
+        await File.WriteAllTextAsync(pathFixture, "fixture");
+        Check(EvidenceVaultPaths.ValidateExistingFile(pathVault, pathFixture) == pathFixture, "Evidence path accepts a regular vault file");
+        bool outsideRejected = false;
+        try { EvidenceVaultPaths.ValidateExistingFile(pathVault, Path.Combine(pathVault, "..", "outside.arve")); }
+        catch (InvalidDataException) { outsideRejected = true; }
+        Check(outsideRejected, "Evidence path rejects traversal outside the vault");
+        var linkedVault = Path.Combine(directory.FullName, "linked-vault");
+        var junctionStart = new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{linkedVault}\" \"{pathVault}\"")
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        using (var junction = System.Diagnostics.Process.Start(junctionStart)!)
+        {
+            await junction.WaitForExitAsync();
+            if (junction.ExitCode != 0) throw new Exception("Could not create test junction");
+        }
+        try
+        {
+            bool linkRejected = false;
+            try { EvidenceVaultPaths.ValidateExistingFile(linkedVault, Path.Combine(linkedVault, "fixture.arve")); }
+            catch (InvalidDataException) { linkRejected = true; }
+            Check(linkRejected, "Evidence path rejects redirected parent directories");
+        }
+        finally { Directory.Delete(linkedVault); }
         var evidenceSource = Path.Combine(directory.FullName, "evidence-source.bin");
         var evidenceEncrypted = Path.Combine(directory.FullName, "evidence.arve");
         var evidenceTampered = Path.Combine(directory.FullName, "evidence-tampered.arve");

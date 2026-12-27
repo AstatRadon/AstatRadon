@@ -55,7 +55,7 @@ public static partial class InvestigationArchiveStore
                 var source = Path.GetFullPath(pathMatch.Groups[1].Value.Trim());
                 if (!source.StartsWith(vaultRoot, StringComparison.OrdinalIgnoreCase) || !File.Exists(source) || !EvidenceVaultStore.IsEncryptedCopy(source))
                     throw new InvalidDataException($"Зашифрованный файл Evidence для «{note.Title}» не найден в локальном хранилище.");
-                if ((File.GetAttributes(source) & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException("Файл Evidence является ссылкой и не был включён в архив.");
+                source = EvidenceVaultPaths.ValidateExistingFile(vaultDirectory, source);
                 // Verify the exact encrypted bytes that will be written into the archive.
                 var staged = Path.Combine(working, Guid.NewGuid().ToString("N") + ".arve");
                 var remaining = Math.Min(MaxArchiveBytes - totalBytes, EvidenceVaultStore.MaxEvidenceBytes + 1_000_000);
