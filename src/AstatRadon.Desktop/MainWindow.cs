@@ -3904,7 +3904,12 @@ public sealed class MainWindow : Window
                     if (file is null) return;
                     runToken.ThrowIfCancellationRequested();
                     using var stream = await file.OpenStreamForReadAsync();
-                    var comparison = await ForensicIntegrityComparison.CompareAsync(stream, expected, runToken);
+                    var progress = new Progress<long>(bytes =>
+                    {
+                        if (!runToken.IsCancellationRequested)
+                            runIndicator.Text = $"● Проверено {bytes:N0} байт";
+                    });
+                    var comparison = await ForensicIntegrityComparison.CompareAsync(stream, expected, runToken, progress);
                     output.Text = $"Проверка целостности · {file.Name}\nБайт: {comparison.BytesRead}\nОжидаемый SHA-256: {comparison.ExpectedSha256}\nВычисленный SHA-256: {comparison.ActualSha256}\nСовпадает: {(comparison.Matches ? "да" : "нет")}\nИсточник ожидаемого хеша независимо не проверен.";
                 }
                 else if (entry.Item2 == "password.generate")

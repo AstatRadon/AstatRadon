@@ -206,3 +206,5 @@ Target Matrix path search excludes rejected links even when hypotheses are inclu
 NEMESIS rejects duplicate JSON properties case-insensitively throughout imported plans and checks cancellation before parsing.
 
 Desktop SHA-256 comparison now uses the shared Arsenal cancellation and progress indicator.
+
+SHA-256 verification reports bytes read and supports cancellation.

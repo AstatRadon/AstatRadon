@@ -9,7 +9,7 @@ public static class ForensicIntegrityComparison
 {
     public const long MaximumBytes = 100L * 1024 * 1024;
 
-    public static async Task<ForensicIntegrityResult> CompareAsync(Stream source, string expectedSha256, CancellationToken cancellation = default)
+    public static async Task<ForensicIntegrityResult> CompareAsync(Stream source, string expectedSha256, CancellationToken cancellation = default, IProgress<long>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         var expected = expectedSha256?.Trim() ?? "";
@@ -19,6 +19,7 @@ public static class ForensicIntegrityComparison
         var buffer = new byte[65536];
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         long total = 0;
+        long lastReported = 0;
         try
         {
             while (true)
@@ -29,7 +30,13 @@ public static class ForensicIntegrityComparison
                 if (total + read > MaximumBytes) throw new InvalidDataException("Файл превысил лимит 100 МиБ.");
                 hash.AppendData(buffer, 0, read);
                 total += read;
+                if (progress is not null && total - lastReported >= 1_048_576)
+                {
+                    progress.Report(total);
+                    lastReported = total;
+                }
             }
+            if (total != lastReported) progress?.Report(total);
             var actual = hash.GetHashAndReset();
             return new(total, expected.ToUpperInvariant(), Convert.ToHexString(actual),
                 CryptographicOperations.FixedTimeEquals(expectedBytes, actual));

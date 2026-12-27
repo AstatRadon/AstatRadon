@@ -409,6 +409,10 @@ using (var integrityStream = new MemoryStream(integrityFixture))
 {
     var match = await ForensicIntegrityComparison.CompareAsync(integrityStream, integrityHash.ToLowerInvariant());
     Check(match.Matches && match.BytesRead == integrityFixture.Length, "Forensics compares local SHA-256 with reference");
+    using var cancelled = new CancellationTokenSource();
+    cancelled.Cancel();
+    try { await ForensicIntegrityComparison.CompareAsync(integrityStream, integrityHash, cancelled.Token); throw new InvalidOperationException("Cancellation ignored."); }
+    catch (OperationCanceledException) { }
     integrityStream.Position = 0;
     var mismatch = await ForensicIntegrityComparison.CompareAsync(integrityStream, new string('0', 64));
     Check(!mismatch.Matches, "Forensics reports mismatched reference");
