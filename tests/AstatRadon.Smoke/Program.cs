@@ -447,6 +447,9 @@ Check(normalizedReferences.SequenceEqual(new[] { "EVENT|42" }) &&
     "Report citations normalize numeric event identifiers consistently");
 var incompleteCitations = ReportCitationValidator.Validate(["[EVENT 42\n[TASK unfinished", "[ENTITY"], []);
 var literalCitation = ReportMarkdown.Inline("[TASK invalid]");
+Check(ReportCitationValidator.ExtractReferences(@"\[TASK literal [EVENT 42]").Contains("EVENT|42") &&
+      ReportCitationValidator.FindMalformedReportReferences("[TASK [EVENT 42]").Count == 1,
+    "Report citations recognize nested starts without consuming subsequent references");
 Check(ReportCitationValidator.FindMalformedReportReferences(literalCitation).Count == 0 &&
       ReportCitationValidator.ExtractReferences(ReportMarkdown.Inline("[EVENT 42]")).Count == 0 &&
       ReportCitationValidator.ExtractReferences(@"\\[EVENT 42]").Contains("EVENT|42"),

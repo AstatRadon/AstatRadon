@@ -2894,3 +2894,6 @@ Core Release build passed. Automated regression coverage was extended.
 
 Citation validation ignores Markdown-escaped opening brackets and respects
 escaped backslashes. Core Release build passed; regression coverage added.
+
+Report citation parsing detects an unclosed reference before the next reference.
+Core Release build passed. Added regression coverage.

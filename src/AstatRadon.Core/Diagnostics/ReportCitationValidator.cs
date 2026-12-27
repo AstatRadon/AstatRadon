@@ -6,7 +6,7 @@ public sealed record ReportCitationCheck(IReadOnlyList<string> Unknown, IReadOnl
 
 public static class ReportCitationValidator
 {
-    private static readonly Regex Citation = new(@"\[(MATERIAL|TASK|ENTITY|LINK|ASSET|APPROVAL|EVENT)\b([^\]\r\n]*)\]",
+    private static readonly Regex Citation = new(@"\[(MATERIAL|TASK|ENTITY|LINK|ASSET|APPROVAL|EVENT)\b([^\[\]\r\n]*)\]",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     private static readonly Regex CitationStart = new(@"\[(MATERIAL|TASK|ENTITY|LINK|ASSET|APPROVAL|EVENT)\b",

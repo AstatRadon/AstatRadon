@@ -3861,3 +3861,5 @@ Added a 30-day backup rotation utility with dry-run default and verification of 
 
 Экранированные скобки в подписях Markdown не распознаются как ссылки
 на записи. Добавлены проверки экранированных обратных слешей.
+
+Operation Report проверяет соседние ссылки независимо при незакрытой скобке.
