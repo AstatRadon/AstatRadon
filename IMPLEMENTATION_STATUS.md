@@ -2884,3 +2884,8 @@ Core Release build passed. Full regression verification follows in CI.
 
 Comparison artifact verification enforces the byte limit for UTF-8 input.
 Core Release build passed; regression tests cover multibyte overflow.
+
+## Operation Report · citation review across sections
+
+Material review warnings and counts now include summary, findings and limitations.
+Core Release build passed. Automated regression coverage was extended.

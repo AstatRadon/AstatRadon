@@ -73,7 +73,7 @@ public static class ReportCitationValidator
 
     public static IReadOnlyList<string> FindMaterialReviewWarnings(string findings, IEnumerable<System.Text.Json.JsonElement> materials)
     {
-        if (findings.Length > 8000) throw new ArgumentException("Раздел отчёта превышает лимит.", nameof(findings));
+        if (findings.Length > 16002) throw new ArgumentException("Разделы отчёта превышают лимит.", nameof(findings));
         var cited = ExtractReferences(findings).Where(r => r.StartsWith("MATERIAL|", StringComparison.Ordinal))
             .Select(r => r[9..]).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var statuses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -96,7 +96,7 @@ public static class ReportCitationValidator
 
     public static MaterialReviewCoverage GetCitedMaterialReviews(string findings, IEnumerable<System.Text.Json.JsonElement> materials)
     {
-        if (findings.Length > 8000) throw new ArgumentException("Раздел отчёта превышает лимит.", nameof(findings));
+        if (findings.Length > 16002) throw new ArgumentException("Разделы отчёта превышают лимит.", nameof(findings));
         var cited = ExtractReferences(findings).Where(r => r.StartsWith("MATERIAL|", StringComparison.Ordinal))
             .Select(r => r[9..]).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var statuses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

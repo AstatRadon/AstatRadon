@@ -423,6 +423,10 @@ using (var reviewMaterials = System.Text.Json.JsonDocument.Parse($$"""[{"id":"{{
 {
     var reviews = ReportCitationValidator.GetCitedMaterialReviews($"[MATERIAL {citationId}] [MATERIAL 00000000-0000-0000-0000-000000000001]", reviewMaterials.RootElement.EnumerateArray());
     var conflicting = ReportCitationValidator.GetCitedMaterialReviews($"[MATERIAL {citationId}]", reviewMaterials.RootElement.EnumerateArray());
+    var acrossSections = ReportCitationValidator.GetCitedMaterialReviews(
+        new string('x', 7900) + $"\n[MATERIAL {citationId}]", reviewMaterials.RootElement.EnumerateArray());
+    Check(acrossSections.Accepted + acrossSections.Pending + acrossSections.Rejected + acrossSections.Unknown == 1,
+        "Report material review includes citations across combined analyst sections");
     Check(conflicting.Unknown == 1 && conflicting.Accepted == 0 &&
           ReportCitationValidator.FindMaterialReviewWarnings($"[MATERIAL {citationId}]", reviewMaterials.RootElement.EnumerateArray()).Single().Contains("unknown"),
         "Conflicting material review statuses remain unknown");
