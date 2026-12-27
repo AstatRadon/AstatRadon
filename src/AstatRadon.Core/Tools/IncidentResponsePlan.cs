@@ -100,6 +100,7 @@ public static class IncidentResponsePlan
                 throw new ArgumentException("Файл плана превышает 256 КиБ.", nameof(stream));
             buffer.Write(chunk, 0, read);
         }
+        cancellation.ThrowIfCancellationRequested();
         var utf8 = new System.Text.UTF8Encoding(false, true);
         string json;
         try { json = utf8.GetString(buffer.GetBuffer(), 0, checked((int)buffer.Length)); }
@@ -113,6 +114,8 @@ public static class IncidentResponsePlan
         if (json.Length > 65536) throw new ArgumentException("План превышает лимит 65536 символов.");
         try
         {
+            using var parsed = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 8 });
+            RejectDuplicateProperties(parsed.RootElement);
             var document = JsonSerializer.Deserialize<IncidentResponseDocument>(json, JsonOptions)
                 ?? throw new ArgumentException("Пустой план.");
             ValidateDocument(document);
@@ -121,6 +124,20 @@ public static class IncidentResponsePlan
         catch (JsonException ex) { throw new ArgumentException("Некорректный JSON плана.", nameof(json), ex); }
     }
 
+    private static void RejectDuplicateProperties(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name)) throw new ArgumentException("Повторяющееся поле в JSON плана.");
+                RejectDuplicateProperties(property.Value);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+            foreach (var item in element.EnumerateArray()) RejectDuplicateProperties(item);
+    }
     private static void ValidateDocument(IncidentResponseDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);

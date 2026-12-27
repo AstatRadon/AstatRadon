@@ -2475,6 +2475,10 @@ try { _ = IncidentResponsePlan.Summarize("Fixture incident", [responseOption wit
 catch (ArgumentException) { invalidEvidenceRejected = true; }
 Check(invalidEvidenceRejected, "NEMESIS bounds evidence references");
 var responseDocument = new IncidentResponseDocument(1, "Fixture incident", [responseOption]);
+bool duplicatePlanRejected = false;
+try { _ = IncidentResponsePlan.Import("{""schemaVersion"":1,""SchemaVersion"":1,""incident"":""test"",""options"":[]}"); }
+catch (ArgumentException) { duplicatePlanRejected = true; }
+Check(duplicatePlanRejected, "NEMESIS rejects duplicate JSON properties regardless of case");
 var responseRoundTrip = IncidentResponsePlan.Import(IncidentResponsePlan.Export(responseDocument));
 Check(responseRoundTrip.Incident == responseDocument.Incident && responseRoundTrip.Options.SequenceEqual(responseDocument.Options),
     "NEMESIS local plan JSON round-trips");
