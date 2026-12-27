@@ -24,5 +24,24 @@
     "https://astatradon.online/downloads/en/",
     "https://astatradon.online/faq/",
     "https://astatradon.online/faq/en/"
-  ]
+  ],
+  "privacy": {
+    "url": "https://astatradon.online/privacy/",
+    "status": "draft",
+    "summary": "Account and security processing; policy awaiting owner approval."
+  },
+  "security": {
+    "url": "https://astatradon.online/security/",
+    "reporting": "https://astatradon.online/support/"
+  },
+  "legal": {
+    "url": "https://astatradon.online/legal/",
+    "status": "draft"
+  },
+  "development": {
+    "blackOps": "https://astatradon.online/black-ops/",
+    "status": "experimental"
+  },
+  "transparency": "https://astatradon.online/transparency/",
+  "downloads": "https://astatradon.online/downloads/"
 }

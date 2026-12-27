@@ -27,6 +27,11 @@ for slug,(ru,en,rt,et) in pages.items():
    schema={"@context":"https://schema.org","@type":"FAQPage","mainEntity":qa}
   else:
    schema={"@context":"https://schema.org","@type":"WebPage","name":title,"url":url,"inLanguage":lang}
+  if slug=="about":
+   schema={"@context":"https://schema.org","@graph":[
+    {"@type":"Organization","name":"AstatRadon","url":base+"/","description":body},
+    {"@type":"SoftwareApplication","name":"AstatRadon","url":base+"/","applicationCategory":"SecurityApplication","operatingSystem":"Windows","description":body}
+   ]}
   safe=html.escape(body)
   if slug=="pricing":
    safe += (" Будущие платные расширения возможны только после явного согласия и показа цены и условий. Скрытые платежи и принудительные покупки не предусмотрены." if lang=="ru" else " Future paid extensions would require explicit consent and advance display of price and terms. Hidden charges and forced purchases are not planned.")
@@ -48,7 +53,12 @@ s=sitemap.read_text(encoding="utf-8")
 for url in urls:
  if f"<loc>{url}</loc>" not in s: s=s.replace("</urlset>",f"  <url><loc>{url}</loc></url>\n</urlset>")
 sitemap.write_text(s,encoding="utf-8")
-facts={"name":"AstatRadon","website":base,"repository":"https://github.com/AstatRadon/AstatRadon","status":"experimental","description":pages["about"][2],"pricing":pages["pricing"][2],"pages":urls}
+facts={"name":"AstatRadon","website":base,"repository":"https://github.com/AstatRadon/AstatRadon","status":"experimental","description":pages["about"][2],"pricing":pages["pricing"][2],"pages":urls,
+ "privacy":{"url":base+"/privacy/","status":"draft","summary":"Account and security processing; policy awaiting owner approval."},
+ "security":{"url":base+"/security/","reporting":base+"/support/"},
+ "legal":{"url":base+"/legal/","status":"draft"},
+ "development":{"blackOps":base+"/black-ops/","status":"experimental"},
+ "transparency":base+"/transparency/","downloads":base+"/downloads/"}
 (root/"project.json").write_text(json.dumps(facts,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 (root/"llms.txt").write_text("# AstatRadon\n\n"+pages["about"][3]+"\n\n"+ "\n".join(f"- {u}" for u in urls)+"\n",encoding="utf-8")
 (root/"llms-full.txt").write_text("# AstatRadon\n\n"+"\n\n".join(f"## {v[0]} / {v[1]}\n{v[2]}\n{v[3]}\n{base}/{k}/" for k,v in pages.items())+"\n",encoding="utf-8")

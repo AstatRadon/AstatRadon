@@ -23,3 +23,14 @@ for slug in ["about","trust","mission","security","pricing","legal","transparenc
   assert p.canonical==[url] and set(p.lang)=={"ru","en"} and p.schemas and url in urls,url
   if slug=="faq": assert len(p.schemas[0]["mainEntity"])==4
 print("18 bilingual trust pages and sitemap verified")
+
+for lang in ("","en/"):
+ p=Page()
+ p.feed((root/"about"/lang/"index.html").read_text(encoding="utf-8"))
+ types={item["@type"] for schema in p.schemas for item in schema.get("@graph",[])}
+ assert {"Organization","SoftwareApplication"} <= types
+facts=json.loads((root/"project.json").read_text(encoding="utf-8"))
+assert facts["privacy"]["status"]=="draft" and facts["legal"]["status"]=="draft"
+assert facts["development"]["blackOps"]=="https://astatradon.online/black-ops/"
+assert facts["security"]["reporting"].startswith("https://astatradon.online/")
+print("Project facts and bilingual organization/application metadata verified")
