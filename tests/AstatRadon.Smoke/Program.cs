@@ -48,6 +48,15 @@ if (!shadowDates.Select(x => x.State).SequenceEqual(new[] { "expired", "expiring
 
 var manifestFixture = JsonSerializer.SerializeToUtf8Bytes(new { format = EvidenceManifest.Format,
     entries = new[] { new { recordId = "one", name = "original", expectedSha256 = new string('a', 64), recordedSizeBytes = 10 } } });
+try
+{
+    var manifestText = Encoding.UTF8.GetString(manifestFixture);
+    var field = (char)34;
+    var ambiguousManifest = manifestText.Replace($"{field}recordId{field}:", $"{field}recordId{field}:null,{field}RecordId{field}:", StringComparison.Ordinal);
+    EvidenceManifest.Parse(Encoding.UTF8.GetBytes(ambiguousManifest));
+    throw new InvalidOperationException("Duplicate manifest field accepted.");
+}
+catch (InvalidDataException) { }
 var manifestEntries = EvidenceManifest.Parse(manifestFixture);
 var manifestCurrent = new Dictionary<string, EvidenceManifestEntry> {
     ["one"] = new("one", "renamed", new string('A', 64), 11),

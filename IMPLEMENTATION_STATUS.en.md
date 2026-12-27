@@ -214,3 +214,5 @@ Forensic timeline imports reject duplicate JSON fields regardless of case.
 Vulnerability snapshot imports reject duplicate JSON fields.
 
 Report and custody verification reject duplicate JSON fields.
+
+Evidence Vault manifest imports reject ambiguous JSON fields.

@@ -15,6 +15,7 @@ public static class EvidenceManifest
         if (bytes.Length is 0 or > MaximumBytes) throw new InvalidDataException("Недопустимый размер манифеста.");
         using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 12 });
         var root = document.RootElement;
+        if (!UniqueJsonFields.AreUnique(root)) throw new InvalidDataException("Duplicate manifest fields.");
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("format", out var format) ||
             format.ValueKind != JsonValueKind.String || format.GetString() != Format ||
             !root.TryGetProperty("entries", out var entries) || entries.ValueKind != JsonValueKind.Array ||
