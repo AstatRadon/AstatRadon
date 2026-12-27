@@ -4171,6 +4171,37 @@ finally
         "Scoped CPE results must be bound to the displayed inventory identifier.");
 }
 
+
+{
+    var indices = new List<int>();
+    var intervals = new List<TimeSpan>();
+    await ShadowObservationSeries.RunAsync((index, token) =>
+    {
+        indices.Add(index);
+        return Task.CompletedTask;
+    }, CancellationToken.None, (interval, token) =>
+    {
+        intervals.Add(interval);
+        return Task.CompletedTask;
+    });
+    Check(indices.SequenceEqual(new[] { 0, 1, 2, 3 }) && intervals.Count == 3 &&
+        intervals.All(x => x == TimeSpan.FromMinutes(15)), "SHADOW series bounds observations and intervals");
+    using var cancellation = new CancellationTokenSource();
+    int calls = 0;
+    try
+    {
+        await ShadowObservationSeries.RunAsync((index, token) =>
+        {
+            calls++;
+            cancellation.Cancel();
+            return Task.CompletedTask;
+        }, cancellation.Token, (interval, token) => Task.CompletedTask);
+        throw new InvalidOperationException("Cancelled series continued.");
+    }
+    catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+    Check(calls == 1, "SHADOW series stops immediately after cancellation");
+}
+
 sealed class SmokeAccount(SessionResponse? initialSession) : IAccountGateway
 {
     public SessionResponse? Session { get; private set; } = initialSession;
@@ -4212,37 +4243,6 @@ sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
 sealed class DelegateHttpMessageHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => send(request, cancellationToken);
-}
-
-
-{
-    var indices = new List<int>();
-    var intervals = new List<TimeSpan>();
-    await ShadowObservationSeries.RunAsync((index, token) =>
-    {
-        indices.Add(index);
-        return Task.CompletedTask;
-    }, CancellationToken.None, (interval, token) =>
-    {
-        intervals.Add(interval);
-        return Task.CompletedTask;
-    });
-    Check(indices.SequenceEqual(new[] { 0, 1, 2, 3 }) && intervals.Count == 3 &&
-        intervals.All(x => x == TimeSpan.FromMinutes(15)), "SHADOW series bounds observations and intervals");
-    using var cancellation = new CancellationTokenSource();
-    int calls = 0;
-    try
-    {
-        await ShadowObservationSeries.RunAsync((index, token) =>
-        {
-            calls++;
-            cancellation.Cancel();
-            return Task.CompletedTask;
-        }, cancellation.Token, (interval, token) => Task.CompletedTask);
-        throw new InvalidOperationException("Cancelled series continued.");
-    }
-    catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-    Check(calls == 1, "SHADOW series stops immediately after cancellation");
 }
 
 sealed class HangingReadStream : Stream
