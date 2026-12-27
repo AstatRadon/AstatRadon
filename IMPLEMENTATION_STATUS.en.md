@@ -201,3 +201,4 @@ Operation Report warns when methodology and limitations are empty before saving.
 
 Evidence Vault verification validates the expected SHA-256, checks cancellation before decryption and before returning, and clears temporary protected buffers.
 Report event references normalize numeric IDs before validation and coverage counting.
+Portable 0.5.0 for commit 7f793e0 was downloaded from successful GitHub Actions. The 190,947,008-byte archive matched SHA-256 E8D21359DCD077597E9249CC349A049375A8AA31198A1B27BB54F5120B51F632. Launcher inspection exited 0 after extraction. The local archive is in the release staging verified-artifacts directory.
