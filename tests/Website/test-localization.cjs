@@ -104,7 +104,7 @@ function htmlFiles(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     // BLACK OPS supplies dedicated Russian and English pages with their own language metadata;
     // tests/Website/test-black-ops-public.cjs verifies both instead of the shared locale script.
-    if (entry.isDirectory() && ['terms', 'privacy', 'black-ops', 'about', 'trust', 'mission', 'security', 'pricing', 'legal', 'transparency', 'downloads', 'faq'].includes(entry.name)) return [];
+    if (entry.isDirectory() && ['terms', 'privacy', 'black-ops', 'docs', 'about', 'trust', 'mission', 'security', 'pricing', 'legal', 'transparency', 'downloads', 'faq'].includes(entry.name)) return [];
     if (directory === path.join(root, 'status') && entry.isDirectory() && entry.name === 'en') return [];
     const target = path.join(directory, entry.name);
     return entry.isDirectory() ? htmlFiles(target) : entry.name === 'index.html' ? [target] : [];
