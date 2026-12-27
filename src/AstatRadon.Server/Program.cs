@@ -4600,8 +4600,9 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/assign
     Guid? currentAssignee;
     bool requiresIndependentReview;
     string taskStatus;
+    DateTime updatedAt;
     await using (var current = new NpgsqlCommand("""
-        SELECT o.status,t.assigned_to,t.requires_independent_review,t.status FROM astatradon.black_ops_operations o
+        SELECT o.status,t.assigned_to,t.requires_independent_review,t.status,t.updated_at FROM astatradon.black_ops_operations o
         JOIN astatradon.black_ops_operation_tasks t ON t.operation=o.id
         JOIN astatradon.black_ops_operation_members lead ON lead.operation=o.id AND lead.account=$3 AND lead.member_role='lead'
         WHERE o.id=$1 AND t.id=$2 FOR UPDATE OF o,t
@@ -4613,6 +4614,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/assign
         currentAssignee = reader.IsDBNull(1) ? null : reader.GetGuid(1);
         requiresIndependentReview = reader.GetBoolean(2);
         taskStatus = reader.GetString(3);
+        updatedAt = reader.GetDateTime(4);
     }
     if (operationStatus == "closed") return Results.Conflict(new { error = "black_ops_operation_closed" });
     if (requiresIndependentReview && taskStatus is "done" or "cancelled")
@@ -4624,6 +4626,8 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/assign
         Add(member, operationId, nextAssignee, requiresIndependentReview);
         if (await member.ExecuteScalarAsync(ct) is not true) return Results.BadRequest(new { error = "black_ops_task_assignee_must_be_member" });
     }
+    if (request.ExpectedUpdatedAt is null || request.ExpectedUpdatedAt.Value.UtcDateTime != updatedAt)
+        return Results.Conflict(new { error = "black_ops_task_changed_reload_required" });
     if (currentAssignee == request.AssignedTo) return Results.Conflict(new { error = "black_ops_task_assignee_unchanged" });
     await using (var update = new NpgsqlCommand("UPDATE astatradon.black_ops_operation_tasks SET assigned_to=$2,updated_at=now() WHERE id=$1", connection, transaction)) {
         Add(update, taskId, (object?)request.AssignedTo ?? DBNull.Value);
@@ -4677,8 +4681,6 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/due-da
         updatedAt = reader.GetDateTime(2);
     }
     if (operationStatus == "closed") return Results.Conflict(new { error = "black_ops_operation_closed" });
-    if (request.ExpectedUpdatedAt is null || request.ExpectedUpdatedAt.Value.UtcDateTime != updatedAt)
-        return Results.Conflict(new { error = "black_ops_task_changed_reload_required" });
     var nextDueAt = request.DueAt?.UtcDateTime;
     if (previousDueAt == nextDueAt) return Results.BadRequest(new { error = "black_ops_task_due_date_unchanged" });
     await using (var update = new NpgsqlCommand("UPDATE astatradon.black_ops_operation_tasks SET due_at=$2,updated_at=now() WHERE id=$1", connection, transaction)) {
@@ -6232,7 +6234,7 @@ record BlackOperationsMessageRequest(string? Body,string? Room);
 record BlackOperationsMemberRequest(string? AccountIdentifier,string? Role,string? Reason);
 record BlackOperationsTaskRequest(string? Title,string? Description,int Priority,Guid? AssignedTo,DateTimeOffset? DueAt);
 record BlackOperationsTaskStatusRequest(string? Status,string? Reason,string? ReviewDecision = null);
-record BlackOperationsTaskAssigneeRequest(Guid? AssignedTo,string? Reason);
+record BlackOperationsTaskAssigneeRequest(Guid? AssignedTo,string? Reason,DateTimeOffset? ExpectedUpdatedAt);
 record BlackOperationsTaskDueDateRequest(DateTimeOffset? DueAt,string? Reason,DateTimeOffset? ExpectedUpdatedAt);
 record BlackOperationsTaskDependencyRequest(Guid DependsOn,string? Reason);
 record BlackOperationsTaskTemplateRequest(string? TemplateId, AstatRadon.Core.Tools.CustomWorkflowStep[]? Steps = null);

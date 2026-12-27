@@ -848,12 +848,12 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
-	public async Task<JsonElement> SetBlackOperationsTaskAssigneeAsync(Guid operationId, Guid taskId, Guid? assignee, string reason,
+	public async Task<JsonElement> SetBlackOperationsTaskAssigneeAsync(Guid operationId, Guid taskId, Guid? assignee, string reason, DateTimeOffset expectedUpdatedAt,
 		CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post,
 			$"black-ops/operations/{operationId:D}/tasks/{taskId:D}/assignee",
-			JsonContent.Create(new { assignedTo = assignee, reason }), ct);
+			JsonContent.Create(new { assignedTo = assignee, reason, expectedUpdatedAt }), ct);
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 

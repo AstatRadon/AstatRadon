@@ -8693,7 +8693,7 @@ try {
                                 var newAssignee = chosenAssignee.Tag is Guid chosenId ? chosenId : (Guid?)null;
                                 try
                                 {
-                                    await account.SetBlackOperationsTaskAssigneeAsync(operation.Id, assignTaskId, newAssignee, reassignmentReason.Text.Trim());
+                                    await account.SetBlackOperationsTaskAssigneeAsync(operation.Id, assignTaskId, newAssignee, reassignmentReason.Text.Trim(), task.GetProperty("updatedAt").GetDateTimeOffset());
                                     status.Text = "Исполнитель изменён; причина записана в истории операции.";
                                     await LoadOperations();
                                 }
