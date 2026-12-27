@@ -682,6 +682,14 @@ internal static class ServerChecks
             if (string.Join(",", ordered.Select(x => x.GetProperty("id").GetString())) != "CVE-A,CVE-B,CVE-D,CVE-C")
                 throw new InvalidOperationException("Vulnerability review priority mismatch.");
         }
+        using (var before = JsonDocument.Parse("""[{"id":"CVE-2025-0001","score":5},{"id":"CVE-2025-0002","score":4}]"""))
+        using (var after = JsonDocument.Parse("""[{"id":"CVE-2025-0001","score":8},{"id":"CVE-2025-0003","score":2}]"""))
+        {
+            var changes = AstatRadon.Core.Tools.VulnerabilitySnapshotComparison.Compare(before.RootElement, after.RootElement);
+            if (changes.Length != 3 || changes[0].Kind != "changed" || !changes[0].Fields.Contains("score") ||
+                changes[1].Kind != "absent_from_sample" || changes[2].Kind != "new_in_sample")
+                throw new InvalidOperationException("Vulnerability snapshot comparison mismatch.");
+        }
         Console.WriteLine("PASS NVD CVSS version, primary metric and v2 severity mapping");
         foreach (var (total, size, expected) in new[] { (0, 12, 0), (12, 12, 0), (13, 12, 1), (42, 12, 30), (8, 8, 0), (20, 8, 12) })
             if (NvdResultWindow.StartIndex(total, size) != expected)

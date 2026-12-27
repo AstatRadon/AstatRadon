@@ -36,6 +36,8 @@ namespace AstatRadon.Desktop;
 
 public sealed class MainWindow : Window
 {
+    private readonly Dictionary<(Guid Operation, Guid Asset), JsonElement> vulnerabilitySnapshots = new();
+
     private static class UiTokens
     {
         public const string BlackOpsCrimson = "#C1121F";
@@ -7578,7 +7580,22 @@ try {
                                     }
                                     var rows = lookup.TryGetProperty("results", out var resultRows) && resultRows.ValueKind == JsonValueKind.Array ? VulnerabilityReviewOrder.Sort(resultRows.EnumerateArray()) : Array.Empty<JsonElement>();
                                     var total = lookup.TryGetProperty("totalResults", out var totalValue) && totalValue.TryGetInt32(out var parsedTotal) ? parsedTotal : rows.Length;
+                                    if (!lookup.TryGetProperty("results", out var snapshotRows) || snapshotRows.ValueKind != JsonValueKind.Array)
+                                    { status.Text = "Ответ NVD не содержит списка результатов."; return; }
+                                    var snapshotKey = (operation.Id, surfaceAssetId);
+                                    var changes = vulnerabilitySnapshots.TryGetValue(snapshotKey, out var previousSnapshot)
+                                        ? VulnerabilitySnapshotComparison.Compare(previousSnapshot, snapshotRows) : null;
+                                    if (vulnerabilitySnapshots.Count >= 100 && !vulnerabilitySnapshots.ContainsKey(snapshotKey))
+                                        vulnerabilitySnapshots.Remove(vulnerabilitySnapshots.Keys.First());
+                                    vulnerabilitySnapshots[snapshotKey] = snapshotRows.Clone();
                                     var report = new StringBuilder();
+                                    if (changes is null) report.AppendLine("Первый снимок в этом сеансе.");
+                                    else
+                                    {
+                                        report.AppendLine($"Изменений в выборке: {changes.Length}. Сравнение ограничено показанными результатами.");
+                                        foreach (var change in changes)
+                                            report.AppendLine($"{change.Id} · {change.Kind switch { "new_in_sample" => "новый в выборке", "absent_from_sample" => "отсутствует в выборке", _ => "изменены " + string.Join(", ", change.Fields) }}");
+                                    }
                                     report.AppendLine($"NIST NVD · точный CPE: {cpe}");
                                     report.AppendLine($"Совпадений в NVD: {total}; показано: {rows.Length}.");
                                     var epssStatus = lookup.TryGetProperty("epssStatus", out var epssStatusValue) ? epssStatusValue.GetString() : "unavailable";
