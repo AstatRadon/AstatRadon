@@ -9,7 +9,7 @@ public static class MatrixPathFinder
     {
         if (!nodes.Contains(start) || !nodes.Contains(end)) return null;
         if (start == end) return Array.Empty<MatrixConnection>();
-        var adjacency = edges.Where(e => nodes.Contains(e.From) && nodes.Contains(e.To) &&
+        var adjacency = edges.Where(e => nodes.Contains(e.From) && nodes.Contains(e.To) && e.ReviewStatus != "rejected" &&
                 (!reviewedFactsOnly || (e.Classification == "fact" && e.ReviewStatus == "accepted")))
             .ToLookup(e => e.From);
         var previous = new Dictionary<Guid, MatrixConnection>();

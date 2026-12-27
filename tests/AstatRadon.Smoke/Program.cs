@@ -2358,6 +2358,10 @@ Check(MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixA, matrixC, false)?.
       MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixB, matrixD, false) is null &&
       MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixA, matrixA, true)?.Count == 0,
     "Target Matrix finds directed paths, handles cycles and excludes unreviewed facts in strict mode");
+var rejectedShortcut = new MatrixConnection(Guid.NewGuid(), matrixA, matrixC, "hypothesis", "rejected");
+Check(MatrixPathFinder.Find(matrixNodes, matrixEdges.Append(rejectedShortcut).ToArray(), matrixA, matrixC, false)?.All(e => e.Id != rejectedShortcut.Id) == true &&
+      MatrixPathFinder.Find(matrixNodes, [rejectedShortcut], matrixA, matrixC, false) is null,
+    "Target Matrix excludes rejected links even when hypotheses are included");
 var connectionCsv = CaptureConnectionGraph.ExportConnectionsCsv([new("TCP", "=formula", "a,b", 2)]);
 Check(connectionCsv.Contains("\"'=formula\",\"a,b\",2\n"), "Connection CSV escapes fields and spreadsheet formulas");
 
