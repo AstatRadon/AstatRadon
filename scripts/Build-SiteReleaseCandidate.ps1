@@ -58,6 +58,7 @@ $sbomHash=& (Join-Path $PSScriptRoot 'Export-ReleaseSbom.ps1') -Archive $archive
 $manifest=[ordered]@{sbom='dependency-sbom.spdx.json';sbomSha256=$sbomHash;version=$Version;channel='Beta';name="AstatRadon-$Version-Beta-win-x64.zip";size=$file.Length;sha256=$hash;parts=$parts}|ConvertTo-Json -Depth 4
 Set-Content -LiteralPath (Join-Path $download 'release.json') -Value $manifest -Encoding utf8
 & (Join-Path $PSScriptRoot 'Test-ReleaseSbomManifest.ps1') -DownloadDirectory $download
+& (Join-Path $PSScriptRoot 'Test-ReleaseChunks.ps1') -DownloadDirectory $download
 $candidateArchive=Join-Path $candidateParent "AstatRadon-Website-$Version$candidateSuffix-candidate.zip"
 Compress-Archive -Path (Join-Path $candidateFull '*') -DestinationPath $candidateArchive -CompressionLevel Optimal -Force
 Get-FileHash -LiteralPath $candidateArchive -Algorithm SHA256|Select-Object Algorithm,Hash,Path
