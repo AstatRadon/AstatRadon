@@ -3231,18 +3231,78 @@ public sealed class MainWindow : Window
         }));
         resultActions.Children.Add(Button("Цепочка преобразований…", async () =>
         {
-            var json = await Prompt("JSON рецепта · schemaVersion и steps", """{"schemaVersion":1,"steps":["base64.decode","json.pretty"]}""");
-            if (json is null) return;
+            var steps = new List<string> { "base64.decode", "json.pretty" };
+            var editor = new StackPanel { Spacing = 8 };
+            var rows = new StackPanel { Spacing = 6 };
+            var selector = new ComboBox { Header = "Преобразование", MinWidth = 220 };
+            foreach (var id in LocalTransformationRecipe.SupportedSteps.OrderBy(id => id, StringComparer.Ordinal))
+                selector.Items.Add(id);
+            selector.SelectedIndex = 0;
+            void RenderSteps()
+            {
+                rows.Children.Clear();
+                for (int i = 0; i < steps.Count; i++)
+                {
+                    int index = i;
+                    var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+                    row.Children.Add(new TextBlock { Text = $"{i + 1}. {steps[i]}", MinWidth = 130, VerticalAlignment = VerticalAlignment.Center });
+                    var up = Button("↑", () => { (steps[index - 1], steps[index]) = (steps[index], steps[index - 1]); RenderSteps(); });
+                    up.IsEnabled = index > 0;
+                    var down = Button("↓", () => { (steps[index + 1], steps[index]) = (steps[index], steps[index + 1]); RenderSteps(); });
+                    down.IsEnabled = index < steps.Count - 1;
+                    row.Children.Add(up); row.Children.Add(down);
+                    row.Children.Add(Button("Удалить", () => { steps.RemoveAt(index); RenderSteps(); }));
+                    rows.Children.Add(row);
+                }
+            }
+            editor.Children.Add(new TextBlock { Text = "Шаги выполняются сверху вниз над текущим вводом. Максимум 12 шагов.", TextWrapping = TextWrapping.Wrap });
+            editor.Children.Add(rows); editor.Children.Add(selector);
+            editor.Children.Add(Button("Добавить шаг", () =>
+            {
+                if (steps.Count < 12 && selector.SelectedItem is string id) { steps.Add(id); RenderSteps(); }
+            }));
+            var recipeJson = new TextBox { Header = "JSON рецепта · импорт и экспорт", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
+            editor.Children.Add(Button("Показать JSON", () =>
+            {
+                try { recipeJson.Text = LocalTransformationRecipe.Export(new(1, steps.ToArray())); }
+                catch (ArgumentException ex) { recipeJson.Text = ex.Message; }
+            }));
+            editor.Children.Add(recipeJson);
+            var error = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
+            editor.Children.Add(Button("Загрузить шаги из JSON", () =>
+            {
+                try { var imported = LocalTransformationRecipe.Import(recipeJson.Text); steps.Clear(); steps.AddRange(imported.Steps); RenderSteps(); error.Text = ""; }
+                catch (ArgumentException ex) { error.Text = ex.Message; }
+            }));
+            editor.Children.Add(error); RenderSteps();
+            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Редактор цепочки",
+                Content = new ScrollViewer { Content = editor, MaxHeight = 440 }, PrimaryButtonText = "Выполнить",
+                CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            using var cancellation = new CancellationTokenSource();
+            activeRun?.Cancel();
+            activeRun = cancellation;
+            cancelRun.Visibility = Visibility.Visible; runProgress.Visibility = Visibility.Visible;
             try
             {
-                var recipe = LocalTransformationRecipe.Import(json);
+                var recipe = new TransformationRecipe(1, steps.ToArray());
                 var source = input.Text;
-                var result = await Task.Run(() => LocalTransformationRecipe.Execute(recipe, source));
+                var started = DateTimeOffset.UtcNow;
+                var result = await Task.Run(() => LocalTransformationRecipe.Execute(recipe, source, cancellation.Token), cancellation.Token);
+                cancellation.Token.ThrowIfCancellationRequested();
                 output.Text = result.Output;
-                latestStructuredResult = ToolExecutionResult.FromResult("text.recipe", source.Length, result.Output, DateTimeOffset.UtcNow);
+                latestStructuredResult = ToolExecutionResult.FromResult("text.recipe", source.Length, result.Output, started);
                 status.Text = $"Выполнено шагов · {result.Steps.Count}. Результат доступен для экспорта.";
             }
+            catch (OperationCanceledException) { status.Text = "Цепочка отменена."; }
             catch (Exception ex) { status.Text = "Рецепт не выполнен · " + Explain(ex); }
+            finally
+            {
+                if (ReferenceEquals(activeRun, cancellation))
+                {
+                    activeRun = null; cancelRun.Visibility = Visibility.Collapsed; runProgress.Visibility = Visibility.Collapsed;
+                }
+            }
         }));
         resultActions.Children.Add(Button("В расследование", async () =>
         {
