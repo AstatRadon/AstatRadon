@@ -42,7 +42,7 @@ function assert(value, message) { if (!value) throw Error(message); }
       });
     }
     await send('Page.enable');
-    for (const width of [320, 768, 1280]) for (const locale of ['', 'en/']) {
+    for (const width of [320, 768, 1280, 1920]) for (const locale of ['', 'en/']) {
       await send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:false});
       await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
       const url='http://127.0.0.1:' + server.address().port + '/black-ops/' + locale;
@@ -52,14 +52,23 @@ function assert(value, message) { if (!value) throw Error(message); }
         const response=await send('Runtime.evaluate',{expression:`(() => {
           if (location.href !== ${JSON.stringify(url)} || document.readyState !== 'complete') return null;
           const skip=document.querySelector('.bo-skipLink'), main=document.querySelector('main');
+          const section=document.querySelector('#modules');
+          const grid=section?.querySelector('.bo-moduleGrid');
+          const cards=[...section.querySelectorAll('.bo-module')];
+          const bounds=grid?.getBoundingClientRect();
+          const sectionBounds=section.getBoundingClientRect();
+          const cardWidths=cards.map(card=>card.getBoundingClientRect().width);
           const animation=getComputedStyle(document.querySelector('.bo-network path')).animationName;
-          return {width:document.documentElement.scrollWidth, viewport:innerWidth, main:main?.id, skip:skip?.getAttribute('href'), animation, headings:document.querySelectorAll('h1').length};
+          return {cardCount:cards.length,minCardWidth:Math.min(...cardWidths),
+            gridWidth:bounds?.width,sectionWidth:sectionBounds.width,width:document.documentElement.scrollWidth, viewport:innerWidth, main:main?.id, skip:skip?.getAttribute('href'), animation, headings:document.querySelectorAll('h1').length};
         })()`,returnByValue:true});
         result=response.result.value; if(result) break; await delay(100);
       }
       assert(result && result.width <= result.viewport, 'Horizontal overflow: ' + JSON.stringify(result));
       assert(result.main==='main' && result.skip==='#main' && result.headings===1, 'Landmark failure');
-      assert(result.animation==='none', 'Reduced motion ignored');
+      assert(result.cardCount===25 && result.gridWidth>result.sectionWidth*0.8, 'Module grid is too narrow: ' + JSON.stringify(result));
+      assert(result.minCardWidth>=Math.min(250,width*0.8), 'Module cards are compressed: ' + JSON.stringify(result));
+      assert(result.animation==='none' , 'Reduced motion ignored');
       await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
       await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
       const focus=await send('Runtime.evaluate',{expression:"document.activeElement?.className",returnByValue:true});
