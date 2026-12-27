@@ -59,7 +59,7 @@ if (-not $legalVersions.ContainsKey('Terms') -or -not $legalVersions.ContainsKey
 
 $routes = @(
     '/', '/tools/', '/intelligence/', '/forum/', '/academy/', '/profile/',
-    '/achievements/', '/workspace/', '/roadmap/', '/releases/', '/status/', '/black-ops/', '/sitemap.xml', '/robots.txt',
+    '/achievements/', '/workspace/', '/roadmap/', '/releases/', '/status/', '/black-ops/', '/black-ops/en/', '/black-ops/announcement/', '/black-ops/en/announcement/', '/sitemap.xml', '/robots.txt',
     '/support/', '/control/', '/terms/', '/privacy/', '/health', '/api/health', '/api/releases',
     '/download/release.json'
 )
@@ -82,8 +82,34 @@ foreach ($route in $routes) {
         elseif ($response.Content -notmatch '(?i)ASTAT BLACK OPS') { $failures.Add('Public BLACK OPS page is missing its division title.') }
         else { Write-Output 'PASS BLACK OPS public page title and all 25 module cards' }
     }
+    if ($route -in @('/black-ops/', '/black-ops/en/', '/black-ops/announcement/', '/black-ops/en/announcement/')) {
+        $html = [string]$response.Content
+        $expectedCanonical = 'https://astatradon.online' + $route
+        if (!$html.Contains('rel="canonical" href="' + $expectedCanonical + '"')) {
+            $failures.Add("Public route $route has an unexpected canonical URL.")
+        }
+        foreach ($language in @('ru', 'en')) {
+            if ($html -notmatch ('hreflang="' + $language + '"')) { $failures.Add("Public route $route lacks $language alternate.") }
+        }
+        if ($html -notmatch 'property="og:description"' -or $html -notmatch 'application/ld\+json') {
+            $failures.Add("Public route $route lacks Open Graph or structured data.")
+        }
+        if ($route -like '*/announcement/' -and $html -notmatch '"@type":"NewsArticle"') {
+            $failures.Add("Public announcement $route lacks NewsArticle structured data.")
+        }
+        if ($route -eq '/black-ops/en/' -and [regex]::Matches($html, 'class="bo-module"').Count -ne 25) {
+            $failures.Add('English BLACK OPS page does not contain 25 module cards.')
+        }
+    }
     if ($route -eq '/sitemap.xml' -and ([string]$response.Content -notmatch 'https://astatradon\.online/black-ops/')) {
         $failures.Add('Public sitemap does not list the BLACK OPS page.')
+    }
+    if ($route -eq '/sitemap.xml') {
+        foreach ($publicPath in @('/black-ops/', '/black-ops/en/', '/black-ops/announcement/', '/black-ops/en/announcement/')) {
+            if (!$response.Content.Contains('https://astatradon.online' + $publicPath + '</loc>')) {
+                $failures.Add("Public sitemap lacks $publicPath.")
+            }
+        }
     }
     if ($route -eq '/robots.txt' -and ([string]$response.Content -notmatch '(?im)^Sitemap:\s*https://astatradon\.online/sitemap\.xml\s*$')) {
         $failures.Add('Public robots.txt does not identify the sitemap URL.')
