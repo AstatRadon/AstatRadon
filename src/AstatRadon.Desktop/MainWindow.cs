@@ -6319,10 +6319,20 @@ try {
                         if (matrixTruncated && !unavailableSections.Contains("matrix")) limitedSections.Add("матрица");
                         if (surfaceTruncated && !unavailableSections.Contains("surface")) limitedSections.Add("инвентарь");
                         if (limitedSections.Count > 0) report.AppendLine("Достигнут предел загрузки для разделов: " + string.Join(", ", limitedSections) + ".");
-                        if (unavailableSections.Count > 0) report.AppendLine("Часть разделов не удалось загрузить полностью. Повторите экспорт после восстановления доступа к данным.");
+                        if (unavailableSections.Count > 0)
+                        {
+                            var sectionNames = new Dictionary<string, string>
+                            {
+                                ["materials"] = "материалы", ["tasks"] = "задачи", ["history"] = "журнал",
+                                ["approvals"] = "согласования", ["matrix"] = "матрица",
+                                ["surface"] = "инвентарь", ["members"] = "участники"
+                            };
+                            report.AppendLine("Не удалось полностью загрузить разделы: " +
+                                string.Join(", ", unavailableSections.OrderBy(x => x, StringComparer.Ordinal).Select(x => sectionNames.GetValueOrDefault(x, x))) + ".");
+                            report.AppendLine("Повторите экспорт после восстановления доступа к данным.");
+                        }
 
                         report.AppendLine("Это локально сформированный снимок данных, доступных текущему участнику на момент экспорта. История показана в хронологическом порядке и ограничена 5000 событиями. Серверная версия сохраняет переданный текст с SHA-256 и временем приёма, однако не подтверждает полноту, содержание или юридическую силу и не является сертифицированным хранением доказательств. Область и основание сохранены со слов создателя; сервер не проверяет документ разрешения. Отсутствие записи не доказывает отсутствие события. Материалы, задачи, сущности и связи ограничены серверными лимитами выдачи; проверьте исходные записи перед публикацией или передачей отчёта.");
-                        if (historyTruncated && !unavailableSections.Contains("history")) report.AppendLine("История могла быть усечена по пределу 5000 событий.");
                         var reportText = report.ToString();
                         IReadOnlyList<JsonElement> latestReportVersions = Array.Empty<JsonElement>();
                         bool versionAvailable = operation.MemberRole == "lead";
