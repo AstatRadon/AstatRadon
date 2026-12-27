@@ -407,7 +407,8 @@ var snapshotOperation = Guid.NewGuid();
 var snapshotAsset = Guid.NewGuid();
 var snapshotJson = JsonSerializer.Serialize(new VulnerabilitySnapshotFile.Snapshot(1, snapshotOperation, snapshotAsset, "cpe:test", DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(Array.Empty<object>())));
 Check(VulnerabilitySnapshotFile.Read(Encoding.UTF8.GetBytes(snapshotJson), snapshotOperation, snapshotAsset, "cpe:test").Version == 1, "Valid vulnerability snapshot imports");
-var ambiguousSnapshot = snapshotJson.Replace(""Version":1", ""Version":1,"version":2", StringComparison.Ordinal);
+var quote = (char)34;
+var ambiguousSnapshot = snapshotJson.Replace($"{quote}Version{quote}:1", $"{quote}Version{quote}:1,{quote}version{quote}:2", StringComparison.Ordinal);
 try
 {
     VulnerabilitySnapshotFile.Read(Encoding.UTF8.GetBytes(ambiguousSnapshot), snapshotOperation, snapshotAsset, "cpe:test");
