@@ -6107,11 +6107,11 @@ _ = Task.Run(async () =>
             {
                 await using var expiredSessions=db.CreateCommand("DELETE FROM astatradon.sessions WHERE refresh_until<=now()");
                 await expiredSessions.ExecuteNonQueryAsync(monitorStop);
-                await using var oldRefreshHistory=db.CreateCommand("DELETE FROM astatradon.session_refresh_history WHERE created_at<now()-interval '90 days'");
+                await using var oldRefreshHistory=db.CreateCommand("DELETE FROM astatradon.session_refresh_history WHERE created_at<now()-interval '30 days'");
                 await oldRefreshHistory.ExecuteNonQueryAsync(monitorStop);
                 await using var oldDeviceChallenges=db.CreateCommand("DELETE FROM astatradon.device_trust_challenges WHERE expires_at<now()-interval '1 day'");
                 await oldDeviceChallenges.ExecuteNonQueryAsync(monitorStop);
-                await using var oldLoginHistory=db.CreateCommand("DELETE FROM astatradon.account_login_history WHERE created_at<now()-interval '180 days'");
+                await using var oldLoginHistory=db.CreateCommand("DELETE FROM astatradon.account_login_history WHERE created_at<now()-interval '30 days'");
                 await oldLoginHistory.ExecuteNonQueryAsync(monitorStop);
             }
         }
