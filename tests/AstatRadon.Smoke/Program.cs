@@ -160,6 +160,14 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     Check(!missing.Tasks[0].Ready, "Workflow treats missing prerequisites as blockers");
 }
 {
+    var workflowBytes = CustomWorkflowDefinition.Export([new("Sources", "Record source details", 1, [], false),
+        new("Review", "Review source details", 2, [0], true)]);
+    Check(CustomWorkflowDefinition.Import(workflowBytes).Length == 2, "Custom workflow JSON round trips");
+    try { CustomWorkflowDefinition.Import(new byte[CustomWorkflowDefinition.MaximumJsonBytes + 1]); throw new Exception("Oversized workflow accepted"); }
+    catch (InvalidDataException) { }
+    var unexpectedWorkflow = Encoding.UTF8.GetString(workflowBytes).Replace("`"Title`":", "`"Unexpected`": 1, `"Title`":", StringComparison.Ordinal);
+    try { CustomWorkflowDefinition.Import(Encoding.UTF8.GetBytes(unexpectedWorkflow)); throw new Exception("Unknown workflow fields accepted"); }
+    catch (JsonException) { }
     CustomWorkflowStep[] valid = [new("Sources", "Record source details", 1, [], false),
         new("Review", "Independent review", 2, [0], true)];
     Check(CustomWorkflowDefinition.Validate([valid[0], valid[1] with { Title = "", Priority = 9 }]).Count == 2,

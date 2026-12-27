@@ -5,6 +5,32 @@ public sealed record CustomWorkflowStep(string? Title, string? Description, int 
 
 public static class CustomWorkflowDefinition
 {
+    public const int MaximumJsonBytes = 100_000;
+
+    public static CustomWorkflowStep[] Import(ReadOnlySpan<byte> json)
+    {
+        if (json.Length is < 1 or > MaximumJsonBytes)
+            throw new InvalidDataException("Размер JSON процесса должен быть от 1 до 100 000 байт.");
+        var steps = System.Text.Json.JsonSerializer.Deserialize<CustomWorkflowStep[]>(json,
+            new System.Text.Json.JsonSerializerOptions
+            {
+                MaxDepth = 8,
+                UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
+            });
+        var errors = Validate(steps);
+        if (errors.Count != 0) throw new InvalidDataException(string.Join("\n", errors));
+        return steps!;
+    }
+
+    public static byte[] Export(IReadOnlyList<CustomWorkflowStep> steps)
+    {
+        var errors = Validate(steps);
+        if (errors.Count != 0) throw new InvalidDataException(string.Join("\n", errors));
+        var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(steps,
+            new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+        if (json.Length > MaximumJsonBytes) throw new InvalidDataException("JSON процесса превышает допустимый размер.");
+        return json;
+    }
     public static bool IsValid(IReadOnlyList<CustomWorkflowStep>? steps) => Validate(steps).Count == 0;
 
     // Dependencies refer to earlier steps, making cycles impossible by construction.

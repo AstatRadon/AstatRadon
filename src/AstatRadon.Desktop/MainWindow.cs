@@ -9050,7 +9050,7 @@ try {
                                     InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                                     var file = await picker.PickSaveFileAsync();
                                     if (file is null) return;
-                                    await FileIO.WriteTextAsync(file, JsonSerializer.Serialize(draft, new JsonSerializerOptions { WriteIndented = true }));
+                                    await FileIO.WriteBytesAsync(file, AstatRadon.Core.Tools.CustomWorkflowDefinition.Export(draft));
                                     message.Text = "Черновик сохранён локально.";
                                 }
                                 catch (Exception ex) { message.Text = "Не удалось сохранить: " + Explain(ex); }
@@ -9073,10 +9073,7 @@ try {
                                         if (buffer.Length + count > 100000) throw new InvalidDataException("Файл слишком большой.");
                                         buffer.Write(chunk, 0, count);
                                     }
-                                    var loaded = JsonSerializer.Deserialize<AstatRadon.Core.Tools.CustomWorkflowStep[]>(buffer.ToArray(),
-                                        new JsonSerializerOptions { MaxDepth = 16 });
-                                    if (!AstatRadon.Core.Tools.CustomWorkflowDefinition.IsValid(loaded))
-                                        throw new InvalidDataException("Некорректные шаги или зависимости.");
+                                    var loaded = AstatRadon.Core.Tools.CustomWorkflowDefinition.Import(buffer.ToArray());
                                     draft.Clear();
                                     draft.AddRange(loaded!);
                                     selected = 0;
