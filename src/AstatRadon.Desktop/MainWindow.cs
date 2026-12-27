@@ -7272,7 +7272,27 @@ try {
                                 if (await localDialog.ShowAsync() != ContentDialogResult.Primary) return;
                                 if (!LocalTacticalModelClient.IsValidModel(model.Text.Trim())) { status.Text = "Некорректное имя модели."; return; }
                                 status.Text = "Выполняется локальный анализ…";
-                                var result = await LocalTacticalModelClient.AnalyzeAsync(model.Text.Trim(), brief);
+                                string result;
+                                using (var cancellation = new CancellationTokenSource())
+                                {
+                                    var progressContent = new StackPanel { Spacing = 12 };
+                                    progressContent.Children.Add(new ProgressBar { IsIndeterminate = true });
+                                    progressContent.Children.Add(new TextBlock { Text = "Локальная модель обрабатывает выбранные материалы. Запрос можно отменить.", TextWrapping = TextWrapping.Wrap });
+                                    var progressDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Локальный анализ", Content = progressContent, CloseButtonText = "Отменить", XamlRoot = Content.XamlRoot };
+                                    progressDialog.CloseButtonClick += (_, _) => cancellation.Cancel();
+                                    var display = progressDialog.ShowAsync().AsTask();
+                                    try { result = await LocalTacticalModelClient.AnalyzeAsync(model.Text.Trim(), brief, cancellation.Token); }
+                                    catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                                    {
+                                        status.Text = "Локальный анализ отменён.";
+                                        return;
+                                    }
+                                    finally
+                                    {
+                                        progressDialog.Hide();
+                                        await display;
+                                    }
+                                }
                                 var check = TacticalReviewResponseValidator.Validate(result, chosenMaterials.Select(m => m.Id));
                                 var output = new StackPanel { Spacing = 10 };
                                 output.Children.Add(new TextBlock { Text = $"Структура: {(check.IsStructurallyComplete ? "проверена" : "требует проверки")}. Неизвестных ссылок: {check.UnknownRecordIds.Length}. Выводы требуют проверки человеком.", TextWrapping = TextWrapping.Wrap });

@@ -2865,3 +2865,9 @@ Added a 30-day backup rotation utility with dry-run default and verification of 
 
 Added a candidate daily Nginx log rotation rule with 30 rotated files and a
 30-day maximum age. Installation and effective VPS retention remain unverified.
+
+## Tactical AI · local request cancellation
+
+Desktop now shows a cancellable progress dialog during local inference.
+Cancellation stops the HTTP wait. Whether computation stops immediately depends
+on the local model server. Windows Release build passed.
