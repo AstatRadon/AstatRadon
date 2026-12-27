@@ -732,6 +732,21 @@ internal static class ServerChecks
             if ((result.Loopback, result.PrivateOrUniqueLocal, result.LinkLocal, result.Multicast) != (loopback, privateAddress, linkLocal, multicast))
                 throw new InvalidOperationException("Network address classification mismatch: " + address);
         }
+        foreach (var (address, prefix, expected) in new[]
+        {
+            ("192.168.1.129", 24, "192.168.1.0/24"), ("10.1.2.3", 0, "0.0.0.0/0"),
+            ("192.168.1.129", 25, "192.168.1.128/25"), ("127.0.0.1", 32, "127.0.0.1/32"),
+            ("2001:db8:abcd:1234::1", 48, "2001:db8:abcd::/48"), ("fe80::1%2", 64, "fe80::/64"),
+            ("::1", 128, "::1/128"), ("::1", 0, "::/0")
+        })
+            if (AstatRadon.Core.Tools.NetworkPrefix.Calculate(System.Net.IPAddress.Parse(address), prefix) != expected)
+                throw new InvalidOperationException("Network prefix mismatch: " + address);
+        try
+        {
+            AstatRadon.Core.Tools.NetworkPrefix.Calculate(System.Net.IPAddress.Loopback, 33);
+            throw new InvalidOperationException("Invalid network prefix accepted.");
+        }
+        catch (ArgumentOutOfRangeException) { }
         Console.WriteLine("PASS NVD CVSS version, primary metric and v2 severity mapping");
         foreach (var (total, size, expected) in new[] { (0, 12, 0), (12, 12, 0), (13, 12, 1), (42, 12, 30), (8, 8, 0), (20, 8, 12) })
             if (NvdResultWindow.StartIndex(total, size) != expected)

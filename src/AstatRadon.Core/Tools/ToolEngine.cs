@@ -371,6 +371,7 @@ public static partial class ToolEngine
 				{
 					address = a.Address.ToString(),
 					family = a.Address.AddressFamily.ToString(),
+					networkPrefix = ReadInterfaceProperties(() => NetworkPrefix.Calculate(a.Address, a.PrefixLength)),
 					prefixLength = a.PrefixLength
 				}).ToArray(),
 				gateways = iPProperties.GatewayAddresses.Select((GatewayIPAddressInformation g) => g.Address.ToString()).ToArray(),
