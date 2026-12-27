@@ -164,6 +164,7 @@ jobs:
 
       - name: Verify public trust pages
         run: |
+          python scripts/test-release-chunks.py
           node sites/astatradon/tools/test-download-details.cjs
           python sites/astatradon/tools/test-trust.py
           python sites/astatradon/tools/test-transparency.py
