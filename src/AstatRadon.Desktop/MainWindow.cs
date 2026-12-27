@@ -6040,14 +6040,12 @@ try {
                                 materialIdCursor = last.GetProperty("id").GetGuid();
                             }
                         }
-                        var tasks = new List<JsonElement>();
-                        bool tasksTruncated = true;
-                        while (tasksTruncated && tasks.Count < 5000)
-                        {
-                            var page = await ReadSection("tasks", () => account.GetBlackOperationsTaskPageAsync(operation.Id, tasks.Count), emptyPage);
-                            tasks.AddRange(page);
-                            tasksTruncated = page.Count == 200;
-                        }
+                        var taskPages = new WorkflowTaskPageAccumulator<JsonElement>(t => t.GetProperty("id").GetGuid());
+                        while (taskPages.MayHaveMore && !taskPages.HasDuplicates && taskPages.Items.Count < 5000)
+                            taskPages.AddPage(await ReadSection("tasks", () => account.GetBlackOperationsTaskPageAsync(operation.Id, taskPages.Items.Count), emptyPage));
+                        if (taskPages.HasDuplicates) unavailableSections.Add("tasks");
+                        var tasks = taskPages.Items;
+                        bool tasksTruncated = taskPages.MayHaveMore;
                         var history = (await ReadSection("history", () => account.GetBlackOperationsHistoryAsync(operation.Id), emptyPage)).ToList();
                         bool historyTruncated = history.Count == 200;
                         while (historyTruncated && history.Count < 5000)
@@ -8532,22 +8530,11 @@ try {
                 var taskRows = new StackPanel { Spacing = 4 };
                 try
                 {
-                    var tasks = new List<JsonElement>();
-                    bool tasksMayBeIncomplete = true;
-                    // Bound work for the interactive graph. A full final page may have more results.
-                    while (tasksMayBeIncomplete && tasks.Count < 1000)
-                    {
-                        var page = await account.GetBlackOperationsTaskPageAsync(operation.Id, tasks.Count);
-                        var existingIds = tasks.Select(t => t.GetProperty("id").GetGuid()).ToHashSet();
-                        var unique = page.Where(t => existingIds.Add(t.GetProperty("id").GetGuid())).ToArray();
-                        tasks.AddRange(unique);
-                        tasksMayBeIncomplete = page.Count == 200;
-                        if (unique.Length != page.Count)
-                        {
-                            tasksMayBeIncomplete = true;
-                            break;
-                        }
-                    }
+                    var taskPages = new WorkflowTaskPageAccumulator<JsonElement>(t => t.GetProperty("id").GetGuid(), 1000);
+                    while (taskPages.MayHaveMore && !taskPages.HasDuplicates && taskPages.Items.Count < 1000)
+                        taskPages.AddPage(await account.GetBlackOperationsTaskPageAsync(operation.Id, taskPages.Items.Count));
+                    var tasks = taskPages.Items;
+                    bool tasksMayBeIncomplete = taskPages.MayHaveMore;
                     if (tasksMayBeIncomplete)
                         taskRows.Children.Add(new TextBlock { Text = "Загружена неполная выборка задач. Готовность и цепочки могут быть неполными. Обновите список для повторной загрузки.", Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap });
                     if (tasks.Count == 0) taskRows.Children.Add(new TextBlock { Text = "Задач пока нет.", Foreground = Brush(UiTokens.MutedText) });

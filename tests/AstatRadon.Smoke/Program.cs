@@ -191,6 +191,16 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
         OperationWorkflowAnalysis.FindCycle([new(a, "open", [a], false, null)]).SequenceEqual(new[] { a, a }) &&
         OperationWorkflowAnalysis.FindCycle([new(a, "open", [b], false, null)]).Count == 0,
         "Workflow distinguishes self cycles, missing tasks and acyclic dependencies");
+    var pages = new WorkflowTaskPageAccumulator<Guid>(id => id, 4);
+    pages.AddPage(new[] { a, b }, 2);
+    pages.AddPage(new[] { b, c }, 2);
+    Check(pages.HasDuplicates && pages.MayHaveMore && pages.Items.SequenceEqual(new[] { a, b, c }),
+        "Workflow task paging detects concurrent duplicates and preserves unique tasks");
+    var completePages = new WorkflowTaskPageAccumulator<Guid>(id => id, 4);
+    completePages.AddPage(new[] { a, b }, 2);
+    completePages.AddPage(new[] { c }, 2);
+    Check(!completePages.MayHaveMore && !completePages.HasDuplicates && completePages.Items.Count == 3,
+        "Workflow task paging recognizes a complete final page");
     var independent = Guid.NewGuid(); var dependent = Guid.NewGuid();
     var mixed = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null), new(b, "open", [a], false, null),
         new(independent, "open", [], false, null), new(dependent, "open", [a], false, null)]);

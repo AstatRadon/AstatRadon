@@ -236,3 +236,5 @@ Recipe execution reports completed steps and propagates cancellation into input 
 Operation Workflow displays a closed dependency cycle path when one is detected.
 
 Independent workflow branches retain their readiness when another branch contains a cycle.
+
+Operation Center and reports detect duplicate task IDs across pages. Offset pagination can still miss changes without duplicates.
