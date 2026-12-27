@@ -38,8 +38,8 @@ print("Project facts and bilingual organization/application metadata verified")
 
 for lang in ("", "en/"):
  privacy=(root/"privacy"/lang/"index.html").read_text(encoding="utf-8-sig")
- assert "2026-12-14-draft-1" in privacy
- for period in ("180", "90"): assert period in privacy
+ assert "2026-12-27-draft-3" in privacy
+ for period in ("30",): assert period in privacy
 
 for lang in ("", "en/"):
  p=Page()
