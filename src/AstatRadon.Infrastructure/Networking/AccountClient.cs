@@ -857,12 +857,12 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
-	public async Task<JsonElement> SetBlackOperationsTaskDueDateAsync(Guid operationId, Guid taskId, DateTimeOffset? dueAt, string reason,
+	public async Task<JsonElement> SetBlackOperationsTaskDueDateAsync(Guid operationId, Guid taskId, DateTimeOffset? dueAt, string reason, DateTimeOffset expectedUpdatedAt,
 		CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post,
 			$"black-ops/operations/{operationId:D}/tasks/{taskId:D}/due-date",
-			JsonContent.Create(new { dueAt, reason }), ct);
+			JsonContent.Create(new { dueAt, reason, expectedUpdatedAt }), ct);
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 

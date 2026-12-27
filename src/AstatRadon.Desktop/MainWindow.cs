@@ -8665,7 +8665,7 @@ try {
                                 }
                                 try
                                 {
-                                    await account.SetBlackOperationsTaskDueDateAsync(operation.Id, assignTaskId, nextDueAt, dueDateReason.Text.Trim());
+                                    await account.SetBlackOperationsTaskDueDateAsync(operation.Id, assignTaskId, nextDueAt, dueDateReason.Text.Trim(), task.GetProperty("updatedAt").GetDateTimeOffset());
                                     status.Text = nextDueAt is null ? "Срок очищен, причина записана в истории операции." : "Срок изменён, причина записана в истории операции.";
                                     await LoadOperations();
                                 }

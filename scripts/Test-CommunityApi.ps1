@@ -1157,10 +1157,16 @@ $probe$;
     if(@($memberTasks|Where-Object{$_.id -eq $taskId -and $_.assignedTo -eq $outsiderFixtureId -and $_.status -eq 'open' -and [Math]::Abs(([DateTimeOffset]$_.dueAt-[DateTimeOffset]$taskDueAt).TotalSeconds) -lt 1}).Count -ne 1){throw 'Assigned operation member could not read the task assignment and UTC deadline.'}
     $nonLeadDueAt=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/due-date") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{dueAt=$null;reason='Assigned member cannot change task deadline'}|ConvertTo-Json -Compress)
     Assert-Status $nonLeadDueAt 403 'Assigned analyst cannot change task deadlines'
+    $taskVersion=($memberTasks|Where-Object{$_.id -eq $taskId}).updatedAt
+    if(!$taskVersion){throw 'Task version missing.'}
     $updatedDueAt=[DateTimeOffset]::UtcNow.AddDays(4).ToString('O')
-    $dueDateUpdated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/due-date") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dueAt=$updatedDueAt;reason='Adjust deadline after review'}|ConvertTo-Json -Compress)
+    $dueDateUpdated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/due-date") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dueAt=$updatedDueAt;reason='Adjust deadline after review';expectedUpdatedAt=$taskVersion}|ConvertTo-Json -Compress)
     Assert-Status $dueDateUpdated 200 'BLACK OPS lead can update task deadline with a reason'
-    $dueDateCleared=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/due-date") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dueAt=$null;reason='Remove obsolete deadline after scope change'}|ConvertTo-Json -Compress)
+    $staleDeadline=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/due-date") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dueAt=$null;reason='Stale deadline edit';expectedUpdatedAt=$taskVersion}|ConvertTo-Json -Compress)
+    Assert-Status $staleDeadline 409 'Stale task deadline rejected'
+    $updatedTasks=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/tasks") -SkipCertificateCheck -Headers $outsiderHeaders)
+    $updatedVersion=($updatedTasks|Where-Object{$_.id -eq $taskId}).updatedAt
+    $dueDateCleared=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/due-date") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dueAt=$null;reason='Remove obsolete deadline after scope change';expectedUpdatedAt=$updatedVersion}|ConvertTo-Json -Compress)
     Assert-Status $dueDateCleared 200 'BLACK OPS lead can clear a task deadline with a reason'
     $dueDateAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_due_date_changed' AND detail LIKE 'Task ${taskId} deadline changed from%'")
     if($dueDateAuditCount -ne 2){throw "Deadline update and clearing should each be audited; found $dueDateAuditCount."}
