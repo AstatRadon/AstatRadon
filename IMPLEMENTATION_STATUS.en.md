@@ -218,3 +218,5 @@ Report and custody verification reject duplicate JSON fields.
 Evidence Vault manifest imports reject ambiguous JSON fields.
 
 The homepage links directly to the public BLACK OPS announcement.
+
+Material transfer rejects control characters in reasons and shows when no destination is available.

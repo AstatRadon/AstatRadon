@@ -3612,7 +3612,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
     if (db is null) return Results.StatusCode(503);
     var reason = request.Reason?.Trim();
     if (request.DestinationOperation == Guid.Empty || request.DestinationOperation == operationId ||
-        reason is null || reason.Length is < 8 or > 500) return Results.BadRequest(new { error = "invalid_transfer" });
+        reason is null || reason.Length is < 8 or > 500 || reason.Any(char.IsControl)) return Results.BadRequest(new { error = "invalid_transfer" });
     var actor = await SignedInAccountId(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
     if (!await BlackOperationsPermissions.HasAsync(db, ctx, actor.Value, "ReadMaterials", ct) ||

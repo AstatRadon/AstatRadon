@@ -6863,6 +6863,11 @@ try {
                                 {
                                     try {
                                         var destinations = (await account.GetBlackOperationsAsync()).Where(o => o.Id != operation.Id && o.Status != "closed").ToArray();
+                                        if (destinations.Length == 0)
+                                        {
+                                            status.Text = "Нет других открытых операций, доступных для передачи.";
+                                            return;
+                                        }
                                         var picker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Операция назначения", MinWidth = 280 };
                                         foreach (var target in destinations) picker.Items.Add(new ComboBoxItem { Content = target.Title, Tag = target.Id });
                                         var reason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина передачи", MaxLength = 500 };
@@ -6877,6 +6882,7 @@ try {
                                         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
                                         if (picker.SelectedItem is not ComboBoxItem { Tag: Guid targetId } || reason.Text.Trim().Length < 8)
                                         { status.Text = "Выберите операцию и укажите причину от 8 символов."; return; }
+                                        if (reason.Text.Trim().Any(char.IsControl)) { status.Text = "Причина должна быть одной строкой без управляющих символов."; return; }
                                         await account.TransferBlackOperationsMaterialAsync(operation.Id, materialId, targetId, reason.Text.Trim(), includeAttachment.IsChecked == true);
                                         status.Text = "Материал передан на повторную проверку в операции назначения.";
                                         await LoadOperations();
