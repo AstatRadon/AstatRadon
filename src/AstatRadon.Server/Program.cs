@@ -3404,12 +3404,15 @@ app.MapPut("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
     await using(var currentHold=new NpgsqlCommand("SELECT legal_hold,updated_at FROM astatradon.black_ops_material_retention WHERE material=$1",connection,transaction)){
         Add(currentHold,materialId);
         await using var holdReader=await currentHold.ExecuteReaderAsync(ct);
-        if(await holdReader.ReadAsync(ct) && holdReader.GetBoolean(0) && !request.LegalHold)
+        if(await holdReader.ReadAsync(ct))
         {
-            if(!request.ConfirmHoldRelease)return Results.Conflict(new{error="legal_hold_release_confirmation_required"});
+            if(holdReader.GetBoolean(0) && !request.LegalHold && !request.ConfirmHoldRelease)
+                return Results.Conflict(new{error="legal_hold_release_confirmation_required"});
             if(request.ExpectedUpdatedAt is null || request.ExpectedUpdatedAt.Value.UtcDateTime!=holdReader.GetDateTime(1))
-                return Results.Conflict(new{error="legal_hold_changed_reload_required"});
+                return Results.Conflict(new{error="retention_changed_reload_required"});
         }
+        else if(request.ExpectedUpdatedAt is not null)
+            return Results.Conflict(new{error="retention_changed_reload_required"});
     }
     await using(var update=new NpgsqlCommand("""
         INSERT INTO astatradon.black_ops_material_retention(material,review_due_at,legal_hold,reason,updated_by)

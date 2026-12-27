@@ -937,7 +937,9 @@ $probe$;
     Assert-Status $invalidDueCursor 400 'Retention cursor requires both time and ID'
     $foreignDue=Invoke-WebRequest ($base+"black-ops/operations/$operationId/retention-reviews") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $foreignDue 403 'Nonmembers cannot list due reviews'
-    $holdBody=@{reviewDueAt='2020-01-01T00:00:00Z';legalHold=$true;reason='Preserve for legal review'}|ConvertTo-Json -Compress
+    $missingVersion=Invoke-WebRequest $retentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $retentionBody
+    Assert-Status $missingVersion 409 'Existing retention requires a version'
+    $holdBody=@{reviewDueAt='2020-01-01T00:00:00Z';legalHold=$true;reason='Preserve for legal review';expectedUpdatedAt=$dueRetention.updatedAt}|ConvertTo-Json -Compress
     $heldRetention=Invoke-WebRequest $retentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $holdBody
     Assert-Status $heldRetention 200 'Lead records retention hold'
     $held=Invoke-RestMethod $retentionUrl -SkipCertificateCheck -Headers $outsiderHeaders
