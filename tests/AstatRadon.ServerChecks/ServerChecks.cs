@@ -667,6 +667,15 @@ internal static class ServerChecks
             if (NvdCvss.Read(document.RootElement) != (expectedScore, expectedSeverity))
                 throw new InvalidOperationException("NVD CVSS mapping mismatch.");
         }
+        using (var assessmentDocument = JsonDocument.Parse("""{"metrics":{"cvssMetricV31":[{"type":"Primary","source":"nvd@nist.gov","cvssData":{"baseScore":9.8,"baseSeverity":"CRITICAL","vectorString":"CVSS:3.1/AV:N/AC:L"}}]}}"""))
+        {
+            var assessment = NvdCvss.ReadAssessment(assessmentDocument.RootElement);
+            if (assessment.Version != "3.1" || assessment.Vector != "CVSS:3.1/AV:N/AC:L" || assessment.Source != "nvd@nist.gov")
+                throw new InvalidOperationException("NVD CVSS provenance mapping mismatch.");
+        }
+        using (var malformedAssessment = JsonDocument.Parse("""{"metrics":{"cvssMetricV31":[{"cvssData":{"baseScore":1,"vectorString":"bad vector"}}]}}"""))
+            if (NvdCvss.ReadAssessment(malformedAssessment.RootElement).Vector is not null)
+                throw new InvalidOperationException("Malformed CVSS vector was accepted.");
         Console.WriteLine("PASS NVD CVSS version, primary metric and v2 severity mapping");
         foreach (var (total, size, expected) in new[] { (0, 12, 0), (12, 12, 0), (13, 12, 1), (42, 12, 30), (8, 8, 0), (20, 8, 12) })
             if (NvdResultWindow.StartIndex(total, size) != expected)

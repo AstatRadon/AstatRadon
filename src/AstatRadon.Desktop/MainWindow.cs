@@ -7594,7 +7594,13 @@ try {
                                         var epss = item.TryGetProperty("epss", out var epssValue) && epssValue.ValueKind == JsonValueKind.Number ? $" · EPSS {epssValue.GetDouble():P1}" : " · EPSS не указан";
                                         var kev = item.TryGetProperty("isKnownExploited", out var kevValue) && kevValue.ValueKind is JsonValueKind.True or JsonValueKind.False ? kevValue.GetBoolean() ? " · CISA KEV: включена" : " · CISA KEV: не включена" : " · CISA KEV: статус неизвестен";
                                         var description = item.TryGetProperty("description", out var descriptionValue) ? descriptionValue.GetString() ?? "" : "";
-                                        report.AppendLine($"\n{cveId} · {severity} · {cvss}{epss}{kev}\n{description}");
+                                        string AssessmentField(string key) => item.TryGetProperty(key, out var field) && field.ValueKind == JsonValueKind.String ? field.GetString() ?? "" : "";
+                                        var version = AssessmentField("cvssVersion");
+                                        var vector = AssessmentField("cvssVector");
+                                        var source = AssessmentField("cvssSource");
+                                        report.AppendLine($"\n{cveId} · {severity} · CVSS {cvss}{(version.Length > 0 ? " (v" + version + ")" : "")}{epss}{kev}\n{description}");
+                                        if (vector.Length > 0) report.AppendLine("CVSS vector: " + vector);
+                                        if (source.Length > 0) report.AppendLine("CVSS source: " + source);
                                     }
                                     if (rows.Length == 0) report.AppendLine("NVD не вернул совпадений для этой страницы запроса.");
                                     var choices = new StackPanel { Spacing = 6 };
