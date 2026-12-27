@@ -100,3 +100,9 @@ The public experiment page is shown below in Russian and English. These safe cap
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md), the security requirements, and test-data rules before contributing. Do not submit real secrets, personal information, or restricted investigation material.
+
+## Public trust
+
+[Trust center](https://astatradon.online/trust/en/) · [Privacy audit](TRUST.md) · [Transparency](TRANSPARENCY.md) · [Release verification](docs/RELEASE-PROVENANCE.md)
+
+Available basic features are free. No payment system is connected. Legal drafts require owner approval.
