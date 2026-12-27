@@ -1144,6 +1144,9 @@ $probe$;
     $taskCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $taskBody
     Assert-Status $taskCreated 201 'BLACK OPS operation lead can create a scoped task'
     $taskId=([string]($taskCreated.Content|ConvertFrom-Json).id)
+    $createdTaskNotifications=@(Invoke-RestMethod ($base+'account/notifications') -SkipCertificateCheck -Headers $outsiderHeaders)
+    if(@($createdTaskNotifications|Where-Object{$_.operationId -eq $operationId -and $_.summary -like '*Verify isolated artifact*'}).Count -ne 1){throw 'Assigned task creation notification must include the task title.'}
+
     $crossOperationTaskAssignee=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$secondTaskId/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$outsiderFixtureId;reason='Cross-operation task assignee binding probe'}|ConvertTo-Json -Compress)
     Assert-Status $crossOperationTaskAssignee 403 'A task from another operation cannot be reassigned through an operation-member URL'
     $crossOperationTaskDeadline=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$secondTaskId/due-date") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dueAt='2026-12-24T12:00:00Z';reason='Cross-operation task due date binding probe'}|ConvertTo-Json -Compress)
@@ -1191,6 +1194,9 @@ $probe$;
     $assignmentVersion=($assignmentTasks|Where-Object{$_.id -eq $taskId}).updatedAt
     $taskReassigned=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/assignee") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$outsiderFixtureId;reason='Assign task back to operation analyst';expectedUpdatedAt=$assignmentVersion}|ConvertTo-Json -Compress)
     Assert-Status $taskReassigned 200 'BLACK OPS lead can reassign a task to an operation member'
+    $reassignedTaskNotifications=@(Invoke-RestMethod ($base+'account/notifications') -SkipCertificateCheck -Headers $outsiderHeaders)
+    if(@($reassignedTaskNotifications|Where-Object{$_.operationId -eq $operationId -and $_.summary -like '*Verify isolated artifact*'}).Count -ne 2){throw 'Task reassignment must produce a second notification with the task title.'}
+
     $reassignmentAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_assigned' AND detail LIKE 'Task ${taskId}:%'")
     if($reassignmentAuditCount -ne 2){throw "Unassign and reassign changes should each be audited; found $reassignmentAuditCount."}
     $prerequisiteTaskResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Prerequisite review';description='Complete this isolated fixture prerequisite first';priority=1}|ConvertTo-Json -Compress)
