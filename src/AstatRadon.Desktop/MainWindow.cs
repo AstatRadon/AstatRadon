@@ -3287,6 +3287,7 @@ public sealed class MainWindow : Window
             activeRun?.Cancel();
             activeRun = cancellation;
             cancelRun.Visibility = Visibility.Visible; runProgress.Visibility = Visibility.Visible;
+            runIndicator.Text = "Выполняется цепочка"; runIndicator.Visibility = Visibility.Visible;
             try
             {
                 var recipe = new TransformationRecipe(1, steps.ToArray());
@@ -3310,6 +3311,7 @@ public sealed class MainWindow : Window
                 if (ReferenceEquals(activeRun, cancellation))
                 {
                     activeRun = null; cancelRun.Visibility = Visibility.Collapsed; runProgress.Visibility = Visibility.Collapsed;
+                    runIndicator.Visibility = Visibility.Collapsed;
                 }
             }
         }));
