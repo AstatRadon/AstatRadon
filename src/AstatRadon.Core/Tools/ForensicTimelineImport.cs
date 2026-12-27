@@ -162,12 +162,29 @@ public static class ForensicTimelineImport
         return explicitZone && value.TryGetDateTimeOffset(out timestamp);
     }
 
+    private static void RejectDuplicateProperties(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name))
+                    throw new ArgumentException("Повторяющееся поле JSON временной шкалы.");
+                RejectDuplicateProperties(property.Value);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+            foreach (var item in element.EnumerateArray()) RejectDuplicateProperties(item);
+    }
+
     public static IReadOnlyList<ImportedTimelineEvent> Parse(ReadOnlyMemory<byte> bytes)
     {
         if (bytes.Length is 0 or > MaximumBytes)
             throw new ArgumentException("Размер JSON должен быть от 1 байта до 1 МиБ.");
         using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 12 });
         var root = document.RootElement;
+        RejectDuplicateProperties(root);
         if (root.ValueKind != JsonValueKind.Object ||
             !root.TryGetProperty("format", out var format) || format.ValueKind != JsonValueKind.String ||
             format.GetString() != "astatradon-local-forensic-timeline-v1" ||

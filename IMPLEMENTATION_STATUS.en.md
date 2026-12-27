@@ -208,3 +208,5 @@ NEMESIS rejects duplicate JSON properties case-insensitively throughout imported
 Desktop SHA-256 comparison now uses the shared Arsenal cancellation and progress indicator.
 
 SHA-256 verification reports bytes read and supports cancellation.
+
+Forensic timeline imports reject duplicate JSON fields regardless of case.

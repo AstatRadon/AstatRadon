@@ -420,6 +420,12 @@ using (var integrityStream = new MemoryStream(integrityFixture))
     catch (ArgumentException) { }
 }
 var timelineFixture = Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-02T00:00:00Z","summary":"Second","detailsAndSourceReference":"source B"},{"eventTimeAsEntered":"2026-01-01T00:00:00Z","summary":"First","detailsAndSourceReference":"source A"}]}""");
+try
+{
+    ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-01T00:00:00Z","summary":"A","Summary":"B","detailsAndSourceReference":"source"}]}"""));
+    throw new InvalidOperationException("Duplicate timeline property accepted.");
+}
+catch (ArgumentException) { }
 var timelineEvents = ForensicTimelineImport.Parse(timelineFixture);
 Check(timelineEvents.Count == 2 && timelineEvents[0].Summary == "First" && timelineEvents[0].Details == "source A", "Timeline import preserves sources and sorts event times");
 var offsetEvent = new ImportedTimelineEvent(DateTimeOffset.Parse("2026-01-01T10:00:00+05:30"), "offset", "source",
