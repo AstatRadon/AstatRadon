@@ -299,6 +299,14 @@ Check(spectreLead.Classification == "lead" && spectreLead.Sha256 == new string('
 try { _ = SpectreMaterialSummary.Create(spectreFixture, "invalid"); throw new Exception("Invalid capture hash accepted"); }
 catch (ArgumentException) { }
 
+var comparison = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with {
+    ProtocolCounts = new Dictionary<string, int> { ["UDP"] = 2 }, SummaryPacketCount = 2, TruncatedPacketCount = 1 });
+Check(comparison.Protocols.Single(p => p.Protocol == "TCP").Difference == -3 &&
+    comparison.Protocols.Single(p => p.Protocol == "UDP").Difference == 2 &&
+    comparison.BeforePackets == 3 && comparison.AfterPackets == 2 && comparison.Limited,
+    "SPECTRE compares protocol totals and flags incomplete captures");
+try { _ = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { AppliedPortFilter = 443 }); throw new Exception("Mismatched filters accepted"); }
+catch (ArgumentException) { }
 var csvTimeline = PcapTrafficTimeline.ExportCsv([new(DateTimeOffset.UnixEpoch.AddMinutes(1), 2), new(DateTimeOffset.UnixEpoch, 3)]);
 Check(csvTimeline == "minute_utc,packets\n1970-01-01T00:00:00Z,3\n1970-01-01T00:01:00Z,2\n", "Capture timeline CSV exports all buckets in UTC order");
 

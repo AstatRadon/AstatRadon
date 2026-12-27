@@ -3203,6 +3203,7 @@ public sealed class MainWindow : Window
         CaptureGraph? latestCaptureGraph = null;
         PcapMetadataReport? latestCaptureReport = null;
         string? latestCaptureSha256 = null;
+        PcapMetadataReport? baselineCaptureReport = null;
         var captureGraphButton = Button("Показать граф соединений", async () => { if (latestCaptureGraph is { } graph) await ShowCaptureGraphAsync(graph); });
         captureGraphButton.Visibility = Visibility.Collapsed;
         var resultActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 12) };
@@ -3417,6 +3418,31 @@ public sealed class MainWindow : Window
                 status.Text = "Сводка признаков сохранена без адресов и содержимого пакетов.";
             }
             catch (Exception ex) { status.Text = "Не удалось экспортировать оценку: " + Explain(ex); }
+        }));
+        resultActions.Children.Add(Button("Запомнить базовый захват SPECTRE", () =>
+        {
+            if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте захват."; return; }
+            baselineCaptureReport = report;
+            status.Text = "Базовая сводка сохранена до закрытия страницы. Проанализируйте второй захват.";
+        }));
+        resultActions.Children.Add(Button("Сравнить захваты SPECTRE", async () =>
+        {
+            if (baselineCaptureReport is not { } baseline || latestCaptureReport is not { } current)
+            { status.Text = "Запомните базовый захват и проанализируйте второй."; return; }
+            try
+            {
+                var comparison = SpectreCaptureComparer.Compare(baseline, current);
+                var rows = string.Join("\n", comparison.Protocols.Select(p => $"{p.Protocol} · {p.Before} → {p.After} ({p.Difference:+0;-0;0})"));
+                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение захватов",
+                    Content = new ScrollViewer { MaxHeight = 420, Content = new TextBlock {
+                        Text = $"Пакетов в сводке: {comparison.BeforePackets} → {comparison.AfterPackets}.\n" +
+                            (comparison.Limited ? "Есть ограничения классификации или сводки.\n" : "") +
+                            "Сравниваются абсолютные количества. Длительности захватов могут различаться.\n\n" + rows,
+                        TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) } },
+                    CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                await dialog.ShowAsync();
+            }
+            catch (Exception ex) { status.Text = "Не удалось сравнить захваты: " + Explain(ex); }
         }));
         resultActions.Children.Add(Button("Проверить всплески SPECTRE", async () =>
         {

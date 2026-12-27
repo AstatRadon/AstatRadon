@@ -1,0 +1,31 @@
+namespace AstatRadon.Core.Tools;
+
+public sealed record SpectreProtocolChange(string Protocol, int Before, int After)
+{
+    public int Difference => After - Before;
+}
+
+public sealed record SpectreCaptureComparison(IReadOnlyList<SpectreProtocolChange> Protocols,
+    int BeforePackets, int AfterPackets, bool Limited);
+
+/// <summary>Compares aggregate protocol counts from locally analyzed captures.</summary>
+public static class SpectreCaptureComparer
+{
+    public static SpectreCaptureComparison Compare(PcapMetadataReport before, PcapMetadataReport after)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        if (before.AppliedProtocolFilter != after.AppliedProtocolFilter ||
+            before.AppliedAddressFilter != after.AppliedAddressFilter ||
+            before.AppliedPortFilter != after.AppliedPortFilter)
+            throw new ArgumentException("Для сравнения нужны одинаковые фильтры захвата.");
+        var keys = before.ProtocolCounts.Keys.Concat(after.ProtocolCounts.Keys).Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+        var changes = keys.Select(key => new SpectreProtocolChange(key,
+            before.ProtocolCounts.GetValueOrDefault(key), after.ProtocolCounts.GetValueOrDefault(key))).ToArray();
+        return new(changes, before.SummaryPacketCount, after.SummaryPacketCount,
+            before.DistinctSummaryLimitReached || after.DistinctSummaryLimitReached ||
+            before.TruncatedPacketCount > 0 || after.TruncatedPacketCount > 0 ||
+            before.UnclassifiedPacketCount > 0 || after.UnclassifiedPacketCount > 0);
+    }
+}
