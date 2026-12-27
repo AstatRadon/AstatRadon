@@ -2605,6 +2605,11 @@ var tacticalReviewResponse = """
     ## Human checks
     Verify each claim against the original.
     """ .Replace("{ID}", tacticalReviewAllowedId.ToString("D"), StringComparison.Ordinal);
+var clippedBrief = TacticalReviewPromptBuilder.Build([new TacticalReviewMaterial(tacticalReviewAllowedId,
+    "Title", "Source", "Reference", new string('x', 2001), "lead", 2, "accepted", "")]);
+using (var clippedJson = JsonDocument.Parse(clippedBrief[(clippedBrief.IndexOf('['))..]))
+    Check(clippedJson.RootElement[0].GetProperty("truncatedFields").EnumerateArray().Select(x => x.GetString()).SequenceEqual(["summary"]),
+        "Tactical review identifies clipped evidence fields");
 var tacticalReviewResponseCheck = TacticalReviewResponseValidator.Validate(tacticalReviewResponse, [tacticalReviewAllowedId]);
 var headingsOnly = TacticalReviewResponseValidator.Validate(
     "## Record review\n## Potential contradictions\n## Evidence limitations\n## Reviewable hypotheses\n## Human checks", [tacticalReviewAllowedId]);
