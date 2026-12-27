@@ -2794,6 +2794,12 @@ Check(extractedHypotheses.Count == 1 && extractedHypotheses[0].SelectedReference
     "Tactical review separates selected and unknown references in proposed hypotheses");
 var reviewedHypothesis = new TacticalReviewResponseValidator.HypothesisReview(
     "Reviewed hypothesis", [tacticalReviewAllowedId], []);
+try
+{
+    _ = TacticalHypothesisMaterial.Create("Reviewed hypothesis " + Guid.NewGuid().ToString("D"), reviewedHypothesis);
+    throw new InvalidOperationException("Edited unknown reference accepted.");
+}
+catch (ArgumentException) { }
 var hypothesisMaterial = TacticalHypothesisMaterial.Create("Reviewed hypothesis", reviewedHypothesis);
 Check(hypothesisMaterial.Classification == "hypothesis" &&
       hypothesisMaterial.Summary.Contains(tacticalReviewAllowedId.ToString("D"), StringComparison.Ordinal),

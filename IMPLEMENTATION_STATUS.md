@@ -2876,3 +2876,6 @@ on the local model server. Windows Release build passed.
 
 Reviewed hypothesis submissions retain selected record IDs and reject unknown
 references. Added validation tests for references and storage length.
+
+Edited Tactical AI hypotheses reject references outside the selected records.
+Core Release build passed. Full regression verification follows in CI.
