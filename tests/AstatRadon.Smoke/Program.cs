@@ -165,8 +165,8 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     Check(CustomWorkflowDefinition.Import(workflowBytes).Length == 2, "Custom workflow JSON round trips");
     try { CustomWorkflowDefinition.Import(new byte[CustomWorkflowDefinition.MaximumJsonBytes + 1]); throw new Exception("Oversized workflow accepted"); }
     catch (InvalidDataException) { }
-    var quote = (char)34;
-    var unexpectedWorkflow = Encoding.UTF8.GetString(workflowBytes).Replace($"{quote}Title{quote}:", $"{quote}Unexpected{quote}: 1, {quote}Title{quote}:", StringComparison.Ordinal);
+    var snapshotQuote = (char)34;
+    var unexpectedWorkflow = Encoding.UTF8.GetString(workflowBytes).Replace($"{snapshotQuote}Title{snapshotQuote}:", $"{snapshotQuote}Unexpected{snapshotQuote}: 1, {snapshotQuote}Title{snapshotQuote}:", StringComparison.Ordinal);
     try { CustomWorkflowDefinition.Import(Encoding.UTF8.GetBytes(unexpectedWorkflow)); throw new Exception("Unknown workflow fields accepted"); }
     catch (JsonException) { }
     CustomWorkflowStep[] valid = [new("Sources", "Record source details", 1, [], false),
@@ -407,8 +407,8 @@ var snapshotOperation = Guid.NewGuid();
 var snapshotAsset = Guid.NewGuid();
 var snapshotJson = JsonSerializer.Serialize(new VulnerabilitySnapshotFile.Snapshot(1, snapshotOperation, snapshotAsset, "cpe:test", DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(Array.Empty<object>())));
 Check(VulnerabilitySnapshotFile.Read(Encoding.UTF8.GetBytes(snapshotJson), snapshotOperation, snapshotAsset, "cpe:test").Version == 1, "Valid vulnerability snapshot imports");
-var quote = (char)34;
-var ambiguousSnapshot = snapshotJson.Replace($"{quote}Version{quote}:1", $"{quote}Version{quote}:1,{quote}version{quote}:2", StringComparison.Ordinal);
+var snapshotQuote = (char)34;
+var ambiguousSnapshot = snapshotJson.Replace($"{snapshotQuote}Version{snapshotQuote}:1", $"{snapshotQuote}Version{snapshotQuote}:1,{snapshotQuote}version{snapshotQuote}:2", StringComparison.Ordinal);
 try
 {
     VulnerabilitySnapshotFile.Read(Encoding.UTF8.GetBytes(ambiguousSnapshot), snapshotOperation, snapshotAsset, "cpe:test");
