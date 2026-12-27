@@ -234,3 +234,5 @@ Arsenal input validation observes cancellation and passes it to CSV parsing.
 Recipe execution reports completed steps and propagates cancellation into input validation.
 
 Operation Workflow displays a closed dependency cycle path when one is detected.
+
+Independent workflow branches retain their readiness when another branch contains a cycle.

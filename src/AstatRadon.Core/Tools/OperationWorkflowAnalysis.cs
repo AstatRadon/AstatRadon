@@ -124,10 +124,10 @@ public static class OperationWorkflowAnalysis
         var depth = tasks.ToDictionary(t => t.Id, _ => 0);
         var previous = new Dictionary<Guid, Guid>();
         foreach (var pair in incoming) if (pair.Value == 0) queue.Enqueue(pair.Key, pair.Key);
-        int visited = 0;
+        var ordered = new HashSet<Guid>();
         while (queue.TryDequeue(out var id, out _))
         {
-            visited++;
+            ordered.Add(id);
             foreach (var child in children[id])
             {
                 if (depth[id] + 1 > depth[child])
@@ -138,12 +138,12 @@ public static class OperationWorkflowAnalysis
                 if (--incoming[child] == 0) queue.Enqueue(child, child);
             }
         }
-        bool cycle = visited != tasks.Count;
+        bool cycle = ordered.Count != tasks.Count;
         var states = tasks.Select(task =>
         {
             var blocked = task.Prerequisites.Distinct().Where(id => !byId.TryGetValue(id, out var parent) ||
                 parent.Status != "done" || (parent.ReviewRequired && parent.ReviewDecision != "approved")).ToArray();
-            return new WorkflowTaskState(task.Id, !cycle && task.Status == "open" && blocked.Length == 0,
+            return new WorkflowTaskState(task.Id, ordered.Contains(task.Id) && task.Status == "open" && blocked.Length == 0,
                 blocked, depth[task.Id]);
         }).ToArray();
         var chain = new List<Guid>();

@@ -191,6 +191,11 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
         OperationWorkflowAnalysis.FindCycle([new(a, "open", [a], false, null)]).SequenceEqual(new[] { a, a }) &&
         OperationWorkflowAnalysis.FindCycle([new(a, "open", [b], false, null)]).Count == 0,
         "Workflow distinguishes self cycles, missing tasks and acyclic dependencies");
+    var independent = Guid.NewGuid(); var dependent = Guid.NewGuid();
+    var mixed = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null), new(b, "open", [a], false, null),
+        new(independent, "open", [], false, null), new(dependent, "open", [a], false, null)]);
+    Check(mixed.HasCycle && mixed.Tasks.Single(t => t.Id == independent).Ready &&
+        !mixed.Tasks.Single(t => t.Id == dependent).Ready, "Unrelated tasks remain ready when another component has a cycle");
     var missing = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null)]);
     Check(!missing.Tasks[0].Ready, "Workflow treats missing prerequisites as blockers");
 }

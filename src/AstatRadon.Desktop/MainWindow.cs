@@ -8603,7 +8603,7 @@ try {
 
                         graphPanel.Children.Add(new TextBlock
                         {
-                            Text = tasksMayBeIncomplete ? "Граф рассчитан по неполной выборке. Готовность требует проверки сервером." : analysis.HasCycle ? "Обнаружен цикл зависимостей. Готовность задач не определена." :
+                            Text = tasksMayBeIncomplete ? "Граф рассчитан по неполной выборке. Готовность требует проверки сервером." : analysis.HasCycle ? "Обнаружен цикл зависимостей. Готовность задач в цикле и после него не определена." :
                                 $"Готовы к работе · {readyCount} из {analysis.Tasks.Count}. Самая длинная цепочка · {analysis.LongestChain.Count} задач.",
                             Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap
                         });
