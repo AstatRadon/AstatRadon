@@ -162,6 +162,7 @@ jobs:
         run: |
           python sites/astatradon/tools/test-trust.py
           python sites/astatradon/tools/test-transparency.py
+          python sites/astatradon/tools/verify-trust-candidate.py
 
       - name: Verify BLACK OPS responsive accessibility
         run: node sites/astatradon/tools/test-blackops-browser.cjs
