@@ -12,7 +12,7 @@ public static class ReportTimeline
         foreach (var item in items)
         {
             if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty(timeKey, out var time) ||
-                time.ValueKind != JsonValueKind.String || !time.TryGetDateTimeOffset(out var stamp) ||
+                time.ValueKind != JsonValueKind.String || !HasExplicitOffset(time.GetString()) || !time.TryGetDateTimeOffset(out var stamp) ||
                 !item.TryGetProperty("id", out var id)) continue;
             string identifier = numeric
                 ? id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out var number) && number > 0 ? number.ToString(CultureInfo.InvariantCulture) : ""
@@ -24,6 +24,15 @@ public static class ReportTimeline
         }
     }
 
+    // JSON timestamps without an offset depend on the machine's local time zone.
+    private static bool HasExplicitOffset(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return false;
+        if (value.EndsWith("Z", StringComparison.Ordinal)) return true;
+        return value.Length >= 6 && (value[^6] == '+' || value[^6] == '-') && value[^3] == ':' &&
+            char.IsAsciiDigit(value[^5]) && char.IsAsciiDigit(value[^4]) &&
+            char.IsAsciiDigit(value[^2]) && char.IsAsciiDigit(value[^1]);
+    }
     public static IOrderedEnumerable<ReportTimelineEntry> Order(IEnumerable<ReportTimelineEntry> entries) =>
         entries.OrderBy(x => x.Time).ThenBy(x => x.Kind, StringComparer.Ordinal).ThenBy(x => x.Id, StringComparer.Ordinal);
 }

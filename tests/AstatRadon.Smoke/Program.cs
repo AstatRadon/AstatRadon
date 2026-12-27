@@ -192,6 +192,12 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
 
 var reportText = "Отчёт\nEvidence";
 var reportHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reportText)));
+using (var zoneTest = System.Text.Json.JsonDocument.Parse("""[{"id":1,"createdAt":"2026-01-01T12:00:00"},{"id":2,"createdAt":"2026-01-01T12:00:00Z"},{"id":3,"createdAt":"2026-01-01T12:00:00-03:00"}]"""))
+{
+    var entries = ReportTimeline.Read(zoneTest.RootElement.EnumerateArray(), "EVENT", "createdAt", "action", true).ToArray();
+    Check(entries.Length == 2 && entries.All(x => x.Time.Offset == TimeSpan.Zero) && entries[0].Id == "2",
+        "Report timeline rejects ambiguous local timestamps");
+}
 {
     using var timelineJson = System.Text.Json.JsonDocument.Parse("""[{"id":2,"createdAt":"2026-01-01T04:00:00+02:00","action":"later"},{"id":1,"createdAt":"2026-01-01T01:00:00Z","action":"earlier"},{"id":0,"createdAt":"2026-01-01T00:00:00Z"},{"id":3,"createdAt":"invalid"},null]""");
     var timelineEntries = ReportTimeline.Order(ReportTimeline.Read(timelineJson.RootElement.EnumerateArray(), "EVENT", "createdAt", "action", true)).ToArray();
