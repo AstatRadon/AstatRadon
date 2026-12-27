@@ -32,4 +32,5 @@ try {
     if ($zip.Entries | Where-Object { $_.FullName -like '*.pdb' }) { throw 'Unexpected debug symbols' }
     if ($zip.Entries.Count -lt 100) { throw 'Portable archive is incomplete' }
 } finally { $zip.Dispose() }
+& ./scripts/Test-PortableArchiveContents.ps1 -Archive $archive
 (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash | Set-Content -LiteralPath "$archive.sha256" -Encoding ascii
