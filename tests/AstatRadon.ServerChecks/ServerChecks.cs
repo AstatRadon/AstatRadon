@@ -704,6 +704,21 @@ internal static class ServerChecks
             }
             catch (InvalidDataException) { }
         }
+        using (var before = JsonDocument.Parse("""[{"id":"CVE-2025-0001","score":9,"epss":0.4}]"""))
+        using (var after = JsonDocument.Parse("""[{"id":"CVE-2025-0001","score":9,"epss":null}]"""))
+            if (AstatRadon.Core.Tools.VulnerabilitySnapshotComparison.Compare(before.RootElement, after.RootElement).Length != 0)
+                throw new InvalidOperationException("Unavailable source was treated as a changed assessment.");
+        using (var malformed = JsonDocument.Parse("""[{"id":"CVE-2025-0001","epss":1.5}]"""))
+        {
+            var operation = Guid.NewGuid(); var asset = Guid.NewGuid();
+            var snapshot = new AstatRadon.Core.Tools.VulnerabilitySnapshotFile.Snapshot(1, operation, asset, "cpe:example", DateTimeOffset.UtcNow, malformed.RootElement);
+            try
+            {
+                AstatRadon.Core.Tools.VulnerabilitySnapshotFile.Read(JsonSerializer.SerializeToUtf8Bytes(snapshot), operation, asset, "cpe:example");
+                throw new InvalidOperationException("Invalid EPSS accepted.");
+            }
+            catch (InvalidDataException) { }
+        }
         Console.WriteLine("PASS NVD CVSS version, primary metric and v2 severity mapping");
         foreach (var (total, size, expected) in new[] { (0, 12, 0), (12, 12, 0), (13, 12, 1), (42, 12, 30), (8, 8, 0), (20, 8, 12) })
             if (NvdResultWindow.StartIndex(total, size) != expected)
