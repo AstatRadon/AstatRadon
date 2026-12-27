@@ -36,3 +36,7 @@ assert facts["development"]["blackOps"]=="https://astatradon.online/black-ops/"
 assert facts["security"]["reporting"].startswith("https://astatradon.online/")
 print("Project facts and bilingual organization/application metadata verified")
 
+for lang in ("", "en/"):
+ privacy=(root/"privacy"/lang/"index.html").read_text(encoding="utf-8-sig")
+ assert "2026-12-14-draft-1" in privacy
+ for period in ("180", "90"): assert period in privacy
