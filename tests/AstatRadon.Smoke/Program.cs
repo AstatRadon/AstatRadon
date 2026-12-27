@@ -2217,10 +2217,10 @@ Check(ShadowSnapshotComparison.VerifyCertificateHash([ctReordered], ctHash) &&
       !ShadowSnapshotComparison.VerifyCertificateHash(["invalid json"], ctHash),
     "SHADOW verifies CT hashes despite jsonb property reordering");
 var dnsHashFixture = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("0\n192.0.2.1")));
-Check(!ShadowSnapshotComparison.VerifyDnsHash(0, Enumerable.Repeat("x", 51), dnsHashFixture) &&
-      !ShadowSnapshotComparison.VerifyDnsHash(0, ["x\ny"], dnsHashFixture) &&
-      !ShadowSnapshotComparison.VerifyDnsHash(0, [new string('x', 1025)], dnsHashFixture),
-    "DNS snapshot verification rejects oversized and ambiguous records");
+string DnsFixtureHash(IEnumerable<string> records) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("0\n" + string.Join("\n", records))));
+foreach (var invalidRecords in new[] { Enumerable.Repeat("x", 51).ToArray(), new[] { "x\ny" }, new[] { new string('x', 1025) } })
+    Check(!ShadowSnapshotComparison.VerifyDnsHash(0, invalidRecords, DnsFixtureHash(invalidRecords)),
+        "DNS snapshot verification rejects oversized and ambiguous records with matching hashes");
 Check(ShadowSnapshotComparison.VerifyDnsHash(0, ["192.0.2.1"], dnsHashFixture) &&
       !ShadowSnapshotComparison.VerifyDnsHash(3, ["192.0.2.1"], dnsHashFixture) &&
       !ShadowSnapshotComparison.VerifyDnsHash(0, ["192.0.2.2"], dnsHashFixture) &&
