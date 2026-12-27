@@ -3234,7 +3234,7 @@ public sealed class MainWindow : Window
             var steps = new List<string> { "base64.decode", "json.pretty" };
             var editor = new StackPanel { Spacing = 8 };
             var rows = new StackPanel { Spacing = 6 };
-            var selector = new ComboBox { Header = "Преобразование", MinWidth = 220 };
+            var selector = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Преобразование", MinWidth = 220 };
             foreach (var id in LocalTransformationRecipe.SupportedSteps.OrderBy(id => id, StringComparer.Ordinal))
                 selector.Items.Add(id);
             selector.SelectedIndex = 0;
@@ -3261,7 +3261,7 @@ public sealed class MainWindow : Window
             {
                 if (steps.Count < 12 && selector.SelectedItem is string id) { steps.Add(id); RenderSteps(); }
             }));
-            var recipeJson = new TextBox { Header = "JSON рецепта · импорт и экспорт", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
+            var recipeJson = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "JSON рецепта · импорт и экспорт", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
             editor.Children.Add(Button("Показать JSON", () =>
             {
                 try { recipeJson.Text = LocalTransformationRecipe.Export(new(1, steps.ToArray())); }
