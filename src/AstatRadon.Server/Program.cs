@@ -4267,6 +4267,25 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks", async (Guid operat
         Add(audit, operationId, accountId.Value, $"Task {taskId:D} created: {title}; priority {request.Priority}; due {(request.DueAt?.ToString("O") ?? "not set")}");
         await audit.ExecuteNonQueryAsync(ct);
     }
+    if (request.AssignedTo is Guid recipient && recipient != accountId.Value)
+    {
+        await using var notification = new NpgsqlCommand("""
+            INSERT INTO astatradon.support_notifications(account,ticket,operation,event_key,summary)
+            SELECT member.account,NULL,operation.id,$3,'Вам назначена задача «'||task.title||'» операции «'||operation.title||'».'
+            FROM astatradon.black_ops_operations operation
+            JOIN astatradon.black_ops_operation_tasks task ON task.operation=operation.id AND task.id=$4
+            JOIN astatradon.black_ops_operation_members member ON member.operation=operation.id AND member.account=$2
+            JOIN astatradon.accounts account ON account.id=member.account AND account.confirmed AND account.deleted_at IS NULL
+            JOIN astatradon.black_ops_access access ON access.account=member.account AND access.enabled AND access.permissions @> ARRAY['ManageTasks']::text[]
+            JOIN astatradon.black_ops_roles role ON role.role_key=access.role_key AND role.is_system AND NOT role.assignable AND role.permissions @> ARRAY['AccessBlackOperations']::text[]
+            JOIN astatradon.account_mfa mfa ON mfa.account=member.account AND mfa.enabled_at IS NOT NULL
+            WHERE operation.id=$1 AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state moderation
+              WHERE moderation.account=member.account AND (moderation.blocked OR moderation.suspended_until>now()))
+            ON CONFLICT(account,event_key) DO NOTHING
+            """, connection, transaction);
+        Add(notification, operationId, recipient, "blackops:task:" + Guid.NewGuid().ToString("N"), taskId);
+        await notification.ExecuteNonQueryAsync(ct);
+    }
     await transaction.CommitAsync(ct);
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Created($"/black-ops/operations/{operationId:D}/tasks", new {
@@ -4644,8 +4663,9 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/assign
     {
         await using var notification = new NpgsqlCommand("""
             INSERT INTO astatradon.support_notifications(account,ticket,operation,event_key,summary)
-            SELECT member.account,NULL,operation.id,$3,'Вам назначена задача «'||$4||'» операции «'||operation.title||'».'
+            SELECT member.account,NULL,operation.id,$3,'Вам назначена задача «'||task.title||'» операции «'||operation.title||'».'
             FROM astatradon.black_ops_operations operation
+            JOIN astatradon.black_ops_operation_tasks task ON task.operation=operation.id AND task.id=$4
             JOIN astatradon.black_ops_operation_members member ON member.operation=operation.id AND member.account=$2
             JOIN astatradon.accounts account ON account.id=member.account AND account.confirmed AND account.deleted_at IS NULL
             JOIN astatradon.black_ops_access access ON access.account=member.account AND access.enabled AND access.permissions @> ARRAY['ManageTasks']::text[]
@@ -4655,7 +4675,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/assign
               WHERE moderation.account=member.account AND (moderation.blocked OR moderation.suspended_until>now()))
             ON CONFLICT(account,event_key) DO NOTHING
             """, connection, transaction);
-        Add(notification, operationId, recipient, "blackops:task:" + Guid.NewGuid().ToString("N"), "ID " + taskId.ToString("D"));
+        Add(notification, operationId, recipient, "blackops:task:" + Guid.NewGuid().ToString("N"), taskId);
         await notification.ExecuteNonQueryAsync(ct);
     }
     await transaction.CommitAsync(ct);

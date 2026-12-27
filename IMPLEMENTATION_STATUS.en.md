@@ -226,3 +226,5 @@ Portable CI checks ZIP structure and rejects databases, keys, logs and debug sym
 BLACK OPS task reassignment notifies eligible operation members with ManageTasks and MFA.
 
 Marking BLACK OPS notifications read rechecks current permissions and operation membership.
+
+Task creation and reassignment notifications include the task title and check recipient access.
