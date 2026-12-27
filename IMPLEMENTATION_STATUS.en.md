@@ -216,3 +216,5 @@ Vulnerability snapshot imports reject duplicate JSON fields.
 Report and custody verification reject duplicate JSON fields.
 
 Evidence Vault manifest imports reject ambiguous JSON fields.
+
+The homepage links directly to the public BLACK OPS announcement.

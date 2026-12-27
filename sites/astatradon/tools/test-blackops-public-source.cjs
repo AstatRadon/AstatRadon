@@ -104,3 +104,7 @@ if (!ru.includes("системные поля XML событий Windows без 
     !en.includes("results by domain and type, up to 1,000 snapshots"))
   throw new Error("Digital Forensics and SHADOW public capabilities must match current implementation");
 console.log("PASS forensic imports and SHADOW audit disclosure");
+
+const homeBlackOps = fs.readFileSync(path.join(root, "index.html"), "utf8");
+if (!homeBlackOps.includes('href="/black-ops/announcement/"') || !homeBlackOps.includes('href="/black-ops/"')) throw new Error("Homepage must link directly to the BLACK OPS announcement and division");
+console.log("PASS homepage BLACK OPS discovery links");
