@@ -13,6 +13,32 @@ async function showRelease() {
    row.textContent = label + " · " + value;
    output.append(row);
   }
+  // Only display catalog details for the exact archive described by the manifest.
+  try {
+   const catalogResponse = await fetch("/api/releases", {cache:"no-store"});
+   if (!catalogResponse.ok) throw Error();
+   const catalog = await catalogResponse.json();
+   if (!Array.isArray(catalog)) throw Error();
+   const release = catalog.find(item => item && item.version === r.version &&
+    typeof item.sha256 === "string" && item.sha256.toLowerCase() === r.sha256.toLowerCase() &&
+    item.sizeBytes === r.size);
+   if (release) {
+    const ru = document.documentElement.lang === "ru";
+    for (const [label, value] of [
+     [ru ? "Канал" : "Channel", release.channel],
+     [ru ? "Дата выпуска" : "Published", release.publishedAt],
+     [ru ? "Системные требования" : "Requirements", release.minOs],
+     [ru ? "Изменения" : "Release notes", release.notes]
+    ]) {
+     if (typeof value !== "string" || !value.trim()) continue;
+     const row = document.createElement("p");
+     row.textContent = label + " - " + value;
+     output.append(row);
+    }
+   }
+  } catch {
+   // The manifest remains usable when the optional catalog is unavailable.
+  }
   if (r.sbom === "dependency-sbom.spdx.json" && /^[a-f0-9]{64}$/i.test(r.sbomSha256)) {
    const link = document.createElement("a");
    link.href = "/download/dependency-sbom.spdx.json";

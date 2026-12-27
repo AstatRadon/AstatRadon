@@ -160,6 +160,7 @@ jobs:
 
       - name: Verify public trust pages
         run: |
+          node sites/astatradon/tools/test-download-details.cjs
           python sites/astatradon/tools/test-trust.py
           python sites/astatradon/tools/test-transparency.py
           python sites/astatradon/tools/verify-trust-candidate.py
