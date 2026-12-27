@@ -52,3 +52,12 @@ facts={"name":"AstatRadon","website":base,"repository":"https://github.com/Astat
 (root/"project.json").write_text(json.dumps(facts,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 (root/"llms.txt").write_text("# AstatRadon\n\n"+pages["about"][3]+"\n\n"+ "\n".join(f"- {u}" for u in urls)+"\n",encoding="utf-8")
 (root/"llms-full.txt").write_text("# AstatRadon\n\n"+"\n\n".join(f"## {v[0]} / {v[1]}\n{v[2]}\n{v[3]}\n{base}/{k}/" for k,v in pages.items())+"\n",encoding="utf-8")
+
+# Restore dynamic page enhancements after regenerating static translations.
+import subprocess
+subprocess.run(["node", str(Path(__file__).with_name("render-transparency.cjs"))], check=True)
+for lang in ("", "en/"):
+ page=root/"downloads"/lang/"index.html"
+ content=page.read_text(encoding="utf-8")
+ content=content.replace("</main>",'<section><h2>Release manifest</h2><div id="release-details" aria-live="polite"></div><a href="/releases/">Releases</a></section></main><script src="/downloads/details.js"></script>')
+ page.write_text(content,encoding="utf-8")
