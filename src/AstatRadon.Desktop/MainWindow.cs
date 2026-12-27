@@ -7588,6 +7588,46 @@ try {
                                     if (vulnerabilitySnapshots.Count >= 100 && !vulnerabilitySnapshots.ContainsKey(snapshotKey))
                                         vulnerabilitySnapshots.Remove(vulnerabilitySnapshots.Keys.First());
                                     vulnerabilitySnapshots[snapshotKey] = snapshotRows.Clone();
+                                    var snapshotActions = new StackPanel { Spacing = 6 };
+                                    snapshotActions.Children.Add(Button("Экспорт снимка JSON", async () =>
+                                    {
+                                        var picker = new FileSavePicker { SuggestedFileName = "astat-cve-snapshot" };
+                                        picker.FileTypeChoices.Add("JSON", [".json"]);
+                                        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                        var file = await picker.PickSaveFileAsync();
+                                        if (file is null) return;
+                                        var snapshot = new VulnerabilitySnapshotFile.Snapshot(1, operation.Id, surfaceAssetId, cpe, DateTimeOffset.UtcNow, snapshotRows);
+                                        await FileIO.WriteTextAsync(file, JsonSerializer.Serialize(snapshot));
+                                        status.Text = "Снимок сохранён в выбранный файл. Он содержит идентификаторы операции и актива.";
+                                    }));
+                                    snapshotActions.Children.Add(Button("Импорт снимка для сравнения", async () =>
+                                    {
+                                        var picker = new FileOpenPicker();
+                                        picker.FileTypeFilter.Add(".json");
+                                        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                        var file = await picker.PickSingleFileAsync();
+                                        if (file is null) return;
+                                        try
+                                        {
+                                            await using var stream = await file.OpenStreamForReadAsync();
+                                            using var buffer = new MemoryStream();
+                                            var chunk = new byte[8192];
+                                            int read;
+                                            while ((read = await stream.ReadAsync(chunk)) > 0)
+                                            {
+                                                if (buffer.Length + read > VulnerabilitySnapshotFile.MaximumBytes) throw new InvalidDataException("Снимок слишком большой.");
+                                                buffer.Write(chunk, 0, read);
+                                            }
+                                            var imported = VulnerabilitySnapshotFile.Read(buffer.ToArray(), operation.Id, surfaceAssetId, cpe);
+                                            var differences = VulnerabilitySnapshotComparison.Compare(imported.Results, snapshotRows);
+                                            var details = new StringBuilder($"Сравнение с файлом от {imported.CapturedAt:O}. Изменений: {differences.Length}.\nПроисхождение файла не удостоверено.\n");
+                                            foreach (var change in differences)
+                                                details.AppendLine($"{change.Id} · {change.Kind} · {string.Join(", ", change.Fields)}");
+                                            status.Text = $"Сравнение снимков CVE: {differences.Length} изменений.";
+                                            snapshotActions.Children.Add(new TextBlock { Text = details.ToString(), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) });
+                                        }
+                                        catch (Exception ex) { status.Text = "Импорт снимка не выполнен: " + Explain(ex); }
+                                    }));
                                     var report = new StringBuilder();
                                     if (changes is null) report.AppendLine("Первый снимок в этом сеансе.");
                                     else
@@ -7633,6 +7673,7 @@ try {
                                     }
                                     var dialogContent = new StackPanel { Spacing = 10 };
                                     dialogContent.Children.Add(new TextBlock { Text = report.ToString(), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) });
+                                    dialogContent.Children.Add(snapshotActions);
                                     if (selectedCves.Count > 0) dialogContent.Children.Add(choices);
                                     var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "NVD · проверка CPE", Content = new ScrollViewer { Content = dialogContent, MaxHeight = 520 }, PrimaryButtonText = "Сохранить как гипотезу", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
                                     if (selectedCves.Count > 0) dialog.SecondaryButtonText = "Сохранить выбранные CVE";

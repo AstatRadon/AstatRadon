@@ -690,6 +690,20 @@ internal static class ServerChecks
                 changes[1].Kind != "absent_from_sample" || changes[2].Kind != "new_in_sample")
                 throw new InvalidOperationException("Vulnerability snapshot comparison mismatch.");
         }
+        using (var sample = JsonDocument.Parse("""[{"id":"CVE-2025-0001","score":5}]"""))
+        {
+            var operation = Guid.NewGuid(); var asset = Guid.NewGuid();
+            var snapshot = new AstatRadon.Core.Tools.VulnerabilitySnapshotFile.Snapshot(1, operation, asset, "cpe:example", DateTimeOffset.UtcNow, sample.RootElement);
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot);
+            var loaded = AstatRadon.Core.Tools.VulnerabilitySnapshotFile.Read(bytes, operation, asset, "cpe:example");
+            if (loaded.Results.GetArrayLength() != 1) throw new InvalidOperationException("Snapshot round-trip failed.");
+            try
+            {
+                AstatRadon.Core.Tools.VulnerabilitySnapshotFile.Read(bytes, operation, Guid.NewGuid(), "cpe:example");
+                throw new InvalidOperationException("Unrelated asset snapshot accepted.");
+            }
+            catch (InvalidDataException) { }
+        }
         Console.WriteLine("PASS NVD CVSS version, primary metric and v2 severity mapping");
         foreach (var (total, size, expected) in new[] { (0, 12, 0), (12, 12, 0), (13, 12, 1), (42, 12, 30), (8, 8, 0), (20, 8, 12) })
             if (NvdResultWindow.StartIndex(total, size) != expected)
