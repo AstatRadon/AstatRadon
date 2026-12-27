@@ -3942,7 +3942,11 @@ Check(ToolAvailabilityDisplayText.Label("API Required") == "Требуется A
       mainWindowSource.Contains("ToolAvailabilityDisplayText.Label(tuple.Item3)", StringComparison.Ordinal) &&
       toolAvailabilitySource.Contains("_ => availability", StringComparison.Ordinal),
     "Arsenal availability labels are centralized in Russian while stable status keys and unknown future values are preserved");
- Check(mainWindowSource.Contains("[\"dns.lookup\"] = \"Разрешает доменное имя через системный DNS-резолвер Windows. Результат может зависеть от DNS-настроек и локального кэша; общий API не используется.\"", StringComparison.Ordinal) &&
+ Check(mainWindowSource.Contains("await LookupDnsAsync(input.Text, runToken)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Dns.GetHostAddressesAsync(host, timeout.Token)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new TimeoutException", StringComparison.Ordinal),
+      "DNS lookup uses cancellable asynchronous resolution with a distinct timeout");
+Check(mainWindowSource.Contains("[\"dns.lookup\"] = \"Разрешает доменное имя через системный DNS-резолвер Windows. Результат может зависеть от DNS-настроек и локального кэша; общий API не используется.\"", StringComparison.Ordinal) &&
        mainWindowSource.Contains("\"dns.lookup\" => \"системный DNS-резолвер\"", StringComparison.Ordinal),
      "Desktop Arsenal accurately describes DNS lookup as a system resolver operation, not a shared API call");
 Check(mainWindowSource.Contains("static bool RequiresTextInput(string id)", StringComparison.Ordinal) &&

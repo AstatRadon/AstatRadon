@@ -4055,7 +4055,11 @@ public sealed class MainWindow : Window
                     var tls = await checker.InspectTlsAsync(scope[1] + "\n" + scope[1], runToken);
                     output.Text = "Параметры HTTPS · заголовки ответа\n" + headers + "\n\nСертификат TLS\n" + tls;
                 }
-                else if (entry.Item2 is "system.info" or "system.processes" or "regex.test" or "timestamp.convert" or "dns.lookup" or "url.inspect" or "headers.inspect" or "cookies.inspect")
+                else if (entry.Item2 == "dns.lookup")
+                {
+                    output.Text = await LookupDnsAsync(input.Text, runToken);
+                }
+                else if (entry.Item2 is "system.info" or "system.processes" or "regex.test" or "timestamp.convert" or "url.inspect" or "headers.inspect" or "cookies.inspect")
                 {
                     var localInput = input.Text;
                     output.Text = await Task.Run(() => RunLocalArsenal(entry.Item2, localInput), runToken);
@@ -4268,7 +4272,6 @@ public sealed class MainWindow : Window
         }).Take(250)),
         "regex.test" => RunRegexTest(input),
         "timestamp.convert" => ConvertTimestamp(input),
-        "dns.lookup" => LookupDns(input),
         "url.inspect" => InspectUrl(input),
         "headers.inspect" => InspectHeaders(input),
         "cookies.inspect" => InspectCookies(input),
@@ -4609,11 +4612,17 @@ try {
         return $"UTC: {date.UtcDateTime:O}\nЛокально: {date.ToLocalTime():F}\nUnix (секунды): {date.ToUnixTimeSeconds()}\nUnix (миллисекунды): {date.ToUnixTimeMilliseconds()}";
     }
 
-    private static string LookupDns(string input)
+    private static async Task<string> LookupDnsAsync(string input, CancellationToken cancellationToken)
     {
         var host = input.Trim(); if (host.Length is 0 or > 253 || host.Any(char.IsWhiteSpace)) throw new ArgumentException("Введите домен или IP-адрес без пробелов.");
         if (Uri.CheckHostName(host) == UriHostNameType.Unknown) throw new ArgumentException("Некорректное имя хоста.");
-        var addresses = Dns.GetHostAddressesAsync(host).WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        IPAddress[] addresses;
+        try { addresses = await Dns.GetHostAddressesAsync(host, timeout.Token); }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && timeout.IsCancellationRequested)
+        { throw new TimeoutException("Системный DNS не ответил за 5 секунд."); }
+        cancellationToken.ThrowIfCancellationRequested();
         return $"Хост: {host}\nАдресов: {addresses.Length}\n" + string.Join("\n", addresses.Select(a => $"{a.AddressFamily}: {a}"));
     }
 
