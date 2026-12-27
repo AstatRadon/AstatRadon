@@ -282,6 +282,10 @@ using (var pages = System.Text.Json.JsonDocument.Parse("""[{"id":7},{"id":9},{"i
     var rows = pages.RootElement.EnumerateArray().ToArray();
     Check(ReportMessagePage.TryGetNextCursor(rows[..2], 10, out var cursor) && cursor == 7,
         "Room report accepts ascending pages and uses the oldest ID");
+    Check(ReportMessagePage.TryGetNextCursor(Array.Empty<System.Text.Json.JsonElement>(), null, out var emptyCursor) && emptyCursor is null &&
+        !ReportMessagePage.TryGetNextCursor(rows[..1], 0, out _) &&
+        !ReportMessagePage.TryGetNextCursor(Enumerable.Repeat(rows[0], 101).ToArray(), null, out _),
+        "Room report rejects invalid cursors and oversized pages");
     Check(!ReportMessagePage.TryGetNextCursor(rows[..3], 10, out _) &&
         !ReportMessagePage.TryGetNextCursor(rows[..2], 9, out _) &&
         !ReportMessagePage.TryGetNextCursor(rows[3..], null, out _),

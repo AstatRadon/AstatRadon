@@ -8,6 +8,7 @@ public static class ReportMessagePage
     public static bool TryGetNextCursor(IReadOnlyList<JsonElement> page, long? before, out long? next)
     {
         next = before;
+        if (before is <= 0 || page.Count > 100) return false;
         long? previous = null;
         foreach (var item in page)
         {
