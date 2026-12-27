@@ -240,3 +240,5 @@ Independent workflow branches retain their readiness when another branch contain
 Operation Center and reports detect duplicate task IDs across pages. Offset pagination can still miss changes without duplicates.
 
 Task pagination supports an operation-scoped creation-time and ID cursor. It is not a transactional snapshot.
+
+Report headers, scope and team fields are escaped for inline Markdown. Multiline values are flattened.

@@ -6110,9 +6110,9 @@ try {
                         report.AppendLine("> КОНФИДЕНЦИАЛЬНО · предназначено для участников этой операции");
                         report.AppendLine($"Сформирован: {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}");
                         report.AppendLine($"Операция: {operation.Id:D}");
-                        report.AppendLine($"Статус: {operation.Status} · приоритет: {operation.Priority}");
-                        report.AppendLine($"Название: {operation.Title}");
-                        report.AppendLine($"Ответственный: {operation.Creator}");
+                        report.AppendLine($"Статус: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(operation.Status)} · приоритет: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(operation.Priority.ToString(System.Globalization.CultureInfo.InvariantCulture))}");
+                        report.AppendLine($"Название: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(operation.Title)}");
+                        report.AppendLine($"Ответственный: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(operation.Creator)}");
                         report.AppendLine();
                         if (unavailableSections.Count > 0)
                         {
@@ -6120,17 +6120,17 @@ try {
                             report.AppendLine();
                         }
                         report.AppendLine("## Цель и разрешённая область");
-                        report.AppendLine(operation.Objective);
+                        report.AppendLine(AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(operation.Objective));
                         report.AppendLine();
-                        report.AppendLine("**Область:** " + operation.AuthorizedScope);
+                        report.AppendLine("**Область:** " + AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(operation.AuthorizedScope));
                         report.AppendLine();
-                        report.AppendLine("**Основание, указанное при создании:** " + operation.AuthorizationBasis);
+                        report.AppendLine("**Основание, указанное при создании:** " + AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(operation.AuthorizationBasis));
                         report.AppendLine();
                         report.AppendLine("## Состав команды на момент экспорта");
                         if (unavailableSections.Contains("members")) report.AppendLine("Раздел недоступен или загружен частично.");
                         if (reportMembers.Count == 0 && !unavailableSections.Contains("members")) report.AppendLine("Состав участников пуст.");
                         foreach (var member in reportMembers)
-                            report.AppendLine($"- {Text(member, "userName")} · роль в операции: {Text(member, "role")} · ASTAT ID: {(member.TryGetProperty("astatId", out var memberAstatId) ? "#" + memberAstatId.ToString() : "—")}");
+                            report.AppendLine($"- {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(member, "userName"))} · роль в операции: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(member, "role"))} · ASTAT ID: {(member.TryGetProperty("astatId", out var memberAstatId) ? "#" + memberAstatId.ToString() : "—")}");
                         report.AppendLine();
                         report.AppendLine("## Тактическая связь");
                         report.AppendLine("Сообщения комнат приведены отдельно в хронологическом порядке. Доступ определяется текущим членством.");
