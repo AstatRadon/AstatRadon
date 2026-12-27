@@ -6288,7 +6288,10 @@ try {
                         AddTimeline(approvals, "APPROVAL_DECISION", "decidedAt", "status");
                         AddTimeline(history, "EVENT", "createdAt", "action", true);
                         report.AppendLine("По времени создания, запроса и доступных решений, UTC. Отсутствующие и некорректные даты пропущены. Остальные события изменения приведены в журнале.");
-                        foreach (var entry in AstatRadon.Core.Diagnostics.ReportTimeline.Order(timeline))
+                        var reconciledTimeline = AstatRadon.Core.Diagnostics.ReportTimeline.Reconcile(timeline);
+                        foreach (var conflict in reconciledTimeline.Conflicts)
+                            report.AppendLine($"Конфликт записей {conflict} · исключено до проверки.");
+                        foreach (var entry in reconciledTimeline.Entries)
                             report.AppendLine($"- {entry.Time:O} · [{entry.Kind} {entry.Id}] {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(entry.Label)}");
                         if (timeline.Count == 0) report.AppendLine("Нет доступных записей с датой и идентификатором.");
                         report.AppendLine();

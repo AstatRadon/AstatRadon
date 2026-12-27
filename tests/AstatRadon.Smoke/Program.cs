@@ -208,6 +208,16 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
     Check(!VerifyArtifact("{"), "Report comparison rejects malformed JSON");
 }
 
+{
+    var t = DateTimeOffset.Parse("2026-01-01T00:00:00Z");
+    var original = new ReportTimelineEntry(t, "TASK", "a", "first");
+    var conflicting = new ReportTimelineEntry(t, "TASK", "b", "second");
+    var result = ReportTimeline.Reconcile([original, original, conflicting, conflicting with { Label = "changed" },
+        new(t, "MATERIAL", "b", "independent")]);
+    Check(result.Entries.Count == 2 && result.Conflicts.SequenceEqual(["TASK b"]) &&
+        result.Entries.All(x => x.Kind != "TASK" || x.Id != "b"),
+        "Report timeline collapses duplicate records and excludes conflicting identities");
+}
 var reportText = "Отчёт\nEvidence";
 var reportHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reportText)));
 using (var zoneTest = System.Text.Json.JsonDocument.Parse("""[{"id":1,"createdAt":"2026-01-01T12:00:00"},{"id":2,"createdAt":"2026-01-01T12:00:00Z"},{"id":3,"createdAt":"2026-01-01T12:00:00-03:00"}]"""))

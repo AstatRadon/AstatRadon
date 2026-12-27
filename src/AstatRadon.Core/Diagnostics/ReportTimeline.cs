@@ -33,6 +33,22 @@ public static class ReportTimeline
             char.IsAsciiDigit(value[^5]) && char.IsAsciiDigit(value[^4]) &&
             char.IsAsciiDigit(value[^2]) && char.IsAsciiDigit(value[^1]);
     }
+    public sealed record Reconciliation(IReadOnlyList<ReportTimelineEntry> Entries, IReadOnlyList<string> Conflicts);
+
+    // Repeated identical records collapse. Conflicting records are excluded from the timeline.
+    public static Reconciliation Reconcile(IEnumerable<ReportTimelineEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        var accepted = new List<ReportTimelineEntry>();
+        var conflicts = new List<string>();
+        foreach (var group in entries.GroupBy(x => (x.Kind, x.Id)))
+        {
+            var distinct = group.Distinct().Take(2).ToArray();
+            if (distinct.Length == 1) accepted.Add(distinct[0]);
+            else conflicts.Add(group.Key.Kind + " " + group.Key.Id);
+        }
+        return new(Order(accepted).ToArray(), conflicts.Order(StringComparer.Ordinal).ToArray());
+    }
     public static IOrderedEnumerable<ReportTimelineEntry> Order(IEnumerable<ReportTimelineEntry> entries) =>
         entries.OrderBy(x => x.Time).ThenBy(x => x.Kind, StringComparer.Ordinal).ThenBy(x => x.Id, StringComparer.Ordinal);
 }
