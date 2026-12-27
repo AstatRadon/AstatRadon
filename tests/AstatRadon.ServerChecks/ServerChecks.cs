@@ -719,6 +719,19 @@ internal static class ServerChecks
             }
             catch (InvalidDataException) { }
         }
+        foreach (var (address, loopback, privateAddress, linkLocal, multicast) in new[]
+        {
+            ("127.0.0.1", true, false, false, false), ("172.16.0.1", false, true, false, false),
+            ("172.32.0.1", false, false, false, false), ("169.254.1.1", false, false, true, false),
+            ("224.0.0.1", false, false, false, true), ("::1", true, false, false, false),
+            ("fd00::1", false, true, false, false), ("fe80::1", false, false, true, false),
+            ("ff02::1", false, false, false, true), ("::ffff:192.168.1.1", false, true, false, false)
+        })
+        {
+            var result = AstatRadon.Core.Tools.NetworkAddressClassification.Classify(System.Net.IPAddress.Parse(address));
+            if ((result.Loopback, result.PrivateOrUniqueLocal, result.LinkLocal, result.Multicast) != (loopback, privateAddress, linkLocal, multicast))
+                throw new InvalidOperationException("Network address classification mismatch: " + address);
+        }
         Console.WriteLine("PASS NVD CVSS version, primary metric and v2 severity mapping");
         foreach (var (total, size, expected) in new[] { (0, 12, 0), (12, 12, 0), (13, 12, 1), (42, 12, 30), (8, 8, 0), (20, 8, 12) })
             if (NvdResultWindow.StartIndex(total, size) != expected)

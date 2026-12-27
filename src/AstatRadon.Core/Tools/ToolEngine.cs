@@ -385,48 +385,18 @@ public static partial class ToolEngine
 		{
 			throw new FormatException("Введите корректный IPv4 или IPv6 адрес.");
 		}
-		byte[] addressBytes = address.GetAddressBytes();
-		int num;
-		if (address.AddressFamily == AddressFamily.InterNetwork)
-		{
-			if (addressBytes[0] == 10)
-			{
-				goto IL_0062;
-			}
-			if (addressBytes[0] == 172)
-			{
-				byte b = addressBytes[1];
-				if (b >= 16 && b <= 31)
-				{
-					goto IL_0062;
-				}
-			}
-			num = ((addressBytes[0] == 192 && addressBytes[1] == 168) ? 1 : 0);
-		}
-		else
-		{
-			num = 0;
-		}
-		goto IL_0066;
-		IL_0062:
-		num = 1;
-		goto IL_0066;
-		IL_0066:
-		bool flag = (byte)num != 0;
-		return JsonSerializer.Serialize(new
-		{
-			address = address.ToString(),
-			family = address.AddressFamily.ToString(),
-			isLoopback = IPAddress.IsLoopback(address),
-			isPrivateOrUniqueLocal = (flag || address.IsIPv6UniqueLocal),
-			isLinkLocal = address.IsIPv6LinkLocal,
-			notice = "Локальный разбор адреса; геолокация и владелец сети не определяются."
-		}, new JsonSerializerOptions
-		{
-			WriteIndented = true
-		});
-	}
-
+        var result = NetworkAddressClassification.Classify(address);
+        return JsonSerializer.Serialize(new
+        {
+            address = result.Address,
+            family = result.Family,
+            isLoopback = result.Loopback,
+            isPrivateOrUniqueLocal = result.PrivateOrUniqueLocal,
+            isLinkLocal = result.LinkLocal,
+            isMulticast = result.Multicast,
+            notice = "Локальный разбор адреса; геолокация и владелец сети не определяются."
+        }, new JsonSerializerOptions { WriteIndented = true });
+    }
 	private static string AnalyzeEmail(string input)
 	{
 		string text = input.Trim();
