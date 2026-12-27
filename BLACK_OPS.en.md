@@ -123,3 +123,12 @@ The Desktop workspace displays a unique crimson BOS insignia with an accessibili
 Credential Security Lab computes local observed character-frequency entropy. It does not estimate resistance to guessing.
 
 Credential Security Lab compares two validated local metadata sets by distinct shared salts. Salt values are not displayed and input fields are cleared.
+
+## Recent verification and workflow changes
+
+- Operation Workflow imports and exports validated JSON using the shared core schema. Files are limited to 100,000 bytes; unknown fields and invalid dependencies are rejected.
+- Local Evidence Vault verification and archive export reject redirected paths in ancestor directories. Path checks occur before opening files and do not provide an atomic guarantee against concurrent filesystem changes.
+- Black Vault attachment filenames use shared validation, including Windows reserved names.
+- SPECTRE compares aggregate protocol counts for captures with matching link types and filters. Differences are absolute counts and do not establish an incident.
+- The read-only public site check covers both BLACK OPS languages and announcements. The latest observed public check returned HTTP 404 for /terms/ and /privacy/; deployment requires separate authorization.
+

@@ -190,3 +190,12 @@ Vulnerability Hunter accepts numeric and string EPSS probabilities and percentil
 Tool Engine displays completed lifecycle stages for local Arsenal runs. Internal work remains indeterminate during execution. Release, Smoke and ServerChecks passed.
 
 Operation Report warns when methodology and limitations are empty before saving. Continuing adds an explicit verification caveat to the report. Desktop Release built without warnings or errors.
+
+## Recent verification and workflow changes
+
+- Operation Workflow imports and exports validated JSON using the shared core schema. Files are limited to 100,000 bytes; unknown fields and invalid dependencies are rejected.
+- Local Evidence Vault verification and archive export reject redirected paths in ancestor directories. Path checks occur before opening files and do not provide an atomic guarantee against concurrent filesystem changes.
+- Black Vault attachment filenames use shared validation, including Windows reserved names.
+- SPECTRE compares aggregate protocol counts for captures with matching link types and filters. Differences are absolute counts and do not establish an incident.
+- The read-only public site check covers both BLACK OPS languages and announcements. The latest observed public check returned HTTP 404 for /terms/ and /privacy/; deployment requires separate authorization.
+
