@@ -3456,14 +3456,14 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
     if(!BlackVaultKeyRing.TryLoad(cfg,out var loadedKeyRing)||loadedKeyRing is null)return Results.StatusCode(503);
     using var keyRing=loadedKeyRing;
     var fileName=request.FileName?.Trim();
-    if(fileName is null||fileName.Length is <1 or >180||fileName.IndexOfAny(['\\','/','\0','<','>','"',':','|','?','*'])>=0||fileName.Any(char.IsControl)||fileName is "." or ".."||fileName.EndsWith('.')||fileName.EndsWith(' ')||string.IsNullOrWhiteSpace(request.ContentBase64)||request.ContentBase64.Length>2_097_152)return Results.BadRequest(new{error="invalid_black_vault_file"});
+    if(!AstatRadon.Core.Tools.EvidenceFileName.IsValid(fileName)||string.IsNullOrWhiteSpace(request.ContentBase64)||request.ContentBase64.Length>2_097_152)return Results.BadRequest(new{error="invalid_black_vault_file"});
     byte[] plaintext;try{plaintext=Convert.FromBase64String(request.ContentBase64);}catch(FormatException){return Results.BadRequest(new{error="invalid_black_vault_file"});}
     if(plaintext.Length is <1 or >1_572_864){CryptographicOperations.ZeroMemory(plaintext);return Results.BadRequest(new{error="black_vault_file_size_limit"});}
     var digest=Convert.ToHexString(SHA256.HashData(plaintext));
     if(string.IsNullOrWhiteSpace(request.Sha256)||!string.Equals(request.Sha256.Trim(),digest,StringComparison.OrdinalIgnoreCase)){CryptographicOperations.ZeroMemory(plaintext);return Results.BadRequest(new{error="black_vault_sha256_mismatch"});}
     BlackVaultEncryption.EncryptedPayload encryptedName,encryptedContent;
     try{
-        encryptedName=BlackVaultEncryption.Encrypt(Encoding.UTF8.GetBytes(fileName),keyRing.ActiveKey.Span,materialId,"filename");
+        encryptedName=BlackVaultEncryption.Encrypt(Encoding.UTF8.GetBytes(fileName!),keyRing.ActiveKey.Span,materialId,"filename");
         encryptedContent=BlackVaultEncryption.Encrypt(plaintext,keyRing.ActiveKey.Span,materialId,"content");
     }finally{CryptographicOperations.ZeroMemory(plaintext);}
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);

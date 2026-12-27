@@ -12,14 +12,9 @@ public static class BlackVaultBackup
     public const int MaximumArchiveBytes = MaxPayload * 2;
     private static readonly byte[] Context = Encoding.UTF8.GetBytes("astatradon-black-vault-backup-v1");
     private sealed record Envelope(int Version, byte[] Salt, byte[] Nonce, byte[] Tag, byte[] Ciphertext);
-    private static bool ValidFileName(string? name) =>
-        name is { Length: >= 1 and <= 180 } && !string.IsNullOrWhiteSpace(name) &&
-        !name.Any(c => char.IsControl(c) || c is '/' or '\\' or ':' or '<' or '>' or '"' or '|' or '?' or '*') &&
-        name is not ("." or "..") && !name.EndsWith('.') && !name.EndsWith(' ');
-
     public static byte[] Create(Guid operation, Guid material, string fileName, byte[] content, string sha256, string password)
     {
-        if (password.Length < 12 || !ValidFileName(fileName) || content.Length is < 1 or > 1_572_864 || operation == Guid.Empty || material == Guid.Empty)
+        if (password.Length < 12 || !AstatRadon.Core.Tools.EvidenceFileName.IsValid(fileName) || content.Length is < 1 or > 1_572_864 || operation == Guid.Empty || material == Guid.Empty)
             throw new ArgumentException("Invalid backup input.");
         if (!string.Equals(Convert.ToHexString(SHA256.HashData(content)), sha256, StringComparison.OrdinalIgnoreCase))
             throw new CryptographicException("Attachment digest mismatch.");
@@ -51,7 +46,13 @@ public static class BlackVaultBackup
             buffer.Write(chunk, 0, read);
         }
         cancellation.ThrowIfCancellationRequested();
-        return Open(buffer.ToArray(), password);
+        var result = Open(buffer.ToArray(), password);
+        if (cancellation.IsCancellationRequested)
+        {
+            CryptographicOperations.ZeroMemory(result.Content);
+            cancellation.ThrowIfCancellationRequested();
+        }
+        return result;
     }
 
     public static (Guid Operation, Guid Material, string FileName, byte[] Content, string Sha256) Open(byte[] archive, string password)
@@ -73,7 +74,7 @@ public static class BlackVaultBackup
             var operation = root.GetProperty("operation").GetGuid();
             var material = root.GetProperty("material").GetGuid();
             var fileName = root.GetProperty("fileName").GetString();
-            if (operation == Guid.Empty || material == Guid.Empty || !ValidFileName(fileName))
+            if (operation == Guid.Empty || material == Guid.Empty || !AstatRadon.Core.Tools.EvidenceFileName.IsValid(fileName))
                 throw new InvalidDataException("Invalid backup identity or filename.");
             var content = root.GetProperty("content").GetBytesFromBase64();
             if (content.Length is < 1 or > 1_572_864 || !string.Equals(Convert.ToHexString(SHA256.HashData(content)), hash, StringComparison.OrdinalIgnoreCase))
