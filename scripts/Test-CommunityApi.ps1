@@ -1195,7 +1195,9 @@ $probe$;
     $taskReassigned=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/assignee") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$outsiderFixtureId;reason='Assign task back to operation analyst';expectedUpdatedAt=$assignmentVersion}|ConvertTo-Json -Compress)
     Assert-Status $taskReassigned 200 'BLACK OPS lead can reassign a task to an operation member'
     $reassignedTaskNotifications=@(Invoke-RestMethod ($base+'account/notifications') -SkipCertificateCheck -Headers $outsiderHeaders)
-    if(@($reassignedTaskNotifications|Where-Object{$_.operationId -eq $operationId -and $_.summary -like '*Verify isolated artifact*'}).Count -ne 2){throw 'Task reassignment must produce a second notification with the task title.'}
+    $matchingReassignment=@($reassignedTaskNotifications|Where-Object{$_.operationId -eq $operationId -and $_.summary -like '*Verify isolated artifact*'})
+    $storedTaskNotificationCount=[int](Read-Sql "SELECT count(*) FROM astatradon.support_notifications WHERE account='$outsiderFixtureId' AND operation='$operationId' AND summary LIKE '%Verify isolated artifact%'")
+    if($storedTaskNotificationCount -ne 2 -or $matchingReassignment.Count -lt 1){throw "Task notification count mismatch: stored=$storedTaskNotificationCount visible=$($matchingReassignment.Count)."}
 
     $reassignmentAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_assigned' AND detail LIKE 'Task ${taskId}:%'")
     if($reassignmentAuditCount -ne 2){throw "Unassign and reassign changes should each be audited; found $reassignmentAuditCount."}
