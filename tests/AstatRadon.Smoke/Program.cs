@@ -134,6 +134,14 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
         new(b, "open", [a], false, null), new(c, "open", [a], false, null),
         new(Guid.Empty, "open", [b, c], false, null)];
     Check(OperationWorkflowAnalysis.CountDownstream(diamond, a) == 3, "Workflow counts shared descendants once");
+    Check(OperationWorkflowAnalysis.UnresolvedPrerequisites(diamond, Guid.Empty).SequenceEqual(new[] { a, b, c }),
+        "Workflow orders unresolved prerequisites and deduplicates shared ancestors");
+    Check(OperationWorkflowAnalysis.UnresolvedPrerequisites(tasks, c).SequenceEqual(new[] { b }),
+        "Workflow excludes completed approved prerequisites");
+    Check(OperationWorkflowAnalysis.UnresolvedPrerequisites([new(a, "open", [b], false, null)], a).SequenceEqual(new[] { b }),
+        "Workflow includes missing prerequisite identifiers");
+    Check(OperationWorkflowAnalysis.UnresolvedPrerequisites([new(a, "open", [b], false, null), new(b, "open", [a], false, null)], a).SequenceEqual(new[] { b }),
+        "Workflow prerequisite traversal terminates on cycles");
     var rejected = OperationWorkflowAnalysis.Analyze([new(a, "done", [], true, "rejected"), tasks[1]]);
     Check(!rejected.Tasks.Single(t => t.Id == b).Ready, "Workflow requires approved independent review");
     var cyclic = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null), new(b, "open", [a], false, null)]);

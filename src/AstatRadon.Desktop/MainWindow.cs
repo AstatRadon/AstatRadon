@@ -8529,7 +8529,9 @@ try {
                                 var state = stateById[id];
                                 var impact = $"Незавершённых последующих задач · {OperationWorkflowAnalysis.CountDownstream(analysisTasks, id)}\n";
                                 var blockers = state.Blocking.Select(parent => byId.TryGetValue(parent, out var item) ? TaskGraphText(item, "title") : parent.ToString());
-                                graphDetail.Text = impact + (tasksMayBeIncomplete ? "Выборка неполна · готовность не подтверждена сервером.\n" : "") + $"Готовность · {(state.Ready ? "готова" : "не готова к началу")}\nБлокирующие задачи · {string.Join(", ", blockers.DefaultIfEmpty("нет"))}\n" +
+                                var unresolvedChain = OperationWorkflowAnalysis.UnresolvedPrerequisites(analysisTasks, id)
+                                    .Select(parent => byId.TryGetValue(parent, out var item) ? TaskGraphText(item, "title") : parent.ToString());
+                                graphDetail.Text = impact + (tasksMayBeIncomplete ? "Выборка неполна · готовность не подтверждена сервером.\n" : "") + $"Готовность · {(state.Ready ? "готова" : "не готова к началу")}\nБлокирующие задачи · {string.Join(", ", blockers.DefaultIfEmpty("нет"))}\n" + $"Незавершённые предпосылки · {string.Join(" → ", unresolvedChain.DefaultIfEmpty("нет"))}\n" +
                                     $"{TaskGraphText(task, "title")} · {TaskGraphText(task, "status")}\nПредпосылки в графе · {string.Join(", ", parentNames.DefaultIfEmpty("нет"))}\nСледующие задачи в графе · {string.Join(", ", childNames.DefaultIfEmpty("нет"))}";
                             };
                             Canvas.SetLeft(node, position.X); Canvas.SetTop(node, position.Y); workflowGraph.Children.Add(node);

@@ -28,6 +28,27 @@ public static class OperationWorkflowAnalysis
         return count;
     }
 
+    // Collect unresolved prerequisites in dependency order. Missing IDs remain explicit.
+    public static IReadOnlyList<Guid> UnresolvedPrerequisites(IReadOnlyList<WorkflowTask> tasks, Guid root)
+    {
+        ArgumentNullException.ThrowIfNull(tasks);
+        var byId = tasks.ToDictionary(t => t.Id);
+        if (!byId.ContainsKey(root)) throw new ArgumentException("Task not found.", nameof(root));
+        var visited = new HashSet<Guid> { root };
+        var result = new List<Guid>();
+        var pending = new Stack<(Guid Id, bool Expanded)>();
+        foreach (var parent in byId[root].Prerequisites.Reverse()) pending.Push((parent, false));
+        while (pending.TryPop(out var entry))
+        {
+            if (entry.Expanded) { result.Add(entry.Id); continue; }
+            if (!visited.Add(entry.Id)) continue;
+            if (!byId.TryGetValue(entry.Id, out var task)) { result.Add(entry.Id); continue; }
+            if (task.Status == "done" && (!task.ReviewRequired || task.ReviewDecision == "approved")) continue;
+            pending.Push((entry.Id, true));
+            foreach (var parent in task.Prerequisites.Reverse()) pending.Push((parent, false));
+        }
+        return result;
+    }
     // Missing prerequisites remain blockers. Only approved independent reviews satisfy an edge.
     public static WorkflowAnalysis Analyze(IReadOnlyList<WorkflowTask> tasks)
     {
