@@ -65,13 +65,16 @@ public sealed class CommunityApiClient(AccountClient account)
             {
                 failures = Math.Min(failures + 1, 5);
                 var delaySeconds = Math.Min(30, 2 * (1 << (failures - 1)));
-                await Task.Delay(TimeSpan.FromSeconds(delaySeconds), ct);
+                try { await Task.Delay(TimeSpan.FromSeconds(delaySeconds), ct); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             }
         }
     }
 
-    public Task<IReadOnlyList<MessageDto>> SearchMessagesAsync(string query, string channel, string roleFilter = "all", CancellationToken ct = default) =>
-        GetAsync<IReadOnlyList<MessageDto>>($"community/search?q={Uri.EscapeDataString(query)}&channel={Uri.EscapeDataString(channel)}&roleFilter={Uri.EscapeDataString(roleFilter)}", ct);
+    public Task<IReadOnlyList<MessageDto>> SearchMessagesAsync(string query, string? channel = null, string roleFilter = "all", CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<MessageDto>>($"community/search?q={Uri.EscapeDataString(query)}" +
+            (string.IsNullOrWhiteSpace(channel) ? "" : $"&channel={Uri.EscapeDataString(channel)}") +
+            $"&roleFilter={Uri.EscapeDataString(roleFilter)}", ct);
 
     public Task SendMessageAsync(string channel, string body, long? replyTo = null, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, $"community/channels/{Uri.EscapeDataString(channel)}/messages", new MessageWriteRequest(body, replyTo), ct);
@@ -84,6 +87,9 @@ public sealed class CommunityApiClient(AccountClient account)
 
     public Task PinMessageAsync(long id, bool pinned, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, $"community/messages/{id}/pin", new { pinned }, ct);
+
+    public Task ToggleMessageReactionAsync(long id, string emoji, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"community/messages/{id}/reactions", new { emoji }, ct);
 
     public Task ReportMessageAsync(long id, string reason, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, $"community/messages/{id}/reports", new { reason }, ct);
@@ -130,14 +136,20 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task MarkSupportNotificationReadAsync(long id, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Put, $"account/notifications/{id}/read", new { }, ct);
 
-    public Task<CreatedSupportTicketDto> CreateTicketAsync(string category, string subject, string body, CancellationToken ct = default) =>
-        PostAsync<CreatedSupportTicketDto>("support/tickets", new { category, subject, body }, ct);
+    public Task<CreatedSupportTicketDto> CreateTicketAsync(string category, string subject, string body, CancellationToken ct = default, string priority = "Normal") =>
+        PostAsync<CreatedSupportTicketDto>("support/tickets", new { category, subject, body, priority }, ct);
 
     public Task<IReadOnlyList<SupportMessageDto>> GetTicketMessagesAsync(long id, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<SupportMessageDto>>($"support/tickets/{id}/messages", ct);
 
     public Task PostTicketMessageAsync(long id, string body, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, $"support/tickets/{id}/messages", new { body }, ct);
+
+    public Task ReopenTicketAsync(long id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"support/tickets/{id}/reopen", new { }, ct);
+
+    public Task RateSupportTicketAsync(long id, int rating, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, $"support/tickets/{id}/rating", new { rating }, ct);
 
     public Task<CreatedSupportAttachmentDto> UploadTicketAttachmentAsync(long id,string fileName,byte[] content,CancellationToken ct=default) =>
         PostAsync<CreatedSupportAttachmentDto>($"support/tickets/{id}/attachments",new{fileName,contentBase64=Convert.ToBase64String(content)},ct);
@@ -154,12 +166,6 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<ProgressionDto> GetProgressionAsync(CancellationToken ct = default) =>
         GetAsync<ProgressionDto>("account/progression", ct);
 
-    public Task<AchievementEvaluationDto> EvaluateAchievementsAsync(CancellationToken ct = default) =>
-        PostAsync<AchievementEvaluationDto>("account/achievements/evaluate", new { }, ct);
-
-    public Task<IReadOnlyList<AchievementProgressDto>> GetAchievementProgressAsync(CancellationToken ct = default) =>
-        GetAsync<IReadOnlyList<AchievementProgressDto>>("account/achievements/progress", ct);
-
     public Task<JsonElement> GetAcademyCatalogAsync(CancellationToken ct = default) =>
         GetAsync<JsonElement>("academy/catalog", ct);
 
@@ -169,8 +175,8 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<IReadOnlyList<ProgressionEventDto>> GetProgressionHistoryAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<ProgressionEventDto>>("account/progression/history", ct);
 
-    public Task<IReadOnlyList<RankEntryDto>> GetRankLeaderboardAsync(CancellationToken ct = default) =>
-        GetAsync<IReadOnlyList<RankEntryDto>>("rank/leaderboard", ct);
+    public Task<IReadOnlyList<RankEntryDto>> GetRankLeaderboardAsync(string period = "overall", string direction = "overall", CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<RankEntryDto>>($"rank/leaderboard?period={Uri.EscapeDataString(period)}&direction={Uri.EscapeDataString(direction)}", ct);
 
     public Task<CourseCompletionResultDto> CompleteCourseAsync(string courseId, int answerIndex, CancellationToken ct = default) =>
         PostAsync<CourseCompletionResultDto>("academy/complete", new { courseId, answerIndex }, ct);
@@ -211,24 +217,24 @@ public sealed class CommunityApiClient(AccountClient account)
 }
 
 public sealed record ChannelDto(string Slug, string Title, string PostMode);
-public sealed record MessageDto(long Id, long? ReplyTo, string Body, DateTimeOffset CreatedAt, DateTimeOffset? EditedAt, bool Pinned, string Author, long AstatId, string Role, bool Own, string? Avatar);
+public sealed record MessageDto(long Id, long? ReplyTo, string Body, DateTimeOffset CreatedAt, DateTimeOffset? EditedAt, bool Pinned, string Author, long AstatId, string Role, bool Own, string? Avatar, string? Channel = null, IReadOnlyList<MessageReactionDto>? Reactions = null);
+public sealed record MessageReactionDto(string Emoji, long Count, bool Reacted);
 public sealed record NewsDto(long Id, string Title, string Summary, string Body, string Category, string? ImageUrl, string? AppVersion, DateTimeOffset CreatedAt, string Author, long AstatId, bool Pinned, bool Read);
-public sealed record PublicProfileDto(string Username, long AstatId, string Role, DateTimeOffset CreatedAt, string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? Github, string? Experience, string? AvatarData, Dictionary<string, bool>? Visibility, string? BannerData,long? Xp=null,int? Level=null,AchievementDto[]? Achievements=null,string? Rank=null,ProfileActivityDto[]? Activity=null);
+public sealed record PublicProfileDto(string Username, long AstatId, string Role, DateTimeOffset CreatedAt, string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? Github, string? Experience, string? AvatarData, Dictionary<string, bool>? Visibility, string? BannerData,long? Xp=null,int? Level=null,AchievementDto[]? Achievements=null,string? Rank=null,ProfileActivityDto[]? Activity=null,string[]? FeaturedAchievements=null,string[]? CustomLinks=null,int? CourseCount=null,int? CtfCount=null,string[]? CompletedCourses=null,string[]? CtfCompletions=null);
 public sealed record ProfileActivityDto(string Kind,string Title,string Category,DateTimeOffset CreatedAt,long TopicId);
 public sealed record ModerationReportDto(long Id, long MessageId, string Reason, DateTimeOffset CreatedAt, string Reporter, long ReporterAstatId, string Channel, string Body);
 public sealed record ModerationQueueItemDto(string Name,long AstatId,string Role,bool Blocked,DateTimeOffset? SuspendedUntil,DateTimeOffset? MutedUntil,bool ReviewRequired,string? ReviewReason,int WarningCount,string? LatestWarning);
-public sealed record SupportTicketDto(long Id,string Category,string Subject,string Status,string Priority,DateTimeOffset CreatedAt,DateTimeOffset UpdatedAt,string Owner,long OwnerAstatId,long Messages,Guid? AssigneeId=null,string? Assignee=null);
+public sealed record SupportTicketDto(long Id,string Category,string Subject,string Status,string Priority,DateTimeOffset CreatedAt,DateTimeOffset UpdatedAt,string Owner,long OwnerAstatId,long Messages,Guid? AssigneeId=null,string? Assignee=null,int? Rating=null);
 public sealed record SupportAssigneeDto(Guid Id,string Username,long AstatId,string Role);
 public sealed record SupportNotificationDto(long Id,long TicketId,string Summary,DateTimeOffset CreatedAt,string Subject);
 public sealed record CreatedSupportTicketDto(long Id);
 public sealed record SupportMessageDto(long Id,string Body,DateTimeOffset CreatedAt,string Sender,long SenderAstatId,string Role,long? AttachmentId=null,string? AttachmentName=null);
 public sealed record CreatedSupportAttachmentDto(long Id,string FileName,int Size,string Sha256);
-public sealed record ProgressionDto(long Xp,int Level,IReadOnlyList<AchievementDto> Achievements,IReadOnlyList<CourseCompletionDto> Completions,string Rank="Recruit",long XpToNextLevel=100,IReadOnlyList<string>? CtfCompletions=null);
-public sealed record AchievementDto(string Code,string Title,string Description,string Rarity,DateTimeOffset EarnedAt);
-public sealed record AchievementEvaluationDto(IReadOnlyList<string> Awarded,DateTimeOffset CheckedAt);
-public sealed record AchievementProgressDto(string Code,string Title,string Description,string Category,string Rarity,string Icon,string? Criteria,string Scope,bool Manual,bool Hidden,bool Limited,bool Available,bool Earned,DateTimeOffset? EarnedAt,long? Progress,long? Target,int? Percent);
+public sealed record ProgressionDto(long Xp,int Level,IReadOnlyList<AchievementDto> Achievements,IReadOnlyList<CourseCompletionDto> Completions,string Rank="Recruit",long XpToNextLevel=100,IReadOnlyList<string>? CtfCompletions=null,IReadOnlyList<AchievementProgressDto>? AchievementProgress=null);
+public sealed record AchievementDto(string Code,string Title,string Description,string Rarity,DateTimeOffset EarnedAt,string? Category=null,string? Icon=null);
+public sealed record AchievementProgressDto(string? Code,string Title,string Description,string Category,string Rarity,string Condition,string Icon,int XpReward,int Progress,int Target,DateTimeOffset? EarnedAt,bool Hidden,bool Seasonal=false,bool Limited=false,string? AvailableUntil=null);
 public sealed record CourseCompletionDto(string CourseId,int Score,DateTimeOffset CompletedAt);
-public sealed record CourseCompletionResultDto(bool AlreadyCompleted,int XpAdded,long? Xp,int? Level,string[]? NewAchievements,string? Rank=null,int? XpToNextLevel=null);
+public sealed record CourseCompletionResultDto(bool AlreadyCompleted,int XpAdded,long? Xp,int? Level,string[]? NewAchievements,string? Rank=null,long? XpToNextLevel=null);
 public sealed record AcademyQuizCheckDto(bool Correct);
 public sealed record CtfSubmissionResultDto(bool AlreadyCompleted,int XpAdded,string Difficulty,long? Xp,int? Level,string? Rank=null,int? XpToNextLevel=null);
 public sealed record ProgressionEventDto(string Source,int Xp,DateTimeOffset CreatedAt);
@@ -239,4 +245,4 @@ public sealed record CreatedForumTopicDto(long Id);
 public sealed record ForumReportDto(long Id,long TopicId,string Title,string Reason,DateTimeOffset CreatedAt,string Reporter,long ReporterAstatId);
 public sealed record MessageWriteRequest(string Body, long? ReplyTo = null);
 public sealed record NewsWriteRequest(string Title, string Summary, string Body, string Category, string? ImageUrl = null, string? AppVersion = null, bool Pinned = false);
-public sealed record ProfileWriteRequest(string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? GitHubUrl, string? Experience, string? AvatarData, Dictionary<string, bool> Visibility, string? BannerData);
+public sealed record ProfileWriteRequest(string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? GitHubUrl, string? Experience, string? AvatarData, Dictionary<string, bool> Visibility, string? BannerData, string[]? FeaturedAchievements = null, string[]? CustomLinks = null);

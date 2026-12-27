@@ -17,6 +17,7 @@ public sealed partial class GatewayViewModel : ObservableObject
 
     [ObservableProperty] private string userName = "";
     [ObservableProperty] private string email = "";
+    [ObservableProperty] private bool rememberMe;
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private bool isAuthenticated;
     [ObservableProperty] private string status = "Войдите или создайте аккаунт.";
@@ -29,16 +30,14 @@ public sealed partial class GatewayViewModel : ObservableObject
         this.vault = vault ?? throw new ArgumentNullException(nameof(vault));
     }
 
-    public async Task RequireInteractiveSignInAsync(CancellationToken ct = default)
+    public async Task RestoreRememberedSessionAsync(CancellationToken ct = default)
     {
         await RunAsync(async () =>
         {
-            // Until cryptographic Device Trust exists, saved refresh tokens must never
-            // restore an authenticated account at process startup.
             account.Restore(null);
             await vault.SaveAsync(null);
-            IsAuthenticated = false;
-            Profile = null;
+            RememberMe = false;
+            Status = "Для входа в аккаунт введите email и пароль. Автоматический вход с доверенного устройства не включён.";
         }, ct);
     }
 
@@ -97,9 +96,7 @@ public sealed partial class GatewayViewModel : ObservableObject
         Email = Profile.Email;
         UserName = Profile.UserName;
         IsAuthenticated = true;
-        // Session tokens remain in memory for this process only. Persistent sign-in
-        // will be enabled only through the Device Trust flow.
-        await vault.SaveAsync(null);
+        await vault.SaveAsync(RememberMe ? account.Session : null);
     }
 
     private async Task RunAsync(Func<Task> action, CancellationToken ct)

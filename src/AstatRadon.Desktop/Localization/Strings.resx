@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Navigation.Workspace" xml:space="preserve"><value>Обзор</value></data>
+  <data name="Navigation.Arsenal" xml:space="preserve"><value>Арсенал</value></data>
+  <data name="Navigation.Investigations" xml:space="preserve"><value>Расследования</value></data>
+  <data name="Navigation.Intelligence Map" xml:space="preserve"><value>Карта разведданных</value></data>
+  <data name="Navigation.Nexus" xml:space="preserve"><value>Nexus</value></data>
+  <data name="Navigation.Forum" xml:space="preserve"><value>Форум</value></data>
+  <data name="Navigation.Dispatch" xml:space="preserve"><value>Новости</value></data>
+  <data name="Navigation.Identity" xml:space="preserve"><value>Профиль</value></data>
+  <data name="Navigation.Academy" xml:space="preserve"><value>Академия</value></data>
+  <data name="Navigation.Achievements" xml:space="preserve"><value>Достижения</value></data>
+  <data name="Navigation.Releases" xml:space="preserve"><value>Обновления</value></data>
+  <data name="Navigation.Roadmap" xml:space="preserve"><value>Дорожная карта</value></data>
+  <data name="Navigation.System Status" xml:space="preserve"><value>Состояние системы</value></data>
+  <data name="Navigation.Plans" xml:space="preserve"><value>Тарифы</value></data>
+  <data name="Navigation.Support" xml:space="preserve"><value>Поддержка</value></data>
+  <data name="Navigation.GitHub" xml:space="preserve"><value>GitHub</value></data>
+  <data name="Navigation.Settings" xml:space="preserve"><value>Настройки</value></data>
+  <data name="Navigation.Moderation" xml:space="preserve"><value>Модерация</value></data>
+  <data name="Navigation.Admin Overview" xml:space="preserve"><value>Панель управления</value></data>
+  <data name="Navigation.Users" xml:space="preserve"><value>Пользователи</value></data>
+  <data name="Navigation.Roles &amp; Permissions" xml:space="preserve"><value>Роли и разрешения</value></data>
+  <data name="Navigation.Professional Statuses" xml:space="preserve"><value>Профессиональные статусы</value></data>
+  <data name="Navigation.Audit Logs" xml:space="preserve"><value>Журнал аудита</value></data>
+  <data name="Navigation.Platform Admin" xml:space="preserve"><value>Управление платформой</value></data>
+  <data name="NavigationGroup.Workspace" xml:space="preserve"><value>РАБОЧЕЕ ПРОСТРАНСТВО</value></data>
+  <data name="NavigationGroup.Community" xml:space="preserve"><value>СООБЩЕСТВО</value></data>
+  <data name="NavigationGroup.Development" xml:space="preserve"><value>РАЗВИТИЕ И РЕЙТИНГ</value></data>
+  <data name="NavigationGroup.Account" xml:space="preserve"><value>АККАУНТ</value></data>
+  <data name="NavigationGroup.System" xml:space="preserve"><value>СИСТЕМА</value></data>
+  <data name="NavigationGroup.Admin" xml:space="preserve"><value>АДМИНИСТРИРОВАНИЕ</value></data>
+  <data name="Shell.Tagline" xml:space="preserve"><value>ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТРОЛЬ.</value></data>
+  <data name="Shell.Context" xml:space="preserve"><value>КОНТЕКСТ</value></data>
+  <data name="Shell.Platform" xml:space="preserve"><value>Платформа</value></data>
+  <data name="Shell.ConnectionDescription" xml:space="preserve"><value>Состояние соединения отображается в строке состояния.</value></data>
+  <data name="Shell.Session" xml:space="preserve"><value>СЕССИЯ</value></data>
+  <data name="Shell.Arsenal" xml:space="preserve"><value>АРСЕНАЛ</value></data>
+  <data name="Shell.LocalOperations" xml:space="preserve"><value>Локальные операции выполняются на устройстве.</value></data>
+  <data name="Shell.Account" xml:space="preserve"><value>АККАУНТ</value></data>
+  <data name="Shell.Unauthenticated" xml:space="preserve"><value>не авторизован</value></data>
+  <data name="Shell.Owner" xml:space="preserve"><value>ВЛАДЕЛЕЦ</value></data>
+  <data name="Shell.SignInRequired" xml:space="preserve"><value>Требуется вход</value></data>
+  <data name="Shell.AccountMenu" xml:space="preserve"><value>Меню аккаунта</value></data>
+  <data name="Shell.CollapseNavigation" xml:space="preserve"><value>Свернуть боковую навигацию</value></data>
+  <data name="Shell.ExpandNavigation" xml:space="preserve"><value>Развернуть боковую навигацию</value></data>
+  <data name="Settings.LanguageTitle" xml:space="preserve"><value>Язык интерфейса</value></data>
+  <data name="Settings.LanguageDescription" xml:space="preserve"><value>Русский язык установлен по умолчанию. Другие языки пока не входят в доступный набор переводов.</value></data>
+  <data name="Settings.LanguageDefault" xml:space="preserve"><value>Русский (по умолчанию)</value></data>
+  <data name="Arsenal.ThreatIntelligence" xml:space="preserve"><value>Разведка угроз</value></data>
+</root>

@@ -1,0 +1,169 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace AstatRadon.Infrastructure.Networking;
+
+public sealed record ReleasePackageManifest(
+    string Version,
+    string Channel,
+    string Name,
+    long Size,
+    string Sha256,
+    IReadOnlyList<string> Parts);
+
+public sealed record ReleaseDownloadProgress(long BytesReceived, long TotalBytes, int PartNumber, int PartCount)
+{
+    public double Percentage => TotalBytes <= 0 ? 0 : Math.Clamp(BytesReceived * 100d / TotalBytes, 0, 100);
+}
+
+public sealed class ReleasePackageDownloader
+{
+    private const long MaximumPackageBytes = 4L * 1024 * 1024 * 1024;
+    private const int MaximumParts = 128;
+    private const long MaximumManifestBytes = 128 * 1024;
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    private readonly HttpClient client;
+
+    public ReleasePackageDownloader(HttpClient client) => this.client = client;
+
+    public async Task<ReleasePackageManifest> GetManifestAsync(Uri downloadRoot, CancellationToken cancellationToken = default)
+    {
+        ValidateDownloadRoot(downloadRoot);
+        var uri = new Uri(downloadRoot, "release.json");
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        EnsureSameOriginResponse(response, uri);
+        if (response.StatusCode != HttpStatusCode.OK)
+            throw new HttpRequestException($"Сервер релизов вернул HTTP {(int)response.StatusCode}.");
+        if (response.Content.Headers.ContentLength is long manifestLength && manifestLength > MaximumManifestBytes)
+            throw new InvalidDataException("Манифест релиза превышает допустимый размер.");
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        var manifest = await JsonSerializer.DeserializeAsync<ReleasePackageManifest>(stream, Json, cancellationToken)
+            ?? throw new InvalidDataException("Пустой манифест релиза.");
+        ValidateManifest(manifest);
+        return manifest;
+    }
+
+    public async Task<string> DownloadAndVerifyAsync(
+        Uri downloadRoot,
+        ReleasePackageManifest manifest,
+        string destinationDirectory,
+        IProgress<ReleaseDownloadProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateDownloadRoot(downloadRoot);
+        ValidateManifest(manifest);
+        if (string.IsNullOrWhiteSpace(destinationDirectory)) throw new ArgumentException("Укажите папку загрузки.", nameof(destinationDirectory));
+
+        var directory = Path.GetFullPath(destinationDirectory);
+        Directory.CreateDirectory(directory);
+        var destination = UniqueDestination(directory, manifest.Name);
+        var temporary = Path.Combine(directory, $".{Guid.NewGuid():N}.download");
+        long received = 0;
+
+        try
+        {
+            await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                for (var index = 0; index < manifest.Parts.Count; index++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var part = manifest.Parts[index];
+                    var uri = new Uri(downloadRoot, part);
+                    using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+                    using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                    EnsureSameOriginResponse(response, uri);
+                    if (response.StatusCode != HttpStatusCode.OK)
+                        throw new HttpRequestException($"Часть {index + 1} не загружена: HTTP {(int)response.StatusCode}.");
+                    if (response.Content.Headers.ContentLength is long partLength && partLength > manifest.Size - received)
+                        throw new InvalidDataException("Часть пакета превышает оставшийся размер из манифеста.");
+
+                    await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
+                    var buffer = new byte[128 * 1024];
+                    while (true)
+                    {
+                        var count = await input.ReadAsync(buffer, cancellationToken);
+                        if (count == 0) break;
+                        received = checked(received + count);
+                        if (received > manifest.Size) throw new InvalidDataException("Загруженный файл превышает размер из манифеста.");
+                        await output.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
+                        progress?.Report(new ReleaseDownloadProgress(received, manifest.Size, index + 1, manifest.Parts.Count));
+                    }
+                }
+
+                await output.FlushAsync(cancellationToken);
+            }
+
+            if (received != manifest.Size) throw new InvalidDataException($"Размер не совпадает: загружено {received} байт, в манифесте {manifest.Size}.");
+            await using (var verification = new FileStream(temporary, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                var actualHash = await SHA256.HashDataAsync(verification, cancellationToken);
+                var expectedHash = Convert.FromHexString(manifest.Sha256);
+                if (!CryptographicOperations.FixedTimeEquals(actualHash, expectedHash))
+                    throw new InvalidDataException("SHA-256 пакета не совпадает с опубликованным манифестом.");
+            }
+
+            File.Move(temporary, destination, overwrite: false);
+            return destination;
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
+    }
+
+    public static void ValidateManifest(ReleasePackageManifest manifest)
+    {
+        if (string.IsNullOrWhiteSpace(manifest.Version) || !Version.TryParse(manifest.Version.TrimStart('v', 'V'), out _))
+            throw new InvalidDataException("В манифесте указана некорректная версия релиза.");
+        if (manifest.Channel is not ("Stable" or "Beta" or "Alpha"))
+            throw new InvalidDataException("В манифесте указан неизвестный канал релиза.");
+        if (string.IsNullOrWhiteSpace(manifest.Name) || !Regex.IsMatch(manifest.Name, "^[A-Za-z0-9._-]+\\.zip$", RegexOptions.CultureInvariant))
+            throw new InvalidDataException("Имя ZIP-пакета содержит недопустимые символы.");
+        if (manifest.Size is <= 0 or > MaximumPackageBytes)
+            throw new InvalidDataException("Размер пакета выходит за допустимые пределы.");
+        if (manifest.Sha256 is null || !Regex.IsMatch(manifest.Sha256, "^[A-Fa-f0-9]{64}$", RegexOptions.CultureInvariant))
+            throw new InvalidDataException("Манифест не содержит корректную SHA-256.");
+        if (manifest.Parts is null || manifest.Parts.Count is 0 or > MaximumParts)
+            throw new InvalidDataException("Количество частей пакета недопустимо.");
+        for (var index = 0; index < manifest.Parts.Count; index++)
+            if (!string.Equals(manifest.Parts[index], $"part-{index}.bin", StringComparison.Ordinal))
+                throw new InvalidDataException("Список частей должен содержать последовательные имена part-0.bin, part-1.bin и далее.");
+    }
+
+    private static void ValidateDownloadRoot(Uri root)
+    {
+        if (!root.IsAbsoluteUri || root.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(root.UserInfo) ||
+            !string.IsNullOrEmpty(root.Query) || !string.IsNullOrEmpty(root.Fragment) || !root.AbsolutePath.EndsWith("/download/", StringComparison.OrdinalIgnoreCase) ||
+            !(root.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase) || root.IdnHost.EndsWith(".astatradon.online", StringComparison.OrdinalIgnoreCase) || root.IsLoopback))
+            throw new InvalidOperationException("Пакет можно загружать только из HTTPS-каталога релизов AstatRadon.");
+    }
+
+    private static void EnsureSameOriginResponse(HttpResponseMessage response, Uri requested)
+    {
+        var finalUri = response.RequestMessage?.RequestUri;
+        if (finalUri is null || finalUri.Scheme != Uri.UriSchemeHttps || !SameOrigin(finalUri, requested))
+            throw new HttpRequestException("Сервер релизов перенаправил запрос на другой адрес.");
+    }
+
+    private static bool SameOrigin(Uri left, Uri right) =>
+        left.Scheme.Equals(right.Scheme, StringComparison.OrdinalIgnoreCase) &&
+        left.IdnHost.Equals(right.IdnHost, StringComparison.OrdinalIgnoreCase) && left.Port == right.Port;
+
+    private static string UniqueDestination(string directory, string fileName)
+    {
+        var candidate = Path.Combine(directory, fileName);
+        if (!File.Exists(candidate)) return candidate;
+        var name = Path.GetFileNameWithoutExtension(fileName);
+        var extension = Path.GetExtension(fileName);
+        for (var suffix = 2; suffix < 10_000; suffix++)
+        {
+            candidate = Path.Combine(directory, $"{name} ({suffix}){extension}");
+            if (!File.Exists(candidate)) return candidate;
+        }
+        throw new IOException("Не удалось выбрать свободное имя файла для релиза.");
+    }
+}

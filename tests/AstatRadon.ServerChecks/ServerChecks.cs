@@ -1,23 +1,718 @@
 using System.Net;
+using System.Net.Sockets;
+using System.Diagnostics;
 using System.Text.Json;
-using AstatRadon.Server;
 using AstatRadon.Core.Models;
 using AstatRadon.Infrastructure.Networking;
+using AstatRadon.Server;
+using AstatRadon.Server.Security;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
 
 internal static class ServerChecks
 {
     private static async Task Main()
     {
-        CheckKevCatalog();
-        await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(
-            builder => builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory)).UseSetting("ConnectionStrings:Accounts", ""));
+        var vectorSecret = System.Text.Encoding.ASCII.GetBytes("12345678901234567890");
+        if (TotpService.ToBase32(vectorSecret) != "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" ||
+            TotpService.CodeFor(vectorSecret, 1) != "287082" ||
+            TotpService.FindMatchingStep(vectorSecret, "287082", DateTimeOffset.FromUnixTimeSeconds(59)) != 1 ||
+            TotpService.FindMatchingStep(vectorSecret, "00000x", DateTimeOffset.FromUnixTimeSeconds(59)) is not null)
+            throw new InvalidOperationException("RFC 6238 TOTP verification failed");
+        Console.WriteLine("PASS RFC 6238 TOTP vector and malformed-code rejection");
+        var boundedLimiter = new BoundedWindowRateLimiter(bucketCount: 64);
+        if (boundedLimiter.BucketCount != 64 ||
+            !boundedLimiter.TryAcquire("same-client", 2, TimeSpan.FromSeconds(30)) ||
+            !boundedLimiter.TryAcquire("same-client", 2, TimeSpan.FromSeconds(30)) ||
+            boundedLimiter.TryAcquire("same-client", 2, TimeSpan.FromSeconds(30)))
+            throw new InvalidOperationException("Bounded rate limiter did not enforce its per-window permit limit.");
+        for (var index = 0; index < 100_000; index++)
+            boundedLimiter.TryAcquire($"untrusted-{index}", int.MaxValue, TimeSpan.FromMinutes(1));
+        if (boundedLimiter.BucketCount != 64)
+            throw new InvalidOperationException("Rate-limit memory grew with attacker-controlled identities.");
+        Console.WriteLine("PASS rate limiter enforces fixed-window limits with bounded storage for 100,000 distinct identities");
+        var collisionLimiter = new BoundedWindowRateLimiter(bucketCount: 1);
+        if (!collisionLimiter.TryAcquire("client-one", 1, TimeSpan.FromMinutes(1)) ||
+            collisionLimiter.TryAcquire("client-two", 1, TimeSpan.FromMinutes(1)))
+            throw new InvalidOperationException("A bounded bucket collision unexpectedly bypassed the rate limit.");
+        Console.WriteLine("PASS bounded rate-limit bucket collisions fail closed");
+        var concurrentLimiter = new BoundedWindowRateLimiter(bucketCount: 1);
+        var concurrentAccepted = 0;
+        Parallel.For(0, 1_000, _ =>
+        {
+            if (concurrentLimiter.TryAcquire("parallel-client", 100, TimeSpan.FromMinutes(1)))
+                Interlocked.Increment(ref concurrentAccepted);
+        });
+        if (concurrentAccepted != 100)
+            throw new InvalidOperationException($"Concurrent rate limit accepted {concurrentAccepted} requests instead of 100.");
+        Console.WriteLine("PASS concurrent callers cannot exceed a bounded bucket's permit limit");        var expiringLimiter = new BoundedWindowRateLimiter(bucketCount: 2);
+        if (!expiringLimiter.TryAcquire("expiry", 1, TimeSpan.FromMilliseconds(30)) ||
+            expiringLimiter.TryAcquire("expiry", 1, TimeSpan.FromMilliseconds(30)))
+            throw new InvalidOperationException("Rate limiter did not close the active window.");
+        await Task.Delay(50);
+        if (!expiringLimiter.TryAcquire("expiry", 1, TimeSpan.FromMilliseconds(30)))
+            throw new InvalidOperationException("Rate limiter did not reset after the configured window.");
+        Console.WriteLine("PASS rate limiter resets after its fixed time window");        foreach (var (total, size, expected) in new[] { (0, 12, 0), (12, 12, 0), (13, 12, 1), (42, 12, 30), (8, 8, 0), (20, 8, 12) })
+            if (NvdResultWindow.StartIndex(total, size) != expected)
+                throw new InvalidOperationException($"NVD latest-result window mismatch for total={total}, pageSize={size}.");
+        if (!ThrowsArgumentOutOfRange(() => NvdResultWindow.StartIndex(-1, 12)) ||
+            !ThrowsArgumentOutOfRange(() => NvdResultWindow.StartIndex(10, 0)))
+            throw new InvalidOperationException("NVD latest-result window must reject invalid bounds.");
+        foreach (var (json, hasExpected, expected) in new[]
+        {
+            ("{\"totalResults\":42,\"vulnerabilities\":[]}", true, 42),
+            ("{\"totalResults\":0,\"vulnerabilities\":[]}", true, 0),
+            ("{\"vulnerabilities\":[{},{}]}", false, 0),
+            ("{\"totalResults\":\"invalid\",\"vulnerabilities\":[{}]}", false, 0),
+            ("{\"totalResults\":-1,\"vulnerabilities\":[{},{}]}", false, 0),
+            ("{\"totalResults\":2147483648,\"vulnerabilities\":[]}", false, 0),
+            ("null", false, 0)
+        })
+        {
+            using var document = JsonDocument.Parse(json);
+            if (NvdResultWindow.TryReadTotalResults(document.RootElement, out var actual) != hasExpected || actual != expected)
+                throw new InvalidOperationException($"NVD result count parsing mismatch for {json}.");
+        }
+        Console.WriteLine("PASS NVD CVE window selects the newest bounded results and validates pagination bounds");
+        var databaseDefaults = new Npgsql.NpgsqlConnectionStringBuilder(DatabaseConnectionPolicy.Configure(
+            "Host=127.0.0.1;Port=55432;Database=astat_test;Username=test;Password=secret;Application Name=AstatRadon.Tests",
+            null));
+        if (databaseDefaults.MinPoolSize != 0 || databaseDefaults.MaxPoolSize != DatabaseConnectionPolicy.DefaultMaxPoolSize ||
+            databaseDefaults.ConnectionIdleLifetime != DatabaseConnectionPolicy.IdleConnectionLifetimeSeconds ||
+            databaseDefaults.ConnectionPruningInterval != DatabaseConnectionPolicy.ConnectionPruningIntervalSeconds ||
+            databaseDefaults.ApplicationName != "AstatRadon.Tests" || databaseDefaults.Password != "secret")
+            throw new InvalidOperationException("PostgreSQL connection policy must preserve supplied credentials while bounding idle and concurrent pooled connections.");
+        var raisedDatabaseLimit = new Npgsql.NpgsqlConnectionStringBuilder(DatabaseConnectionPolicy.Configure(
+            "Host=127.0.0.1;Database=astat_test;Username=test;Password=secret", "120"));
+        var minimumDatabaseLimit = new Npgsql.NpgsqlConnectionStringBuilder(DatabaseConnectionPolicy.Configure(
+            "Host=127.0.0.1;Database=astat_test;Username=test;Password=secret", "0"));
+        if (raisedDatabaseLimit.MaxPoolSize != DatabaseConnectionPolicy.MaximumConfiguredPoolSize || minimumDatabaseLimit.MaxPoolSize != 1)
+            throw new InvalidOperationException("PostgreSQL pool size configuration must remain within safe bounds.");
+        Console.WriteLine("PASS PostgreSQL pool defaults bound concurrent connections, prune idle connections, and clamp configured limits");
+        var serverSource = Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory);
+        var sqlSourceFiles = Directory.GetFiles(serverSource, "*.cs", SearchOption.AllDirectories);
+        var programSource = File.ReadAllText(Path.Combine(serverSource, "Program.cs"));
+        var mfaEnrollStart = programSource.IndexOf("app.MapPost(\"/account/mfa/enroll\"", StringComparison.Ordinal);
+        var mfaEnrollEnd = programSource.IndexOf("app.MapPost(\"/account/mfa/confirm\"", mfaEnrollStart, StringComparison.Ordinal);
+        if (mfaEnrollStart < 0 || mfaEnrollEnd <= mfaEnrollStart)
+            throw new InvalidOperationException("MFA enrollment route was not found for the re-authentication guard.");
+        var mfaEnrollSource = programSource[mfaEnrollStart..mfaEnrollEnd];
+        var passwordInput = mfaEnrollSource.IndexOf("request.Password", StringComparison.Ordinal);
+        var passwordCheck = mfaEnrollSource.IndexOf("VerifyHashedPassword", StringComparison.Ordinal);
+        var secretGeneration = mfaEnrollSource.IndexOf("TotpService.CreateSecret()", StringComparison.Ordinal);
+        if (passwordInput < 0 || passwordCheck < passwordInput || secretGeneration < passwordCheck)
+            throw new InvalidOperationException("MFA enrollment must verify the account password before generating or persisting a TOTP secret.");
+        Console.WriteLine("PASS MFA enrollment re-authenticates the account password before creating a pending secret");
+        var loginStart = programSource.IndexOf("app.MapPost(\"/auth/login\"", StringComparison.Ordinal);
+        if (loginStart < 0)
+            throw new InvalidOperationException("Login route was not found for the account-enumeration timing guard.");
+        var loginEnd = programSource.IndexOf("app.MapPost(\"/auth/refresh\"", loginStart, StringComparison.Ordinal);
+        if (loginEnd <= loginStart)
+            throw new InvalidOperationException("Login route was not found for the account-enumeration timing guard.");
+        var loginSource = programSource[loginStart..loginEnd];
+        var missingAccountBranch = loginSource.IndexOf("if (!await reader.ReadAsync(ct))", StringComparison.Ordinal);
+        var dummyPasswordVerification = loginSource.IndexOf("hasher.VerifyHashedPassword(\"invalid-login\",dummyLoginHash,r.Password)", StringComparison.Ordinal);
+        var missingAccountUnauthorized = missingAccountBranch < 0 ? -1 : loginSource.IndexOf("return Results.Unauthorized()", missingAccountBranch, StringComparison.Ordinal);
+        var realPasswordVerification = loginSource.IndexOf("hasher.VerifyHashedPassword(reader.GetString(1),reader.GetString(2),r.Password)", StringComparison.Ordinal);
+        if (!programSource.Contains("var dummyLoginHash = hasher.HashPassword(\"invalid-login\"", StringComparison.Ordinal) ||
+            missingAccountBranch < 0 || dummyPasswordVerification < missingAccountBranch || missingAccountUnauthorized < dummyPasswordVerification ||
+            realPasswordVerification < 0)
+            throw new InvalidOperationException("Unknown or inaccessible accounts must perform password-hash verification before the generic login rejection.");
+        Console.WriteLine("PASS login performs a password-hash check for unknown or inaccessible accounts");
+        var resendStart = programSource.IndexOf("app.MapPost(\"/auth/resend\"", StringComparison.Ordinal);
+        if (resendStart < 0) throw new InvalidOperationException("Confirmation resend route was not found for the email-enumeration response guard.");
+        var resendEnd = programSource.IndexOf("app.MapPost(\"/auth/forgot\"", resendStart, StringComparison.Ordinal);
+        if (resendEnd <= resendStart) throw new InvalidOperationException("Confirmation resend route boundary was not found.");
+        var resendSource = programSource[resendStart..resendEnd];
+        var mailFailureBranch = resendSource.IndexOf("!await SendConfirmation(address,token,code,ct)", StringComparison.Ordinal);
+        var genericMailFailureResponse = mailFailureBranch < 0 ? -1 : resendSource.IndexOf("return Results.Accepted()", mailFailureBranch, StringComparison.Ordinal);
+        if (mailFailureBranch < 0 || genericMailFailureResponse < mailFailureBranch)
+            throw new InvalidOperationException("Confirmation resend must keep its generic accepted response when an eligible address cannot be mailed.");
+        Console.WriteLine("PASS confirmation resend preserves a generic response when email delivery fails");
+        var registerStart = programSource.IndexOf("app.MapPost(\"/auth/register\"", StringComparison.Ordinal);
+        if (registerStart < 0) throw new InvalidOperationException("Registration route was not found for the email-enumeration response guard.");
+        var registerEnd = programSource.IndexOf("app.MapGet(\"/confirm\"", registerStart, StringComparison.Ordinal);
+        if (registerEnd <= registerStart) throw new InvalidOperationException("Registration route boundary was not found.");
+        var registerSource = programSource[registerStart..registerEnd];
+        var registrationMailFailure = registerSource.IndexOf("if (!await SendConfirmation(r.Email.Trim(),token,code,ct))", StringComparison.Ordinal);
+        var genericRegistrationMailResponse = registrationMailFailure < 0 ? -1 : registerSource.IndexOf("return Results.Accepted()", registrationMailFailure, StringComparison.Ordinal);
+        if (registrationMailFailure < 0 || genericRegistrationMailResponse < registrationMailFailure)
+            throw new InvalidOperationException("Registration must use its generic accepted response when confirmation email delivery fails.");
+        Console.WriteLine("PASS registration preserves a generic response when email delivery fails");
+        var authenticationThrottleStart = programSource.IndexOf("var authenticationThrottlePaths = new HashSet<string>", StringComparison.Ordinal);
+        var authenticationThrottleEnd = programSource.IndexOf("var authenticationThrottle =", authenticationThrottleStart, StringComparison.Ordinal);
+        if (authenticationThrottleStart < 0 || authenticationThrottleEnd <= authenticationThrottleStart)
+            throw new InvalidOperationException("Authentication rate-limit route list was not found.");
+        var authenticationThrottleSource = programSource[authenticationThrottleStart..authenticationThrottleEnd];
+        foreach (var path in new[] { "/account/mfa/enroll", "/account/mfa/confirm", "/account/mfa/disable" })
+            if (!authenticationThrottleSource.Contains($"\"{path}\"", StringComparison.Ordinal))
+                throw new InvalidOperationException($"MFA endpoint {path} must use the stricter authentication rate limit.");
+        if (!authenticationThrottleSource.Contains("\"/account/device-trust/enroll\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Trusted-device enrollment must use the stricter authentication rate limit.");
+        Console.WriteLine("PASS MFA enrollment, confirmation, and disable endpoints use the stricter authentication rate limit");
+        if (!programSource.Contains("new BoundedWindowRateLimiter()", StringComparison.Ordinal) || programSource.Contains("PartitionedRateLimiter.Create", StringComparison.Ordinal))
+            throw new InvalidOperationException("API rate limiting must use bounded, fixed-memory storage.");
+        Console.WriteLine("PASS API rate limiter uses fixed-memory bounded buckets");
+        var trustEnrollStart = programSource.IndexOf("app.MapPost(\"/account/device-trust/enroll\"", StringComparison.Ordinal);
+        var trustEnrollEnd = programSource.IndexOf("app.MapGet(\"/account/device-trust\"", trustEnrollStart, StringComparison.Ordinal);
+        if (trustEnrollStart < 0 || trustEnrollEnd <= trustEnrollStart)
+            throw new InvalidOperationException("Trusted-device enrollment route was not found for the MFA guard.");
+        var trustEnrollSource = programSource[trustEnrollStart..trustEnrollEnd];
+        var trustPasswordCheck = trustEnrollSource.IndexOf("VerifyHashedPassword", StringComparison.Ordinal);
+        var trustMfaLookup = trustEnrollSource.IndexOf("account_mfa WHERE account=$1 AND enabled_at IS NOT NULL", StringComparison.Ordinal);
+        var trustMfaCheck = trustEnrollSource.IndexOf("TotpService.FindMatchingStep", StringComparison.Ordinal);
+        var trustRecoveryCheck = trustEnrollSource.IndexOf("DELETE FROM astatradon.mfa_recovery_codes", StringComparison.Ordinal);
+        var trustEnrollmentCreate = trustEnrollSource.IndexOf("INSERT INTO astatradon.trusted_devices", StringComparison.Ordinal);
+        if (trustPasswordCheck < 0 || trustMfaLookup < trustPasswordCheck || trustMfaCheck < trustMfaLookup || trustRecoveryCheck < trustMfaCheck || trustEnrollmentCreate < trustRecoveryCheck ||
+            !trustEnrollSource.Contains("request.TotpCode", StringComparison.Ordinal) || !trustEnrollSource.Contains("request.TotpCode?.Length>64", StringComparison.Ordinal) || !trustEnrollSource.Contains("last_totp_step<$1", StringComparison.Ordinal))
+            throw new InvalidOperationException("Trusted-device enrollment must verify password, enforce enabled MFA with replay protection or a one-use recovery code, then create the trusted device.");
+        Console.WriteLine("PASS trusted-device enrollment re-authenticates with MFA when enabled and consumes factors atomically before saving the device");
+        var communitySource = File.ReadAllText(Path.Combine(serverSource, "CommunityEndpoints.cs"));
+        var profileRouteStart = communitySource.IndexOf("app.MapPut(\"/account/profile\"", StringComparison.Ordinal);
+        var profileRouteEnd = communitySource.IndexOf("app.MapGet(\"/profiles/{username}\"", profileRouteStart, StringComparison.Ordinal);
+        if (profileRouteStart < 0 || profileRouteEnd <= profileRouteStart)
+            throw new InvalidOperationException("Profile update route was not found for the image decode concurrency guard.");
+        var profileRouteSource = communitySource[profileRouteStart..profileRouteEnd];
+        if (!profileRouteSource.Contains("ProfileImageValidationGate.Wait(0)", StringComparison.Ordinal) ||
+            !profileRouteSource.Contains("ProfileImageValidationGate.Release()", StringComparison.Ordinal) ||
+            !profileRouteSource.Contains("Results.StatusCode(429)", StringComparison.Ordinal) ||
+            !profileRouteSource.Contains("RetryAfter=\"1\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Profile image validation must reject concurrent decodes with a retry hint and release its gate.");
+        var communityType = typeof(Program).Assembly.GetType("AstatRadon.Server.CommunityEndpoints", throwOnError: true)!;
+        var imageGate = (SemaphoreSlim?)communityType.GetField("ProfileImageValidationGate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null)
+            ?? throw new InvalidOperationException("Profile image validation concurrency gate was not initialized.");
+        if (!imageGate.Wait(0)) throw new InvalidOperationException("Profile image validation gate should start available.");
+        try
+        {
+            if (imageGate.Wait(0)) throw new InvalidOperationException("Profile image validation gate allowed a concurrent decode.");
+        }
+        finally { imageGate.Release(); }
+        var imageValidator = communityType.GetMethod("ValidImageData", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+            ?? throw new InvalidOperationException("Profile image validator was not found.");
+        using (var bitmap = new SKBitmap(32, 32))
+        using (var image = SKImage.FromBitmap(bitmap))
+        using (var encoded = image.Encode(SKEncodedImageFormat.Png, 100))
+        {
+            var validImageDataUri = "data:image/png;base64," + Convert.ToBase64String(encoded.ToArray());
+            var oversizedHeader = new byte[24];
+            Convert.FromHexString("89504E470D0A1A0A").CopyTo(oversizedHeader, 0);
+            new byte[] { 0, 0, 0, 13 }.CopyTo(oversizedHeader, 8);
+            "IHDR"u8.CopyTo(oversizedHeader.AsSpan(12));
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(oversizedHeader.AsSpan(16, 4), 2048);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(oversizedHeader.AsSpan(20, 4), 1025);
+            var oversizedImageDataUri = "data:image/png;base64," + Convert.ToBase64String(oversizedHeader);
+            if (imageValidator.Invoke(null, [validImageDataUri, 512_000]) is not true ||
+                imageValidator.Invoke(null, [oversizedImageDataUri, 512_000]) is not false)
+                throw new InvalidOperationException("Profile image validator must accept valid content and reject over-budget pixel dimensions before decoding.");
+        }
+        Console.WriteLine("PASS profile image validation enforces a 2-megapixel decode budget, rejects oversized dimensions early, and serializes decodes");
+        const string sqlInterpolationPattern = @"(?:new\s+NpgsqlCommand|CreateCommand|CommandText\s*=)\s*\(\s*\$|CommandText\s*=\s*\$|\b(?:var|string)\s+sql\s*=\s*\$";
+        var sqlInterpolationRegex = new System.Text.RegularExpressions.Regex(sqlInterpolationPattern, System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        var interpolatedSqlSamples = new[]
+        {
+            "new NpgsqlCommand($\"SELECT {value}\")",
+            "connection.CreateCommand($\"SELECT {value}\")",
+            "command.CommandText = $\"SELECT {value}\";",
+            "var sql = $\"SELECT {value}\";",
+            "string sql = $\"SELECT {value}\";"
+        };
+        if (interpolatedSqlSamples.Any(sample => !sqlInterpolationRegex.IsMatch(sample)) ||
+            sqlInterpolationRegex.IsMatch("const string sql = \"SELECT value\";"))
+            throw new InvalidOperationException("SQL interpolation source guard did not recognize its regression fixtures.");
+        var interpolatedSql = sqlSourceFiles.FirstOrDefault(path =>
+        {
+            var source = File.ReadAllText(path);
+            return sqlInterpolationRegex.IsMatch(source);
+        });
+        if (interpolatedSql is not null)
+            throw new InvalidOperationException($"Interpolated SQL command text is not allowed: {Path.GetFileName(interpolatedSql)}");
+        Console.WriteLine("PASS API SQL command text uses static statements and bound parameters");
+        var routePattern = new System.Text.RegularExpressions.Regex(
+            @"app\.Map(?:Get|Post|Put|Delete|Patch)\s*\(\s*\""(/account/admin[^\"" ]*)\""",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        var nextRoutePattern = new System.Text.RegularExpressions.Regex(
+            @"app\.Map(?:Get|Post|Put|Delete|Patch)\s*\(",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        const string routeBoundaryFixture = "app.MapGet(\"/account/admin/test\", () => { return Results.Ok(); });\nstatic string TrailingHelper() => ctx.Request.Headers.Authorization.ToString();";
+        var fixtureRoute = routePattern.Match(routeBoundaryFixture);
+        if (!fixtureRoute.Success || ExtractRouteHandler(routeBoundaryFixture, fixtureRoute, nextRoutePattern)
+                .Contains("Authorization", StringComparison.Ordinal))
+            throw new InvalidOperationException("Administrative route source inspection must stop at the route handler boundary.");
+        var unguardedAdminRoutes = new List<string>();
+        foreach (var path in sqlSourceFiles)
+        {
+            var source = File.ReadAllText(path);
+            var routes = routePattern.Matches(source);
+            foreach (System.Text.RegularExpressions.Match route in routes)
+            {
+                var handler = ExtractRouteHandler(source, route, nextRoutePattern);
+                var routePath = route.Groups[1].Value;
+                var delegatesAuthorization = routePath.StartsWith("/account/admin/news", StringComparison.Ordinal) &&
+                                             handler.Contains("SaveNews(", StringComparison.Ordinal);
+                var hasAuthenticatedActor = handler.Contains("Actor(", StringComparison.Ordinal) ||
+                                            handler.Contains("ReadAdminActor(", StringComparison.Ordinal) ||
+                                            handler.Contains("ReadLockedActor(", StringComparison.Ordinal) ||
+                                            handler.Contains("Request.Headers.Authorization", StringComparison.Ordinal) || delegatesAuthorization;
+                var hasPermissionGate = handler.Contains("HasPermission(", StringComparison.Ordinal) ||
+                                        handler.Contains("RolePermissions.HasAsync(", StringComparison.Ordinal) ||
+                                        handler.Contains("IsOwner(", StringComparison.Ordinal) ||
+                                        (handler.Contains("actor.Value.Role!=\"Owner\"", StringComparison.Ordinal) &&
+                                         handler.Contains("ownerAccountId != actor.Value.Id", StringComparison.Ordinal)) || delegatesAuthorization;
+                if (!hasAuthenticatedActor || !hasPermissionGate)
+                    unguardedAdminRoutes.Add($"{Path.GetFileName(path)}:{routePath}");
+            }
+        }
+        if (unguardedAdminRoutes.Count != 0)
+            throw new InvalidOperationException($"Administrative API routes need explicit authentication and permission checks: {string.Join(", ", unguardedAdminRoutes)}");
+        Console.WriteLine("PASS all account administration routes include authentication and an authorization gate");
+        var roleAssignmentStart = serverSource is not null
+            ? File.ReadAllText(Path.Combine(serverSource, "Program.cs"))
+            : throw new InvalidOperationException("Server source directory was not found");
+        var roleAssignmentRoute = roleAssignmentStart.IndexOf("app.MapPost(\"/account/admin/roles\"", StringComparison.Ordinal);
+        var roleAssignmentNextRoute = roleAssignmentRoute < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", roleAssignmentRoute + 1, StringComparison.Ordinal);
+        var roleAssignmentHandler = roleAssignmentRoute < 0 ? string.Empty : roleAssignmentStart[roleAssignmentRoute..(roleAssignmentNextRoute < 0 ? roleAssignmentStart.Length : roleAssignmentNextRoute)];
+        if (!roleAssignmentHandler.Contains("AND deleted_at IS NULL", StringComparison.Ordinal) ||
+            !roleAssignmentHandler.Contains("requestedPriority >= actorPriority", StringComparison.Ordinal) ||
+            !roleAssignmentHandler.Contains("targetRole == \"Owner\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Role assignment must exclude deleted targets and preserve hierarchy and Owner protections.");
+        Console.WriteLine("PASS role assignment excludes deleted accounts and preserves hierarchy/Owner protections");
+        var safeReleaseUrls = new[]
+        {
+            "https://downloads.example.test/AstatRadon.zip",
+            "/download/release.json",
+            "/download/releases/AstatRadon-0.5.0.zip?source=official"
+        };
+        var unsafeReleaseUrls = new[]
+        {
+            "javascript:alert(1)", "http://downloads.example.test/file.zip", "//downloads.example.test/file.zip",
+            "https://trusted.example.test@evil.example.test/file.zip", "/download/../control/index.html",
+            "/download/%2e%2e/control/index.html", "/download/%252e%252e/control/index.html",
+            "/download/folder\\..\\control", "/download//control", "/download/./control", "/download/"
+        };
+        if (safeReleaseUrls.Any(url => !ReleaseDownloadUrlPolicy.IsSafe(url)) || unsafeReleaseUrls.Any(url => ReleaseDownloadUrlPolicy.IsSafe(url)) ||
+            ReleaseDownloadUrlPolicy.IsSafe(null) || ReleaseDownloadUrlPolicy.IsSafe(" /download/release.json"))
+            throw new InvalidOperationException("Release download URL validation accepted an unsafe value or rejected a supported URL.");
+        Console.WriteLine("PASS release download URLs reject escaped traversal, misleading authorities, and unsupported paths");
+        var forwardedOptions = new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions();
+        LoopbackForwardedHeaders.Configure(forwardedOptions);
+        if (forwardedOptions.ForwardedHeaders != (Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto) ||
+            forwardedOptions.ForwardLimit != 1 || forwardedOptions.KnownIPNetworks.Count != 0 || forwardedOptions.KnownProxies.Count != 2 ||
+            !forwardedOptions.KnownProxies.Contains(System.Net.IPAddress.Loopback) || !forwardedOptions.KnownProxies.Contains(System.Net.IPAddress.IPv6Loopback))
+            throw new InvalidOperationException("Forwarded-header trust must be limited to a single loopback proxy hop.");
+        var proxyBuilder = Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder();
+        proxyBuilder.WebHost.UseTestServer();
+        proxyBuilder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(LoopbackForwardedHeaders.Configure);
+        var proxyApp = proxyBuilder.Build();
+        proxyApp.Use(async (context, next) =>
+        {
+            if (context.Request.Path == "/untrusted") context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("203.0.113.9");
+            await next();
+        });
+        proxyApp.UseForwardedHeaders();
+        proxyApp.Run(async context => await context.Response.WriteAsync($"{context.Connection.RemoteIpAddress}|{context.Request.Scheme}"));
+        await proxyApp.StartAsync();
+        var proxyClient = proxyApp.GetTestClient();
+        var trustedRequest = new HttpRequestMessage(HttpMethod.Get, "/trusted");
+        trustedRequest.Headers.TryAddWithoutValidation("X-Forwarded-For", "192.0.2.77, 198.51.100.5");
+        trustedRequest.Headers.TryAddWithoutValidation("X-Forwarded-Proto", "https");
+        var trustedResponse = await proxyClient.SendAsync(trustedRequest);
+        var trustedProjection = await trustedResponse.Content.ReadAsStringAsync();
+        var untrustedRequest = new HttpRequestMessage(HttpMethod.Get, "/untrusted");
+        untrustedRequest.Headers.TryAddWithoutValidation("X-Forwarded-For", "198.51.100.5");
+        untrustedRequest.Headers.TryAddWithoutValidation("X-Forwarded-Proto", "https");
+        var untrustedResponse = await proxyClient.SendAsync(untrustedRequest);
+        var untrustedProjection = await untrustedResponse.Content.ReadAsStringAsync();
+        await proxyApp.StopAsync();
+        await proxyApp.DisposeAsync();
+        if (trustedProjection != "198.51.100.5|https" || untrustedProjection != "203.0.113.9|http")
+            throw new InvalidOperationException("Forwarded-header middleware accepted an untrusted proxy or more than one hop.");
+        Console.WriteLine("PASS forwarded client metadata trusts only one IPv4/IPv6 loopback proxy hop");
+        var deviceProof = System.Text.Encoding.UTF8.GetBytes("device-trust-test-proof");
+        using (var p256 = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256))
+        using (var p384 = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP384))
+        {
+            var p256Spki = p256.ExportSubjectPublicKeyInfo();
+            var p256Signature = p256.SignData(deviceProof, System.Security.Cryptography.HashAlgorithmName.SHA256);
+            var p384Spki = p384.ExportSubjectPublicKeyInfo();
+            var p384Signature = p384.SignData(deviceProof, System.Security.Cryptography.HashAlgorithmName.SHA256);
+            if (!DeviceTrustSignatureVerifier.VerifyP256(p256Spki, deviceProof, p256Signature) ||
+                DeviceTrustSignatureVerifier.VerifyP256(p384Spki, deviceProof, p384Signature) ||
+                DeviceTrustSignatureVerifier.VerifyP256(p256Spki.Concat(new byte[] { 0 }).ToArray(), deviceProof, p256Signature) ||
+                DeviceTrustSignatureVerifier.VerifyP256(new byte[] { 1, 2, 3 }, deviceProof, p256Signature))
+                throw new InvalidOperationException("Device Trust signature verification accepted an unsupported or malformed key.");
+        }
+        Console.WriteLine("PASS Device Trust accepts complete P-256 proofs and rejects other curves, trailing SPKI data, and malformed keys");
+        var achievementType = typeof(TotpService).Assembly.GetType("AstatRadon.Server.AchievementProgression")
+            ?? throw new InvalidOperationException("Achievement progression catalog was not found");
+        var achievementCatalog = achievementType.GetProperty("Catalog", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            ?.GetValue(null) as System.Collections.IDictionary
+            ?? throw new InvalidOperationException("Achievement catalog could not be inspected");
+        var rarityValues = new HashSet<string>(["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Unique"], StringComparer.Ordinal);
+        var translatedAchievementTitles = 0;
+        foreach (var item in achievementCatalog.Values)
+        {
+            if (item is null) throw new InvalidOperationException("Achievement catalog contains a null definition");
+            var definitionType = item.GetType();
+            string ReadText(string name) => definitionType.GetProperty(name)?.GetValue(item) as string ?? string.Empty;
+            var title = ReadText("Title");
+            if (string.IsNullOrWhiteSpace(ReadText("Code")) || string.IsNullOrWhiteSpace(ReadText("Title")) ||
+                string.IsNullOrWhiteSpace(ReadText("Description")) || string.IsNullOrWhiteSpace(ReadText("Category")) ||
+                string.IsNullOrWhiteSpace(ReadText("Condition")) || string.IsNullOrWhiteSpace(ReadText("Icon")) ||
+                !rarityValues.Contains(ReadText("Rarity")))
+                throw new InvalidOperationException("Achievement catalog contains an incomplete or unsupported definition");
+            if (string.Equals(AchievementDisplayText.Title(title), title, StringComparison.Ordinal))
+                throw new InvalidOperationException($"Achievement title '{title}' has no Russian Desktop translation");
+            translatedAchievementTitles++;
+        }
+        if (achievementCatalog.Count < 60)
+            throw new InvalidOperationException($"Achievement catalog has {achievementCatalog.Count} definitions; at least 60 are required");
+        Console.WriteLine($"PASS achievement catalog has {achievementCatalog.Count} unique definitions with metadata and Russian titles ({translatedAchievementTitles} translated)");
+        var builtInRolePermissions = new Dictionary<string, HashSet<PlatformPermission>>(StringComparer.Ordinal)
+        {
+            ["Owner"] = Enum.GetValues<PlatformPermission>().ToHashSet(),
+            ["CoOwner"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
+                PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
+                PlatformPermission.PublishNews, PlatformPermission.ManageSupport, PlatformPermission.ManageContent,
+                PlatformPermission.ManageAcademy, PlatformPermission.ManageSecurity, PlatformPermission.ManageProfessionalStatuses],
+            ["SuperAdministrator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
+                PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
+                PlatformPermission.PublishNews, PlatformPermission.ManageSupport, PlatformPermission.ManageContent,
+                PlatformPermission.ManageAcademy, PlatformPermission.ManageProfessionalStatuses],
+            ["Admin"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
+                PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
+                PlatformPermission.ManageSupport],
+            ["Administrator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
+                PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
+                PlatformPermission.ManageSupport],
+            ["SecurityOfficer"] = [PlatformPermission.ViewAuditLogs, PlatformPermission.ManageSecurity],
+            ["SeniorModerator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers],
+            ["Moderator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageSupport],
+            ["SupportLead"] = [PlatformPermission.ManageSupport, PlatformPermission.ManageUsers],
+            ["CommunityManager"] = [PlatformPermission.ManageCommunitySettings, PlatformPermission.ModerateCommunity],
+            ["ContentManager"] = [PlatformPermission.ManageContent, PlatformPermission.PublishNews],
+            ["AcademyManager"] = [PlatformPermission.ManageAcademy],
+            ["Auditor"] = [PlatformPermission.ViewAuditLogs],
+            ["SupportAgent"] = [PlatformPermission.ManageSupport],
+            ["Instructor"] = [PlatformPermission.ManageAcademy],
+            ["JuniorModerator"] = [PlatformPermission.ModerateCommunity],
+            ["Analyst"] = [],
+            ["Member"] = [],
+            ["Guest"] = []
+        };
+        foreach (var (role, permissions) in builtInRolePermissions)
+        foreach (var permission in Enum.GetValues<PlatformPermission>())
+        {
+            if (RolePermissions.Has(role, permission, isConfiguredOwner: role == "Owner") != permissions.Contains(permission) ||
+                (role == "Owner" && RolePermissions.Has(role, permission, isConfiguredOwner: false)))
+                throw new InvalidOperationException($"Built-in role permission policy is inconsistent for {role}/{permission}.");
+        }
+        Console.WriteLine("PASS the full built-in role permission matrix matches the seeded catalog and Owner identity is verified");
+        foreach (var address in new[] { "127.0.0.1", "10.0.0.1", "169.254.169.254", "100.64.0.1", "192.0.2.1", "::1", "fc00::1", "fe80::1", "2001:db8::1", "::ffff:127.0.0.1" })
+            if (PublicRdapHttpHandler.IsPublicAddress(IPAddress.Parse(address)))
+                throw new InvalidOperationException($"RDAP public-address filter accepted non-public address {address}");
+        foreach (var address in new[] { "8.8.8.8", "2606:4700:4700::1111" })
+            if (!PublicRdapHttpHandler.IsPublicAddress(IPAddress.Parse(address)))
+                throw new InvalidOperationException($"RDAP public-address filter rejected global address {address}");
+
+        var privateResolutionUsed = false;
+        using (var rdapHandler = PublicRdapHttpHandler.CreateHandler((host, _) =>
+               {
+                   privateResolutionUsed = host == "registry.example";
+                   return Task.FromResult(new[] { IPAddress.Loopback });
+               }))
+        using (var rdapClient = new HttpClient(rdapHandler) { Timeout = TimeSpan.FromSeconds(2) })
+        {
+            try
+            {
+                using var _ = await rdapClient.GetAsync("https://registry.example/ip/8.8.8.8");
+                throw new InvalidOperationException("RDAP connected to a registry hostname resolved to loopback.");
+            }
+            catch (HttpRequestException) when (privateResolutionUsed) { }
+        }
+
+        var nonStandardPortResolved = false;
+        using (var rdapHandler = PublicRdapHttpHandler.CreateHandler((_, _) =>
+               {
+                   nonStandardPortResolved = true;
+                   return Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") });
+               }))
+        using (var rdapClient = new HttpClient(rdapHandler) { Timeout = TimeSpan.FromSeconds(2) })
+        {
+            try
+            {
+                using var _ = await rdapClient.GetAsync("https://registry.example:444/ip/8.8.8.8");
+                throw new InvalidOperationException("RDAP opened a non-standard HTTPS port.");
+            }
+            catch (HttpRequestException) when (!nonStandardPortResolved) { }
+        }
+        Console.WriteLine("PASS RDAP connects only to public IPs on HTTPS port 443 and blocks loopback DNS resolution");
+
+        if (AstatRankProgression.LevelForXp(-1) != 1 ||
+            AstatRankProgression.LevelForXp(99) != 1 ||
+            AstatRankProgression.LevelForXp(100) != 2 ||
+            AstatRankProgression.LevelForXp(224) != 2 ||
+            AstatRankProgression.LevelForXp(225) != 3 ||
+            AstatRankProgression.XpToNextLevel(0) != 100 ||
+            AstatRankProgression.XpToNextLevel(99) != 1 ||
+            AstatRankProgression.XpToNextLevel(100) != 125 ||
+            AstatRankProgression.XpToNextLevel(225) != 150)
+            throw new InvalidOperationException("Nonlinear XP level thresholds are inconsistent.");
+        var ranks = new[] { "Recruit", "Intern", "Operator", "Researcher", "Analyst", "SeniorAnalyst", "Specialist", "Expert", "LeadExpert", "Master", "EliteSpecialist", "Legend" };
+        for (var index = 0; index < ranks.Length; index++)
+        {
+            var level = index switch { 0 => 1, 1 => 5, 2 => 10, 3 => 15, 4 => 20, 5 => 30, 6 => 40, 7 => 50, 8 => 60, 9 => 70, 10 => 80, _ => 90 };
+            if (AstatRankProgression.RankForLevel(level) != ranks[index])
+                throw new InvalidOperationException($"Rank mapping for level {level} is inconsistent.");
+        }
+        Console.WriteLine("PASS nonlinear XP thresholds and all twelve ASTAT ranks");
+        try
+        {
+            _ = TotpService.Protect(vectorSecret, null);
+            throw new InvalidOperationException("TOTP secret protection succeeded without a configured key");
+        }
+        catch (InvalidOperationException error) when (error.Message.Contains("not configured", StringComparison.Ordinal)) { }
+        Console.WriteLine("PASS TOTP secret protection fails closed without server key");
+        var encryptionKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        try
+        {
+            _ = TotpService.Protect(vectorSecret.AsSpan(1), encryptionKey);
+            throw new InvalidOperationException("TOTP secret protection accepted a non-standard secret size");
+        }
+        catch (ArgumentException) { }
+        var encryptedSecret = TotpService.Protect(vectorSecret, encryptionKey);
+        var decryptedSecret = TotpService.Unprotect(encryptedSecret, encryptionKey);
+        try
+        {
+            if (!System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(vectorSecret, decryptedSecret))
+                throw new InvalidOperationException("TOTP secret encryption round-trip failed");
+        }
+        finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(decryptedSecret); }
+        var wrongKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        try
+        {
+            _ = TotpService.Unprotect(encryptedSecret, wrongKey);
+            throw new InvalidOperationException("TOTP secret decryption accepted a different key");
+        }
+        catch (System.Security.Cryptography.CryptographicException) { }
+        var shortSecret = new byte[19];
+        var shortNonce = System.Security.Cryptography.RandomNumberGenerator.GetBytes(12);
+        var shortTag = new byte[16];
+        var shortCipher = new byte[shortSecret.Length];
+        var rawKey = Convert.FromBase64String(encryptionKey);
+        try
+        {
+            using (var aes = new System.Security.Cryptography.AesGcm(rawKey, 16))
+                aes.Encrypt(shortNonce, shortSecret, shortCipher, shortTag);
+            var malformedSecret = new byte[shortNonce.Length + shortTag.Length + shortCipher.Length];
+            shortNonce.CopyTo(malformedSecret, 0);
+            shortTag.CopyTo(malformedSecret, shortNonce.Length);
+            shortCipher.CopyTo(malformedSecret, shortNonce.Length + shortTag.Length);
+            try
+            {
+                _ = TotpService.Unprotect(malformedSecret, encryptionKey);
+                throw new InvalidOperationException("TOTP secret decryption accepted a non-standard secret size");
+            }
+            catch (System.Security.Cryptography.CryptographicException) { }
+            finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(malformedSecret); }
+        }
+        finally
+        {
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(shortSecret);
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(shortNonce);
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(shortTag);
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(shortCipher);
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(rawKey);
+        }
+        try
+        {
+            _ = TotpService.Protect(vectorSecret, Convert.ToBase64String(new byte[31]));
+            throw new InvalidOperationException("TOTP secret protection accepted a short key");
+        }
+        catch (InvalidOperationException error) when (error.Message.Contains("32 bytes", StringComparison.Ordinal)) { }
+        try
+        {
+            _ = TotpService.Unprotect(encryptedSecret.AsSpan(0, 27), encryptionKey);
+            throw new InvalidOperationException("TOTP secret decryption accepted truncated data");
+        }
+        catch (System.Security.Cryptography.CryptographicException) { }
+        foreach (var tamperOffset in new[] { 0, 12, 28 })
+        {
+            var tampered = encryptedSecret.ToArray();
+            tampered[tamperOffset] ^= 0xff;
+            try
+            {
+                _ = TotpService.Unprotect(tampered, encryptionKey);
+                throw new InvalidOperationException($"Tampered TOTP ciphertext at offset {tamperOffset} was accepted");
+            }
+            catch (System.Security.Cryptography.CryptographicException) { }
+            finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(tampered); }
+        }
+        if (TotpService.CreateRecoveryCode() is not { Length: 32 } recoveryCode || recoveryCode.Any(c => !Uri.IsHexDigit(c) || char.IsLower(c)))
+            throw new InvalidOperationException("TOTP recovery code format is invalid");
+        System.Security.Cryptography.CryptographicOperations.ZeroMemory(encryptedSecret);
+        Console.WriteLine("PASS AES-GCM TOTP key validation, round-trip, and tamper rejection; recovery code format");
+
+        using (var kevCatalog = JsonDocument.Parse("""
+        {"vulnerabilities":[
+          {"cveID":"CVE-2025-0001","vendorProject":"Acme","product":"Portal","vulnerabilityName":"Portal injection","dateAdded":"2025-01-03","shortDescription":"Acme portal flaw","dueDate":"2025-01-10","knownRansomwareCampaignUse":"Unknown"},
+          {"cveID":"CVE-2025-0002","vendorProject":"Other","product":"Agent","vulnerabilityName":"Agent issue","dateAdded":"2025-01-02","shortDescription":"Other vendor issue","dueDate":"2025-01-09","knownRansomwareCampaignUse":"Known"}
+        ]}
+        """))
+        {
+            var normalizedKev = KnownExploitedVulnerabilities.NormalizeCatalog(kevCatalog.RootElement);
+            var allKev = KnownExploitedVulnerabilities.Filter(normalizedKev, "", DateTimeOffset.UnixEpoch);
+            var filteredKev = KnownExploitedVulnerabilities.Filter(normalizedKev, "ACME", DateTimeOffset.UnixEpoch);
+            if (allKev.GetProperty("results").GetArrayLength() != 2 ||
+                allKev.GetProperty("results")[0].GetProperty("id").GetString() != "CVE-2025-0001" ||
+                filteredKev.GetProperty("results").GetArrayLength() != 1 ||
+                filteredKev.GetProperty("results")[0].GetProperty("source").GetString() != "CISA KEV")
+                throw new InvalidOperationException("CISA KEV catalog filtering or ordering failed.");
+        }
+        Console.WriteLine("PASS CISA KEV cached-catalog projection and query filtering");
+
+        using var challengeHttp = new HttpClient(new StaticResponseHandler(
+            new HttpResponseMessage(HttpStatusCode.Unauthorized)
+            {
+                Content = new StringContent("{\"code\":\"totp_required\",\"message\":\"Введите код второго фактора.\"}", System.Text.Encoding.UTF8, "application/json")
+            }));
+        var challengeClient = new AccountClient(challengeHttp);
+        challengeClient.Configure("https://localhost/");
+        try
+        {
+            await challengeClient.LoginAsync(new LoginRequest("mfa@example.test", "password"));
+            throw new InvalidOperationException("MFA challenge response was treated as a successful login");
+        }
+        catch (AccountApiException error) when (error.StatusCode == HttpStatusCode.Unauthorized && error.Message == "Введите код второго фактора.") { }
+        if (challengeClient.Session is not null) throw new InvalidOperationException("MFA challenge unexpectedly created a client session");
+        Console.WriteLine("PASS API client exposes MFA login challenge and stays signed out");
+
+        using var logoutHttp = new HttpClient(new StaticResponseHandler(
+            new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            {
+                Content = new StringContent("API unavailable")
+            }));
+        var logoutClient = new AccountClient(logoutHttp);
+        logoutClient.Configure("https://localhost/");
+        logoutClient.Restore(new SessionResponse("access-token", "refresh-token", DateTimeOffset.UtcNow.AddMinutes(5)));
+        try
+        {
+            await logoutClient.LogoutAsync();
+            throw new InvalidOperationException("Unavailable logout endpoint was treated as successful server revocation");
+        }
+        catch (AccountApiException error) when (error.StatusCode == HttpStatusCode.ServiceUnavailable) { }
+        if (logoutClient.Session is not null)
+            throw new InvalidOperationException("Failed server logout retained local session credentials");
+        Console.WriteLine("PASS failed server logout clears local credentials while surfacing API unavailability");
+
+        foreach (var (status, expectedMessage) in new[]
+        {
+            (HttpStatusCode.BadGateway, "Шлюз не получил корректный ответ от API"),
+            (HttpStatusCode.ServiceUnavailable, "API временно недоступен"),
+            (HttpStatusCode.GatewayTimeout, "API не ответил вовремя"),
+            (HttpStatusCode.InternalServerError, "На сервере произошла ошибка")
+        })
+            await AssertPublicApiFailure(status, expectedMessage);
+
+        var nvdHandler = new NvdResponseHandler(
+            "{\"vulnerabilities\":[{}]}",
+            "{\"totalResults\":0,\"vulnerabilities\":[]}");
+        await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory))
+                .UseSetting("ConnectionStrings:Accounts", "")
+                .UseSetting("AuthenticationRateLimit:RequestsPerMinute", "3")
+                .ConfigureTestServices(services => services.AddHttpClient("NvdIntel")
+                    .ConfigurePrimaryHttpMessageHandler(() => nvdHandler));
+        });
         using var http = host.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        using (var malformedNvd = await http.GetAsync("/intel/cve"))
+            if (malformedNvd.StatusCode != HttpStatusCode.BadGateway)
+                throw new InvalidOperationException($"NVD response without required totalResults returned {malformedNvd.StatusCode}");
+        using (var validEmptyNvd = await http.GetAsync("/intel/cve"))
+            if (validEmptyNvd.StatusCode != HttpStatusCode.OK)
+                throw new InvalidOperationException($"NVD response with zero totalResults returned {validEmptyNvd.StatusCode}");
+        Console.WriteLine("PASS NVD endpoint rejects unpageable upstream responses and accepts a valid empty result page");
         using var health = await http.GetAsync("/health");
         if (health.StatusCode != HttpStatusCode.ServiceUnavailable)
             throw new InvalidOperationException($"Health returned {health.StatusCode}");
         Console.WriteLine("PASS health returns 503 without database");
+
+        foreach (var mfaPath in new[] { "/account/mfa/confirm", "/ACCOUNT/MFA/CONFIRM/", "/account/mfa/%63onfirm" })
+        {
+            using var allowedMfaAttempt = await http.PostAsync(mfaPath,
+                new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+            if (allowedMfaAttempt.StatusCode != HttpStatusCode.ServiceUnavailable)
+                throw new InvalidOperationException($"MFA route variant {mfaPath} did not reach the protected endpoint: {allowedMfaAttempt.StatusCode}");
+        }
+        using (var throttledMfaAttempt = await http.PostAsync("/account/mfa/confirm",
+                   new StringContent("{}", System.Text.Encoding.UTF8, "application/json")))
+            if (throttledMfaAttempt.StatusCode != HttpStatusCode.TooManyRequests)
+                throw new InvalidOperationException($"MFA endpoint did not enforce the configured limit across route variants: {throttledMfaAttempt.StatusCode}");
+        Console.WriteLine("PASS MFA endpoint rate limit is enforced across encoded, mixed-case, and trailing-slash route variants");
+
+        var failedDatabaseProbe = await DatabaseReadiness.IsReadyAsync(_ => throw new Npgsql.NpgsqlException("Simulated unavailable PostgreSQL"), CancellationToken.None);
+        if (failedDatabaseProbe) throw new InvalidOperationException("Database readiness accepted a failed PostgreSQL probe");
+        var healthTimeout = Stopwatch.StartNew();
+        var slowDatabaseProbe = await DatabaseReadiness.IsReadyAsync(ct => Task.Delay(Timeout.InfiniteTimeSpan, ct), CancellationToken.None);
+        healthTimeout.Stop();
+        if (slowDatabaseProbe || healthTimeout.Elapsed < TimeSpan.FromSeconds(2) || healthTimeout.Elapsed > TimeSpan.FromSeconds(4))
+            throw new InvalidOperationException($"Database readiness timeout returned {slowDatabaseProbe} after {healthTimeout.Elapsed}");
+        Console.WriteLine("PASS health database probes fail closed on PostgreSQL errors and time out within three seconds");
+
+        using var unavailableDatabasePortReservation = new TcpListener(System.Net.IPAddress.Loopback, 0);
+        unavailableDatabasePortReservation.Start();
+        var unavailableDatabasePort = ((System.Net.IPEndPoint)unavailableDatabasePortReservation.LocalEndpoint).Port;
+        unavailableDatabasePortReservation.Stop();
+        await using var unavailableDatabaseHost = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory))
+                .UseSetting("ConnectionStrings:Accounts", $"Host=127.0.0.1;Port={unavailableDatabasePort};Username=health-test;Password=health-test;Database=health-test;Timeout=2;Command Timeout=3;Pooling=false"));
+        using var unavailableDatabaseHttp = unavailableDatabaseHost.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        foreach (var route in new[] { "/health", "/api/health" })
+        {
+            using var unavailableDatabaseHealth = await unavailableDatabaseHttp.GetAsync(route);
+            if (unavailableDatabaseHealth.StatusCode != HttpStatusCode.ServiceUnavailable)
+                throw new InvalidOperationException($"API failed to start gracefully when PostgreSQL was unavailable: {route} returned {unavailableDatabaseHealth.StatusCode}");
+        }
+        Console.WriteLine("PASS API starts in degraded mode and both health routes return 503 when PostgreSQL is unavailable");
+
+        using var reactionUnavailable = await http.PostAsync("/community/messages/1/reactions",
+            new StringContent("{\"emoji\":\"👍\"}", System.Text.Encoding.UTF8, "application/json"));
+        if (reactionUnavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+            throw new InvalidOperationException($"Nexus reaction mutation without a database returned {reactionUnavailable.StatusCode}");
+        Console.WriteLine("PASS Nexus reaction mutation fails closed when the database is unavailable");
+
+        foreach (var route in new (HttpMethod Method, string Path)[]
+        {
+            (HttpMethod.Get, "/community/blocks"),
+            (HttpMethod.Get, "/community/blocks/1"),
+            (HttpMethod.Post, "/community/blocks/1"),
+            (HttpMethod.Delete, "/community/blocks/1")
+        })
+        {
+            using var request = new HttpRequestMessage(route.Method, route.Path);
+            if (route.Method == HttpMethod.Post)
+                request.Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json");
+            using var unavailable = await http.SendAsync(request);
+            if (unavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+                throw new InvalidOperationException($"Nexus block route {route.Method} {route.Path} without a database returned {unavailable.StatusCode}");
+        }
+        Console.WriteLine("PASS Nexus block routes fail closed when the database is unavailable");
+
+        using var reopenUnavailable = await http.PostAsync("/support/tickets/1/reopen",
+            new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+        if (reopenUnavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+            throw new InvalidOperationException($"Support ticket reopen without a database returned {reopenUnavailable.StatusCode}");
+        Console.WriteLine("PASS support ticket reopen fails closed when the database is unavailable");
+        using var ratingUnavailable = await http.PutAsync("/support/tickets/1/rating",
+            new StringContent("{\"rating\":5}", System.Text.Encoding.UTF8, "application/json"));
+        if (ratingUnavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+            throw new InvalidOperationException($"Support ticket rating without a database returned {ratingUnavailable.StatusCode}");
+        Console.WriteLine("PASS support ticket rating fails closed when the database is unavailable");
 
         var client = new AccountClient(http);
         client.Configure(http.BaseAddress!.AbsoluteUri);
@@ -25,31 +720,9 @@ internal static class ServerChecks
         await Expect(HttpStatusCode.BadRequest, () => client.RegisterAsync(registration with { AcceptedTerms = false }));
         await Expect(HttpStatusCode.ServiceUnavailable, () => client.RegisterAsync(registration));
         await Expect(HttpStatusCode.ServiceUnavailable, () => client.LoginAsync(new LoginRequest(registration.Email, registration.Password)));
+        await Expect(HttpStatusCode.ServiceUnavailable, () => client.RequestResetAsync(registration.Email));
         if (client.Session is not null) throw new InvalidOperationException("Unexpected session");
         Console.WriteLine("PASS rejected login leaves client signed out");
-    }
-
-
-    private static void CheckKevCatalog()
-    {
-        using var fixture = JsonDocument.Parse("""
-            {"vulnerabilities":[
-              {"cveID":"CVE-2025-0001","vendorProject":"Acme","product":"Widget","vulnerabilityName":"Older issue","dateAdded":"2025-01-02","shortDescription":"Old entry"},
-              {"cveID":"CVE-2025-0002","vendorProject":"Other","product":"Acme Suite","vulnerabilityName":"Newer issue","dateAdded":"2025-02-03","shortDescription":"New entry"}
-            ]}
-            """);
-        var catalog = KnownExploitedVulnerabilities.NormalizeCatalog(fixture.RootElement);
-        var filtered = KnownExploitedVulnerabilities.Filter(catalog, "acme", DateTimeOffset.UtcNow);
-        var results = filtered.GetProperty("results");
-        if (results.GetArrayLength() != 2 || results[0].GetProperty("id").GetString() != "CVE-2025-0002" ||
-            results[1].GetProperty("source").GetString() != "CISA KEV")
-            throw new InvalidOperationException("CISA KEV catalog filtering or newest-first ordering failed.");
-
-        var narrowed = KnownExploitedVulnerabilities.Filter(catalog, "older", DateTimeOffset.UtcNow)
-            .GetProperty("results");
-        if (narrowed.GetArrayLength() != 1 || narrowed[0].GetProperty("id").GetString() != "CVE-2025-0001")
-            throw new InvalidOperationException("CISA KEV catalog query filtering failed.");
-        Console.WriteLine("PASS CISA KEV normalized catalog query filtering and ordering");
     }
 
     private static async Task Expect(HttpStatusCode expected, Func<Task> action)
@@ -61,6 +734,65 @@ internal static class ServerChecks
             return;
         }
         throw new InvalidOperationException($"Expected {expected}");
+    }
+
+    private static string ExtractRouteHandler(string source, System.Text.RegularExpressions.Match route,
+        System.Text.RegularExpressions.Regex nextRoutePattern)
+    {
+        var next = nextRoutePattern.Match(source, route.Index + route.Length);
+        var handlerEnd = next.Success ? next.Index : source.Length;
+        if (!next.Success)
+        {
+            var closing = source.IndexOf("});", route.Index, StringComparison.Ordinal);
+            if (closing >= 0) handlerEnd = closing + 3;
+        }
+        return source[route.Index..handlerEnd];
+    }
+
+    private static async Task AssertPublicApiFailure(HttpStatusCode status, string expectedMessage)
+    {
+        using var http = new HttpClient(new StaticResponseHandler(
+            new HttpResponseMessage(status) { Content = new StringContent("upstream failure") }));
+        var client = new AccountClient(http);
+        client.Configure("https://localhost/");
+        try
+        {
+            await client.GetPublicAsync<JsonElement>("status/health");
+        }
+        catch (AccountApiException error) when (error.StatusCode == status &&
+            error.Message.Contains(expectedMessage, StringComparison.Ordinal) &&
+            !error.Message.Contains("Проверьте введённые данные", StringComparison.Ordinal))
+        {
+            Console.WriteLine($"PASS HTTP {(int)status} is reported as a server-side availability error");
+            return;
+        }
+        throw new InvalidOperationException($"HTTP {(int)status} was not explained as a server-side availability error.");
+    }
+
+    private sealed class StaticResponseHandler(HttpResponseMessage response) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(response);
+    }
+
+    private static bool ThrowsArgumentOutOfRange(Action action)
+    {
+        try { action(); return false; }
+        catch (ArgumentOutOfRangeException) { return true; }
+    }
+}
+
+internal sealed class NvdResponseHandler(params string[] responses) : HttpMessageHandler
+{
+    private int _index;
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var index = Interlocked.Increment(ref _index) - 1;
+        var body = responses[Math.Min(index, responses.Length - 1)];
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json")
+        });
     }
 }
 

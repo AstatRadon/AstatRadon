@@ -53,7 +53,10 @@ for (const [rank, russian] of Object.entries({ Ghost: 'Призрак', Elite: '
   assert.equal(window.astatText(rank), russian, `legacy rank ${rank} should remain localized for older APIs`);
 assert.equal(window.astatText('Normal'), 'Обычный');
 assert.equal(window.astatText('Dispatch'), 'Новости');
-assert.equal(window.astatText('Nexus'), 'Нексус');
+assert.equal(window.astatText('Nexus'), 'Nexus');
+assert.equal(window.astatText('ASTAT Nexus'), 'ASTAT Nexus');
+assert.equal(window.astatText('◉　Nexus'), '◉　Nexus');
+assert.equal(window.astatText('ASTAT NEXUS / MODERATION'), 'ASTAT NEXUS / МОДЕРАЦИЯ');
 assert.equal(window.astatText('⌘　Arsenal'), '⌘　Арсенал');
 assert.equal(window.astatText('ASTATRADON / PLATFORM'), 'ASTATRADON / ПЛАТФОРМА');
 assert.equal(window.astatLocale, 'ru-RU');
@@ -73,6 +76,16 @@ assert.match(achievementsClient, /window\.astatText\?\.\(item\.rarity\)/, 'achie
 const profileClient = fs.readFileSync(path.join(root, 'src/profile/profile.js'), 'utf8');
 assert.match(profileClient, /window\.astatRole\?\.\(p\.role\)/, 'public profile role labels should use the shared locale');
 assert.match(profileClient, /window\.astatText\?\.\(p\.rank\)/, 'public profile rank labels should use the shared locale');
+const workspaceClient = fs.readFileSync(path.join(root, 'src/workspace/workspace.js'), 'utf8');
+assert.match(workspaceClient, /'API Required':'Требуется API'/, 'workspace catalog should localize API-gated tool status');
+assert.match(workspaceClient, /'Coming Soon':'Скоро'/, 'workspace catalog should localize unavailable tool status');
+assert.match(workspaceClient, /const effectiveStatus=status==='Ready'&&!hasWorkspaceToolAction\(tool\)\?'Coming Soon':status;/, 'workspace catalog should downgrade unavailable placeholder tools');
+assert.match(workspaceClient, /b\.textContent=availabilityLabel\(effectiveStatus\)/, 'workspace catalog should localize the effective tool status');
+const intelligenceMap = fs.readFileSync(path.join(root, 'src/intelligence/map.js'), 'utf8');
+assert.match(intelligenceMap, /'Требуется API'/, 'threat map should localize provider API requirements');
+const homepage = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8');
+assert.match(homepage, /ПУБЛИЧНЫЕ ИСТОЧНИКИ · ЗАГРУЗКА/, 'threat map preview should localize its loading label');
+assert.match(homepage, /для URLhaus и ThreatFox необходимы серверные API-ключи/i, 'homepage should explain API-key requirements in Russian');
 assert.equal(document.title, 'Центр управления ASTAT');
 const dynamicText = { nodeType: 3, nodeValue: 'Users', parentElement: { tagName: 'H2' } };
 observeMutations([{ type: 'childList', addedNodes: [dynamicText] }]);
@@ -89,6 +102,10 @@ function htmlFiles(directory) {
 }
 
 const pages = htmlFiles(path.join(root, 'src'));
+const achievementsPage = fs.readFileSync(path.join(root, 'src/achievements/index.html'), 'utf8');
+for (const label of ['Академия', 'Сообщество', 'РАНГ ASTAT', '<h1>Достижения</h1>', 'решения владельца']) {
+  assert.ok(achievementsPage.includes(label), `achievement page static interface should be Russian: ${label}`);
+}
 const expectedPages = [
   'index.html', 'academy/index.html', 'achievements/index.html', 'control/index.html',
   'forum/index.html', 'intelligence/index.html', 'map/index.html', 'profile/index.html',
@@ -100,12 +117,12 @@ assert.deepEqual(pages.map((page) => path.relative(path.join(root, 'src'), page)
 for (const page of pages) {
   const html = fs.readFileSync(page, 'utf8');
   assert.match(html, /<html\s+lang="ru"/i, `${path.relative(root, page)} must default to Russian`);
-  assert.match(html, /<script src="\/localization\/ru-RU\.js"(?: defer)?><\/script>/, `${path.relative(root, page)} must load the shared locale resource`);
+  assert.match(html, /<script src="\/localization\/ru-RU\.js(?:\?[^\"]*)?"(?: defer)?><\/script>/, `${path.relative(root, page)} must load the shared locale resource`);
 }
 const resetHtml = fs.readFileSync(path.join(root, 'src/reset/index.html'), 'utf8');
-assert.match(resetHtml, /<script src="\/localization\/ru-RU\.js" defer><\/script>/,
+assert.match(resetHtml, /<script src="\/localization\/ru-RU\.js(?:\?[^\"]*)?" defer><\/script>/,
   'reset page localization must wait until document.body exists');
-const staticUiWhitelist = new Set(['A', 'AR', 'AR  /  RADON', 'ASTAT', 'AstatRadon', 'API', '● API', 'IP', 'CISA KEV', 'NIST NVD', 'PostgreSQL', 'SHA-256', 'GitHub ↗', 'astatradon.online']);
+const staticUiWhitelist = new Set(['A', 'AR', 'AR  /  RADON', 'ASTAT', 'AstatRadon', 'Nexus', 'ASTAT Nexus', '◉　Nexus', 'API', '● API', 'IP', 'CISA KEV', 'NIST NVD', 'PostgreSQL', 'SHA-256', 'GitHub ↗', 'astatradon.online']);
 const staticLabels = new Set();
 for (const page of pages) {
   const html = fs.readFileSync(page, 'utf8')

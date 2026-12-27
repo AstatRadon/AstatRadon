@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 
-const sourceRoot = path.resolve(__dirname, '../../website/workspace');
+const sourceRoot = path.resolve(__dirname, '../../sites/astatradon/src/workspace');
 const context = vm.createContext({
   Blob,
   TextDecoder,

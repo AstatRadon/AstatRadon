@@ -1,0 +1,104 @@
+# AstatRadon 0.5.0 QA — 2026-12-09
+
+## Automated checks
+
+- `dotnet build AstatRadon.sln -c Release --no-restore` — passed with 0 warnings and 0 errors.
+- `tests/AstatRadon.ServerChecks` — passed.
+- `tests/AstatRadon.Smoke` — passed.
+- 36 Website and Control Center Node.js regression scripts — passed.
+- GitHub Actions Windows run `48400970768` — passed Release build (0 warnings and 0 errors), ServerChecks, Desktop smoke checks, and all 36 Website/Control Center regression scripts.
+- The Windows run exposed two line-ending assumptions in regression checks. Both were corrected while preserving source-parity and compressed-asset content checks; the complete Windows run then passed.
+
+The checks cover authentication and MFA, Device Trust, authorization boundaries, release downloads, localization, keyboard focus, responsive layout, safe DOM rendering, local investigations, support, Nexus, Academy/CTF and bounded resource use.
+
+## Manual UI review
+
+- Opened the current 0.5.0 Desktop candidate on the official API, signed in with the designated test account, and confirmed the server-backed session and Overview loaded.
+- Opened Profile, Academy and Nexus. Profile data and course/CTF content rendered; Nexus reported the selected channel and synchronized empty history.
+- Signed out and confirmed Desktop returned to the Gateway sign-in screen.
+- Opened the public website and Arsenal in a browser. The landing page and tool catalog rendered; the password generator produced a local result without sending input to a remote source.
+- Reviewed screenshots of the open Desktop instances at their current window sizes. This was a spot check, not a complete Windows DPI, screen-reader or Member-role acceptance pass.
+
+## Release status
+
+This QA run made no production content, API, database or release-catalog changes. The current VPS capacity gate remains in effect; do not deploy or restart the API until a fresh capacity preflight passes. A separate Member-role account and independent MFA key-recovery validation are still required for full acceptance.
+
+## Manual keyboard follow-up · 2026-12-10
+
+- On the local 0.5.0 portable Desktop candidate, Tab moved the visible focus outline through the navigation buttons, including Arsenal, Investigations, and Nexus. The controls retain Russian accessible names in the accessibility tree.
+- The captured application window did not include the full right edge of the display, so this pass does not establish a layout defect or full-screen monitor acceptance. Narrator/audio announcement and a complete multi-monitor DPI pass remain open.
+- No account was signed in and no profile, preference, server, or production data was changed.
+
+## Manual login and display-width follow-up · 2026-12-10
+
+- On the current 0.5.0 portable Desktop candidate, signed into the designated test account through the displayed official `https://astatradon.online` Gateway. The server accepted the login and loaded the Overview as `Admins · Administrator`; the session banner confirmed the server-backed account connection.
+- Checked the Dashboard at 1920×1080 and again with the window snapped to approximately half-width. Cards reflowed and text remained visible; the context column is hidden at the narrower width. This is a useful responsive-width spot check, not a measured DPI pass on the physical 24-inch display.
+- Signed out through the account menu and confirmed the Gateway returned to its signed-out state. No profile, settings, or content was modified; sign-in and sign-out naturally updated the session state.
+- Windows Display Settings confirmed two extended displays. Display 2 is 1920×1080 at 100% scaling in landscape orientation. Moved the candidate to display 2 and verified the Gateway at full-screen size; the earlier dashboard review was on display 1, plus a half-width responsive check. A complete DPI matrix and Narrator acceptance remain open. The test account is Administrator; a separate Member account is still needed for Member-role acceptance.
+
+## Automated verification follow-up · 2026-12-10
+
+- `dotnet build AstatRadon.sln -c Release --no-restore` — passed; 0 warnings and 0 errors.
+- `tests/AstatRadon.ServerChecks` — passed, including authentication/MFA, Device Trust, authorization, bounded resource use, and degraded-database behavior.
+- `tests/AstatRadon.Smoke` — passed, including startup sizing across display work areas, local backup merge, release downloads, localization, and security-sensitive client behavior.
+- All 28 `tests/Website/*.cjs` and 8 `sites/astatradon/tools/test-*.cjs` regression scripts — passed (36 total).
+- This run used local test harnesses and did not update production API, database, or release assets.
+- `dotnet list AstatRadon.sln package --vulnerable --include-transitive` — no packages with published advisories were reported by the configured NuGet source.
+- A read-only scan of tracked non-document files found no private-key or common GitHub-token signatures. This signature scan is a narrow check and does not replace secret-scanning tools such as Gitleaks.
+- `Run-LocalEmailIntegration.ps1` passed against the isolated AstatRadon TestLab PostgreSQL and local Mailpit: registration, unconfirmed-login denial, invalid and valid email confirmation, one-time confirmation-token rejection, login/logout, refresh-token revocation, password-reset email/code, invalid and valid reset, and revocation of pre-reset sessions. The generated QA account was deleted by the script; API and Mailpit listeners were closed afterward.
+- `Test-CommunityApi.ps1` passed against the isolated AstatRadon TestLab PostgreSQL: migration and legacy-role checks, 43-route authorization mapping, Member/Owner/Admin role enforcement, session/MFA/recovery-code/Device Trust flows, Nexus/Forum/Dispatch/Support, achievements/XP/CTF, profile media/privacy, release validation, and rate limits. The check confirmed the prior CTF row was preserved; post-run checks found 0 matching temporary QA accounts, 0 temporary Dispatch fixtures, and no test API/Mailpit listener left running.
+- Fingerprint-pinned read-only VPS preflight on 2026-12-10: public site, `/api/health`, and `/api/releases` each returned HTTP 200; API health was `ready`, and API/Nginx services were active. The five previously approved staging paths were already absent, so no deletion was needed. `/` has 2.7 GiB available, but `MemAvailable` is about 120 MiB and swap is absent, still below the 352 MiB deployment/restart threshold. No production service, file, database, or release metadata was changed.
+- Re-ran `tests/Test-ReleaseBundle.ps1` for the latest paired visual-category candidate: Desktop has 821 entries, 37 NuGet packages, and no PDB; the 12 Website chunks reconstruct the Desktop archive exactly (149,556,936 bytes, SHA-256 `58E6E50F2EE3DB67A768FD57E6B44FAFA2847DCA33D1EBD45CB7A7BCE3E0D925`); server prep has 70 API and 74 Website files, matches its manifest, and declares `secretsIncluded=false`.
+- Compared the candidate archive to the published Beta r10e archive: 57 file entries changed, were added, or were removed across 776 old and 818 candidate files. The archive hash difference reflects real binary/catalog/license changes, not zip timestamps alone. The candidate (148,869,385-byte Website archive; server prep 158,927,975 bytes) remains local pending owner acceptance, catalog coordination, and capacity checks; no production package or metadata changed.
+- Sampled the running 0.5.0 visual-category Desktop candidate at idle six times over 40 seconds: working set stayed at about 200 MiB and private bytes at about 120 MiB. This is a stable short idle observation, not a full memory/CPU benchmark.
+
+## Additional packaging checks · 2026-12-10
+
+- `tests/Test-StartupManifest.ps1` passed: optional server output may be omitted while the required Desktop output is enforced.
+- `tests/Test-ThirdPartyNotices.ps1` passed: NuGet license expressions/files, notices, project URLs, and copyright are carried through; missing declared license files are rejected.
+- `tests/Test-ReleaseBundle.ps1` passed for the paired visual-category candidate: Desktop 821 entries / 37 NuGet packages / 40 notices and license files / no PDB; Website 12 chunks reconstruct the Desktop archive exactly (149,556,936 bytes; SHA-256 `58e6e50f2ee3db67a768fd57e6b44fafa2847dca33d1ebd45cb7a7bce3e0d925`); server preparation 70 API files, 74 Website files, 8 NuGet packages, manifest hashes match, `secretsIncluded=false`, and no PDB.
+- GitHub Actions `Quality checks` run 61 (`48472917407`) passed on current PR head `d120f38`.
+- Live-screen follow-up: the published homepage loaded in Chrome at `https://astatradon.online/`, advertised Windows x64 0.5.0 Beta, and reported that the API catalog and download package agree. The latest candidate Gateway exposed the official API endpoint and accessible login controls; no credentials were entered.
+- GitHub Actions `Quality checks` run 63 (`48473639750`) passed on commit `80bbe1d`.
+
+## Live public-site preflight · 2026-12-10
+
+- Added `scripts/Test-PublicSiteRelease.ps1`, a credential-free, read-only gate for 13 public pages, the two health routes, release catalog and Website manifest. It requires HTTP 200, `ready` health, HSTS/CSP/`nosniff` on the homepage, Control Center and health routes, and an exact version/channel/size/SHA-256/12-chunk manifest match.
+- The script passed against `https://astatradon.online/`: all 17 routes returned HTTP 200, both health routes were `ready`, and the published Beta 0.5.0 catalog and manifest matched at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- This check created no account or release data and changed no production files/services. It verifies reachability and public metadata, not authenticated user flows or the unreleased local candidate.
+
+## Latest repeat verification · 2026-12-10
+
+- GitHub Actions Quality run `48475754839` passed on source commit `4bc92575e5daf7b541719e854a247aaa52821ede`.
+- Repeated the Release solution build (0 warnings/errors), Desktop Smoke, ServerChecks, all 28 Website regressions, and all 8 Website-tool regressions; every check passed.
+- Startup-manifest and third-party notice checks passed. The paired visual-category release bundle passed again: 821 Desktop entries, 37 NuGet packages, 40 notice/license files, no PDB; all 12 Website chunks reconstruct the 149,556,936-byte Desktop archive with SHA-256 `58E6E50F2EE3DB67A768FD57E6B44FAFA2847DCA33D1EBD45CB7A7BCE3E0D925`; the server preparation manifest matches 70 API and 74 Website files and declares `secretsIncluded=false`.
+- The read-only public-site release preflight passed all 17 routes, required security headers, API health, and the published package manifest. The local candidate remains distinct from production; no website/API publication or account/data change was made.
+
+## Keyboard focus spot check · 2026-12-10
+
+- On the test Gateway candidate, three Tab presses visibly moved focus `Email → Password → Show password`; the Windows focus rectangle followed each control. No password was entered, the checkbox was not toggled, and no server request was made.
+- The computer-control tool's UI Automation snapshot continued to report Email as focused after each press. This is a stale focus field in that snapshot, not evidence that the app's visible keyboard navigation failed. Narrator/Accessibility Insights acceptance remains open.
+- No application source or production service changed in this check.
+
+## Desktop test-account authentication · 2026-12-10
+
+- Using the owner-designated test account, the current Desktop candidate authenticated against its configured official API on DISPLAY2 and loaded Overview as `Admins · Administrator`; the session indicator showed a connected server account.
+- Signed out through the account menu. Gateway returned to its signed-out state and the email/password fields were cleared. No profile, settings, trust-device, or community data was changed; the expected test login/logout session history is the only account-side effect.
+- This verifies the authenticated Desktop path for the Administrator test account only, not a regular Member account, MFA-enabled sign-in, or trusted-device flow. Those acceptance checks remain open where noted.
+
+## Gateway accessibility follow-up · 2026-12-10
+
+- Added accessible name, status-bar role, and polite live-region metadata to the WinForms Gateway message; Desktop Smoke now guards these properties. Release build and the focused Smoke assertion passed.
+- Launched the new Gateway build in no-login mode and checked the UI Automation tree: the status bar and login controls are exposed. Visually inspected the form on both active 1920×1080 displays; layout remained centered and usable on each. Narrator output is still not verified, because the accessible tree does not expose the live-setting value.
+- No credentials were entered and no network request was made. Production site/API untouched; latest VPS available memory remains under the release gate.
+
+## CI runtime update · 2026-12-10
+
+- Replaced the three Node 20 GitHub Actions pins with SHA-pinned Node 24 releases and disabled setup-node automatic package caching. Awaiting CI confirmation that the deprecation warning is gone and the full release checks remain green.
+
+## Paired package refresh and release preflight · 2026-12-10
+
+- Rebuilt the Windows x64 Desktop archive with the latest Gateway launcher: 149,557,465 bytes; SHA-256 `B5D9E5F83B7AD4615461E0210C31C6FA81EB44BFB1151237C2AC045F7BE7E25D`. Startup `--inspect` passed.
+- Created a matching Website Beta candidate and server preparation bundle. `tests/Test-ReleaseBundle.ps1` passed for all three: 12 chunks reconstruct the Desktop ZIP; 70 API files, 74 Website files, and 8 server NuGet packages match the manifest; no PDB or included secret.
+- Website archive SHA-256 `3A6542A88769E61CC659369D30735718DEE902C4365361709210F3F2B498021E`; server prep archive SHA-256 `688522660DFCE643B90CE92DADA40CFDD73B79E100FD772C6B5C44352A0264F3`.
+- Rechecked PR #57 at `b22cd77`: all three Windows checks succeeded with zero annotations. Production remains unchanged because available VPS memory is about 101 MiB, below the 352 MiB release gate; all three services are active and swap is absent.

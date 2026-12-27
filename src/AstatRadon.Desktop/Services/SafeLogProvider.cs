@@ -32,9 +32,17 @@ public sealed class SafeLogProvider(string path) : ILoggerProvider, IDisposable
 					{
 						File.Move(owner.path, owner.path + ".1", overwrite: true);
 					}
-					File.AppendAllText(owner.path, $"{DateTimeOffset.UtcNow:O} {level} {category} Event={id.Id} Exception={exception?.GetType().Name ?? "none"}{Environment.NewLine}");
+					// Exception messages and formatted log state can contain credentials, tokens, or user input.
+					// The stack is useful for diagnosing failures and does not include those values.
+					var stack = exception?.StackTrace;
+					if (stack?.Length > 12000)
+					{
+						stack = stack[..12000] + " [truncated]";
+					}
+					var details = string.IsNullOrWhiteSpace(stack) ? string.Empty : Environment.NewLine + stack;
+					File.AppendAllText(owner.path, $"{DateTimeOffset.UtcNow:O} {level} {category} Event={id.Id} Exception={exception?.GetType().FullName ?? "none"}{details}{Environment.NewLine}");
 				}
-				catch (IOException)
+				catch (Exception)
 				{
 				}
 			}

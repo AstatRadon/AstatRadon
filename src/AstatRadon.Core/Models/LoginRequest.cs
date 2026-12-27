@@ -1,3 +1,3 @@
 namespace AstatRadon.Core.Models;
 
-public sealed record LoginRequest(string Email, string Password, string? DeviceId = null, string? DeviceName = null);
+public sealed record LoginRequest(string Email, string Password, string? DeviceId = null, string? DeviceName = null, string? TotpCode = null, string? OperatingSystem = null, string? AppVersion = null);

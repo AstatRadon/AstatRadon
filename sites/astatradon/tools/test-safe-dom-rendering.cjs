@@ -1,0 +1,16 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const control = fs.readFileSync(path.join(root, 'src/control/control.js'), 'utf8');
+const map = fs.readFileSync(path.join(root, 'src/intelligence/map.js'), 'utf8');
+const tools = fs.readFileSync(path.join(root, 'src/tools/tools.js'), 'utf8');
+assert.match(control, /container\.replaceChildren\(element\('div', 'empty', error\.message\)\)/);
+assert.doesNotMatch(control, /innerHTML|insertAdjacentHTML|outerHTML/);
+assert.match(map, /details\.replaceChildren\(emptyTitle,emptyText\)/);
+assert.match(map, /geoSection\.append/);
+assert.doesNotMatch(map, /innerHTML|insertAdjacentHTML|outerHTML/);
+assert.match(tools, /function select\(id,items\)/);
+assert.match(tools, /item\.textContent=label/);
+assert.doesNotMatch(tools, /\.innerHTML\s*=/);
+console.log('PASS provider, map, and error content use text nodes; dynamic UI does not use HTML sinks');

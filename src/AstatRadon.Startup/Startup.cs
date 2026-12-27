@@ -1,17 +1,16 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
-using System.IO.Pipes;
 using System.Security.Cryptography;
-using System.Text.Json;
-using AstatRadon.Core.Models;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using AstatRadon.Infrastructure.Networking;
 
 internal sealed partial class Startup : Form
 {
@@ -23,8 +22,7 @@ internal sealed partial class Startup : Form
     readonly bool inspect;
     readonly bool gatewayOnly;
     bool localReady;
-    bool toolsReady;
-    SessionResponse? pendingStartupSession;
+    bool localChecksReady;
     static readonly Color Orange = Color.FromArgb(255, 77, 13);
     static readonly Color Green = Color.FromArgb(102, 224, 139);
     static readonly Color Red = Color.FromArgb(255, 105, 112);
@@ -105,6 +103,9 @@ internal sealed partial class Startup : Form
         Shown+=async delegate {
             elapsed.Start(); animation.Start();
             try {
+                // Diagnostic modes inspect or display the Gateway without starting a user session.
+                // Keep the user's legacy credential file intact during those read-only checks.
+                if (!inspect && !gatewayOnly) ClearLegacySession();
                 if(gatewayOnly) {
                     localReady=File.Exists(Path.Combine(DesktopPath,"AstatRadon.Desktop.exe"));
                     if(localReady) ShowGateway(); else {expanded=true;LayoutIntro();status.Text="> Клиент не найден";}
@@ -113,12 +114,13 @@ internal sealed partial class Startup : Form
                 bool online=await Task.Run((Func<bool>)Check);
                 if(IsDisposed) return;
                 status.Text=online && localReady ? "> Готово" : "> Проверка завершена с ошибками";
-                if(inspect) { Environment.ExitCode=localReady && toolsReady?0:1; Close(); return; }
+                if(inspect) { Environment.ExitCode=localChecksReady?0:1; Close(); return; }
                 if(localReady) {
                     await Task.Delay(Math.Max(0,IntroMs-(int)elapsed.ElapsedMilliseconds));
                     if(IsDisposed) return;
-                    if(await Task.Run(async () => await TryRestoreGatewaySessionAsync())) await OpenDesktop();
-                    else ShowGateway(online ? "Войдите, чтобы продолжить." : "Авторизация доступна. Локальная проверка завершилась с замечаниями.");
+                    ShowGateway(online
+                        ? "Подключение к платформе подтверждено. Войдите, чтобы продолжить."
+                        : "Платформа недоступна. Локальные инструменты остаются доступными.");
                 } else {
                     expanded=true; LayoutIntro(); proceed.Visible=localReady;
                 }
@@ -129,6 +131,20 @@ internal sealed partial class Startup : Form
             }
         };
     }
+
+    private static void ClearLegacySession()
+    {
+        // Legacy launcher sessions predate explicit Device Trust. Never restore them.
+        LoginHandoff.ClearForNewLauncherStart();
+        string sessionPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "session.dat");
+        foreach (string path in new[] { sessionPath, sessionPath + ".tmp" })
+        {
+            try { if (File.Exists(path)) File.Delete(path); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
     void LayoutIntro()
     {
         if(gatewayVisible) {LayoutGateway();return;}
@@ -190,29 +206,7 @@ internal sealed partial class Startup : Form
         if(opening) return;
         opening=true; proceed.Enabled=false;
         try {
-            string? pipeName = null;
-            if (pendingStartupSession is not null) pipeName = "AstatRadon-" + Guid.NewGuid().ToString("N");
-            using var sessionPipe = pipeName is null ? null : new NamedPipeServerStream(pipeName, PipeDirection.Out, 1, PipeTransmissionMode.Byte,
-                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-            using(var app=Process.Start(CreateDesktopStartInfo(pipeName)) ?? throw new InvalidOperationException("Не удалось запустить клиент.")) {
-                if (sessionPipe is not null)
-                {
-                    using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
-                    {
-                        await sessionPipe.WaitForConnectionAsync(timeout.Token);
-                        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(pendingStartupSession);
-                        try
-                        {
-                            if (payload.Length is < 1 or > 16_384) throw new InvalidDataException("Недопустимый размер сессии.");
-                            byte[] length = BitConverter.GetBytes(payload.Length);
-                            await sessionPipe.WriteAsync(length, timeout.Token);
-                            await sessionPipe.WriteAsync(payload, timeout.Token);
-                            await sessionPipe.FlushAsync(timeout.Token);
-                            pendingStartupSession = null;
-                        }
-                        finally { CryptographicOperations.ZeroMemory(payload); }
-                    }
-                }
+            using(var app=Process.Start(new ProcessStartInfo(Path.Combine(DesktopPath,"AstatRadon.Desktop.exe")) {WorkingDirectory=DesktopPath}) ?? throw new InvalidOperationException("Не удалось запустить клиент.")) {
                 var wait=Stopwatch.StartNew();
                 IntPtr hwnd;
                 while(true) {
@@ -243,6 +237,7 @@ internal sealed partial class Startup : Form
             }
         } catch(Exception e) {
             if(IsDisposed) return;
+            LoginHandoff.ClearPending();
             if(gatewayVisible) {
                 Opacity=1; opening=false;
                 SetGatewayMessage("Клиент не удалось открыть: "+e.Message,true);
@@ -252,20 +247,6 @@ internal sealed partial class Startup : Form
             status.Text="> Ошибка запуска"; Row("Клиент",e.Message,Red);
             proceed.Visible=true; proceed.Enabled=true;
         }
-    }
-
-    ProcessStartInfo CreateDesktopStartInfo(string? pipeName)
-    {
-        var startInfo = new ProcessStartInfo(Path.Combine(DesktopPath, "AstatRadon.Desktop.exe"))
-        {
-            WorkingDirectory = DesktopPath
-        };
-        if (!string.IsNullOrWhiteSpace(pipeName))
-        {
-            startInfo.ArgumentList.Add("--astat-session-pipe");
-            startInfo.ArgumentList.Add(pipeName);
-        }
-        return startInfo;
     }
     void Row(string label,string value,Color color)
     {
@@ -290,8 +271,7 @@ internal sealed partial class Startup : Form
         var start=new ProcessStartInfo(exe,args) { UseShellExecute=false, CreateNoWindow=true, RedirectStandardOutput=true,RedirectStandardError=true };
         try {
             if (Path.GetFileName(exe).Equals("powershell.exe",StringComparison.OrdinalIgnoreCase)) start.EnvironmentVariables.Remove("PSModulePath");
-            using(var p=Process.Start(start)) {
-                if(p is null) return false;
+            using(var p=Process.Start(start) ?? throw new InvalidOperationException("Не удалось запустить вспомогательную команду.")) {
                 var stdout=p.StandardOutput.ReadToEndAsync();
                 var stderr=p.StandardError.ReadToEndAsync();
                 if(!p.WaitForExit(timeout)) {p.Kill();return false;}
@@ -305,10 +285,12 @@ internal sealed partial class Startup : Form
     {
         if(inspect) File.WriteAllText(Path.Combine(root,@"artifacts\startup\inspection.log"),"");
         bool desktop=true,server=true;
+        string servicesRoot=Path.Combine(root,@".tools\services");
+        bool localBackendAvailable=File.Exists(Path.Combine(servicesRoot,@"pgsql\bin\pg_ctl.exe"))
+            && File.Exists(Path.Combine(servicesRoot,"local-pg.xml"));
         var lines=File.ReadAllLines(Path.Combine(root,@"artifacts\startup\files.tsv")).Select(line=>line.Split('\t')).ToArray();
-        if(!lines.Any(row=>row.Length==4 && row[0]=="desktop")) throw new InvalidDataException("Манифест настольного клиента неполон");
-        bool serverIncluded=lines.Any(row=>row.Length==4 && row[0]=="server");
-        foreach(var part in serverIncluded ? new[]{"desktop","server"} : new[]{"desktop"}) {
+        if(!lines.Any(row=>row.Length==4 && row[0]=="desktop") || (localBackendAvailable && !lines.Any(row=>row.Length==4 && row[0]=="server"))) throw new InvalidDataException("Манифест поставки неполон");
+        foreach(var part in localBackendAvailable ? new[]{"desktop","server"} : new[]{"desktop"}) {
             Row(part=="desktop"?"КЛИЕНТ":"СЕРВЕР","Зависимости",Orange);
             foreach(var group in lines.Where(line=>line[0]==part).GroupBy(line=>line[1]).OrderBy(g=>g.Key)) {
                 bool ok=true;
@@ -323,28 +305,29 @@ internal sealed partial class Startup : Form
                 if(part=="desktop") desktop &= ok; else server &= ok;
             }
         }
-        string output;
-        string probe=Path.Combine(root,@"artifacts\startup\probe\Probe.exe");
-        toolsReady=File.Exists(probe)
-            ? Run(probe,Quote(DesktopPath),5000,out output)
-            : Run("dotnet.exe",Quote(Path.Combine(root,@"artifacts\startup\probe\Probe.dll"))+" "+Quote(DesktopPath),5000,out output);
-        Report("Локальные инструменты · SHA-256, Base64",toolsReady,"Готово","Проверка не пройдена");
-        localReady=desktop;
-        if(!serverIncluded) {
-            bool apiReady=false;
-            try {
-                using(var client=new System.Net.Http.HttpClient { Timeout=TimeSpan.FromSeconds(8) })
-                using(var response=client.GetAsync(new Uri(PublicApi+"api/health")).GetAwaiter().GetResult()) {
-                    apiReady=response.IsSuccessStatusCode;
-                }
-            } catch { apiReady=false; }
-            Report("Публичный API · HTTPS /health",apiReady,"Доступен","Недоступен · автономные функции остаются доступны");
-            return localReady && toolsReady;
+        string output="";
+        bool tools;
+        if(localBackendAvailable) {
+            bool dotnet=Run("dotnet.exe","--list-runtimes",5000,out output);
+            server &= Report("ASP.NET Core Runtime 10",dotnet && output.Contains("Microsoft.AspNetCore.App 10."),"Установлено","Не установлено");
+            server &= Report(".NET Runtime 10 (сервер)",dotnet && output.Contains("Microsoft.NETCore.App 10."),"Установлено","Не установлено");
+            tools=Run("dotnet.exe",Quote(Path.Combine(root,@"artifacts\startup\probe\Probe.dll"))+" "+Quote(DesktopPath),5000,out output);
+            Report("Локальные инструменты · SHA-256, Base64",tools,"Готово","Проверка не пройдена");
+        } else {
+            tools=true;
+            Report("Локальные инструменты",true,"В составе клиента","Не установлено");
         }
-        bool dotnet=Run("dotnet.exe","--list-runtimes",5000,out output);
-        server &= Report("ASP.NET Core Runtime 10",dotnet && output.Contains("Microsoft.AspNetCore.App 10."),"Установлено","Не установлено");
-        server &= Report(".NET Runtime 10 (сервер)",dotnet && output.Contains("Microsoft.NETCore.App 10."),"Установлено","Не установлено");
-        string svc=Path.Combine(root,@".tools\services");
+        localReady=desktop;
+        // Package inspection validates the local install. Network availability is
+        // reported separately so an API outage does not make an intact offline
+        // Desktop package fail its local integrity check.
+        localChecksReady=desktop && tools;
+        if(!localBackendAvailable) {
+            bool api=CheckPublicApi();
+            Report("Платформа · HTTPS /health",api,"Подключена","Недоступна");
+            return desktop && tools && api;
+        }
+        string svc=servicesRoot;
         server &= Report("PostgreSQL 18",Run(Path.Combine(svc,@"pgsql\bin\postgres.exe"),"--version",5000,out output) && output.Contains("18."),"Установлено","Не установлено");
         var ps=Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe");
         var script=Path.Combine(root,@"scripts\Start-AstatRadon.ps1");
@@ -352,7 +335,19 @@ internal sealed partial class Startup : Form
         Report("Backend · HTTPS /health",started,"Готово","Недоступно");
         bool pg=Run(Path.Combine(svc,@"pgsql\bin\pg_isready.exe"),"-h 127.0.0.1 -p 55432 -t 2",4000,out output);
         Report("PostgreSQL · подключение",pg,"Готово","Недоступно");
-        return started && pg && toolsReady;
+        return started && pg && tools;
+    }
+
+    bool CheckPublicApi()
+    {
+        try {
+            using var response=gatewayHttp.GetAsync(new Uri(new Uri(PublicApi),"health")).GetAwaiter().GetResult();
+            if(!response.IsSuccessStatusCode) return false;
+            using var document=JsonDocument.Parse(response.Content.ReadAsStream());
+            return document.RootElement.TryGetProperty("status",out var statusValue)
+                && statusValue.ValueKind==JsonValueKind.String
+                && statusValue.GetString()=="ready";
+        } catch { return false; }
     }
 }
 

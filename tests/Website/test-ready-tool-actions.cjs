@@ -1,27 +1,92 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
-const workspacePath = path.resolve(__dirname, '../../website/workspace/workspace.js');
+const root = path.resolve(__dirname, '../..');
+const websiteRoot = path.join(root, 'sites/astatradon/src/workspace');
+const apiRoot = path.join(root, 'src/AstatRadon.Server/wwwroot/workspace');
+const workspacePath = path.join(websiteRoot, 'workspace.js');
+const htmlPath = path.join(websiteRoot, 'index.html');
 const workspace = fs.readFileSync(workspacePath, 'utf8');
-const html = fs.readFileSync(path.resolve(__dirname, '../../website/workspace/index.html'), 'utf8');
+const html = fs.readFileSync(htmlPath, 'utf8');
+const apiWorkspace = fs.readFileSync(path.join(apiRoot, 'workspace.js'), 'utf8');
+const apiHtml = fs.readFileSync(path.join(apiRoot, 'index.html'), 'utf8');
+
+assert.equal(apiWorkspace, workspace, 'API-served Workspace JavaScript must match canonical Website source');
+assert.equal(apiHtml, html, 'API-served Workspace HTML must match canonical Website source');
+
 const catalogStart = workspace.indexOf('const catalog={');
-const catalogEnd = workspace.indexOf("function renderTools(filter='')", catalogStart);
-assert.ok(catalogStart >= 0 && catalogEnd > catalogStart, 'Workspace tool catalog should be present');
+const catalogEnd = workspace.indexOf('function renderToolsCatalog(', catalogStart);
+assert.ok(catalogStart >= 0 && catalogEnd > catalogStart, 'Canonical Workspace tool catalog should be present');
 const catalog = workspace.slice(catalogStart, catalogEnd);
 const readyTools = [...catalog.matchAll(/\['([^']+)','[^']*','Ready'\]/g)].map((match) => match[1]);
+assert.ok(readyTools.length > 0, 'Workspace should expose implemented tools');
+assert.equal(new Set(readyTools).size, readyTools.length, 'Tool names should be unique within the catalog');
+const allCatalogTools = [...catalog.matchAll(/\['([^']+)','[^']*','(?:Ready|API Required|Coming Soon)'\]/g)].map((match) => match[1]);
+const toolLabelsBody = workspace.match(/const toolLabels=\{([^}]*)\}/)?.[1];
+assert.ok(toolLabelsBody, 'Workspace tool display labels should be defined');
+const toolLabels = new Set([...toolLabelsBody.matchAll(/'([^']+)':/g)].map((match) => match[1]));
+const missingRussianToolLabels = [...new Set(allCatalogTools)].filter((name) => !toolLabels.has(name));
+assert.deepEqual(missingRussianToolLabels, [], 'Every catalog tool should have a Russian display label while retaining its stable key');
+const categoryLabels = workspace.match(/const categoryLabels=\{([^}]*)\}/)?.[1];
+assert.ok(categoryLabels, 'Workspace category display labels should be defined');
+for (const category of ['OSINT', 'Investigation', 'Network', 'Web Security', 'Forensics', 'Threat Intelligence', 'Utilities', 'System Security']) {
+  const key = category.includes(' ') ? `'${category}':` : `${category}:`;
+  assert.ok(categoryLabels.includes(key), `${category} should retain its internal category key`);
+}
+assert.match(workspace, /const displayTool=name=>toolLabels\[name\]\|\|name/);
+
+const implementationSet = workspace.match(/const implementedWorkspaceTools=new Set\(\[([^\]]*)\]\)/)?.[1];
+assert.ok(implementationSet, 'Workspace must keep an explicit set of tools with real actions');
+const implementedTools = new Set([...implementationSet.matchAll(/'([^']+)'/g)].map((match) => match[1]));
+const renderStart = workspace.indexOf('function renderToolsCatalog(');
+const runStart = workspace.indexOf('async function runTool(');
+assert.ok(renderStart >= 0 && runStart > renderStart, 'Tool rendering and execution must be present');
+const render = workspace.slice(renderStart, runStart);
+const execution = workspace.slice(runStart);
+assert.match(render, /effectiveStatus=status==='Ready'&&!hasWorkspaceToolAction\(tool\)\?'Coming Soon':status/,
+  'Catalog tools without real actions must be presented as Coming Soon');
+assert.match(render, /b\.disabled=effectiveStatus!=='Ready'/,
+  'Unavailable tools must not expose active launch buttons');
+
 const delegatedTools = new Set(['Entity Manager', 'Timeline Builder', 'Link Graph', 'Web Configuration Audit']);
-const execution = workspace.slice(workspace.indexOf('async function runTool'));
-const missing = readyTools.filter((name) => !delegatedTools.has(name) && !execution.includes(`name==='${name}'`));
+const missingActions = [...implementedTools].filter((name) =>
+  !delegatedTools.has(name) && !execution.includes(`name==='${name}'`));
+assert.deepEqual(missingActions, [], 'Every tool advertised as implemented must have an execution branch or explicit delegate');
+for (const name of ['URL Analyzer', 'URL Encoder', 'IOC Analyzer', 'IOC Lookup', 'Password Generator', 'Hash Generator', 'Evidence Integrity Check']) {
+  assert.ok(implementedTools.has(name), `${name} should remain backed by a real action`);
+}
+assert.match(execution, /name==='URL Analyzer'\|\|name==='Source Verification'/,
+  'URL analysis must be handled locally with explicit scope');
+assert.match(execution, /name==='IOC Analyzer'/,
+  'IOC analysis must have a real local parser');
+assert.match(execution, /name==='URL Encoder'.*transformUrlComponent\(v,ui\.mode\.value\)/,
+  'URL Encoder must use its bounded local component helper');
+assert.match(execution, /name==='IOC Lookup'.*Репутация IOC не проверялась.*внешние источники не запрашивались/,
+  'IOC Lookup must not imply a reputation result or make an external lookup');
+assert.match(workspace, /function extractLocalIocs\(text\).*text\.length>1048576/,
+  'IOC extraction must have an explicit input bound');
+const helperStart = workspace.indexOf('function transformUrlComponent(');
+assert.ok(helperStart >= 0 && runStart > helperStart, 'Local URL and IOC helpers should be present');
+const helpersSource = workspace.slice(helperStart, runStart);
+const helpers = vm.runInNewContext(`(()=>{${helpersSource};return {transformUrlComponent,extractLocalIocs}})()`);
+assert.equal(helpers.transformUrlComponent('hello world', 'encode'), 'hello%20world');
+assert.equal(helpers.transformUrlComponent('hello%20world', 'decode'), 'hello world');
+assert.throws(() => helpers.transformUrlComponent('x'.repeat(1048577), 'encode'), /1 МиБ/);
+const iocs = JSON.parse(JSON.stringify(helpers.extractLocalIocs(
+  'example.org 8.8.8.8 d41d8cd98f00b204e9800998ecf8427e https://example.net/path'
+)));
+assert.deepEqual(iocs.map(({ type }) => type), ['domain', 'ip', 'hash', 'url']);
+assert.throws(() => helpers.extractLocalIocs('x'.repeat(1048577)), /1 МиБ/);
+assert.match(html, /workspace\.js\?v=[\w-]+/, 'Workspace script URL should be versioned for browser cache refresh');
+const dialogStart = workspace.indexOf('function toolDialog(');
+const dialogEnd = workspace.indexOf('function inspectJpegExif(', dialogStart);
+assert.ok(dialogStart >= 0 && dialogEnd > dialogStart, 'Tool dialog factory should be present');
+const dialog = workspace.slice(dialogStart, dialogEnd);
+assert.match(dialog, /input\.setAttribute\('aria-label',`Ввод для инструмента/, 'Tool input should have a programmatic accessible name');
+assert.match(dialog, /out\.setAttribute\('role','status'\)/, 'Tool results should be a status region');
+assert.match(dialog, /out\.setAttribute\('aria-live','polite'\)/, 'Tool progress and results should be announced politely');
+assert.match(workspace, /ui\.run\.onclick=async\(\)=>\{ui\.out\.textContent="Выполнение…"/, 'Tool execution should announce its running state');
 
-assert.ok(readyTools.includes('URL Encoder'), 'URL Encoder should remain available');
-assert.ok(readyTools.includes('IOC Lookup'), 'IOC Lookup should remain available');
-assert.deepEqual(missing, [], 'Every enabled tool should have an execution branch or explicit UI delegate');
-assert.match(execution, /name==='URL Encoder'.*encodeURIComponent/s, 'URL Encoder should support local URL component encoding');
-assert.match(execution, /name==='URL Encoder'.*decodeURIComponent/s, 'URL Encoder should support local URL component decoding');
-assert.match(execution, /name==='IOC Analyzer'\|\|name==='IOC Lookup'/, 'IOC Lookup should use the local IOC parser');
-assert.match(execution, /внешняя репутация не запрашивалась/, 'IOC Lookup should state that it does not perform reputation lookups');
-assert.match(workspace, /b\.disabled=status!=='Ready';if\(!b\.disabled\)b\.onclick=/, 'Unavailable tools should not expose active launch buttons');
-assert.match(html, /workspace\.js\?v=20261202-ready-tool-audit/, 'Workspace script URL should be versioned to refresh browser caches');
-
-console.log(`PASS all ${readyTools.length} enabled Workspace tools have an action or explicit delegate`);
+console.log(`PASS ${readyTools.length} canonical Ready entries, ${implementedTools.size} real actions, Website/API source parity`);

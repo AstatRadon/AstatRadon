@@ -8,5 +8,11 @@
   <ItemGroup>
     <ProjectReference Include="../../src/AstatRadon.Application/AstatRadon.Application.csproj" />
     <ProjectReference Include="../../src/AstatRadon.Infrastructure/AstatRadon.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/AstatRadon.Server/AstatRadon.Server.csproj" />
+    <Compile Include="../../src/AstatRadon.Desktop/Services/SafeLogProvider.cs" Link="Desktop/SafeLogProvider.cs" />
+    <Compile Include="../../src/AstatRadon.Desktop/Services/RenderGeneration.cs" Link="Desktop/RenderGeneration.cs" />
+    <Compile Include="../../src/AstatRadon.Desktop/CommunityApiClient.cs" Link="Desktop/CommunityApiClient.cs" />
+    <Compile Include="../../src/AstatRadon.Desktop/Services/ImportedToolPackage.cs" Link="Desktop/ImportedToolPackage.cs" />
+    <Compile Include="../../src/AstatRadon.Desktop/Services/ToolPackageStore.cs" Link="Desktop/ToolPackageStore.cs" />
   </ItemGroup>
 </Project>

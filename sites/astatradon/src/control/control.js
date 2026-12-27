@@ -1,5 +1,6 @@
 let accessToken = null;
 let refreshToken = null;
+let refreshInFlight = null;
 const $ = (selector) => document.querySelector(selector);
 const login = $('#login'), app = $('#app'), toast = $('#toast');
 if (location.protocol === 'file:') {
@@ -14,31 +15,62 @@ function notify(message, error = false) {
   window.setTimeout(() => toast.classList.remove('show'), 3200);
 }
 
-async function api(path, options = {}, retry = true) {
+function clearControlSession(message = 'Сессия завершена. Войдите повторно.') {
+  accessToken = refreshToken = null;
+  login.classList.remove('hidden');
+  app.classList.add('hidden');
+  $('#login-form').reset();
+  $('#identity').textContent = '';
+  $('#login-error').textContent = message;
+}
+
+async function renewControlSession() {
+  if (refreshInFlight) return refreshInFlight;
+  const token = refreshToken;
+  if (!token) return false;
+  refreshInFlight = (async () => {
+    try {
+      const renewed = await fetch('/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }), cache: 'no-store' });
+      if (!renewed.ok) return false;
+      const session = await renewed.json();
+      if (refreshToken !== token || typeof session.accessToken !== 'string' || !session.accessToken ||
+          typeof session.refreshToken !== 'string' || !session.refreshToken) return false;
+      accessToken = session.accessToken;
+      refreshToken = session.refreshToken;
+      return true;
+    } catch { return false; }
+    finally { refreshInFlight = null; }
+  })();
+  return refreshInFlight;
+}
+
+async function apiResponse(path, options = {}, retry = true) {
   const headers = new Headers(options.headers || {});
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   if (options.body) headers.set('Content-Type', 'application/json');
   const response = await fetch(path, { ...options, headers, cache: 'no-store' });
-  if (response.status === 401 && retry && refreshToken) {
-    const renewed = await fetch('/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: refreshToken }), cache: 'no-store' });
-    if (renewed.ok) {
-      const session = await renewed.json(); accessToken = session.accessToken; refreshToken = session.refreshToken;
-      return api(path, options, false);
-    }
+  if (response.status === 401) {
+    if (retry && await renewControlSession()) return apiResponse(path, options, false);
+    clearControlSession();
   }
   if (!response.ok) {
-    const messages = { 401: 'Сессия завершена. Войдите повторно.', 403: 'Недостаточно прав.', 404: 'Запись не найдена.', 503: 'Сервис временно недоступен.' };
+    const messages = { 400: 'Проверьте введённые данные.', 401: 'Сессия завершена. Войдите повторно.', 403: 'Недостаточно прав.', 404: 'Запись не найдена.', 408: 'Сервер не получил ответ вовремя (HTTP 408). Повторите позже.', 500: 'На сервере произошла ошибка (HTTP 500). Попробуйте позже.', 502: 'Шлюз API временно недоступен (HTTP 502). Попробуйте позже.', 503: 'API временно недоступен (HTTP 503). Попробуйте позже.', 504: 'API не ответил вовремя (HTTP 504). Попробуйте позже.' };
     throw new Error(messages[response.status] || `Ошибка запроса (${response.status})`);
   }
+  return response;
+}
+
+async function api(path, options = {}) {
+  const response = await apiResponse(path, options);
   return response.status === 204 ? null : response.json();
 }
 
 async function showApp(data) {
-  login.classList.add('hidden'); app.classList.remove('hidden');
   $('#identity').textContent = `${data.currentUser} · ${window.astatRole ? window.astatRole(data.currentRole) : data.currentRole}`;
   let capabilities = {};
   try { capabilities = (await api('/account/profile')).capabilities || {}; } catch { /* Backend controls every request; inaccessible panels remain hidden. */ }
+  if (!accessToken) return;
   const canModerate = capabilities.canModerateCommunity === true;
   const canManageRoles = capabilities.canManageRoles === true;
   const canManageStatuses = capabilities.canManageProfessionalStatuses === true;
@@ -48,16 +80,20 @@ async function showApp(data) {
   document.querySelector('[data-view="professional-statuses"]').hidden = !canManageStatuses;
   document.querySelector('[data-view="audit"]').hidden = !canAudit;
   document.querySelector('[data-view="settings"]').hidden = !isOwner;
-  document.querySelector('[data-view="newsroom"]').hidden = !capabilities.canPublishNews;
+  document.querySelector('[data-view="newsroom"]').hidden = capabilities.canPublishNews !== true;
+  document.querySelector('[data-view="academy"]').hidden = capabilities.canManageAcademy !== true;
+  document.querySelector('#academy-progression-panel').hidden = !isOwner;
   document.querySelector('[data-view="community"]').hidden = !canModerate;
   document.querySelector('[data-view="moderation"]').hidden = !canModerate;
-  document.querySelector('[data-view="support"]').hidden = !capabilities.canManageSupport;
-  for (const view of ['academy','achievements','releases','roadmap','incidents']) document.querySelector(`[data-view="${view}"]`).hidden = !isOwner;
+  document.querySelector('[data-view="support"]').hidden = capabilities.canManageSupport !== true;
+  for (const view of ['achievements','releases','roadmap','incidents']) document.querySelector(`[data-view="${view}"]`).hidden = !isOwner;
   renderOverview(data);
+  // Keep the protected console hidden until the server capability projection has been applied.
+  login.classList.add('hidden'); app.classList.remove('hidden');
   if (canAudit) loadAudit().catch((e) => notify(e.message, true));
   if (isOwner) loadSettings().catch((e) => notify(e.message, true));
-  if (capabilities.canPublishNews) loadNewsroom().catch((e) => notify(e.message, true));
-  if (capabilities.canManageSupport) loadSupport().catch((e) => notify(e.message, true));
+  if (capabilities.canPublishNews === true) loadNewsroom().catch((e) => notify(e.message, true));
+  if (capabilities.canManageSupport === true) loadSupport().catch((e) => notify(e.message, true));
   if (isOwner) { loadRoadmap().catch((e) => notify(e.message, true)); loadReleases().catch((e) => notify(e.message, true)); loadIncidents().catch((e) => notify(e.message, true)); }
 }
 
@@ -129,16 +165,17 @@ async function loadModerationQueue(){
   }
 }
 
+const displaySupportLabel = (value) => window.astatText?.(value) ?? value;
 async function loadSupport() {
   const rows=await api('/support/tickets'), root=$('#support-list'), assignees=await api('/account/admin/support/assignees').catch(()=>[]); root.replaceChildren();
   if(!rows.length){root.append(element('div','empty','Обращений пока нет.'));return;}
   for(const ticket of rows){
-    const card=element('article','user-row'), info=element('div'), title=element('strong','',`#${ticket.id} · ${ticket.subject}`), meta=element('small','',`${ticket.category} · ${ticket.owner} · #${String(ticket.ownerAstatId).padStart(15,'0')} · ${ticket.messages} сообщений · ${new Date(ticket.updatedAt).toLocaleString('ru-RU')}`);
-    const status=document.createElement('select'); for(const v of ['Open','In Progress','Waiting for User','Resolved','Closed']){const o=element('option','',v);o.value=v;o.selected=ticket.status===v;status.add(o)}
-    const priority=document.createElement('select');for(const v of ['Low','Normal','High','Urgent']){const o=element('option','',v);o.value=v;o.selected=ticket.priority===v;priority.add(o)}
+    const card=element('article','user-row'), info=element('div'), category=displaySupportLabel(ticket.category), title=element('strong','',`#${ticket.id} · ${ticket.subject}`), meta=element('small','',`${category} · ${ticket.owner} · #${String(ticket.ownerAstatId).padStart(15,'0')} · ${ticket.messages} сообщений · ${new Date(ticket.updatedAt).toLocaleString('ru-RU')}`);
+    const status=document.createElement('select'); for(const v of ['Open','In Progress','Waiting for User','Resolved','Closed']){const o=element('option','',displaySupportLabel(v));o.value=v;o.selected=ticket.status===v;status.add(o)}
+    const priority=document.createElement('select');for(const v of ['Low','Normal','High','Urgent']){const o=element('option','',displaySupportLabel(v));o.value=v;o.selected=ticket.priority===v;priority.add(o)}
     const assignee=document.createElement('select'),keep=element('option','','Ответственный без изменений');keep.value='__keep';assignee.add(keep);const clear=element('option','','Снять ответственного');clear.value='__clear';assignee.add(clear);for(const user of assignees){const option=element('option','',`${user.username} · #${String(user.astatId).padStart(15,'0')} · ${user.role}`);option.value=user.id;assignee.add(option)}if(ticket.assigneeId&&!assignees.some(x=>x.id===ticket.assigneeId)){const current=element('option','',`${ticket.assignee||'Текущий сотрудник'} · текущее назначение`);current.value=ticket.assigneeId;assignee.add(current)}assignee.value=ticket.assigneeId||'__keep';
     const save=element('button','button secondary','Сохранить'); save.onclick=async()=>{const value=assignee.value,body={status:status.value,priority:priority.value,clearAssignee:value==='__clear'};if(value!=='__keep'&&value!=='__clear')body.assignee=value||null;try{await api(`/account/admin/support/tickets/${ticket.id}`,{method:'PUT',body:JSON.stringify(body)});notify('Тикет обновлён; назначение записано в аудит.');await loadSupport();await loadAudit()}catch(e){notify(e.message,true)}};
-    const open=element('button','button quiet','Переписка'); const thread=element('div','settings-form');thread.hidden=true;const renderMessages=async()=>{const messages=await api(`/support/tickets/${ticket.id}/messages`);thread.replaceChildren();for(const m of messages){const line=element('p');line.textContent=`${m.sender} · #${String(m.senderAstatId).padStart(15,'0')} · ${new Date(m.createdAt).toLocaleString('ru-RU')}\n${m.body}`;thread.append(line);if(m.attachmentId){const download=element('button','button secondary',`Скачать вложение: ${m.attachmentName||'файл'}`);download.onclick=async()=>{try{const response=await fetch(`/support/tickets/${ticket.id}/attachments/${m.attachmentId}`,{headers:{Authorization:`Bearer ${accessToken}`},cache:'no-store'});if(!response.ok)throw new Error(response.status===403?'Недостаточно прав.':'Не удалось скачать вложение.');const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(m.attachmentName||'attachment').replace(/[\\/:*?"<>|]/g,'_');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}catch(err){notify(err.message,true)}};thread.append(download)}}};open.onclick=async()=>{thread.hidden=!thread.hidden;if(!thread.hidden){try{await renderMessages();const form=document.createElement('form');form.className='search';const input=document.createElement('input');input.placeholder='Ответ пользователю';input.maxLength=8000;input.required=true;const send=element('button','button primary','Отправить');form.append(input,send);form.onsubmit=async e=>{e.preventDefault();try{await api(`/support/tickets/${ticket.id}/messages`,{method:'POST',body:JSON.stringify({body:input.value})});notify('Ответ отправлен.');await renderMessages();thread.append(form)}catch(err){notify(err.message,true)}};thread.append(form)}catch(e){notify(e.message,true)}}};
+    const open=element('button','button quiet','Переписка'); const thread=element('div','settings-form');thread.hidden=true;const renderMessages=async()=>{const messages=await api(`/support/tickets/${ticket.id}/messages`);thread.replaceChildren();for(const m of messages){const line=element('p');line.textContent=`${m.sender} · #${String(m.senderAstatId).padStart(15,'0')} · ${new Date(m.createdAt).toLocaleString('ru-RU')}\n${m.body}`;thread.append(line);if(m.attachmentId){const download=element('button','button secondary',`Скачать вложение: ${m.attachmentName||'файл'}`);download.onclick=async()=>{try{const response=await apiResponse(`/support/tickets/${ticket.id}/attachments/${m.attachmentId}`);const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(m.attachmentName||'attachment').replace(/[\\/:*?"<>|]/g,'_');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}catch(err){notify(err.message,true)}};thread.append(download)}}};open.onclick=async()=>{thread.hidden=!thread.hidden;if(!thread.hidden){try{await renderMessages();const form=document.createElement('form');form.className='search';const input=document.createElement('input');input.placeholder='Ответ пользователю';input.maxLength=8000;input.required=true;const send=element('button','button primary','Отправить');form.append(input,send);form.onsubmit=async e=>{e.preventDefault();try{await api(`/support/tickets/${ticket.id}/messages`,{method:'POST',body:JSON.stringify({body:input.value})});notify('Ответ отправлен.');await renderMessages();thread.append(form)}catch(err){notify(err.message,true)}};thread.append(form)}catch(e){notify(e.message,true)}}};
     info.append(title,meta);if(ticket.assignee)info.append(element('small','',`Ответственный: ${ticket.assignee}`));card.append(info,status,priority,assignee,save,open,thread);root.append(card);
   }
 }
@@ -149,14 +186,19 @@ $('#roadmap-new').addEventListener('click',()=>{const f=$('#roadmap-editor');f.r
 $('#roadmap-cancel').addEventListener('click',()=>$('#roadmap-editor').classList.add('hidden'));
 $('#roadmap-editor').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,d=new FormData(f),id=d.get('id'),body={title:d.get('title'),description:d.get('description'),category:d.get('category'),status:d.get('status'),priority:d.get('priority')};try{await api(id?`/account/admin/roadmap/${id}`:'/account/admin/roadmap',{method:id?'PUT':'POST',body:JSON.stringify(body)});f.classList.add('hidden');notify('Roadmap обновлён и записан в аудит.');await loadRoadmap();await loadAudit()}catch(err){notify(err.message,true)}});
 
-async function loadReleases(){const rows=await api('/account/admin/releases'),root=$('#release-list');root.replaceChildren();if(!rows.length){root.append(element('div','empty','Опубликованных релизов пока нет.'));return}for(const r of rows){const channel=window.astatText?window.astatText(r.channel):r.channel;const row=element('article','user-row'),info=element('div'),title=element('strong','',`${r.version} · ${channel} · ${r.title}${r.withdrawnAt?' · отозван':''}`),meta=element('small','',`${r.sizeBytes.toLocaleString('ru-RU')} байт · SHA-256 ${r.sha256} · ${r.minOs} · ${r.publishedAt?new Date(r.publishedAt).toLocaleDateString('ru-RU'):'не опубликован'}`),notes=element('p','',r.notes),link=element('a','button secondary','Скачать'),withdraw=element('button','button quiet','Отозвать');link.href=r.downloadUrl;link.target='_blank';link.rel='noopener noreferrer';withdraw.disabled=!!r.withdrawnAt;withdraw.onclick=async()=>{if(!confirm(`Отозвать релиз ${r.version}?`))return;try{await api(`/account/admin/releases/${r.id}`,{method:'DELETE'});notify('Релиз отозван и записан в аудит.');await loadReleases();await loadAudit()}catch(e){notify(e.message,true)}};info.append(title,meta,notes);row.append(info,link,withdraw);root.append(row)}}
-$('#release-form').addEventListener('submit',async e=>{e.preventDefault();const d=new FormData(e.currentTarget),body=Object.fromEntries(d);body.sizeBytes=Number(body.sizeBytes);try{await api('/account/admin/releases',{method:'POST',body:JSON.stringify(body)});e.currentTarget.reset();notify('Релиз опубликован и записан в аудит.');await loadReleases();await loadAudit()}catch(err){notify(err.message,true)}});
+function safeReleaseDownloadUrl(value){if(typeof value!=='string'||!value.trim()||value.trim()!==value||/[\\\u0000-\u001f]/.test(value))return null;try{if(value.startsWith('/download/')){const local=new URL(value,location.origin);return local.origin===location.origin&&local.pathname.startsWith('/download/')?`${local.pathname}${local.search}${local.hash}`:null}if(value.startsWith('//'))return null;const external=new URL(value);return external.protocol==='https:'&&!external.username&&!external.password?external.href:null}catch{return null}}
+async function loadReleases(){const rows=await api('/account/admin/releases'),root=$('#release-list');root.replaceChildren();if(!rows.length){root.append(element('div','empty','Опубликованных релизов пока нет.'));return}for(const r of rows){const channel=window.astatText?window.astatText(r.channel):r.channel;const row=element('article','user-row'),info=element('div'),title=element('strong','',`${r.version} · ${channel} · ${r.title}${r.withdrawnAt?' · отозван':''}`),meta=element('small','',`${r.sizeBytes.toLocaleString('ru-RU')} байт · SHA-256 ${r.sha256} · ${r.minOs} · ${r.publishedAt?new Date(r.publishedAt).toLocaleDateString('ru-RU'):'не опубликован'}`),notes=element('p','',r.notes),link=element('a','button secondary','Скачать'),edit=element('button','button secondary','Изменить'),withdraw=element('button','button quiet','Отозвать'),safeUrl=safeReleaseDownloadUrl(r.downloadUrl);if(safeUrl){link.href=safeUrl;link.target='_blank';link.rel='noopener noreferrer'}else{link.textContent='Ссылка недоступна';link.setAttribute('aria-disabled','true');link.tabIndex=-1}edit.disabled=!!r.withdrawnAt;edit.onclick=()=>beginReleaseEdit(r);withdraw.disabled=!!r.withdrawnAt;withdraw.onclick=async()=>{if(!confirm(`Отозвать релиз ${r.version}?`))return;try{await api(`/account/admin/releases/${r.id}`,{method:'DELETE'});notify('Релиз отозван и записан в аудит.');await loadReleases();await loadAudit()}catch(e){notify(e.message,true)}};info.append(title,meta,notes);row.append(info,link,edit,withdraw);root.append(row)}}
+const releaseForm=$('#release-form');
+function cancelReleaseEdit(){releaseForm.reset();releaseForm.elements.id.value='';$('#release-submit').textContent='Опубликовать релиз';$('#release-cancel').classList.add('hidden')}
+function beginReleaseEdit(release){for(const key of ['version','channel','title','notes','downloadUrl','sha256','sizeBytes','minOs'])releaseForm.elements[key].value=release[key];releaseForm.elements.id.value=release.id;$('#release-submit').textContent='Сохранить изменения';$('#release-cancel').classList.remove('hidden');releaseForm.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}
+$('#release-cancel').addEventListener('click',cancelReleaseEdit);
+releaseForm.addEventListener('submit',async e=>{e.preventDefault();const d=new FormData(releaseForm),id=d.get('id'),body=Object.fromEntries(d);delete body.id;body.sizeBytes=Number(body.sizeBytes);try{await api(id?`/account/admin/releases/${encodeURIComponent(id)}`:'/account/admin/releases',{method:id?'PUT':'POST',body:JSON.stringify(body)});cancelReleaseEdit();notify(id?'Релиз обновлён и записан в аудит.':'Релиз опубликован и записан в аудит.');await loadReleases();await loadAudit()}catch(err){notify(err.message,true)}});
 
 async function loadAcademyCatalog(){const status=$('#academy-editor-status');status.textContent='Загрузка каталога…';const courses=await api('/account/admin/academy/catalog');$('#academy-content').value=JSON.stringify(courses,null,2);status.textContent=`Загружено курсов: ${courses.length}.`}
 $('#academy-load').addEventListener('click',()=>loadAcademyCatalog().catch(e=>$('#academy-editor-status').textContent=`Ошибка загрузки: ${e.message}`));
 $('#academy-editor').addEventListener('submit',async e=>{e.preventDefault();const status=$('#academy-editor-status'),button=e.currentTarget.querySelector('button[type="submit"]')||e.currentTarget.querySelector('button');button.disabled=true;status.textContent='Проверка и сохранение…';try{const courses=JSON.parse($('#academy-content').value);if(!Array.isArray(courses))throw new Error('Корень JSON должен быть массивом курсов.');const result=await api('/account/admin/academy/catalog',{method:'PUT',body:JSON.stringify({courses})});status.textContent=`Каталог сохранён · курсов: ${result.courses}. Изменение записано в Audit Logs.`;notify('Учебный каталог обновлён.');await loadAudit()}catch(err){status.textContent=`Не удалось сохранить: ${err.message}`;notify(err.message,true)}finally{button.disabled=false}});
 $('#academy-lookup').addEventListener('submit',async e=>{e.preventDefault();const root=$('#academy-result'),id=$('#academy-account').value.trim();root.replaceChildren();try{const p=await api(`/account/admin/academy/progression/${encodeURIComponent(id)}`);root.append(element('h2','',`${p.userName} · #${String(p.astatId).padStart(15,'0')}`),element('p','',`Уровень ${p.level} · ${p.rank} · ${p.xp} XP · регистрация ${new Date(p.createdAt).toLocaleDateString('ru-RU')}`),element('h3','','Курсы'));for(const c of p.completions)root.append(element('p','',`${c.courseId} · ${c.score}% · ${new Date(c.completedAt).toLocaleString('ru-RU')}`));root.append(element('h3','','Достижения'));for(const a of p.achievements)root.append(element('p','',`${a.code} · ${a.reason} · ${new Date(a.earnedAt).toLocaleString('ru-RU')}`));if(!p.completions.length&&!p.achievements.length)root.append(element('p','empty','Подтверждённого прогресса пока нет.'))}catch(err){root.append(element('div','empty',err.message))}});
-$('#achievement-form').addEventListener('submit',async e=>{e.preventDefault();const d=new FormData(e.currentTarget),target=d.get('target').trim();try{await api(`/account/admin/achievements/${encodeURIComponent(target)}`,{method:'POST',body:JSON.stringify({code:d.get('code'),reason:d.get('reason')})});notify('Достижение назначено и записано в аудит.');e.currentTarget.reset();await loadAudit()}catch(err){notify(err.message,true)}});
+$('#achievement-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,d=new FormData(form),target=String(d.get('target')||'').trim();if(!form.reportValidity()||!target)return;const button=form.querySelector('button[type="submit"]')||form.querySelector('button');button.disabled=true;try{await api(`/account/admin/achievements/${encodeURIComponent(target)}`,{method:'POST',body:JSON.stringify({code:d.get('code'),reason:d.get('reason')})});notify('Достижение назначено и записано в аудит.');form.reset();await loadAudit()}catch(err){notify(err.message,true)}finally{button.disabled=false}});
 
 async function loadIncidents(){const rows=await api('/status/incidents'),root=$('#incident-list');root.replaceChildren();if(!rows.length){root.append(element('div','empty','Инцидентов и плановых работ пока нет.'));return}for(const incident of rows){const isPlanned=incident.status==='Maintenance'&&!incident.resolvedAt&&new Date(incident.startsAt).getTime()>Date.now(),row=element('article','user-row'),info=element('div'),title=element('strong','',`${isPlanned?'Запланировано · ':''}${incident.component} · ${incident.status} · ${incident.title}`),meta=element('small','',`${new Date(incident.startsAt).toLocaleString()}${incident.endsAt?' — до '+new Date(incident.endsAt).toLocaleString():''}${incident.resolvedAt?' · закрыт '+new Date(incident.resolvedAt).toLocaleString():''}`),body=element('p','',incident.message);info.append(title,meta,body);row.append(info);if(!incident.resolvedAt&&dataRole()==='Owner'){const resolve=element('button','button secondary',isPlanned?'Отменить план':'Закрыть запись');resolve.onclick=async()=>{const reason=prompt(isPlanned?'Причина отмены плановой работы':'Причина закрытия записи');if(reason===null)return;try{await api(`/account/admin/status/incidents/${incident.id}/resolve`,{method:'PUT',body:JSON.stringify({reason})});notify(isPlanned?'Плановая работа отменена и записана в аудит.':'Запись закрыта и добавлена в аудит.');await loadIncidents();await loadAudit()}catch(e){notify(e.message,true)}};row.append(resolve)}root.append(row)}}
 $('#refresh-incidents').addEventListener('click',()=>loadIncidents().catch(e=>notify(e.message,true)));
@@ -229,9 +271,9 @@ $('#refresh-overview').addEventListener('click', async () => {
 
 $('#search-form').addEventListener('submit', async (event) => {
   event.preventDefault(); const query = $('#search-query').value.trim();
-  const container = $('#user-results'); container.innerHTML = '<div class="empty">Идёт поиск…</div>';
+  const container = $('#user-results'); container.replaceChildren(element('div', 'empty', 'Идёт поиск…'));
   try { renderUsers(await api(`/account/admin/users?query=${encodeURIComponent(query)}`)); }
-  catch (error) { container.innerHTML = ''; container.append(element('div', 'empty', error.message)); }
+  catch (error) { container.replaceChildren(element('div', 'empty', error.message)); }
 });
 
 function element(tag, className, text) {
@@ -296,9 +338,9 @@ function renderUsers(users) {
     const profileReason=element('input','reason-input');profileReason.placeholder='Причина для сброса/удаления';profileReason.maxLength=500;
     if(actorRank>=5 && role!=='Owner' && ranks[role]<actorRank){
       const reset=element('button','button','Отправить сброс пароля');
-      reset.addEventListener('click',async()=>{if(!profileReason.value.trim()){notify('Укажите причину.',true);return;}if(!confirm(`Отправить ссылку сброса на ${user.email}?`))return;try{await api('/account/admin/reset',{method:'POST',body:JSON.stringify({userName:user.userName,reason:profileReason.value.trim()})});notify('Ссылка и код сброса отправлены на email.');await loadAudit();}catch(e){notify(e.message,true);}});
+      reset.addEventListener('click',async()=>{if(!profileReason.value.trim()){notify('Укажите причину.',true);return;}if(!confirm(`Отправить ссылку сброса на ${user.email}?`))return;const password=prompt('Повторно введите пароль администратора');if(password===null||!password)return;try{await api('/account/admin/reset',{method:'POST',body:JSON.stringify({userName:user.userName,reason:profileReason.value.trim(),password})});notify('Ссылка и код сброса отправлены на email.');await loadAudit();}catch(e){notify(e.message,true);}});
       const remove=element('button','button danger','Удалить аккаунт');
-      remove.addEventListener('click',async()=>{const confirmName=prompt(`Для удаления введите username ${user.userName}`);if(confirmName!==user.userName)return;if(!profileReason.value.trim()){notify('Укажите причину.',true);return;}if(!confirm('Удаление необратимо для пользователя. Продолжить?'))return;try{await api('/account/admin/delete',{method:'POST',body:JSON.stringify({userName:user.userName,confirmation:confirmName,reason:profileReason.value.trim()})});notify('Аккаунт удалён с анонимизацией данных.');await refreshUsers();await loadAudit();}catch(e){notify(e.message,true);}});
+      remove.addEventListener('click',async()=>{const confirmName=prompt(`Для удаления введите username ${user.userName}`);if(confirmName!==user.userName)return;if(!profileReason.value.trim()){notify('Укажите причину.',true);return;}if(!confirm('Удаление необратимо для пользователя. Продолжить?'))return;const password=prompt('Повторно введите пароль администратора');if(password===null||!password)return;try{await api('/account/admin/delete',{method:'POST',body:JSON.stringify({userName:user.userName,confirmation:confirmName,reason:profileReason.value.trim(),password})});notify('Аккаунт удалён с анонимизацией данных.');await refreshUsers();await loadAudit();}catch(e){notify(e.message,true);}});
       details.append(profileReason,element('div','role-cell')); details.lastChild.append(reset,remove);
     }
     const history=element('button','button','История нарушений');
@@ -374,5 +416,5 @@ $('#settings-form').addEventListener('submit',async event=>{
 });
 $('#logout').addEventListener('click', async () => {
   if (refreshToken) { try { await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: refreshToken }) }); } catch { /* Clear local session regardless. */ } }
-  accessToken = refreshToken = null; app.classList.add('hidden'); login.classList.remove('hidden'); $('#login-form').reset();
+  clearControlSession('Вы вышли из аккаунта.');
 });
