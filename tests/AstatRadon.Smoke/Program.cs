@@ -1341,6 +1341,13 @@ finally
 
 static void ThrowForDiagnosticLog() => throw new InvalidOperationException("exception-secret-canary");
 
+using (var interfaces = System.Text.Json.JsonDocument.Parse(ToolEngine.Execute("network.interfaces", "")))
+{
+    Check(interfaces.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array &&
+        interfaces.RootElement.EnumerateArray().All(item => item.TryGetProperty("ipv4", out _) &&
+            item.TryGetProperty("ipv6", out _) && item.TryGetProperty("dnsEnabled", out _)),
+        "Network interfaces include optional IP routing properties");
+}
 var jsonCsv = ToolEngine.Execute("json.csv", """[{"name":"a,b","value":"42"},{"value":"hello","name":"next"}]""");
 Check(System.Text.Json.JsonDocument.Parse(CsvTable.ToJson(jsonCsv)).RootElement.GetArrayLength() == 2, "JSON to CSV round trip");
 Check(CsvTable.FromJson("""[{"value":"=1+1"}]""").Contains("'=1+1"), "JSON CSV neutralizes spreadsheet formulas");

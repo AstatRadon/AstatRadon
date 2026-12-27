@@ -363,6 +363,9 @@ public static partial class ToolEngine
 				description = i.Description,
 				type = i.NetworkInterfaceType.ToString(),
 				status = i.OperationalStatus.ToString(),
+				ipv4 = ReadInterfaceProperties(() => iPProperties.GetIPv4Properties() is { } p ? new { index = p.Index, mtu = p.Mtu, forwardingEnabled = (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) ? (bool?)p.IsForwardingEnabled : null } : null),
+				ipv6 = ReadInterfaceProperties(() => iPProperties.GetIPv6Properties() is { } p ? new { index = p.Index, mtu = p.Mtu } : null),
+				dnsEnabled = OperatingSystem.IsWindows() || OperatingSystem.IsLinux() ? (bool?)iPProperties.IsDnsEnabled : null,
 				speedBitsPerSecond = ((i.Speed >= 0) ? new long?(i.Speed) : ((long?)null)),
 				addresses = iPProperties.UnicastAddresses.Select((UnicastIPAddressInformation a) => new
 				{
@@ -379,6 +382,12 @@ public static partial class ToolEngine
 		});
 	}
 
+	private static object? ReadInterfaceProperties<T>(Func<T?> read) where T : class
+	{
+		try { return read(); }
+		catch (NetworkInformationException) { return null; }
+		catch (NotSupportedException) { return null; }
+	}
 	private static string AnalyzeIp(string input)
 	{
 		if (!IPAddress.TryParse(input.Trim(), out IPAddress? address) || address is null)
