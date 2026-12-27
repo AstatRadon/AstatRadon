@@ -16,16 +16,29 @@ public static class OperationWorkflowAnalysis
         foreach (var task in tasks)
             foreach (var parent in task.Prerequisites.Distinct())
                 if (children.TryGetValue(parent, out var list)) list.Add(task.Id);
-        var seen = new HashSet<Guid> { root };
-        var pending = new Queue<Guid>(children[root].Order());
-        var result = new List<Guid>();
-        while (pending.TryDequeue(out var child))
+        var reachable = new HashSet<Guid> { root };
+        var pending = new Stack<Guid>(children[root]);
+        while (pending.TryPop(out var child))
         {
-            if (!seen.Add(child)) continue;
-            if (byId[child].Status is "open" or "in_progress") result.Add(child);
-            foreach (var next in children[child].Order()) pending.Enqueue(next);
+            if (!reachable.Add(child)) continue;
+            foreach (var next in children[child]) pending.Push(next);
         }
-        return result;
+        var incoming = reachable.ToDictionary(id => id, _ => 0);
+        foreach (var id in reachable)
+            foreach (var child in children[id])
+                if (reachable.Contains(child)) incoming[child]++;
+        var ready = new PriorityQueue<Guid, Guid>();
+        foreach (var (id, count) in incoming) if (count == 0) ready.Enqueue(id, id);
+        var ordered = new List<Guid>();
+        while (ready.TryDequeue(out var id, out _))
+        {
+            ordered.Add(id);
+            foreach (var child in children[id])
+                if (--incoming[child] == 0) ready.Enqueue(child, child);
+        }
+        // Cyclic nodes cannot be topologically ordered. Keep them visible deterministically.
+        ordered.AddRange(reachable.Except(ordered).Order());
+        return ordered.Where(id => id != root && byId[id].Status is "open" or "in_progress").ToArray();
     }
 
     public static int CountDownstream(IReadOnlyList<WorkflowTask> tasks, Guid root) => DownstreamTasks(tasks, root).Count;

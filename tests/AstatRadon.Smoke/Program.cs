@@ -134,6 +134,11 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
         new(b, "open", [a], false, null), new(c, "open", [a], false, null),
         new(Guid.Empty, "open", [b, c], false, null)];
     Check(OperationWorkflowAnalysis.CountDownstream(diamond, a) == 3, "Workflow counts shared descendants once");
+    var shortcut = Guid.NewGuid();
+    WorkflowTask[] uneven = [new(a, "open", [], false, null), new(b, "open", [a], false, null),
+        new(c, "done", [b], false, null), new(shortcut, "open", [a, c], false, null)];
+    Check(OperationWorkflowAnalysis.DownstreamTasks(uneven, a).SequenceEqual(new[] { b, shortcut }),
+        "Workflow orders dependencies before tasks with shortcut edges");
     var affected = OperationWorkflowAnalysis.DownstreamTasks(diamond, a);
     Check(affected.Count == 3 && affected.Distinct().Count() == 3 && affected[^1] == Guid.Empty,
         "Workflow lists affected tasks breadth-first without duplicates");
