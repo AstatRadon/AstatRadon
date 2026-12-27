@@ -15,6 +15,11 @@ public static class SpectreCaptureComparer
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
+        if (!string.Equals(before.LinkType, after.LinkType, StringComparison.Ordinal))
+            throw new ArgumentException("Для сравнения нужны одинаковые типы канального уровня.");
+        if (before.SummaryPacketCount < 0 || after.SummaryPacketCount < 0 ||
+            before.ProtocolCounts.Values.Any(n => n < 0) || after.ProtocolCounts.Values.Any(n => n < 0))
+            throw new ArgumentException("Количество пакетов не может быть отрицательным.");
         if (before.AppliedProtocolFilter != after.AppliedProtocolFilter ||
             before.AppliedAddressFilter != after.AppliedAddressFilter ||
             before.AppliedPortFilter != after.AppliedPortFilter)
