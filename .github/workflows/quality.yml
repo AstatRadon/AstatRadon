@@ -159,7 +159,9 @@ jobs:
         run: ./scripts/Test-BlackOpsSiteCandidate.Tests.ps1
 
       - name: Verify public trust pages
-        run: python sites/astatradon/tools/test-trust.py
+        run: |
+          python sites/astatradon/tools/test-trust.py
+          python sites/astatradon/tools/test-transparency.py
 
       - name: Verify BLACK OPS responsive accessibility
         run: node sites/astatradon/tools/test-blackops-browser.cjs
