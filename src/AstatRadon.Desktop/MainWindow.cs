@@ -7828,18 +7828,18 @@ try {
                             var observations = new List<string>();
                             try
                             {
-                                for (var i = 0; i < 4; i++)
+                                await AstatRadon.Core.Tools.ShadowObservationSeries.RunAsync(async (i, token) =>
                                 {
-                                    session.Token.ThrowIfCancellationRequested();
-                                    var result = await account.RecordBlackOperationsShadowDnsAsync(operation.Id, new BlackOperationsShadowDnsRequest(domain, dnsType, true), session.Token);
-                                    session.Token.ThrowIfCancellationRequested();
+                                    token.ThrowIfCancellationRequested();
+                                    var result = await account.RecordBlackOperationsShadowDnsAsync(operation.Id, new BlackOperationsShadowDnsRequest(domain, dnsType, true), token);
+                                    token.ThrowIfCancellationRequested();
                                     var change = result.TryGetProperty("changeKind", out var kind) ? kind.GetString() : "unknown";
                                     var hash = result.TryGetProperty("contentHash", out var hashNode) ? hashNode.GetString() : "";
                                     var observed = result.GetProperty("observedAt").GetDateTimeOffset().ToUniversalTime();
                                     observations.Add($"{i + 1}/4 · {observed:u} · {change}\nSHA-256: {hash}");
                                     shadowOutput.Text = $"Серия DNS · {domain} · {dnsType}\n" + string.Join("\n\n", observations);
-                                    if (i < 3) await Task.Delay(TimeSpan.FromMinutes(15), session.Token);
-                                }
+                                }, session.Token);
+
                                 status.Text = "Серия DNS-снимков завершена.";
                             }
                             catch (OperationCanceledException) when (session.IsCancellationRequested) { status.Text = "Серия DNS остановлена."; }
@@ -7877,18 +7877,18 @@ try {
                             var observations = new List<string>();
                             try
                             {
-                                for (var i = 0; i < 4; i++)
+                                await AstatRadon.Core.Tools.ShadowObservationSeries.RunAsync(async (i, token) =>
                                 {
-                                    session.Token.ThrowIfCancellationRequested();
-                                    var result = await account.RecordBlackOperationsShadowCertificateAsync(operation.Id, new BlackOperationsShadowCertificateRequest(domain, true), session.Token);
-                                    session.Token.ThrowIfCancellationRequested();
+                                    token.ThrowIfCancellationRequested();
+                                    var result = await account.RecordBlackOperationsShadowCertificateAsync(operation.Id, new BlackOperationsShadowCertificateRequest(domain, true), token);
+                                    token.ThrowIfCancellationRequested();
                                     var change = result.TryGetProperty("changeKind", out var kind) ? kind.GetString() : "unknown";
                                     var hash = result.TryGetProperty("contentHash", out var hashNode) ? hashNode.GetString() : "";
                                     var observed = result.GetProperty("observedAt").GetDateTimeOffset().ToUniversalTime();
                                     observations.Add($"{i + 1}/4 · {observed:u} · {change}\nSHA-256: {hash}");
                                     shadowOutput.Text = $"Серия CT · {domain}\n" + string.Join("\n\n", observations);
-                                    if (i < 3) await Task.Delay(TimeSpan.FromMinutes(15), session.Token);
-                                }
+                                }, session.Token);
+
                                 status.Text = "Серия CT-снимков завершена.";
                             }
                             catch (OperationCanceledException) when (session.IsCancellationRequested) { status.Text = "Серия CT остановлена."; }
