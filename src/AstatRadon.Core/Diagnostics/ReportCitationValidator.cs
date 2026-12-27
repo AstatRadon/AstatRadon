@@ -12,6 +12,14 @@ public static class ReportCitationValidator
     private static readonly Regex CitationStart = new(@"\[(MATERIAL|TASK|ENTITY|LINK|ASSET|APPROVAL|EVENT)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
+    // Normalize IDs before matching so equivalent numeric and GUID spellings agree.
+    private static string? Reference(string kind, string id)
+    {
+        if (kind == "EVENT")
+            return long.TryParse(id, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number > 0
+                ? kind + "|" + number.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+        return Guid.TryParseExact(id, "D", out var guid) && guid != Guid.Empty ? kind + "|" + guid.ToString("D") : null;
+    }
     // Flag nonempty finding lines without a well-formed reference to this export.
     // A reference is a navigation aid and does not establish evidentiary support.
     public static IReadOnlyList<int> FindUnreferencedFindingLines(string findings, IEnumerable<string> knownReferences)
@@ -36,7 +44,7 @@ public static class ReportCitationValidator
                 bool valid = kind == "EVENT"
                     ? long.TryParse(id, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n > 0
                     : Guid.TryParseExact(id, "D", out var guid) && guid != Guid.Empty;
-                if (valid && known.Contains(kind + "|" + id)) { found = true; break; }
+                if (valid && Reference(kind, id) is { } reference && known.Contains(reference)) { found = true; break; }
             }
             if (!found) missing.Add(i + 1);
         }
@@ -57,7 +65,7 @@ public static class ReportCitationValidator
             bool valid = kind == "EVENT"
                 ? long.TryParse(id, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number > 0
                 : Guid.TryParseExact(id, "D", out var guid) && guid != Guid.Empty;
-            if (valid) references.Add(kind + "|" + id);
+            if (valid && Reference(kind, id) is { } reference) references.Add(reference);
             if (references.Count > 2000) throw new ArgumentException("Слишком много ссылок в отчёте.", nameof(content));
         }
         return references.Order(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -136,7 +144,7 @@ public static class ReportCitationValidator
             bool valid = kind == "EVENT"
                 ? long.TryParse(id, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n > 0
                 : Guid.TryParseExact(id, "D", out var guid) && guid != Guid.Empty;
-            var reference = kind + "|" + id;
+            var reference = Reference(kind, id) ?? "";
             if (valid && known.Contains(reference)) cited.Add(reference);
         }
         return new(known.Count, cited.Count, known.Except(cited, StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray());
@@ -181,7 +189,7 @@ public static class ReportCitationValidator
                         System.Globalization.CultureInfo.InvariantCulture, out var number) && number > 0
                         : Guid.TryParseExact(id, "D", out var guid) && guid != Guid.Empty);
                 if (!valid) { malformed.Add(match.Value); continue; }
-                var reference = kind + "|" + id;
+                var reference = Reference(kind, id) ?? "";
                 if (!known.Contains(reference)) unknown.Add(reference);
             }
         }

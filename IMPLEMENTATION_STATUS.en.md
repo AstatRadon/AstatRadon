@@ -200,3 +200,4 @@ Operation Report warns when methodology and limitations are empty before saving.
 - The read-only public site check covers both BLACK OPS languages and announcements. The latest observed public check returned HTTP 404 for /terms/ and /privacy/; deployment requires separate authorization.
 
 Evidence Vault verification validates the expected SHA-256, checks cancellation before decryption and before returning, and clears temporary protected buffers.
+Report event references normalize numeric IDs before validation and coverage counting.

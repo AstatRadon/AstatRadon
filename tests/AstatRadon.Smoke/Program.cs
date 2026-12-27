@@ -369,6 +369,12 @@ using (var reviewMaterials = System.Text.Json.JsonDocument.Parse($$"""[{"id":"{{
 var reportCoverage = ReportCitationValidator.GetFindingCoverage($"[MATERIAL {citationId}] [MATERIAL {citationId}] [EVENT 99]", [$"MATERIAL|{citationId}", "EVENT|42"]);
 Check(reportCoverage.KnownCount == 2 && reportCoverage.ReferencedCount == 1 && reportCoverage.Unreferenced.SequenceEqual(new[] { "EVENT|42" }),
     "Report coverage counts distinct known references only");
+var normalizedReferences = ReportCitationValidator.ExtractReferences("[EVENT 0042] [EVENT 42]");
+Check(normalizedReferences.SequenceEqual(new[] { "EVENT|42" }) &&
+    ReportCitationValidator.Validate(["[EVENT 0042]"], ["EVENT|42"]).Unknown.Count == 0 &&
+    ReportCitationValidator.FindUnreferencedFindingLines("[EVENT 0042] Finding", ["EVENT|42"]).Count == 0 &&
+    ReportCitationValidator.GetFindingCoverage("[EVENT 0042]", ["EVENT|42"]).ReferencedCount == 1,
+    "Report citations normalize numeric event identifiers consistently");
 var incompleteCitations = ReportCitationValidator.Validate(["[EVENT 42\n[TASK unfinished", "[ENTITY"], []);
 Check(incompleteCitations.Malformed.Count == 3 && incompleteCitations.Unknown.Count == 0,
     "Report citations detect missing closing brackets across lines");
