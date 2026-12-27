@@ -1002,9 +1002,23 @@ internal static class CommunityEndpoints
             var blackOpsAllowed=await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value.Id,"ReadSurface",ct);
             await using var cmd=db.CreateCommand("SELECT n.id,n.ticket,n.summary,n.created_at,t.subject,n.operation,o.title FROM astatradon.support_notifications n LEFT JOIN astatradon.support_tickets t ON t.id=n.ticket LEFT JOIN astatradon.black_ops_operations o ON o.id=n.operation WHERE n.account=$1 AND n.read_at IS NULL AND (n.operation IS NULL OR ($2 AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members m WHERE m.operation=n.operation AND m.account=n.account))) ORDER BY n.created_at DESC,n.id DESC LIMIT 50");cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(blackOpsAllowed);await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct)){var hasTicket=!rd.IsDBNull(1);var hasOperation=!rd.IsDBNull(5);var ticketId=hasTicket?rd.GetInt64(1):0L;rows.Add(new{id=rd.GetInt64(0),ticketId,operationId=hasOperation?rd.GetGuid(5):(Guid?)null,summary=rd.GetString(2),createdAt=rd.GetDateTime(3),subject=hasTicket?rd.GetString(4):hasOperation?rd.GetString(6):"Уведомление аккаунта",type=hasTicket?"support":hasOperation?"black_ops":"account"});}ctx.Response.Headers.CacheControl="no-store";return Results.Ok(rows);
         });
-        app.MapPut("/account/notifications/{id:long}/read",async(HttpContext ctx,long id,CancellationToken ct)=>
+        app.MapPut("/account/notifications/{id:long}/read", async (HttpContext ctx, long id, CancellationToken ct) =>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();await using var cmd=db.CreateCommand("UPDATE astatradon.support_notifications SET read_at=now() WHERE id=$1 AND account=$2 AND read_at IS NULL");cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);return await cmd.ExecuteNonQueryAsync(ct)>0?Results.NoContent():Results.NotFound();
+            if (db is null) return Results.StatusCode(503);
+            var actor = await Actor(db, ctx, ct);
+            if (actor is null) return Results.Unauthorized();
+            var blackOpsAllowed = await BlackOperationsPermissions.HasAsync(db, ctx, actor.Value.Id, "ReadSurface", ct);
+            await using var cmd = db.CreateCommand("""
+                UPDATE astatradon.support_notifications n SET read_at=now()
+                WHERE n.id=$1 AND n.account=$2 AND n.read_at IS NULL
+                  AND (n.operation IS NULL OR ($3 AND EXISTS(
+                    SELECT 1 FROM astatradon.black_ops_operation_members m
+                    WHERE m.operation=n.operation AND m.account=n.account)))
+                """);
+            cmd.Parameters.AddWithValue(id);
+            cmd.Parameters.AddWithValue(actor.Value.Id);
+            cmd.Parameters.AddWithValue(blackOpsAllowed);
+            return await cmd.ExecuteNonQueryAsync(ct)>0 ? Results.NoContent() : Results.NotFound();
         });
         app.MapGet("/support/tickets", async (HttpContext ctx, CancellationToken ct) =>
         {

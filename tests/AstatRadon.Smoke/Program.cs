@@ -46,6 +46,14 @@ var shadowDates = ShadowSnapshotComparison.AssessCertificateDates(
 if (!shadowDates.Select(x => x.State).SequenceEqual(new[] { "expired", "expiring", "valid", "unknown" }))
     throw new Exception("SHADOW certificate date assessment failed.");
 
+var notificationEndpoints = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "CommunityEndpoints.cs"));
+var notificationReadStart = notificationEndpoints.IndexOf("/account/notifications/{id:long}/read", StringComparison.Ordinal);
+var notificationReadEnd = notificationEndpoints.IndexOf("/support/tickets", notificationReadStart, StringComparison.Ordinal);
+var notificationReadHandler = notificationEndpoints[notificationReadStart..notificationReadEnd];
+Check(notificationReadHandler.Contains("BlackOperationsPermissions.HasAsync", StringComparison.Ordinal) &&
+      notificationReadHandler.Contains("black_ops_operation_members", StringComparison.Ordinal) &&
+      notificationReadHandler.Contains("n.account=$2", StringComparison.Ordinal),
+      "Marking notifications read requires ownership and current BLACK OPS access");
 var manifestFixture = JsonSerializer.SerializeToUtf8Bytes(new { format = EvidenceManifest.Format,
     entries = new[] { new { recordId = "one", name = "original", expectedSha256 = new string('a', 64), recordedSizeBytes = 10 } } });
 try
