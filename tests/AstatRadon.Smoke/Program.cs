@@ -165,8 +165,8 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     Check(CustomWorkflowDefinition.Import(workflowBytes).Length == 2, "Custom workflow JSON round trips");
     try { CustomWorkflowDefinition.Import(new byte[CustomWorkflowDefinition.MaximumJsonBytes + 1]); throw new Exception("Oversized workflow accepted"); }
     catch (InvalidDataException) { }
-    var snapshotQuote = (char)34;
-    var unexpectedWorkflow = Encoding.UTF8.GetString(workflowBytes).Replace($"{snapshotQuote}Title{snapshotQuote}:", $"{snapshotQuote}Unexpected{snapshotQuote}: 1, {snapshotQuote}Title{snapshotQuote}:", StringComparison.Ordinal);
+    var quote = (char)34;
+    var unexpectedWorkflow = Encoding.UTF8.GetString(workflowBytes).Replace($"{quote}Title{quote}:", $"{quote}Unexpected{quote}: 1, {quote}Title{quote}:", StringComparison.Ordinal);
     try { CustomWorkflowDefinition.Import(Encoding.UTF8.GetBytes(unexpectedWorkflow)); throw new Exception("Unknown workflow fields accepted"); }
     catch (JsonException) { }
     CustomWorkflowStep[] valid = [new("Sources", "Record source details", 1, [], false),
