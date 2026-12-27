@@ -2897,3 +2897,9 @@ escaped backslashes. Core Release build passed; regression coverage added.
 
 Report citation parsing detects an unclosed reference before the next reference.
 Core Release build passed. Added regression coverage.
+
+## Operation Report · save preflight
+
+Desktop checks report size and citation syntax before offering server storage.
+Invalid drafts remain available for local export. Server authorization and
+reference checks remain authoritative. Windows Desktop Release build passed.
