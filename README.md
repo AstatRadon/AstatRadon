@@ -2,6 +2,8 @@
 
 # AstatRadon Intelligence Platform
 
+**Windows x64 · 0.5.0 Beta · Community Edition**
+
 **Экспериментальная платформа цифровой разведки, исследований безопасности и цифровой криминалистики.**
 
 [Официальный сайт](https://astatradon.online/) · [ASTAT BLACK OPS](https://astatradon.online/black-ops/) · [English](README.en.md) · [Roadmap](DEVELOPMENT_ROADMAP.md)
