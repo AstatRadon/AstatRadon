@@ -43,5 +43,6 @@
     "status": "experimental"
   },
   "transparency": "https://astatradon.online/transparency/",
-  "downloads": "https://astatradon.online/downloads/"
+  "downloads": "https://astatradon.online/downloads/",
+  "documentation": "https://astatradon.online/docs/"
 }

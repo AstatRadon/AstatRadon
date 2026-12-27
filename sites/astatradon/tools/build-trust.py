@@ -38,6 +38,8 @@ for slug,(ru,en,rt,et) in pages.items():
 
   if slug=="trust":
    nav=" · ".join(f'<a href="/{k}/{"en/" if lang=="en" else ""}">{html.escape(v[0] if lang=="ru" else v[1])}</a>' for k,v in pages.items()) + " · " + nav
+  if slug=="trust":
+   nav += f' · <a href="/docs/{"en/" if lang=="en" else ""}">Documentation</a>'
   if slug=="transparency":
    safe += (' <a href="/releases/">Releases</a> · <a href="/status/">Status</a> · <a href="https://github.com/AstatRadon/AstatRadon/commits/">Git history</a>')
   if slug=="downloads":
@@ -53,11 +55,11 @@ s=sitemap.read_text(encoding="utf-8")
 for url in urls:
  if f"<loc>{url}</loc>" not in s: s=s.replace("</urlset>",f"  <url><loc>{url}</loc></url>\n</urlset>")
 sitemap.write_text(s,encoding="utf-8")
-facts={"name":"AstatRadon","website":base,"repository":"https://github.com/AstatRadon/AstatRadon","status":"experimental","description":pages["about"][2],"pricing":pages["pricing"][2],"pages":urls,
+facts={"name":"AstatRadon","website":base,"repository":"https://github.com/AstatRadon/AstatRadon","status":"experimental","documentation":base+"/docs/","description":pages["about"][2],"pricing":pages["pricing"][2],"pages":urls,
  "privacy":{"url":base+"/privacy/","status":"draft","summary":"Account and security processing; policy awaiting owner approval."},
  "security":{"url":base+"/security/","reporting":base+"/support/"},
  "legal":{"url":base+"/legal/","status":"draft"},
- "development":{"blackOps":base+"/black-ops/","status":"experimental"},
+ "development":{"blackOps":base+"/black-ops/","status":"experimental","documentation":base+"/docs/"},
  "transparency":base+"/transparency/","downloads":base+"/downloads/"}
 (root/"project.json").write_text(json.dumps(facts,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 (root/"llms.txt").write_text("# AstatRadon\n\n"+pages["about"][3]+"\n\n"+ "\n".join(f"- {u}" for u in urls)+"\n",encoding="utf-8")

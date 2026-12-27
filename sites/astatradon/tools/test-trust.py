@@ -40,3 +40,11 @@ for lang in ("", "en/"):
  privacy=(root/"privacy"/lang/"index.html").read_text(encoding="utf-8-sig")
  assert "2026-12-14-draft-1" in privacy
  for period in ("180", "90"): assert period in privacy
+
+for lang in ("", "en/"):
+ p=Page()
+ p.feed((root/"docs"/lang/"index.html").read_text(encoding="utf-8-sig"))
+ url="https://astatradon.online/docs/"+lang
+ assert p.canonical==[url] and {"ru","en"} <= set(p.lang) and url in urls
+assert facts["documentation"]=="https://astatradon.online/docs/"
+print("Bilingual technical documentation verified")
