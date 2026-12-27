@@ -28,6 +28,9 @@ for slug,(ru,en,rt,et) in pages.items():
   else:
    schema={"@context":"https://schema.org","@type":"WebPage","name":title,"url":url,"inLanguage":lang}
   safe=html.escape(body)
+  if slug=="pricing":
+   safe += (" Будущие платные расширения возможны только после явного согласия и показа цены и условий. Скрытые платежи и принудительные покупки не предусмотрены." if lang=="ru" else " Future paid extensions would require explicit consent and advance display of price and terms. Hidden charges and forced purchases are not planned.")
+
   if slug=="trust":
    nav=" · ".join(f'<a href="/{k}/{"en/" if lang=="en" else ""}">{html.escape(v[0] if lang=="ru" else v[1])}</a>' for k,v in pages.items()) + " · " + nav
   if slug=="transparency":
