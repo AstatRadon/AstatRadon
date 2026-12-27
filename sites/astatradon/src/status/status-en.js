@@ -36,7 +36,7 @@ async function checkDownloads() {
     if (!response.ok) return { name: 'Downloads', state: response.status >= 500 ? 'Outage' : 'Degraded', description: `Release manifest unavailable (HTTP ${response.status}).` };
     const manifest = await response.json();
     const valid = typeof manifest.version === 'string' && Array.isArray(manifest.parts) && manifest.parts.length > 0;
-    return { name: 'Downloads', state: valid ? 'Operational' : 'Degraded', description: valid ? `Release manifest ${manifest.version} available.` : 'Release manifest имеет неверный формат.' };
+    return { name: 'Downloads', state: valid ? 'Operational' : 'Degraded', description: valid ? `Release manifest ${manifest.version} available.` : 'Release manifest has invalid format.' };
   } catch {
     return { name: 'Downloads', state: 'Unknown', description: 'Release manifest check did not finish.' };
   }
@@ -185,8 +185,8 @@ async function loadIncidents() {
     render(planned, upcoming, 'No maintenance scheduled.', true);
     render(root, visible, 'No active incidents or recent records.');
   } catch {
-    root.textContent = 'Список инцидентов временно неavailable.';
-    planned.textContent = 'Список плановых работ временно неavailable.';
+    root.textContent = 'Incident list temporarily unavailable.';
+    planned.textContent = 'Maintenance list temporarily unavailable.';
   }
 }
 
