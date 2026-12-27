@@ -184,6 +184,13 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     Check(!rejected.Tasks.Single(t => t.Id == b).Ready, "Workflow requires approved independent review");
     var cyclic = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null), new(b, "open", [a], false, null)]);
     Check(cyclic.HasCycle && cyclic.LongestChain.Count == 0, "Workflow detects cycles");
+    var cyclePath = OperationWorkflowAnalysis.FindCycle([new(a, "open", [b], false, null), new(b, "open", [a], false, null)]);
+    Check(cyclePath.Count == 3 && cyclePath[0] == cyclePath[^1] && cyclePath.Contains(a) && cyclePath.Contains(b),
+        "Workflow returns a closed path for a dependency cycle");
+    Check(OperationWorkflowAnalysis.FindCycle(tasks).Count == 0 &&
+        OperationWorkflowAnalysis.FindCycle([new(a, "open", [a], false, null)]).SequenceEqual(new[] { a, a }) &&
+        OperationWorkflowAnalysis.FindCycle([new(a, "open", [b], false, null)]).Count == 0,
+        "Workflow distinguishes self cycles, missing tasks and acyclic dependencies");
     var missing = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null)]);
     Check(!missing.Tasks[0].Ready, "Workflow treats missing prerequisites as blockers");
 }

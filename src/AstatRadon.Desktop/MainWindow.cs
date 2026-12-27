@@ -8593,6 +8593,7 @@ try {
                             task.TryGetProperty("requiresIndependentReview", out var review) && review.ValueKind == JsonValueKind.True,
                             TaskGraphText(task, "reviewDecision"))).ToArray();
                         var analysis = OperationWorkflowAnalysis.Analyze(analysisTasks);
+                        var cyclePath = analysis.HasCycle ? OperationWorkflowAnalysis.FindCycle(analysisTasks) : Array.Empty<Guid>();
                         var stateById = analysis.Tasks.ToDictionary(t => t.Id);
                         var chainIds = analysis.LongestChain.ToHashSet();
                         var readyCount = analysis.Tasks.Count(t => t.Ready);
@@ -8606,6 +8607,12 @@ try {
                                 $"Готовы к работе · {readyCount} из {analysis.Tasks.Count}. Самая длинная цепочка · {analysis.LongestChain.Count} задач.",
                             Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap
                         });
+                        if (cyclePath.Count > 0)
+                            graphPanel.Children.Add(new TextBlock
+                            {
+                                Text = "Цикл зависимостей · " + string.Join(" → ", cyclePath.Select(id => TaskGraphText(byId[id], "title"))),
+                                Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap
+                            });
                         graphPanel.Children.Add(new TextBlock
                         {
                             Text = "Цепочка · " + string.Join(" → ", analysis.LongestChain.Select(id => TaskGraphText(byId[id], "title"))),

@@ -6,6 +6,53 @@ public sealed record WorkflowAnalysis(IReadOnlyList<WorkflowTaskState> Tasks, IR
 
 public static class OperationWorkflowAnalysis
 {
+    // Return a closed dependency path when a cycle exists, including self-dependencies.
+    public static IReadOnlyList<Guid> FindCycle(IReadOnlyList<WorkflowTask> tasks)
+    {
+        ArgumentNullException.ThrowIfNull(tasks);
+        var byId = tasks.ToDictionary(t => t.Id);
+        var state = new Dictionary<Guid, int>();
+        var path = new List<Guid>();
+        var positions = new Dictionary<Guid, int>();
+        var stack = new Stack<(Guid Id, IEnumerator<Guid> Parents)>();
+        void Enter(Guid id)
+        {
+            state[id] = 1;
+            positions[id] = path.Count;
+            path.Add(id);
+            stack.Push((id, byId[id].Prerequisites.Distinct().Order().GetEnumerator()));
+        }
+        try
+        {
+            foreach (var root in byId.Keys.Order())
+            {
+                if (state.ContainsKey(root)) continue;
+                Enter(root);
+                while (stack.Count > 0)
+                {
+                    var (id, parents) = stack.Peek();
+                    if (!parents.MoveNext())
+                    {
+                        stack.Pop().Parents.Dispose();
+                        state[id] = 2;
+                        positions.Remove(id);
+                        path.RemoveAt(path.Count - 1);
+                        continue;
+                    }
+                    var parent = parents.Current;
+                    if (!byId.ContainsKey(parent)) continue;
+                    if (!state.TryGetValue(parent, out var color)) Enter(parent);
+                    else if (color == 1) return path.Skip(positions[parent]).Append(parent).ToArray();
+                }
+            }
+            return Array.Empty<Guid>();
+        }
+        finally
+        {
+            foreach (var frame in stack) frame.Parents.Dispose();
+        }
+    }
+
     // Return affected unfinished tasks once, including through completed intermediate nodes.
     public static IReadOnlyList<Guid> DownstreamTasks(IReadOnlyList<WorkflowTask> tasks, Guid root)
     {
