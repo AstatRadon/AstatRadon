@@ -2056,6 +2056,7 @@ internal static class ServerChecks
         unavailableDatabasePortReservation.Stop();
         await using var unavailableDatabaseHost = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
             builder.UseContentRoot(Path.Combine(sourceRoot, "AstatRadon.Server"))
+                .UseSetting("AuthenticationRateLimit:RequestsPerMinute", "1000")
                 .UseSetting("ConnectionStrings:Accounts", $"Host=127.0.0.1;Port={unavailableDatabasePort};Username=health-test;Password=health-test;Database=health-test;Timeout=2;Command Timeout=3;Pooling=false"));
         using var unavailableDatabaseHttp = unavailableDatabaseHost.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
         foreach (var route in new[] { "/health", "/api/health" })
