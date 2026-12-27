@@ -13,6 +13,15 @@ async function showRelease() {
    row.textContent = label + " В· " + value;
    output.append(row);
   }
+  if (r.sbom === "dependency-sbom.spdx.json" && /^[a-f0-9]{64}$/i.test(r.sbomSha256)) {
+   const link = document.createElement("a");
+   link.href = "/download/dependency-sbom.spdx.json";
+   link.textContent = document.documentElement.lang === "ru" ? "Список компонентов (SPDX)" : "Component inventory (SPDX)";
+   output.append(link);
+   const hash = document.createElement("p");
+   hash.textContent = "SBOM SHA-256 · " + r.sbomSha256;
+   output.append(hash);
+  }
  } catch {
   output.textContent = document.documentElement.lang === "ru" ? "РњР°РЅРёС„РµСЃС‚ РІС‹РїСѓСЃРєР° РЅРµРґРѕСЃС‚СѓРїРµРЅ." : "Release manifest unavailable.";
  }
