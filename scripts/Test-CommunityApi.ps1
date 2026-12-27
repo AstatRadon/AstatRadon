@@ -1171,7 +1171,7 @@ $probe$;
     $dueDateAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_due_date_changed' AND detail LIKE 'Task ${taskId} deadline changed from%'")
     if($dueDateAuditCount -ne 2){throw "Deadline update and clearing should each be audited; found $dueDateAuditCount."}
     function Get-FixtureTaskVersion($id) {
-        $items=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/tasks") -SkipCertificateCheck -Headers $otherHeaders)
+        $items=(Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -SkipCertificateCheck -Headers $otherHeaders).Content | ConvertFrom-Json -DateKind String
         $version=($items|Where-Object{$_.id -eq $id}).updatedAt
         if(!$version){throw "Missing task version for $id"}
         return $version
