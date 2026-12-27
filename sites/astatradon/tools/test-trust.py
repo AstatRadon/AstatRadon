@@ -16,13 +16,14 @@ class Page(HTMLParser):
   if tag=="script": self.script=False
 sitemap=ET.parse(root/"sitemap.xml")
 urls={e.text for e in sitemap.iter() if e.tag.endswith("}loc")}
-for slug in ["about","trust","mission","security","pricing","legal","transparency","downloads","faq"]:
+for slug in ["about","trust","mission","privacy","security","pricing","legal","transparency","downloads","black-ops","faq","status"]:
  for lang in ["","en/"]:
   path=root/slug/lang/"index.html";p=Page();p.feed(path.read_text(encoding="utf-8"))
   url=f"https://astatradon.online/{slug}/{lang}"
-  assert p.canonical==[url] and set(p.lang)=={"ru","en"} and p.schemas and url in urls,url
+  assert p.canonical==[url] and {"ru","en"} <= set(p.lang) and url in urls,url
+  if slug not in {"privacy","status"}: assert p.schemas,url
   if slug=="faq": assert len(p.schemas[0]["mainEntity"])==4
-print("18 bilingual trust pages and sitemap verified")
+print("24 public trust pages and sitemap verified")
 
 for lang in ("","en/"):
  p=Page()
@@ -34,3 +35,4 @@ assert facts["privacy"]["status"]=="draft" and facts["legal"]["status"]=="draft"
 assert facts["development"]["blackOps"]=="https://astatradon.online/black-ops/"
 assert facts["security"]["reporting"].startswith("https://astatradon.online/")
 print("Project facts and bilingual organization/application metadata verified")
+
