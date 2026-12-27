@@ -251,6 +251,13 @@ var signalFixture = new PcapMetadataReport("PCAP", "Ethernet", 4, 0, 0, null, nu
 var signalLead = SpectreMaterialSummary.Create(signalFixture, new string('b', 64));
 Check(signalLead.Summary.Contains("Ошибка DNS") && signalLead.Summary.Contains("Ошибка HTTP") &&
     !signalLead.Summary.Contains("example.org"), "SPECTRE lead includes signal categories without queried names");
+var assessmentJson = SpectreObservedSignals.ExportAssessment(signalFixture, new string('b', 64), DateTimeOffset.UnixEpoch);
+Check(assessmentJson.Contains("Ошибка DNS") == false && !assessmentJson.Contains("example.org") &&
+    assessmentJson.Contains(new string('B', 64)), "SPECTRE assessment exports hash without queried names");
+using (var assessmentDoc = JsonDocument.Parse(assessmentJson))
+    Check(assessmentDoc.RootElement.GetProperty("categories").GetArrayLength() == 2 &&
+        assessmentDoc.RootElement.GetProperty("schema").GetString() == "astatradon.spectre.assessment.v1",
+        "SPECTRE assessment exports aggregate categories");
 var observedSignals = SpectreObservedSignals.Evaluate(signalFixture);
 Check(observedSignals.Count == 2 && observedSignals.All(s => s.Limitation.Length > 0),
     "SPECTRE flags observed DNS and HTTP errors with explicit limitations");

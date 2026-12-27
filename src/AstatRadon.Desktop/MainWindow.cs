@@ -3326,6 +3326,23 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось оценить признаки: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("Экспорт оценки SPECTRE (JSON)", async () =>
+        {
+            if (latestCaptureReport is not { } report || latestCaptureSha256 is not { } hash)
+            { status.Text = "Сначала проанализируйте захват."; return; }
+            try
+            {
+                var json = SpectreObservedSignals.ExportAssessment(report, hash, DateTimeOffset.UtcNow);
+                var picker = new FileSavePicker { SuggestedFileName = "astatradon-spectre-assessment" };
+                picker.FileTypeChoices.Add("JSON", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return;
+                await FileIO.WriteTextAsync(file, json);
+                status.Text = "Сводка признаков сохранена без адресов и содержимого пакетов.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось экспортировать оценку: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Проверить всплески SPECTRE", async () =>
         {
             if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте захват."; return; }
