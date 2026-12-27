@@ -30,6 +30,7 @@ public static class CustodyExportVerifier
         message = "Некорректный формат экспорта.";
         try
         {
+            if (!UniqueJsonFields.AreUnique(export)) return false;
             if (export.GetProperty("format").GetString() != "astatradon-black-vault-custody-v1") return false;
             var material = export.GetProperty("materialId").GetGuid();
             var events = export.GetProperty("events");

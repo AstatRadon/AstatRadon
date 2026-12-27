@@ -212,3 +212,5 @@ SHA-256 verification reports bytes read and supports cancellation.
 Forensic timeline imports reject duplicate JSON fields regardless of case.
 
 Vulnerability snapshot imports reject duplicate JSON fields.
+
+Report and custody verification reject duplicate JSON fields.

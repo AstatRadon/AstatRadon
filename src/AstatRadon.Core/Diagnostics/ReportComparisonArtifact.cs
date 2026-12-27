@@ -16,6 +16,7 @@ public static class ReportComparisonArtifact
         {
             using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 32 });
             var root = doc.RootElement;
+            if (!UniqueJsonFields.AreUnique(root)) return false;
             if (root.GetProperty("format").GetString() != "astatradon-report-comparison-v1" ||
                 root.GetProperty("operationId").GetGuid() != operationId ||
                 !root.GetProperty("comparedAtUtc").TryGetDateTimeOffset(out _)) return false;

@@ -12,6 +12,7 @@ public static class EvidenceVerificationReport
         if (bytes.Length > MaximumBytes) throw new InvalidDataException("Отчёт превышает предел 8 МБ.");
         using var document = JsonDocument.Parse(bytes);
         var root = document.RootElement;
+        if (!UniqueJsonFields.AreUnique(root)) throw new InvalidDataException("Duplicate report fields.");
         if (root.GetProperty("format").GetString() != Format) throw new InvalidDataException("Формат отчёта не поддерживается.");
         var rows = root.GetProperty("results");
         if (rows.ValueKind != JsonValueKind.Array || rows.GetArrayLength() > 10000)

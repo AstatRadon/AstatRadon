@@ -69,6 +69,17 @@ var reportFixture = JsonSerializer.SerializeToUtf8Bytes(new
     format = EvidenceVerificationReport.Format, total = 1, matched = 1,
     results = new[] { new EvidenceVerificationResult("one", DateTimeOffset.UnixEpoch, true, "fixture") }
 });
+using (var duplicateFieldsDoc = JsonDocument.Parse("""{"outer":[{"id":1,"ID":2}]}"""))
+    Check(!UniqueJsonFields.AreUnique(duplicateFieldsDoc.RootElement), "Nested duplicate fields are rejected");
+try
+{
+    var field = (char)34;
+    var duplicateReport = Encoding.UTF8.GetString(reportFixture).Replace(
+        $"{field}total{field}:1", $"{field}total{field}:1,{field}TOTAL{field}:2", StringComparison.Ordinal);
+    EvidenceVerificationReport.Parse(Encoding.UTF8.GetBytes(duplicateReport));
+    throw new InvalidOperationException("Duplicate report field accepted.");
+}
+catch (InvalidDataException) { }
 var parsedReport = EvidenceVerificationReport.Parse(reportFixture);
 Check(parsedReport.Count == 1 && EvidenceVerificationReport.Compare(parsedReport,
     [new("one", DateTimeOffset.UnixEpoch, false, "changed"), new("two", DateTimeOffset.UnixEpoch, true, "new")])
