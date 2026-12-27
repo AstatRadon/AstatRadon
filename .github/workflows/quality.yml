@@ -158,6 +158,9 @@ jobs:
         shell: pwsh
         run: ./scripts/Test-BlackOpsSiteCandidate.Tests.ps1
 
+      - name: Verify public trust pages
+        run: python sites/astatradon/tools/test-trust.py
+
       - name: Verify BLACK OPS responsive accessibility
         run: node sites/astatradon/tools/test-blackops-browser.cjs
 

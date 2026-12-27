@@ -1,0 +1,46 @@
+# AstatRadon
+
+## О проекте / About
+AstatRadon — независимый экспериментальный проект кибербезопасности и цифровых расследований. Проект находится в разработке.
+AstatRadon is an independent experimental cybersecurity and digital investigation project. It is under development.
+https://astatradon.online/about/
+
+## Центр доверия / Trust center
+Здесь собраны сведения о безопасности, конфиденциальности, проверке сборок и публичной отчётности.
+Find information on security, privacy, build verification and public reporting here.
+https://astatradon.online/trust/
+
+## Миссия / Mission
+Интернет не должен быть убежищем для киберпреступности. Цифровые следы имеют значение. Доказательства имеют значение. Ответственность имеет значение. Мы исследуем, анализируем и документируем, содействуя законному реагированию. Мы не занимаемся самосудом и не обладаем полномочиями правоохранительных органов. Приватность защищает людей.
+The internet should not be a refuge for cybercrime. Digital traces matter. Evidence matters. Responsibility matters. We research, analyze and document to support lawful responses. We do not engage in vigilantism or claim law enforcement powers. Privacy protects people.
+https://astatradon.online/mission/
+
+## Безопасность / Security
+Доступ к закрытым функциям проверяется сервером. Для BLACK OPS предусмотрены отдельные полномочия и MFA. Сообщения об уязвимостях направляйте через доступный канал поддержки. Не публикуйте секреты.
+The server checks access to restricted functions. BLACK OPS uses separate permissions and MFA. Report vulnerabilities through the available support channel. Do not publish secrets.
+https://astatradon.online/security/
+
+## Тарифы / Pricing
+Базовые доступные функции не требуют оплаты. Подключённой системы оплаты и публичного каталога платных тарифов сейчас нет. Покупки и списания через платформу не выполняются. Бесплатные возможности доступны без покупки.
+Available basic features require no payment. No payment system or public paid-plan catalog is currently connected. The platform does not process purchases or charges. Free features remain available without a purchase.
+https://astatradon.online/pricing/
+
+## Правовая информация / Legal information
+Правовые документы находятся на проверке владельцем. Условия и политика конфиденциальности доступны по ссылкам ниже как черновики. Применимые условия требуют утверждения.
+Legal documents are under owner review. Terms and privacy policy are linked below as drafts. Applicable terms require approval.
+https://astatradon.online/legal/
+
+## Прозрачность / Transparency
+Публичные изменения публикуются в журнале выпусков и истории репозитория. Сводные отчёты об обращениях и исправлениях будут размещаться после проверки данных. Числа обращений пока не опубликованы.
+Public changes appear in release notes and repository history. Aggregate reports on submissions and fixes will be published after verification. Submission counts have not been published.
+https://astatradon.online/transparency/
+
+## Проверка загрузок / Verify downloads
+Список доступных выпусков и контрольные суммы приведены на странице Releases. В Windows вычислите SHA-256 командой Get-FileHash -Algorithm SHA256 <путь к файлу> и сравните с опубликованным значением. Контрольная сумма сама по себе не подтверждает авторство.
+Available releases and checksums are listed on the Releases page. On Windows run Get-FileHash -Algorithm SHA256 <file path> and compare with the published value. A checksum alone does not establish authorship.
+https://astatradon.online/downloads/
+
+## Частые вопросы / FAQ
+Что такое AstatRadon? Независимая экспериментальная платформа цифровых расследований. Нужна ли оплата? Базовые доступные функции бесплатны. Есть ли полномочия полиции? Нет. Можно ли проверять чужие системы? Только при наличии разрешения.
+What is AstatRadon? An independent experimental digital investigation platform. Is payment required? Available basic features are free. Is it a police agency? No. May I test other systems? Only with authorization.
+https://astatradon.online/faq/

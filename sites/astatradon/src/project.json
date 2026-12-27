@@ -1,0 +1,28 @@
+{
+  "name": "AstatRadon",
+  "website": "https://astatradon.online",
+  "repository": "https://github.com/AstatRadon/AstatRadon",
+  "status": "experimental",
+  "description": "AstatRadon — независимый экспериментальный проект кибербезопасности и цифровых расследований. Проект находится в разработке.",
+  "pricing": "Базовые доступные функции не требуют оплаты. Подключённой системы оплаты и публичного каталога платных тарифов сейчас нет. Покупки и списания через платформу не выполняются. Бесплатные возможности доступны без покупки.",
+  "pages": [
+    "https://astatradon.online/about/",
+    "https://astatradon.online/about/en/",
+    "https://astatradon.online/trust/",
+    "https://astatradon.online/trust/en/",
+    "https://astatradon.online/mission/",
+    "https://astatradon.online/mission/en/",
+    "https://astatradon.online/security/",
+    "https://astatradon.online/security/en/",
+    "https://astatradon.online/pricing/",
+    "https://astatradon.online/pricing/en/",
+    "https://astatradon.online/legal/",
+    "https://astatradon.online/legal/en/",
+    "https://astatradon.online/transparency/",
+    "https://astatradon.online/transparency/en/",
+    "https://astatradon.online/downloads/",
+    "https://astatradon.online/downloads/en/",
+    "https://astatradon.online/faq/",
+    "https://astatradon.online/faq/en/"
+  ]
+}

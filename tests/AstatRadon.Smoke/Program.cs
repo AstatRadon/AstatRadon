@@ -277,6 +277,16 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
         result.Entries.All(x => x.Kind != "TASK" || x.Id != "b"),
         "Report timeline collapses duplicate records and excludes conflicting identities");
 }
+using (var pages = System.Text.Json.JsonDocument.Parse("""[{"id":7},{"id":9},{"id":9},{"id":0}]"""))
+{
+    var rows = pages.RootElement.EnumerateArray().ToArray();
+    Check(ReportMessagePage.TryGetNextCursor(rows[..2], 10, out var cursor) && cursor == 7,
+        "Room report accepts ascending pages and uses the oldest ID");
+    Check(!ReportMessagePage.TryGetNextCursor(rows[..3], 10, out _) &&
+        !ReportMessagePage.TryGetNextCursor(rows[..2], 9, out _) &&
+        !ReportMessagePage.TryGetNextCursor(rows[3..], null, out _),
+        "Room report rejects duplicate, overlapping and invalid message IDs");
+}
 var reportText = "Отчёт\nEvidence";
 var reportHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reportText)));
 using (var zoneTest = System.Text.Json.JsonDocument.Parse("""[{"id":1,"createdAt":"2026-01-01T12:00:00"},{"id":2,"createdAt":"2026-01-01T12:00:00Z"},{"id":3,"createdAt":"2026-01-01T12:00:00-03:00"}]"""))

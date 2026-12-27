@@ -6146,14 +6146,14 @@ try {
                                 while (more && messages.Count < 5000)
                                 {
                                     var page = await account.GetBlackOperationsMessagesAsync(operation.Id, room, before);
+                                    if (!AstatRadon.Core.Diagnostics.ReportMessagePage.TryGetNextCursor(page, before, out var next))
+                                    {
+                                        unavailable = true;
+                                        break;
+                                    }
                                     messages.AddRange(page);
                                     more = page.Count == 100;
-                                    if (page.Count > 0)
-                                    {
-                                        var next = page[^1].GetProperty("id").GetInt64();
-                                        if (before.HasValue && next >= before.Value) { unavailable = true; break; }
-                                        before = next;
-                                    }
+                                    before = next;
                                 }
                             }
                             catch (Exception) { unavailable = true; }

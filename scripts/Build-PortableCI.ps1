@@ -14,6 +14,7 @@ Publish-PortableProject 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj' $desk
 Publish-PortableProject 'src/AstatRadon.Startup/AstatRadon.Startup.csproj' $stage
 Publish-PortableProject 'src/AstatRadon.Startup/Probe/Probe.csproj' $probe
 Get-ChildItem -LiteralPath $stage -File -Recurse -Filter '*.pdb' | Remove-Item -Force
+& ./scripts/Export-DependencySbom.ps1 -AssetsFile 'src/AstatRadon.Desktop/obj/project.assets.json' -OutputFile (Join-Path $stage 'dependency-sbom.spdx.json')
 & ./scripts/Collect-ThirdPartyNotices.ps1 -AssetsFile 'src/AstatRadon.Desktop/obj/project.assets.json' -OutputDirectory $stage
 $manifest = foreach ($file in Get-ChildItem -LiteralPath $desktop -File -Recurse) {
     $relative = $file.FullName.Substring($desktop.Length + 1)
