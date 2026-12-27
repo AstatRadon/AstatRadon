@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text;
 
 namespace AstatRadon.Core.Diagnostics;
 
@@ -10,7 +11,8 @@ public static class ReportComparisonArtifact
     public static bool Verify(string json, Guid operationId, int beforeVersion, string before,
         string? beforeHash, int afterVersion, string after, string? afterHash)
     {
-        if (json.Length > MaximumBytes || !ReportContentIntegrity.Verify(before, beforeHash) ||
+        if (json.Length > MaximumBytes || Encoding.UTF8.GetByteCount(json) > MaximumBytes ||
+            !ReportContentIntegrity.Verify(before, beforeHash) ||
             !ReportContentIntegrity.Verify(after, afterHash)) return false;
         try
         {

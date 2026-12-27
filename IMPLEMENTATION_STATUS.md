@@ -2879,3 +2879,8 @@ references. Added validation tests for references and storage length.
 
 Edited Tactical AI hypotheses reject references outside the selected records.
 Core Release build passed. Full regression verification follows in CI.
+
+## Operation Report · UTF-8 byte limit
+
+Comparison artifact verification enforces the byte limit for UTF-8 input.
+Core Release build passed; regression tests cover multibyte overflow.
