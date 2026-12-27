@@ -222,3 +222,5 @@ The homepage links directly to the public BLACK OPS announcement.
 Material transfer rejects control characters in reasons and shows when no destination is available.
 
 Portable CI checks ZIP structure and rejects databases, keys, logs and debug symbols.
+
+BLACK OPS task reassignment notifies eligible operation members with ManageTasks and MFA.
