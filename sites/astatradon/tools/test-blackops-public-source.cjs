@@ -108,3 +108,14 @@ console.log("PASS forensic imports and SHADOW audit disclosure");
 const homeBlackOps = fs.readFileSync(path.join(root, "index.html"), "utf8");
 if (!homeBlackOps.includes('href="/black-ops/announcement/"') || !homeBlackOps.includes('href="/black-ops/"')) throw new Error("Homepage must link directly to the BLACK OPS announcement and division");
 console.log("PASS homepage BLACK OPS discovery links");
+
+if (!/\.bo-modules\s+\.bo-moduleGrid\s*\{[^}]*grid-column\s*:\s*1\s*\/\s*-1/.test(css) ||
+    !/\.bo-modules\s+\.bo-module\s*\{[^}]*min-width\s*:\s*0/.test(css)) {
+  throw new Error("Module cards must span the full section and be allowed to shrink");
+}
+for (const html of [ru, en]) {
+  const section = html.match(/<section id="modules"[\s\S]*?<\/section>/)?.[0];
+  if (!section || !/<div class="bo-moduleGrid">/.test(section) ||
+      !/black-ops\.css\?v=/.test(html)) throw new Error("Module grid or stylesheet version missing");
+}
+console.log("PASS full-width module grid and versioned stylesheet in both languages");
