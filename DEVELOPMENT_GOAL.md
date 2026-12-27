@@ -3826,3 +3826,8 @@ Login and refresh-history cleanup now uses 30 days. Backup and infrastructure-lo
 ## Backup retention review · 2026-12-27
 
 Added a 30-day backup rotation utility with dry-run default and verification of the newest archive before any deletion. No production schedule was installed. Infrastructure logs and actual backup retention remain unverified.
+
+## Infrastructure log retention template · 2026-12-27
+
+Подготовлена конфигурация ротации журналов Nginx на 30 дней. Установка на VPS
+и фактическое удаление старых журналов требуют отдельной проверки.

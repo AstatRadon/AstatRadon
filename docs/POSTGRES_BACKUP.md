@@ -42,3 +42,18 @@ and test application reads against the isolated database. Recover required
 roles and application encryption keys separately from approved secret storage.
 Do not connect a production application to the drill database. Retention and
 deletion require an operator policy and are not performed by these helpers.
+
+## Nginx log retention
+
+The candidate configuration in `docs/nginx/astatradon-logrotate.conf` rotates
+only the two AstatRadon Nginx logs daily, retaining up to 30 rotated files and
+setting a maximum age of 30 days. Nginx is asked to reopen its logs after rotation.
+This is a deployment template and is not installed automatically.
+
+Before installation, inspect the existing system logrotate rules for overlapping
+paths, confirm Nginx executable and permissions, and verify the host runs
+logrotate daily. Run `logrotate --debug /path/to/astatradon-logrotate.conf`
+to inspect the proposed actions without changing logs. Confirm effective
+rotation and disk use after an authorized deployment. Age checks run during
+rotation and do not guarantee deletion at an exact time. System journal,
+hosting, application and backup retention require separate verification.
