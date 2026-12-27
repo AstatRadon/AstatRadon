@@ -3867,25 +3867,6 @@ public sealed class MainWindow : Window
             if (entry.Item2 == "link.graph") { await BuildLocalLinkGraphAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
             if (entry.Item2 == "timeline.local") { await BuildLocalTimelineAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
             if (entry.Item2 == "entities.local") { await BuildLocalEntityManagerAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
-            if (entry.Item2 == "forensic.compare")
-            {
-                try
-                {
-                    var expected = await Prompt("Ожидаемый SHA-256 из независимого источника");
-                    if (expected is null) return;
-                    var picker = new FileOpenPicker();
-                    picker.FileTypeFilter.Add("*");
-                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
-                    var file = await picker.PickSingleFileAsync();
-                    if (file is null) return;
-                    using var stream = await file.OpenStreamForReadAsync();
-                    var comparison = await ForensicIntegrityComparison.CompareAsync(stream, expected);
-                    output.Text = $"Проверка целостности · {file.Name}\nБайт: {comparison.BytesRead}\nОжидаемый SHA-256: {comparison.ExpectedSha256}\nВычисленный SHA-256: {comparison.ActualSha256}\nСовпадает: {(comparison.Matches ? "да" : "нет")}\nИсточник ожидаемого хеша независимо не проверен.";
-                    status.Text = "Сравнение выполнено локально.";
-                }
-                catch (Exception ex) { status.Text = "Не удалось сравнить хеш: " + Explain(ex); }
-                return;
-            }
             if (entry.Item2 == "evidence.verify") { await BuildEvidenceVerificationAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
             if (entry.Item2 == "academy.local") { page = "Academy"; RenderPage(); return; }
             if (RequiresAuthorization(entry.Item2))
@@ -3912,7 +3893,21 @@ public sealed class MainWindow : Window
             status.Text = "Выполняется… Максимальное время — 2 минуты.";
             try
             {
-                if (entry.Item2 == "password.generate")
+                if (entry.Item2 == "forensic.compare")
+                {
+                    var expected = await Prompt("Ожидаемый SHA-256 из независимого источника");
+                    if (expected is null) return;
+                    var picker = new FileOpenPicker();
+                    picker.FileTypeFilter.Add("*");
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var file = await picker.PickSingleFileAsync();
+                    if (file is null) return;
+                    runToken.ThrowIfCancellationRequested();
+                    using var stream = await file.OpenStreamForReadAsync();
+                    var comparison = await ForensicIntegrityComparison.CompareAsync(stream, expected, runToken);
+                    output.Text = $"Проверка целостности · {file.Name}\nБайт: {comparison.BytesRead}\nОжидаемый SHA-256: {comparison.ExpectedSha256}\nВычисленный SHA-256: {comparison.ActualSha256}\nСовпадает: {(comparison.Matches ? "да" : "нет")}\nИсточник ожидаемого хеша независимо не проверен.";
+                }
+                else if (entry.Item2 == "password.generate")
                 {
                     var lengthText = await Prompt("Длина пароля (8–128)", string.IsNullOrWhiteSpace(input.Text) ? "24" : input.Text.Trim());
                     if (!int.TryParse(lengthText, out var length) || length is < 8 or > 128) throw new ArgumentException("Введите целую длину от 8 до 128 символов.");
