@@ -1295,6 +1295,17 @@ $probe$;
         $persistedTemplateTask=@($templateRead|Where-Object{$_.id -eq $templateTask.id -and $_.title -eq $templateTask.title})
         if($persistedTemplateTask.Count -ne 1){throw "Template task was not persisted: $($templateTask.id)."}
     }
+    $cursorTasks=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/tasks?cursor=true") -SkipCertificateCheck -Headers $otherHeaders)
+    if($cursorTasks.Count -lt 2){throw 'Cursor fixture requires at least two tasks.'}
+    $cursorId=$cursorTasks[0].id
+    $cursorRemaining=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/tasks?cursor=true&afterId=$cursorId") -SkipCertificateCheck -Headers $otherHeaders)
+    if($cursorRemaining.Count -ne ($cursorTasks.Count-1) -or $cursorId -in $cursorRemaining.id){throw 'Task cursor did not resume after the selected task.'}
+    $invalidCursor=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks?cursor=true&afterId=invalid") -Method Get -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    Assert-Status $invalidCursor 400 'Invalid task cursor rejected'
+    $expiredCursor=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks?cursor=true&afterId=$([Guid]::NewGuid())") -Method Get -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    Assert-Status $expiredCursor 409 'Unknown task cursor rejected'
+    $mixedCursor=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks?cursor=true&offset=0") -Method Get -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    Assert-Status $mixedCursor 400 'Mixed task pagination rejected'
     $taskPageResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks?offset=0") -SkipCertificateCheck -Headers $otherHeaders
     $legacyTaskResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -SkipCertificateCheck -Headers $otherHeaders
     $taskPage=@(ConvertFrom-Json -InputObject $taskPageResponse.Content)

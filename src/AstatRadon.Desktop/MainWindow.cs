@@ -6041,8 +6041,13 @@ try {
                             }
                         }
                         var taskPages = new WorkflowTaskPageAccumulator<JsonElement>(t => t.GetProperty("id").GetGuid());
+                        Guid? taskCursor = null;
                         while (taskPages.MayHaveMore && !taskPages.HasDuplicates && taskPages.Items.Count < 5000)
-                            taskPages.AddPage(await ReadSection("tasks", () => account.GetBlackOperationsTaskPageAsync(operation.Id, taskPages.Items.Count), emptyPage));
+                        {
+                            var page = await ReadSection("tasks", () => account.GetBlackOperationsTaskCursorPageAsync(operation.Id, taskCursor), emptyPage);
+                            taskPages.AddPage(page);
+                            if (page.Count > 0) taskCursor = page[^1].GetProperty("id").GetGuid();
+                        }
                         if (taskPages.HasDuplicates) unavailableSections.Add("tasks");
                         var tasks = taskPages.Items;
                         bool tasksTruncated = taskPages.MayHaveMore;
@@ -8531,8 +8536,13 @@ try {
                 try
                 {
                     var taskPages = new WorkflowTaskPageAccumulator<JsonElement>(t => t.GetProperty("id").GetGuid(), 1000);
+                    Guid? taskCursor = null;
                     while (taskPages.MayHaveMore && !taskPages.HasDuplicates && taskPages.Items.Count < 1000)
-                        taskPages.AddPage(await account.GetBlackOperationsTaskPageAsync(operation.Id, taskPages.Items.Count));
+                    {
+                        var page = await account.GetBlackOperationsTaskCursorPageAsync(operation.Id, taskCursor);
+                        taskPages.AddPage(page);
+                        if (page.Count > 0) taskCursor = page[^1].GetProperty("id").GetGuid();
+                    }
                     var tasks = taskPages.Items;
                     bool tasksMayBeIncomplete = taskPages.MayHaveMore;
                     if (tasksMayBeIncomplete)

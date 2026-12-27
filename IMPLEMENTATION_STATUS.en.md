@@ -238,3 +238,5 @@ Operation Workflow displays a closed dependency cycle path when one is detected.
 Independent workflow branches retain their readiness when another branch contains a cycle.
 
 Operation Center and reports detect duplicate task IDs across pages. Offset pagination can still miss changes without duplicates.
+
+Task pagination supports an operation-scoped creation-time and ID cursor. It is not a transactional snapshot.

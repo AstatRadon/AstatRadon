@@ -4162,6 +4162,15 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
             return Results.BadRequest(new { error = "invalid_task_offset" });
         pageOffset = parsedOffset;
     }
+    bool cursorPaging = ctx.Request.Query["cursor"] == "true";
+    if (cursorPaging && pageOffset.HasValue) return Results.BadRequest(new { error = "invalid_task_cursor" });
+    Guid? afterId = null;
+    if (ctx.Request.Query.TryGetValue("afterId", out var cursor))
+    {
+        if (!cursorPaging || !Guid.TryParse(cursor, out var parsedId))
+            return Results.BadRequest(new { error = "invalid_task_cursor" });
+        afterId = parsedId;
+    }
     var authorization = ctx.Request.Headers.Authorization.ToString();
     if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50) return Results.Unauthorized();
     Guid? accountId = null;
@@ -4180,6 +4189,12 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
         Add(membership, operationId, accountId.Value);
         if (await membership.ExecuteScalarAsync(ct) is not true) return Results.StatusCode(StatusCodes.Status403Forbidden);
     }
+    if (afterId is Guid cursorId)
+    {
+        await using var cursorCheck = db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND id=$2)");
+        Add(cursorCheck, operationId, cursorId);
+        if (await cursorCheck.ExecuteScalarAsync(ct) is not true) return Results.Conflict(new { error = "task_cursor_expired" });
+    }
     await using var command = db.CreateCommand("""
         SELECT t.id,t.title,t.description,t.priority,t.status,t.assigned_to,COALESCE(a.name,''),t.created_by,t.created_at,t.updated_at,t.due_at,
                COALESCE((SELECT array_agg(d.depends_on ORDER BY d.created_at) FROM astatradon.black_ops_operation_task_dependencies d WHERE d.operation=t.operation AND d.task=t.id),ARRAY[]::uuid[]),
@@ -4195,11 +4210,16 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
         JOIN astatradon.black_ops_operations o ON o.id=t.operation
         JOIN astatradon.black_ops_operation_members member ON member.operation=t.operation AND member.account=$2
         LEFT JOIN astatradon.accounts a ON a.id=t.assigned_to
-        WHERE t.operation=$1 ORDER BY t.priority,t.created_at DESC,t.id LIMIT $3 OFFSET $4
+        WHERE t.operation=$1 AND ($5::uuid IS NULL OR (t.created_at,t.id) >
+          (SELECT anchor.created_at,anchor.id FROM astatradon.black_ops_operation_tasks anchor WHERE anchor.operation=$1 AND anchor.id=$5))
+        ORDER BY CASE WHEN NOT $6 THEN t.priority END, CASE WHEN NOT $6 THEN t.created_at END DESC,
+                 t.created_at,t.id LIMIT $3 OFFSET $4
         """);
     Add(command, operationId, accountId.Value);
-    command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Integer, Value=pageOffset.HasValue ? (object)200 : DBNull.Value });
+    command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Integer, Value=(pageOffset.HasValue || cursorPaging) ? (object)200 : DBNull.Value });
     command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Integer, Value=pageOffset ?? 0 });
+    command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Uuid, Value=(object?)afterId ?? DBNull.Value });
+    command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Boolean, Value=cursorPaging });
     await using var reader = await command.ExecuteReaderAsync(ct);
     var tasks = new List<object>();
     while (await reader.ReadAsync(ct)) tasks.Add(new {
