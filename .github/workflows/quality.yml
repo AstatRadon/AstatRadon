@@ -50,7 +50,9 @@ jobs:
           sudo apt-get install --yes postgresql-client
 
       - name: Verify backup publication failure handling
-        run: python3 -B scripts/Test-BackupPublication.py
+        run: |
+          python3 -B scripts/Test-BackupPublication.py
+          python3 -B scripts/Test-BackupRotation.py
 
       - name: Verify encrypted PostgreSQL backup and isolated restore
         env:

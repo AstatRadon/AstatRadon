@@ -3822,3 +3822,7 @@ Portable CI проверяет структуру ZIP и отклоняет ба
 ## Security history retention · 2026-12-27
 
 Login and refresh-history cleanup now uses 30 days. Backup and infrastructure-log rotation remain unverified. Production is unchanged.
+
+## Backup retention review · 2026-12-27
+
+Added a 30-day backup rotation utility with dry-run default and verification of the newest archive before any deletion. No production schedule was installed. Infrastructure logs and actual backup retention remain unverified.
