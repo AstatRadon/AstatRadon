@@ -1979,7 +1979,7 @@ Check(badExifRejected, "JPEG EXIF rejects truncated linked subdirectories");
 Check(mainWindowSource.Contains("Запустить серию DNS-снимков", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Запустить серию CT-снимков", StringComparison.Ordinal) &&
       mainWindowSource.Contains("shadowSessionCts?.Cancel()", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Task.Delay(TimeSpan.FromMinutes(15), session.Token)", StringComparison.Ordinal),
+      mainWindowSource.Contains("ShadowObservationSeries.RunAsync", StringComparison.Ordinal),
     "Desktop SHADOW exposes cancellable bounded DNS and CT series");
 Check(mainWindowSource.Contains("Снять и сохранить DNS-снимок (ASTAT SHADOW)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Отправить DNS-запрос внешнему источнику?", StringComparison.Ordinal) &&
