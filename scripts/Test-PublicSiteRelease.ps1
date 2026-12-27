@@ -61,7 +61,11 @@ $routes = @(
     '/', '/tools/', '/intelligence/', '/forum/', '/academy/', '/profile/',
     '/achievements/', '/workspace/', '/roadmap/', '/releases/', '/status/', '/black-ops/', '/black-ops/en/', '/black-ops/announcement/', '/black-ops/en/announcement/', '/sitemap.xml', '/robots.txt',
     '/support/', '/control/', '/terms/', '/privacy/', '/health', '/api/health', '/api/releases',
-    '/download/release.json'
+    '/download/release.json',
+    '/about/', '/about/en/', '/trust/', '/trust/en/', '/mission/', '/mission/en/',
+    '/privacy/en/', '/security/', '/security/en/', '/pricing/', '/pricing/en/',
+    '/legal/', '/legal/en/', '/transparency/', '/transparency/en/',
+    '/downloads/', '/downloads/en/', '/faq/', '/faq/en/', '/status/en/', '/docs/', '/docs/en/'
 )
 
 foreach ($route in $routes) {
@@ -75,6 +79,21 @@ foreach ($route in $routes) {
         continue
     }
     Write-Output "PASS HTTP 200 $route"
+
+    if ($route -match '^/(about|trust|mission|privacy|security|pricing|legal|transparency|downloads|faq|status|docs)/(en/)?$') {
+        $slug = $Matches[1]
+        $html = [string]$response.Content
+        $canonical = 'https://astatradon.online' + $route
+        if (!$html.Contains('rel="canonical" href="' + $canonical + '"')) {
+            $failures.Add("Public route $route has an unexpected canonical URL.")
+        }
+        foreach ($language in @('ru','en')) {
+            if ($html -notmatch ('hreflang="' + $language + '"')) {
+                $failures.Add("Public route $route lacks $language alternate.")
+            }
+        }
+        if ($html -notmatch '<h1[ >]') { $failures.Add("Public route $route lacks a main heading.") }
+    }
 
     if ($route -eq '/black-ops/') {
         $moduleCount = [regex]::Matches([string]$response.Content, 'class="bo-module"').Count
