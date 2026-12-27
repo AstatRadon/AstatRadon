@@ -6,3 +6,8 @@
 @media(max-width:900px){.bo-principleGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.bo-moduleGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.bo-workflow .bo-flow{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.bo-flow li+li{border-left:0}.bo-hero{min-height:600px}}
 @media(max-width:680px){.bo-titleWide{display:none}.bo-titleNarrow{display:block}.bo-header{gap:10px}.bo-header .brand{flex:1 1 auto;min-width:0}.bo-header nav{order:3;flex:1 1 100%;width:100%;min-width:0;margin:0;gap:10px 14px;flex-wrap:wrap}.bo-language{flex:0 0 auto;margin-left:auto}.bo-hero{min-height:570px;padding-left:6%;padding-right:6%}.bo-hero h1,.bo-heroLead,.bo-heroStatus,.bo-section>*{max-width:100%}.bo-hero h1{font-size:clamp(32px,7vw,48px);letter-spacing:-.06em;overflow-wrap:anywhere}.bo-heroLead,.bo-heroStatus{overflow-wrap:anywhere}.bo-section{grid-template-columns:1fr;gap:22px;padding-left:6%;padding-right:6%}.bo-section>*{min-width:0}.bo-section p{overflow-wrap:anywhere}.bo-principleGrid,.bo-moduleGrid{grid-template-columns:1fr}.bo-module{min-height:0}.bo-workflow .bo-flow{grid-template-columns:repeat(2,minmax(0,1fr))}.bo-heroStatus{line-height:1.8}.bo-footer{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.bo-network path,.bo-network circle{animation:none!important}.bo-primary,.bo-secondary{transition:none!important}}
+
+/* The module catalog spans the section's label and introduction columns. */
+.bo-modules .bo-moduleGrid{grid-column:1 / -1;min-width:0;gap:14px}
+.bo-modules .bo-module{min-width:0;overflow-wrap:anywhere}
+.bo-modules .bo-module header{flex-wrap:wrap}
