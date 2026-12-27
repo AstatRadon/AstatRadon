@@ -1,9 +1,607 @@
-using AstatRadon.Application.Authentication;
 using AstatRadon.Application.Tools;
+using AstatRadon.Core.Diagnostics;
+using AstatRadon.Application.Authentication;
 using AstatRadon.Core.Models;
 using AstatRadon.Core.Tools;
+using AstatRadon.Infrastructure.Networking;
 using AstatRadon.Infrastructure.Persistence;
+using AstatRadon.Server;
+using AstatRadon.Desktop.Services;
+using AstatRadon.Desktop;
+using Microsoft.Extensions.Logging;
+using System.Security.Cryptography;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.IO.Compression;
+using System.Xml.Linq;
 
+if (!LocalTacticalModelClient.IsValidModel("llama3.2:latest") ||
+    LocalTacticalModelClient.IsValidModel("../remote") ||
+    LocalTacticalModelClient.IsValidModel("model\n") ||
+    LocalTacticalModelClient.IsValidModel("https://example.com") ||
+    LocalTacticalModelClient.IsValidModel(new string('a', 101)))
+    throw new Exception("Local tactical model name validation failed.");
+
+var shadowDigest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("0\n192.0.2.1")));
+Check(ShadowSnapshotComparison.AssessIntegrity("example.org", "A", shadowDigest, ["192.0.2.1"], 0).State == "verified", "SHADOW audit verifies DNS contents");
+Check(ShadowSnapshotComparison.AssessIntegrity("example.org", "A", shadowDigest, ["192.0.2.2"], 0).State == "mismatch", "SHADOW audit detects changed records");
+Check(ShadowSnapshotComparison.AssessIntegrity("example.org", "A", shadowDigest, ["192.0.2.1"], null).State == "unavailable", "SHADOW audit distinguishes legacy missing DNS status");
+var integrityGroups = ShadowSnapshotComparison.SummarizeIntegrity([
+    new("example.org", "A", shadowDigest, "verified") { SnapshotId = 1, ObservedAtUtc = DateTimeOffset.UnixEpoch },
+    new("example.org", "A", shadowDigest, "mismatch") { SnapshotId = 2, ObservedAtUtc = DateTimeOffset.UnixEpoch.AddDays(1) },
+    new("example.org", "CT", shadowDigest, "unavailable")
+]);
+Check(integrityGroups.Count == 2 && integrityGroups[0].Verified == 1 && integrityGroups[0].Mismatch == 1 &&
+    integrityGroups[0].LatestObservationUtc == DateTimeOffset.UnixEpoch.AddDays(1), "SHADOW audit groups results and retains latest observation");
+var shadowDates = ShadowSnapshotComparison.AssessCertificateDates(
+    ["""{"id":"1","issuer":"CA","notAfter":"2026-12-25 00:00:00","names":[]}""",
+     """{"id":"2","issuer":"CA","notAfter":"2027-01-02T00:00:00Z","names":[]}""",
+     """{"id":"3","issuer":"CA","notAfter":"2028-01-01T00:00:00Z","names":[]}""",
+     """{"id":"4","issuer":"CA","notAfter":"unknown","names":[]}"""],
+    DateTimeOffset.Parse("2026-12-26T00:00:00Z"), TimeSpan.FromDays(30));
+if (!shadowDates.Select(x => x.State).SequenceEqual(new[] { "expired", "expiring", "valid", "unknown" }))
+    throw new Exception("SHADOW certificate date assessment failed.");
+
+var notificationEndpoints = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "CommunityEndpoints.cs"));
+var notificationReadStart = notificationEndpoints.IndexOf("/account/notifications/{id:long}/read", StringComparison.Ordinal);
+var notificationReadEnd = notificationEndpoints.IndexOf("/support/tickets", notificationReadStart, StringComparison.Ordinal);
+var notificationReadHandler = notificationEndpoints[notificationReadStart..notificationReadEnd];
+Check(notificationReadHandler.Contains("BlackOperationsPermissions.HasAsync", StringComparison.Ordinal) &&
+      notificationReadHandler.Contains("black_ops_operation_members", StringComparison.Ordinal) &&
+      notificationReadHandler.Contains("n.account=$2", StringComparison.Ordinal),
+      "Marking notifications read requires ownership and current BLACK OPS access");
+var manifestFixture = JsonSerializer.SerializeToUtf8Bytes(new { format = EvidenceManifest.Format,
+    entries = new[] { new { recordId = "one", name = "original", expectedSha256 = new string('a', 64), recordedSizeBytes = 10 } } });
+try
+{
+    var manifestText = Encoding.UTF8.GetString(manifestFixture);
+    var field = (char)34;
+    var ambiguousManifest = manifestText.Replace($"{field}recordId{field}:", $"{field}recordId{field}:null,{field}RecordId{field}:", StringComparison.Ordinal);
+    EvidenceManifest.Parse(Encoding.UTF8.GetBytes(ambiguousManifest));
+    throw new InvalidOperationException("Duplicate manifest field accepted.");
+}
+catch (InvalidDataException) { }
+var manifestEntries = EvidenceManifest.Parse(manifestFixture);
+var manifestCurrent = new Dictionary<string, EvidenceManifestEntry> {
+    ["one"] = new("one", "renamed", new string('A', 64), 11),
+    ["two"] = new("two", "new", null, null)
+};
+var manifestChanges = EvidenceManifest.Compare(manifestEntries, manifestCurrent);
+Check(manifestChanges.Count == 2 && manifestChanges[0].Description.Contains("размер") &&
+    !manifestChanges[0].Description.Contains("SHA-256"), "Evidence manifest compares metadata without hash case differences");
+Check(EvidenceManifest.Compare(manifestCurrent, manifestEntries).Any(x => x.RecordId == "two" && x.Description == "Запись отсутствует"),
+    "Evidence manifest identifies missing records");
+bool duplicateManifestRejected = false;
+try { EvidenceManifest.Parse(JsonSerializer.SerializeToUtf8Bytes(new { format = EvidenceManifest.Format,
+    entries = new[] { new { recordId = "x", name = "a" }, new { recordId = "x", name = "b" } } })); }
+catch (InvalidDataException) { duplicateManifestRejected = true; }
+Check(duplicateManifestRejected, "Evidence manifest rejects duplicate IDs");
+
+var reportFixture = JsonSerializer.SerializeToUtf8Bytes(new
+{
+    format = EvidenceVerificationReport.Format, total = 1, matched = 1,
+    results = new[] { new EvidenceVerificationResult("one", DateTimeOffset.UnixEpoch, true, "fixture") }
+});
+using (var duplicateFieldsDoc = JsonDocument.Parse("""{"outer":[{"id":1,"ID":2}]}"""))
+    Check(!UniqueJsonFields.AreUnique(duplicateFieldsDoc.RootElement), "Nested duplicate fields are rejected");
+try
+{
+    var field = (char)34;
+    var duplicateReport = Encoding.UTF8.GetString(reportFixture).Replace(
+        $"{field}total{field}:1", $"{field}total{field}:1,{field}TOTAL{field}:2", StringComparison.Ordinal);
+    EvidenceVerificationReport.Parse(Encoding.UTF8.GetBytes(duplicateReport));
+    throw new InvalidOperationException("Duplicate report field accepted.");
+}
+catch (InvalidDataException) { }
+var parsedReport = EvidenceVerificationReport.Parse(reportFixture);
+Check(parsedReport.Count == 1 && EvidenceVerificationReport.Compare(parsedReport,
+    [new("one", DateTimeOffset.UnixEpoch, false, "changed"), new("two", DateTimeOffset.UnixEpoch, true, "new")])
+    .Contains("Изменился результат: 1"), "Evidence reports compare by record identity and outcome");
+try
+{
+    EvidenceVerificationReport.Parse(JsonSerializer.SerializeToUtf8Bytes(new
+    {
+        format = EvidenceVerificationReport.Format, total = 2, matched = 1,
+        results = new[] { new EvidenceVerificationResult("one", DateTimeOffset.UnixEpoch, true, "fixture") }
+    }));
+    throw new InvalidOperationException("Inconsistent report accepted");
+}
+catch (InvalidDataException) { }
+Check(EvidenceVerificationReport.DescribeChanges(
+    new Dictionary<string, EvidenceVerificationResult> { ["one"] = new("one", DateTimeOffset.UnixEpoch, true, "fixture") },
+    [new("one", DateTimeOffset.UnixEpoch, false, "changed"), new("two", DateTimeOffset.UnixEpoch, true, "new")]).Count == 2 &&
+    EvidenceVerificationReport.DescribeChanges(
+    new Dictionary<string, EvidenceVerificationResult> { ["one"] = new("one", DateTimeOffset.UnixEpoch, true, "fixture") }, []).Count == 1,
+    "Evidence comparison identifies changed, added and missing records");
+var batchResults = await EvidenceVerificationBatch.RunAsync(["match", "missing", "mismatch"], (id, _) =>
+{
+    if (id == "missing") throw new IOException("fixture");
+    return Task.FromResult((id == "match", "fixture"));
+});
+Check(batchResults.Count == 3 && batchResults[0].Match && !batchResults[1].Match && !batchResults[2].Match,
+    "Batch evidence verification preserves failures and continues through remaining records");
+using (var batchCancellation = new CancellationTokenSource())
+{
+    batchCancellation.Cancel();
+    try
+    {
+        await EvidenceVerificationBatch.RunAsync(["one"], (_, _) => Task.FromResult((true, "fixture")), cancellationToken: batchCancellation.Token);
+        throw new InvalidOperationException("Cancelled evidence verification unexpectedly completed");
+    }
+    catch (OperationCanceledException) { }
+}
+var deadlineNow = DateTimeOffset.Parse("2026-12-24T12:00:00Z");
+Check(TaskDeadlineAssessment.Evaluate("open", deadlineNow, deadlineNow) == TaskDeadlineState.Overdue &&
+    TaskDeadlineAssessment.Evaluate("open", deadlineNow.AddHours(24), deadlineNow) == TaskDeadlineState.DueSoon &&
+    TaskDeadlineAssessment.Evaluate("open", deadlineNow.AddHours(25), deadlineNow) == TaskDeadlineState.Scheduled &&
+    TaskDeadlineAssessment.Evaluate("done", deadlineNow.AddDays(-1), deadlineNow) == TaskDeadlineState.Finished &&
+    TaskDeadlineAssessment.Evaluate("open", null, deadlineNow) == TaskDeadlineState.Unscheduled,
+    "Task deadlines distinguish overdue, upcoming, finished and unscheduled tasks");
+
+var deadlineTasks = new[] { ("later", (DateTimeOffset?)deadlineNow.AddDays(3), "open"),
+    ("finished", (DateTimeOffset?)deadlineNow.AddDays(-2), "done"), ("late", (DateTimeOffset?)deadlineNow.AddDays(-1), "open"),
+    ("soon", (DateTimeOffset?)deadlineNow.AddHours(1), "open"), ("none", (DateTimeOffset?)null, "open") };
+Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ => 2, deadlineNow)
+    .Select(t => t.Item1).SequenceEqual(["late", "soon", "later", "none", "finished"]),
+    "Task deadline ordering keeps finished tasks last");
+
+{
+    var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid();
+    WorkflowTask[] tasks = [new(a, "done", [], true, "approved"), new(b, "open", [a], false, null), new(c, "open", [b], false, null)];
+    var result = OperationWorkflowAnalysis.Analyze(tasks);
+    Check(!result.HasCycle && result.LongestChain.SequenceEqual(new[] { a, b, c }) &&
+        result.Tasks.Single(t => t.Id == b).Ready && result.Tasks.Single(t => t.Id == c).Blocking.Contains(b),
+        "Workflow identifies ready tasks and longest dependency chain");
+    Check(OperationWorkflowAnalysis.CountDownstream(tasks, a) == 2 &&
+        OperationWorkflowAnalysis.CountDownstream(tasks, c) == 0, "Workflow counts downstream unfinished tasks");
+    WorkflowTask[] diamond = [new(a, "open", [], false, null),
+        new(b, "open", [a], false, null), new(c, "open", [a], false, null),
+        new(Guid.Empty, "open", [b, c], false, null)];
+    Check(OperationWorkflowAnalysis.CountDownstream(diamond, a) == 3, "Workflow counts shared descendants once");
+    var shortcut = Guid.NewGuid();
+    WorkflowTask[] uneven = [new(a, "open", [], false, null), new(b, "open", [a], false, null),
+        new(c, "done", [b], false, null), new(shortcut, "open", [a, c], false, null)];
+    Check(OperationWorkflowAnalysis.DownstreamTasks(uneven, a).SequenceEqual(new[] { b, shortcut }),
+        "Workflow orders dependencies before tasks with shortcut edges");
+    var affected = OperationWorkflowAnalysis.DownstreamTasks(diamond, a);
+    Check(affected.Count == 3 && affected.Distinct().Count() == 3 && affected[^1] == Guid.Empty,
+        "Workflow lists affected tasks breadth-first without duplicates");
+    Check(OperationWorkflowAnalysis.DownstreamTasks(tasks, a).SequenceEqual(new[] { b, c }),
+        "Workflow returns affected tasks in dependency order");
+    Check(OperationWorkflowAnalysis.UnresolvedPrerequisites(diamond, Guid.Empty).SequenceEqual(new[] { a, b, c }),
+        "Workflow orders unresolved prerequisites and deduplicates shared ancestors");
+    Check(OperationWorkflowAnalysis.UnresolvedPrerequisites(tasks, c).SequenceEqual(new[] { b }),
+        "Workflow excludes completed approved prerequisites");
+    Check(OperationWorkflowAnalysis.UnresolvedPrerequisites([new(a, "open", [b], false, null)], a).SequenceEqual(new[] { b }),
+        "Workflow includes missing prerequisite identifiers");
+    Check(OperationWorkflowAnalysis.UnresolvedPrerequisites([new(a, "open", [b], false, null), new(b, "open", [a], false, null)], a).SequenceEqual(new[] { b }),
+        "Workflow prerequisite traversal terminates on cycles");
+    var rejected = OperationWorkflowAnalysis.Analyze([new(a, "done", [], true, "rejected"), tasks[1]]);
+    Check(!rejected.Tasks.Single(t => t.Id == b).Ready, "Workflow requires approved independent review");
+    var cyclic = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null), new(b, "open", [a], false, null)]);
+    Check(cyclic.HasCycle && cyclic.LongestChain.Count == 0, "Workflow detects cycles");
+    var cyclePath = OperationWorkflowAnalysis.FindCycle([new(a, "open", [b], false, null), new(b, "open", [a], false, null)]);
+    Check(cyclePath.Count == 3 && cyclePath[0] == cyclePath[^1] && cyclePath.Contains(a) && cyclePath.Contains(b),
+        "Workflow returns a closed path for a dependency cycle");
+    Check(OperationWorkflowAnalysis.FindCycle(tasks).Count == 0 &&
+        OperationWorkflowAnalysis.FindCycle([new(a, "open", [a], false, null)]).SequenceEqual(new[] { a, a }) &&
+        OperationWorkflowAnalysis.FindCycle([new(a, "open", [b], false, null)]).Count == 0,
+        "Workflow distinguishes self cycles, missing tasks and acyclic dependencies");
+    var pages = new WorkflowTaskPageAccumulator<Guid>(id => id, 4);
+    pages.AddPage(new[] { a, b }, 2);
+    pages.AddPage(new[] { b, c }, 2);
+    Check(pages.HasDuplicates && pages.MayHaveMore && pages.Items.SequenceEqual(new[] { a, b, c }),
+        "Workflow task paging detects concurrent duplicates and preserves unique tasks");
+    var completePages = new WorkflowTaskPageAccumulator<Guid>(id => id, 4);
+    completePages.AddPage(new[] { a, b }, 2);
+    completePages.AddPage(new[] { c }, 2);
+    Check(!completePages.MayHaveMore && !completePages.HasDuplicates && completePages.Items.Count == 3,
+        "Workflow task paging recognizes a complete final page");
+    var independent = Guid.NewGuid(); var dependent = Guid.NewGuid();
+    var mixed = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null), new(b, "open", [a], false, null),
+        new(independent, "open", [], false, null), new(dependent, "open", [a], false, null)]);
+    Check(mixed.HasCycle && mixed.Tasks.Single(t => t.Id == independent).Ready &&
+        !mixed.Tasks.Single(t => t.Id == dependent).Ready, "Unrelated tasks remain ready when another component has a cycle");
+    var missing = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null)]);
+    Check(!missing.Tasks[0].Ready, "Workflow treats missing prerequisites as blockers");
+}
+{
+    var workflowBytes = CustomWorkflowDefinition.Export([new("Sources", "Record source details", 1, [], false),
+        new("Review", "Review source details", 2, [0], true)]);
+    Check(CustomWorkflowDefinition.Import(workflowBytes).Length == 2, "Custom workflow JSON round trips");
+    try { CustomWorkflowDefinition.Import(new byte[CustomWorkflowDefinition.MaximumJsonBytes + 1]); throw new Exception("Oversized workflow accepted"); }
+    catch (InvalidDataException) { }
+    var quote = (char)34;
+    var unexpectedWorkflow = Encoding.UTF8.GetString(workflowBytes).Replace($"{quote}Title{quote}:", $"{quote}Unexpected{quote}: 1, {quote}Title{quote}:", StringComparison.Ordinal);
+    try { CustomWorkflowDefinition.Import(Encoding.UTF8.GetBytes(unexpectedWorkflow)); throw new Exception("Unknown workflow fields accepted"); }
+    catch (JsonException) { }
+    CustomWorkflowStep[] valid = [new("Sources", "Record source details", 1, [], false),
+        new("Review", "Independent review", 2, [0], true)];
+    Check(CustomWorkflowDefinition.Validate([valid[0], valid[1] with { Title = "", Priority = 9 }]).Count == 2,
+        "Custom workflow validation identifies step errors");
+    Check(CustomWorkflowDefinition.IsValid(valid), "Custom workflow accepts ordered review steps");
+    Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { DependsOn = [1] }]),
+        "Custom workflow rejects cyclic dependencies");
+    Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { DependsOn = [0, 0] }]),
+        "Custom workflow rejects duplicate dependencies");
+    Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { Priority = 4 }]),
+        "Custom workflow rejects invalid priority");
+}
+var difference = ReportVersionComparison.Compare("a\r\nb\r\nc", "a\nx\nc");
+Check(difference.FirstChangedLine == 2 && difference.Removed.SequenceEqual(new[] { "b" }) &&
+    difference.Added.SequenceEqual(new[] { "x" }), "Report version comparison identifies changed lines");
+var identical = ReportVersionComparison.Compare("a\r\nb", "a\nb");
+Check(identical.Removed.Count == 0 && identical.Added.Count == 0, "Report comparison normalizes line endings");
+var appended = ReportVersionComparison.Compare("a", "a\nb");
+Check(appended.FirstChangedLine == 2 && appended.Removed.Count == 0 && appended.Added.Single() == "b", "Report comparison detects appended lines");
+
+var separated = ReportVersionComparison.CompareChanges("a\nb\nc\nd", "A\nb\nc\nD");
+Check(!separated.UsedSingleRangeFallback && separated.Changes.Count == 2 &&
+    separated.Changes[1].BeforeLine == 4 && separated.Changes[1].Added.Single() == "D",
+    "Report comparison separates changes around unchanged lines");
+var largeComparison = ReportVersionComparison.CompareChanges(string.Concat(Enumerable.Repeat("a\n", 1100)), string.Concat(Enumerable.Repeat("b\n", 1100)));
+Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count == 1,
+    "Report comparison bounds memory for large line counts");
+
+{
+    var id = Guid.NewGuid();
+    const string before = "a\nb";
+    const string after = "a\nx";
+    static string HashReport(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    var diff = ReportVersionComparison.CompareChanges(before, after);
+    var artifact = System.Text.Json.JsonSerializer.Serialize(new
+    {
+        format = "astatradon-report-comparison-v1", comparedAtUtc = DateTimeOffset.UtcNow, operationId = id,
+        before = new { version = 1, sha256 = HashReport(before) },
+        after = new { version = 2, sha256 = HashReport(after) },
+        diff.UsedSingleRangeFallback, diff.Changes
+    });
+    bool VerifyArtifact(string value) => ReportComparisonArtifact.Verify(value, id, 1, before, HashReport(before), 2, after, HashReport(after));
+    Check(VerifyArtifact(artifact), "Report comparison artifact verifies against source versions");
+    Check(!VerifyArtifact(artifact.Replace("\"Added\":[\"x\"]", "\"Added\":[\"y\"]")), "Report comparison rejects altered changes");
+    Check(!ReportComparisonArtifact.Verify(artifact, Guid.NewGuid(), 1, before, HashReport(before), 2, after, HashReport(after)), "Report comparison rejects another operation");
+    Check(!VerifyArtifact("{"), "Report comparison rejects malformed JSON");
+}
+
+{
+    var t = DateTimeOffset.Parse("2026-01-01T00:00:00Z");
+    var original = new ReportTimelineEntry(t, "TASK", "a", "first");
+    var conflicting = new ReportTimelineEntry(t, "TASK", "b", "second");
+    var result = ReportTimeline.Reconcile([original, original, conflicting, conflicting with { Label = "changed" },
+        new(t, "MATERIAL", "b", "independent")]);
+    Check(result.Entries.Count == 2 && result.Conflicts.SequenceEqual(["TASK b"]) &&
+        result.Entries.All(x => x.Kind != "TASK" || x.Id != "b"),
+        "Report timeline collapses duplicate records and excludes conflicting identities");
+}
+using (var pages = System.Text.Json.JsonDocument.Parse("""[{"id":7},{"id":9},{"id":9},{"id":0}]"""))
+{
+    var rows = pages.RootElement.EnumerateArray().ToArray();
+    Check(ReportMessagePage.TryGetNextCursor(rows[..2], 10, out var cursor) && cursor == 7,
+        "Room report accepts ascending pages and uses the oldest ID");
+    Check(ReportMessagePage.TryGetNextCursor(Array.Empty<System.Text.Json.JsonElement>(), null, out var emptyCursor) && emptyCursor is null &&
+        !ReportMessagePage.TryGetNextCursor(rows[..1], 0, out _) &&
+        !ReportMessagePage.TryGetNextCursor(Enumerable.Repeat(rows[0], 101).ToArray(), null, out _),
+        "Room report rejects invalid cursors and oversized pages");
+    Check(!ReportMessagePage.TryGetNextCursor(rows[..3], 10, out _) &&
+        !ReportMessagePage.TryGetNextCursor(rows[..2], 9, out _) &&
+        !ReportMessagePage.TryGetNextCursor(rows[3..], null, out _),
+        "Room report rejects duplicate, overlapping and invalid message IDs");
+}
+var reportText = "Отчёт\nEvidence";
+var reportHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reportText)));
+using (var zoneTest = System.Text.Json.JsonDocument.Parse("""[{"id":1,"createdAt":"2026-01-01T12:00:00"},{"id":2,"createdAt":"2026-01-01T12:00:00Z"},{"id":3,"createdAt":"2026-01-01T12:00:00-03:00"}]"""))
+{
+    var entries = ReportTimeline.Read(zoneTest.RootElement.EnumerateArray(), "EVENT", "createdAt", "action", true).ToArray();
+    Check(entries.Length == 2 && entries.All(x => x.Time.Offset == TimeSpan.Zero) && entries[0].Id == "2",
+        "Report timeline rejects ambiguous local timestamps");
+}
+{
+    using var timelineJson = System.Text.Json.JsonDocument.Parse("""[{"id":2,"createdAt":"2026-01-01T04:00:00+02:00","action":"later"},{"id":1,"createdAt":"2026-01-01T01:00:00Z","action":"earlier"},{"id":0,"createdAt":"2026-01-01T00:00:00Z"},{"id":3,"createdAt":"invalid"},null]""");
+    var timelineEntries = ReportTimeline.Order(ReportTimeline.Read(timelineJson.RootElement.EnumerateArray(), "EVENT", "createdAt", "action", true)).ToArray();
+    Check(timelineEntries.Length == 2 && timelineEntries[0].Id == "1" && timelineEntries[1].Time.Offset == TimeSpan.Zero && timelineEntries[1].Id == "2",
+        "Report timeline orders UTC timestamps and skips invalid records");
+}
+using (var reviewTimeline = System.Text.Json.JsonDocument.Parse("""[{"id":"00000000-0000-0000-0000-000000000001","submittedAt":"2026-01-01T00:00:00Z","reviewedAt":"2026-01-02T00:00:00Z","title":"Material","reviewStatus":"accepted"},{"id":"00000000-0000-0000-0000-000000000002","submittedAt":"2026-01-01T00:00:00Z","reviewedAt":null}]"""))
+{
+    var items = reviewTimeline.RootElement.EnumerateArray().ToArray();
+    var entries = ReportTimeline.Order(ReportTimeline.Read(items, "MATERIAL", "submittedAt", "title")
+        .Concat(ReportTimeline.Read(items, "MATERIAL_REVIEW", "reviewedAt", "reviewStatus"))).ToArray();
+    Check(entries.Length == 3 && entries[2].Kind == "MATERIAL_REVIEW" && entries[2].Label == "accepted",
+        "Report timeline includes recorded reviews and skips undecided materials");
+}
+Check(ReportContentIntegrity.Verify(reportText, reportHash.ToLowerInvariant()) &&
+    !ReportContentIntegrity.Verify(reportText + "!", reportHash) &&
+    !ReportContentIntegrity.Verify(reportText, reportHash[..62]) &&
+    !ReportContentIntegrity.Verify(reportText, reportHash + "00") &&
+    !ReportContentIntegrity.Verify(reportText, new string('Z', 64)) &&
+    !ReportContentIntegrity.Verify(reportText, null), "Report content integrity validates UTF-8 and rejects tampering");
+
+using (var exportedReport = new MemoryStream(Encoding.UTF8.GetBytes(reportText)))
+    Check(await ReportContentIntegrity.VerifyExportAsync(exportedReport, reportHash), "Export verification checks exact UTF-8 bytes");
+using (var alteredReport = new MemoryStream(Encoding.UTF8.GetBytes(reportText + "!")))
+    Check(!await ReportContentIntegrity.VerifyExportAsync(alteredReport, reportHash), "Export verification rejects altered bytes");
+using (var oversizedReport = new MemoryStream(new byte[1_000_001]))
+    Check(!await ReportContentIntegrity.VerifyExportAsync(oversizedReport, reportHash), "Export verification bounds streamed bytes");
+
+var bursts = PcapTrafficTimeline.FindBursts([
+    new(DateTimeOffset.UnixEpoch, 10), new(DateTimeOffset.UnixEpoch.AddMinutes(1), 12),
+    new(DateTimeOffset.UnixEpoch.AddMinutes(2), 120)]);
+Check(bursts.Count == 1 && bursts[0].Packets == 120 && bursts[0].Ratio == 10,
+    "SPECTRE flags bounded traffic bursts against observed-minute median");
+Check(PcapTrafficTimeline.FindBursts([new(DateTimeOffset.UnixEpoch, 1000)]).Count == 0,
+    "SPECTRE does not infer a baseline from insufficient minutes");
+try { _ = PcapTrafficTimeline.FindBursts([new(DateTimeOffset.UnixEpoch, -1)]); throw new Exception("Negative packet count accepted"); }
+catch (ArgumentException) { }
+
+var cerberusFixture = new CerberusObservationSummary(3, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(2),
+    new Dictionary<string, int> { ["monitor started"] = 1, ["process added"] = 1, ["monitor ended"] = 1 },
+    true, new string('c', 64), []);
+var cerberusLead = CerberusObservationReport.CreateMaterial(cerberusFixture);
+Check(cerberusLead.Classification == "lead" && cerberusLead.Sha256 == new string('c', 64) &&
+    cerberusLead.Summary.Contains("process added"), "CERBERUS lead retains log hash and event counts");
+try { _ = CerberusObservationReport.CreateMaterial(cerberusFixture with { SourceSha256 = "invalid" }); throw new Exception("Invalid log hash accepted"); }
+catch (ArgumentException) { }
+
+var signalFixture = new PcapMetadataReport("PCAP", "Ethernet", 4, 0, 0, null, null,
+    new Dictionary<string, int>(), [], [], [new("DNS response", "example.org · A · NXDOMAIN · 2 пак."),
+    new("HTTP response", "503 · 1 пак."), new("HTTP response", "200 · 3 пак.")], "bounded");
+var signalLead = SpectreMaterialSummary.Create(signalFixture, new string('b', 64));
+Check(signalLead.Summary.Contains("Ошибка DNS") && signalLead.Summary.Contains("Ошибка HTTP") &&
+    !signalLead.Summary.Contains("example.org"), "SPECTRE lead includes signal categories without queried names");
+var assessmentJson = SpectreObservedSignals.ExportAssessment(signalFixture, new string('b', 64), DateTimeOffset.UnixEpoch);
+Check(assessmentJson.Contains("Ошибка DNS") == false && !assessmentJson.Contains("example.org") &&
+    assessmentJson.Contains(new string('B', 64)), "SPECTRE assessment exports hash without queried names");
+using (var assessmentDoc = JsonDocument.Parse(assessmentJson))
+    Check(assessmentDoc.RootElement.GetProperty("categories").GetArrayLength() == 2 &&
+        assessmentDoc.RootElement.GetProperty("schema").GetString() == "astatradon.spectre.assessment.v1",
+        "SPECTRE assessment exports aggregate categories");
+var observedSignals = SpectreObservedSignals.Evaluate(signalFixture);
+Check(observedSignals.Count == 2 && observedSignals.All(s => s.Limitation.Length > 0),
+    "SPECTRE flags observed DNS and HTTP errors with explicit limitations");
+var spectreFixture = new PcapMetadataReport("PCAP", "Ethernet", 3, 0, 0, DateTimeOffset.UnixEpoch,
+    DateTimeOffset.UnixEpoch.AddMinutes(2), new Dictionary<string, int> { ["TCP"] = 3 },
+    [new("192.0.2.1", 3)], [], [], "bounded") { SummaryPacketCount = 3 };
+var spectreLead = SpectreMaterialSummary.Create(spectreFixture, new string('a', 64));
+Check(spectreLead.Classification == "lead" && spectreLead.Sha256 == new string('a', 64) &&
+    !spectreLead.Summary.Contains("192.0.2.1") && spectreLead.Summary.Contains("TCP"),
+    "SPECTRE operation summary preserves capture hash without endpoint addresses");
+try { _ = SpectreMaterialSummary.Create(spectreFixture, "invalid"); throw new Exception("Invalid capture hash accepted"); }
+catch (ArgumentException) { }
+
+var comparison = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with {
+    ProtocolCounts = new Dictionary<string, int> { ["UDP"] = 2 }, SummaryPacketCount = 2, TruncatedPacketCount = 1 });
+Check(comparison.Protocols.Single(p => p.Protocol == "TCP").Difference == -3 &&
+    comparison.Protocols.Single(p => p.Protocol == "UDP").Difference == 2 &&
+    comparison.BeforePackets == 3 && comparison.AfterPackets == 2 && comparison.Limited,
+    "SPECTRE compares protocol totals and flags incomplete captures");
+try { _ = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { AppliedPortFilter = 443 }); throw new Exception("Mismatched filters accepted"); }
+catch (ArgumentException) { }
+try { _ = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { LinkType = "Raw IP" }); throw new Exception("Mismatched link types accepted"); }
+catch (ArgumentException) { }
+try { _ = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { SummaryPacketCount = -1 }); throw new Exception("Negative count accepted"); }
+catch (ArgumentException) { }
+var csvTimeline = PcapTrafficTimeline.ExportCsv([new(DateTimeOffset.UnixEpoch.AddMinutes(1), 2), new(DateTimeOffset.UnixEpoch, 3)]);
+Check(csvTimeline == "minute_utc,packets\n1970-01-01T00:00:00Z,3\n1970-01-01T00:01:00Z,2\n", "Capture timeline CSV exports all buckets in UTC order");
+
+var capturedText = await BoundedTextCapture.ReadAsync(new StringReader(new string('x', 10000)), 10);
+Check(capturedText.StartsWith(new string('x', 10) + "\n") && capturedText.Contains("вывод сокращён"), "Process output capture retains a bounded prefix");
+Check(await BoundedTextCapture.ReadAsync(new StringReader("abc"), 3) == "abc", "Process output at exact limit is not marked truncated");
+using (var captureCancellation = new CancellationTokenSource())
+{
+    captureCancellation.Cancel();
+    try { _ = await BoundedTextCapture.ReadAsync(new StringReader("abc"), 3, captureCancellation.Token); throw new InvalidOperationException("Cancellation ignored."); }
+    catch (OperationCanceledException) { }
+}
+
+Check(ReportMarkdown.Inline("hello\r\n# forged [link](url)<tag>") == @"hello  \# forged \[link\]\(url\)\<tag\>", "Report record fields cannot introduce Markdown blocks or links");
+Check(ReportMarkdown.Inline(null) == "—" && ReportMarkdown.Inline("a\0b") == "ab", "Report record fields handle missing and control characters");
+
+var linkCitation = Guid.NewGuid().ToString("D");
+Check(ReportCitationValidator.ExtractReferences($"[LINK {linkCitation}]").Contains($"LINK|{linkCitation}"), "Report references support entity links");
+var citationId = Guid.NewGuid().ToString("D");
+var citationCheck = AstatRadon.Core.Diagnostics.ReportCitationValidator.Validate(
+    [$"[MATERIAL {citationId}]", "[EVENT 42] [TASK invalid]", "[EVENT 99]"],
+    [$"MATERIAL|{citationId}", "EVENT|42"]);
+Check(citationCheck.Unknown.SequenceEqual(new[] { "EVENT|99" }) && citationCheck.Malformed.Contains("[TASK invalid]"),
+    "Report citations validate all sections and distinguish unknown and malformed references");
+
+var missingFindingRefs = ReportCitationValidator.FindUnreferencedFindingLines(
+    $"[MATERIAL {citationId}] Supported\nUnreferenced\n[EVENT 99] Unknown\n[EVENT 42] Known", [$"MATERIAL|{citationId}", "EVENT|42"]);
+Check(missingFindingRefs.SequenceEqual(new[] { 2, 3 }), "Report finding lines require references to known export records");
+var extractedReportRefs = ReportCitationValidator.ExtractReferences($"[MATERIAL {citationId}] [EVENT 42] [EVENT 42] [TASK invalid]");
+Check(extractedReportRefs.Count == 2 && extractedReportRefs.Contains("EVENT|42") && extractedReportRefs.Contains($"MATERIAL|{citationId}"),
+    "Server report reference extraction deduplicates valid typed references");
+Check(ReportCitationValidator.FindMalformedReportReferences("[EVENT 42] [TASK invalid]\n[ENTITY").Count == 2,
+    "Server rejects malformed and incomplete report references");
+using (var reviewMaterials = System.Text.Json.JsonDocument.Parse($$"""[{"id":"{{citationId}}","reviewStatus":"accepted"},{"id":"{{citationId}}","reviewStatus":"rejected"}]"""))
+{
+    var reviews = ReportCitationValidator.GetCitedMaterialReviews($"[MATERIAL {citationId}] [MATERIAL 00000000-0000-0000-0000-000000000001]", reviewMaterials.RootElement.EnumerateArray());
+    var conflicting = ReportCitationValidator.GetCitedMaterialReviews($"[MATERIAL {citationId}]", reviewMaterials.RootElement.EnumerateArray());
+    Check(conflicting.Unknown == 1 && conflicting.Accepted == 0 &&
+          ReportCitationValidator.FindMaterialReviewWarnings($"[MATERIAL {citationId}]", reviewMaterials.RootElement.EnumerateArray()).Single().Contains("unknown"),
+        "Conflicting material review statuses remain unknown");
+    var warnings = ReportCitationValidator.FindMaterialReviewWarnings($"[MATERIAL {citationId}] [MATERIAL 00000000-0000-0000-0000-000000000001]", reviewMaterials.RootElement.EnumerateArray());
+    Check(warnings.Count == 2 && warnings.Any(w => w.Contains("00000000-0000-0000-0000-000000000001") && w.Contains("unknown")),
+        "Report warnings identify missing cited materials");
+    Check(reviews.Accepted == 0 && reviews.Rejected == 0 && reviews.Unknown == 2,
+        "Report distinguishes cited material review status and missing records");
+}
+var reportCoverage = ReportCitationValidator.GetFindingCoverage($"[MATERIAL {citationId}] [MATERIAL {citationId}] [EVENT 99]", [$"MATERIAL|{citationId}", "EVENT|42"]);
+Check(reportCoverage.KnownCount == 2 && reportCoverage.ReferencedCount == 1 && reportCoverage.Unreferenced.SequenceEqual(new[] { "EVENT|42" }),
+    "Report coverage counts distinct known references only");
+var normalizedReferences = ReportCitationValidator.ExtractReferences("[EVENT 0042] [EVENT 42]");
+Check(normalizedReferences.SequenceEqual(new[] { "EVENT|42" }) &&
+    ReportCitationValidator.Validate(["[EVENT 0042]"], ["EVENT|42"]).Unknown.Count == 0 &&
+    ReportCitationValidator.FindUnreferencedFindingLines("[EVENT 0042] Finding", ["EVENT|42"]).Count == 0 &&
+    ReportCitationValidator.GetFindingCoverage("[EVENT 0042]", ["EVENT|42"]).ReferencedCount == 1,
+    "Report citations normalize numeric event identifiers consistently");
+var incompleteCitations = ReportCitationValidator.Validate(["[EVENT 42\n[TASK unfinished", "[ENTITY"], []);
+Check(incompleteCitations.Malformed.Count == 3 && incompleteCitations.Unknown.Count == 0,
+    "Report citations detect missing closing brackets across lines");
+
+var custodyMaterial = Guid.NewGuid();
+var custodyActor = Guid.NewGuid();
+var custodyAt = DateTimeOffset.FromUnixTimeMilliseconds(1700000000000);
+var custodyGenesis = new string('0', 64);
+var custodyCanonical = string.Join('\n', custodyGenesis, custodyMaterial.ToString("N"), "1", "submitted",
+    custodyActor.ToString("N"), custodyAt.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture), "source");
+var custodyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(custodyCanonical)));
+using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
+{
+    format = "astatradon-black-vault-custody-v1", materialId = custodyMaterial,
+    events = new[] { new { sequence = 1, action = "submitted", actorId = custodyActor, detail = "source",
+        occurredAt = custodyAt, previousHash = custodyGenesis, eventHash = custodyHash } }
+})))
+{
+    Check(CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, custodyMaterial, custodyHash, out _) &&
+          !CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, Guid.NewGuid(), custodyHash, out _) &&
+          !CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, Guid.Empty, null, out _),
+        "Custody verification binds exports to independently specified material identity");
+    Check(AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, custodyHash, out _) &&
+          !AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, new string('0', 64), out _) &&
+          !AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, "invalid", out _),
+        "Custody verification checks independently recorded terminal hashes");
+}
+
+var snapshotOperation = Guid.NewGuid();
+var snapshotAsset = Guid.NewGuid();
+var snapshotJson = JsonSerializer.Serialize(new VulnerabilitySnapshotFile.Snapshot(1, snapshotOperation, snapshotAsset, "cpe:test", DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(Array.Empty<object>())));
+Check(VulnerabilitySnapshotFile.Read(Encoding.UTF8.GetBytes(snapshotJson), snapshotOperation, snapshotAsset, "cpe:test").Version == 1, "Valid vulnerability snapshot imports");
+var snapshotQuote = (char)34;
+var ambiguousSnapshot = snapshotJson.Replace($"{snapshotQuote}Version{snapshotQuote}:1", $"{snapshotQuote}Version{snapshotQuote}:1,{snapshotQuote}version{snapshotQuote}:2", StringComparison.Ordinal);
+try
+{
+    VulnerabilitySnapshotFile.Read(Encoding.UTF8.GetBytes(ambiguousSnapshot), snapshotOperation, snapshotAsset, "cpe:test");
+    throw new InvalidOperationException("Duplicate snapshot field accepted.");
+}
+catch (InvalidDataException) { }
+var integrityFixture = Encoding.UTF8.GetBytes("forensic fixture");
+var integrityHash = Convert.ToHexString(SHA256.HashData(integrityFixture));
+using (var integrityStream = new MemoryStream(integrityFixture))
+{
+    var match = await ForensicIntegrityComparison.CompareAsync(integrityStream, integrityHash.ToLowerInvariant());
+    Check(match.Matches && match.BytesRead == integrityFixture.Length, "Forensics compares local SHA-256 with reference");
+    using var cancelled = new CancellationTokenSource();
+    cancelled.Cancel();
+    try { await ForensicIntegrityComparison.CompareAsync(integrityStream, integrityHash, cancelled.Token); throw new InvalidOperationException("Cancellation ignored."); }
+    catch (OperationCanceledException) { }
+    integrityStream.Position = 0;
+    var mismatch = await ForensicIntegrityComparison.CompareAsync(integrityStream, new string('0', 64));
+    Check(!mismatch.Matches, "Forensics reports mismatched reference");
+    try { await ForensicIntegrityComparison.CompareAsync(integrityStream, "invalid"); throw new InvalidOperationException("Invalid hash accepted."); }
+    catch (ArgumentException) { }
+}
+var timelineFixture = Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-02T00:00:00Z","summary":"Second","detailsAndSourceReference":"source B"},{"eventTimeAsEntered":"2026-01-01T00:00:00Z","summary":"First","detailsAndSourceReference":"source A"}]}""");
+try
+{
+    ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-01T00:00:00Z","summary":"A","Summary":"B","detailsAndSourceReference":"source"}]}"""));
+    throw new InvalidOperationException("Duplicate timeline property accepted.");
+}
+catch (ArgumentException) { }
+var timelineEvents = ForensicTimelineImport.Parse(timelineFixture);
+Check(timelineEvents.Count == 2 && timelineEvents[0].Summary == "First" && timelineEvents[0].Details == "source A", "Timeline import preserves sources and sorts event times");
+var offsetEvent = new ImportedTimelineEvent(DateTimeOffset.Parse("2026-01-01T10:00:00+05:30"), "offset", "source",
+    DateTimeOffset.Parse("2026-01-02T10:00:00-04:00"));
+var offsetRoundTrip = ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(
+    ForensicTimelineImport.Export([offsetEvent], DateTimeOffset.UnixEpoch))).Single();
+Check(offsetRoundTrip.EventTime.EqualsExact(offsetEvent.EventTime) &&
+      offsetRoundTrip.NoteSavedAtUtc == offsetEvent.NoteSavedAtUtc &&
+      offsetRoundTrip.NoteSavedAtUtc?.Offset == TimeSpan.Zero &&
+      ForensicTimelineImport.ExportCsv([offsetEvent]).Contains("2026-01-01T04:30:00", StringComparison.Ordinal),
+    "Forensic timeline preserves entered offset in JSON and exports UTC in CSV");
+var savedTimeline = new[] { new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "fixture", "source", DateTimeOffset.UnixEpoch.AddDays(1)) };
+Check(ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(ForensicTimelineImport.Export(savedTimeline, DateTimeOffset.UnixEpoch))).SequenceEqual(savedTimeline),
+    "Forensic timeline preserves recorded note time separately from event time");
+Check(ForensicTimelineImport.NewEvents([timelineEvents[0], timelineEvents[0] with { Details = "different" },
+    timelineEvents[0] with { EventTime = timelineEvents[0].EventTime.ToOffset(TimeSpan.FromHours(2)), Details = "different" }],
+    [timelineEvents[0]]).Count == 1, "Timeline import skips exact duplicates and normalizes time zones");
+Check(ForensicTimelineImport.HasConflictingDetails(timelineEvents[0] with { Details = "different" }, timelineEvents) &&
+    !ForensicTimelineImport.HasConflictingDetails(timelineEvents[0], timelineEvents), "Timeline review flags differing details without flagging exact matches");
+var windowsEventXml = """
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Fixture"/><EventID>4625</EventID><TimeCreated SystemTime="2026-01-01T10:00:00Z"/><EventRecordID>42</EventRecordID></System><EventData><Data>private-content</Data></EventData></Event>
+""";
+var windowsEvents = ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes(windowsEventXml));
+Check(windowsEvents.Count == 1 && windowsEvents[0].Summary.Contains("4625") &&
+    !windowsEvents[0].Details.Contains("private-content"), "Windows event XML imports system metadata only");
+bool xmlDtdRejected = false;
+try { ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes("<!DOCTYPE Event [<!ENTITY x SYSTEM 'file:///invalid'>]>" + windowsEventXml)); }
+catch (ArgumentException) { xmlDtdRejected = true; }
+Check(xmlDtdRejected, "Windows event XML rejects DTDs");
+var csvEvents = new[] { new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "Event", "line 1, \"quoted\"\nline 2", DateTimeOffset.UnixEpoch) };
+var csvRoundTrip = ForensicTimelineImport.ParseCsv(Encoding.UTF8.GetBytes(ForensicTimelineImport.ExportCsv(csvEvents)));
+Check(csvRoundTrip.SequenceEqual(csvEvents), "Forensic CSV round trip preserves quoted multiline details and UTC timestamps");
+bool badCsvRejected = false;
+try { ForensicTimelineImport.ParseCsv(Encoding.UTF8.GetBytes("wrong,header\n")); }
+catch (ArgumentException) { badCsvRejected = true; }
+Check(badCsvRejected, "Forensic CSV rejects unknown headers");
+var timelineCsv = ForensicTimelineImport.ExportCsv([new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "=formula", "a, \"quoted\"", null)]);
+Check(timelineCsv.Contains("\"'=formula\"", StringComparison.Ordinal) && timelineCsv.Contains("\"a, \"\"quoted\"\"\"", StringComparison.Ordinal) &&
+    timelineCsv.StartsWith("event_time_utc,summary,details_and_source,note_saved_at_utc", StringComparison.Ordinal),
+    "Timeline CSV escapes fields and prevents spreadsheet formula evaluation");
+var ambiguousTimelineRejected = false;
+try
+{
+    ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-01T10:00:00","summary":"x","detailsAndSourceReference":""}]}"""));
+}
+catch (ArgumentException) { ambiguousTimelineRejected = true; }
+Check(ambiguousTimelineRejected, "Forensic timeline rejects timestamps without explicit time zones");
+var timelineExport = ForensicTimelineImport.Export(timelineEvents, DateTimeOffset.UnixEpoch);
+Check(ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(timelineExport)).SequenceEqual(timelineEvents),
+    "Timeline export round trips event times, summaries and sources");
+try { ForensicTimelineImport.Export(Array.Empty<ImportedTimelineEvent>(), DateTimeOffset.UnixEpoch); throw new InvalidOperationException("Empty timeline exported."); }
+catch (ArgumentException) { }
+bool timelineRejected = false;
+try { ForensicTimelineImport.Parse(new byte[ForensicTimelineImport.MaximumBytes + 1]); } catch (ArgumentException) { timelineRejected = true; }
+Check(timelineRejected, "Timeline import rejects oversized input");
+timelineRejected = false;
+try { ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes("""{"format":"other","events":[]}""")); } catch (ArgumentException) { timelineRejected = true; }
+Check(timelineRejected, "Timeline import rejects unknown formats");
+timelineRejected = false;
+try { ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"invalid","summary":"x","detailsAndSourceReference":""}]}""")); } catch (ArgumentException) { timelineRejected = true; }
+Check(timelineRejected, "Timeline import rejects invalid timestamps");
+
+var vaultFixture = Encoding.UTF8.GetBytes("Black Vault backup test");
+var vaultDigest = Convert.ToHexString(SHA256.HashData(vaultFixture));
+var vaultOperation = Guid.NewGuid();
+var vaultMaterial = Guid.NewGuid();
+var vaultBackup = BlackVaultBackup.Create(vaultOperation, vaultMaterial, "fixture.txt", vaultFixture, vaultDigest, "long test password");
+foreach (var unsafeName in new[] { "../fixture.txt", "folder\\fixture.txt", "C:fixture.txt", "bad?.txt", "..", "trailing.", "CON.txt", "lpt1.log", "COM¹.dat", "NUL", "CONOUT$" })
+{
+    bool rejectedName = false;
+    try { BlackVaultBackup.Create(vaultOperation, vaultMaterial, unsafeName, vaultFixture, vaultDigest, "long test password"); }
+    catch (ArgumentException) { rejectedName = true; }
+    Check(rejectedName, "Black Vault rejects unsafe backup filename");
+}
+using (var backupStream = new MemoryStream(vaultBackup))
+{
+    var streamed = await BlackVaultBackup.OpenAsync(backupStream, "long test password");
+    Check(streamed.Operation == vaultOperation && streamed.Material == vaultMaterial && streamed.Content.SequenceEqual(vaultFixture),
+        "Black Vault bounded stream restores verified content");
+    CryptographicOperations.ZeroMemory(streamed.Content);
+}
+using (var oversizedBackup = new MemoryStream(new byte[BlackVaultBackup.MaximumArchiveBytes + 1]))
+{
+    try { await BlackVaultBackup.OpenAsync(oversizedBackup, "long test password"); throw new InvalidOperationException("Oversized backup accepted."); }
+    catch (InvalidDataException) { }
+}
+var vaultOpened = BlackVaultBackup.Open(vaultBackup, "long test password");
+Check(vaultOpened.Operation == vaultOperation && vaultOpened.Material == vaultMaterial && vaultOpened.Content.SequenceEqual(vaultFixture) && vaultOpened.Sha256 == vaultDigest, "Black Vault backup round-trips identity and verified content");
+CryptographicOperations.ZeroMemory(vaultOpened.Content);
+bool vaultRejected = false;
+try { BlackVaultBackup.Open(vaultBackup, "incorrect password"); } catch (CryptographicException) { vaultRejected = true; }
+Check(vaultRejected, "Black Vault backup rejects an incorrect password");
+vaultRejected = false;
+var damagedVaultBackup = vaultBackup.ToArray();
+var damagedEnvelope = JsonNode.Parse(damagedVaultBackup)!;
+var damagedCipher = Convert.FromBase64String(damagedEnvelope["Ciphertext"]!.GetValue<string>());
+damagedCipher[0] ^= 1;
+damagedEnvelope["Ciphertext"] = Convert.ToBase64String(damagedCipher);
+try { BlackVaultBackup.Open(Encoding.UTF8.GetBytes(damagedEnvelope.ToJsonString()), "long test password"); } catch (CryptographicException) { vaultRejected = true; }
+Check(vaultRejected, "Black Vault backup rejects modified ciphertext");
 static void Check(bool passed, string test)
 {
     if (!passed)
@@ -11,112 +609,1383 @@ static void Check(bool passed, string test)
     Console.WriteLine($"PASS {test}");
 }
 
-var desktopSource = await File.ReadAllTextAsync(Path.Combine(
-    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
-Check(desktopSource.Contains("PlaceholderText = \"Электронная почта\"", StringComparison.Ordinal) &&
-      !desktopSource.Contains("PlaceholderText = \"Email\"", StringComparison.Ordinal),
-    "Native Desktop sign-in, registration, and recovery email field is Russian");
-Check(desktopSource.Contains("Prompt(\"Официальный email поддержки\"", StringComparison.Ordinal) &&
-      desktopSource.Contains("Prompt(\"Официальный URL GitHub\"", StringComparison.Ordinal) &&
-      desktopSource.Contains("Prompt(\"URL официального сайта\"", StringComparison.Ordinal) &&
-      desktopSource.Contains("Prompt(\"Название платформы\"", StringComparison.Ordinal) &&
-      !desktopSource.Contains("Prompt(\"Support email\"", StringComparison.Ordinal),
-    "Owner platform-contact prompts are Russian");
+static byte[] BuildClassicPcap(bool littleEndian, uint linkType, byte[] packet, uint originalLength, uint fraction = 123_456)
+{
+    var data = new byte[24 + 16 + packet.Length];
+    var magic = littleEndian ? new byte[] { 0xD4, 0xC3, 0xB2, 0xA1 } : new byte[] { 0xA1, 0xB2, 0xC3, 0xD4 };
+    magic.CopyTo(data, 0);
+    if (littleEndian)
+    {
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(4, 2), 2);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(6, 2), 4);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(16, 4), 65_535);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(20, 4), linkType);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(24, 4), 1_700_000_000);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(28, 4), fraction);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(32, 4), (uint)packet.Length);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(36, 4), originalLength);
+    }
+    else
+    {
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(4, 2), 2);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(6, 2), 4);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(16, 4), 65_535);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(20, 4), linkType);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(24, 4), 1_700_000_000);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(28, 4), fraction);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(32, 4), (uint)packet.Length);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(36, 4), originalLength);
+    }
+    packet.CopyTo(data, 40);
+    return data;
+}
 
-Check(desktopSource.Contains("CornerRadius = new CornerRadius(8)", StringComparison.Ordinal) &&
-      desktopSource.Contains("MinHeight = 36", StringComparison.Ordinal) &&
-      desktopSource.Contains("button.PointerEntered", StringComparison.Ordinal) &&
-      desktopSource.Contains("button.PointerExited", StringComparison.Ordinal),
-    "Shared Desktop cards and buttons use rounded surfaces, accessible hit height, and hover feedback");
+static byte[] BuildClassicPcapPackets(bool littleEndian, uint linkType, params byte[][] packets)
+{
+    using var stream = new MemoryStream();
+    stream.Write(BuildClassicPcap(littleEndian, linkType, packets[0], (uint)packets[0].Length).AsSpan(0, 24));
+    for (var i = 0; i < packets.Length; i++)
+    {
+        var single = BuildClassicPcap(littleEndian, linkType, packets[i], (uint)packets[i].Length);
+        stream.Write(single.AsSpan(24));
+    }
+    return stream.ToArray();
+}
 
-Check(desktopSource.Contains("РАБОЧАЯ СРЕДА", StringComparison.Ordinal) &&
-      desktopSource.Contains("СООБЩЕСТВО", StringComparison.Ordinal) &&
-      desktopSource.Contains("РАЗВИТИЕ", StringComparison.Ordinal) &&
-      desktopSource.Contains("АДМИНИСТРИРОВАНИЕ", StringComparison.Ordinal) &&
-      desktopSource.Contains("Поиск по разделам", StringComparison.Ordinal) &&
-      desktopSource.Contains("ui:navigation-collapsed", StringComparison.Ordinal) &&
-      desktopSource.Contains("SetNavigationCollapsed", StringComparison.Ordinal) &&
-      desktopSource.Contains("AutomationProperties.SetName(button, NavigationLabel(item))", StringComparison.Ordinal),
-    "Desktop navigation is grouped, searchable, keyboard-accessible, and remembers collapsed state");
+static byte[] BuildPcapNg(byte[] packet, bool corruptFinalLength = false, bool littleEndian = true, ushort linkType = 1)
+{
+    using var stream = new MemoryStream();
+    void U16(Span<byte> span, ushort value) { if (littleEndian) System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(span, value); else System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(span, value); }
+    void U32(Span<byte> span, uint value) { if (littleEndian) System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(span, value); else System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(span, value); }
+    void AddBlock(uint type, byte[] body, int padding = 0)
+    {
+        var length = 12 + body.Length + padding;
+        Span<byte> header = stackalloc byte[8]; U32(header, type); U32(header[4..], (uint)length); stream.Write(header);
+        stream.Write(body);
+        if (padding > 0) stream.Write(new byte[padding]);
+        Span<byte> trailer = stackalloc byte[4]; U32(trailer, corruptFinalLength && type == 6 ? (uint)(length + 4) : (uint)length); stream.Write(trailer);
+    }
+    var section = new byte[16];
+    if (littleEndian) { section[0] = 0x4D; section[1] = 0x3C; section[2] = 0x2B; section[3] = 0x1A; }
+    else { section[0] = 0x1A; section[1] = 0x2B; section[2] = 0x3C; section[3] = 0x4D; }
+    U16(section.AsSpan(4, 2), 1); U16(section.AsSpan(6, 2), 0);
+    AddBlock(0x0A0D0D0A, section);
+    var iface = new byte[8]; U16(iface.AsSpan(0, 2), linkType); U32(iface.AsSpan(4, 4), 65_535);
+    AddBlock(1, iface);
+    var paddedPacket = new byte[(packet.Length + 3) & ~3]; packet.CopyTo(paddedPacket, 0);
+    var enhanced = new byte[20 + paddedPacket.Length];
+    U32(enhanced.AsSpan(0, 4), 0); U32(enhanced.AsSpan(4, 4), (uint)(1_700_000_000_123_456UL >> 32));
+    U32(enhanced.AsSpan(8, 4), (uint)(1_700_000_000_123_456UL & uint.MaxValue)); U32(enhanced.AsSpan(12, 4), (uint)packet.Length);
+    U32(enhanced.AsSpan(16, 4), (uint)packet.Length); paddedPacket.CopyTo(enhanced, 20);
+    AddBlock(6, enhanced, 0);
+    if (corruptFinalLength)
+    {
+        var result = stream.ToArray();
+        U32(result.AsSpan(result.Length - 4), (uint)result.Length);
+        return result;
+    }
+    return stream.ToArray();
+}
 
-Check(desktopSource.Contains("private async Task OpenGlobalSearchAsync()", StringComparison.Ordinal) &&
-      desktopSource.Contains("private async Task<(List<GlobalSearchHit> Hits, List<string> Failures)> SearchGlobalSourcesAsync", StringComparison.Ordinal) &&
-      desktopSource.Contains("api.GetForumTopicsAsync(term)", StringComparison.Ordinal) &&
-      desktopSource.Contains("api.SearchMessagesAsync(term, channelInfo.Slug, \"all\")", StringComparison.Ordinal) &&
-      desktopSource.Contains("api.GetNewsAsync()", StringComparison.Ordinal) &&
-      desktopSource.Contains("store.SearchNotesAsync(term)", StringComparison.Ordinal) &&
-      desktopSource.Contains("pendingNexusSearch = term", StringComparison.Ordinal) &&
-      desktopSource.Contains("pendingForumSearch = term", StringComparison.Ordinal),
-    "Desktop common search queries authorized server modules and local data, then opens the matching channel or section");
+static byte[] BuildPcapNgPackets(byte[][] packets, bool littleEndian = true, ushort linkType = 1, bool reverseTimes = false)
+{
+    using var stream = new MemoryStream();
+    void U16(Span<byte> span, ushort value) { if (littleEndian) System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(span, value); else System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(span, value); }
+    void U32(Span<byte> span, uint value) { if (littleEndian) System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(span, value); else System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(span, value); }
+    void AddBlock(uint type, byte[] body)
+    {
+        var length = 12 + body.Length; Span<byte> header = stackalloc byte[8]; U32(header, type); U32(header[4..], (uint)length); stream.Write(header); stream.Write(body);
+        Span<byte> trailer = stackalloc byte[4]; U32(trailer, (uint)length); stream.Write(trailer);
+    }
+    var section = new byte[16];
+    if (littleEndian) { section[0] = 0x4D; section[1] = 0x3C; section[2] = 0x2B; section[3] = 0x1A; }
+    else { section[0] = 0x1A; section[1] = 0x2B; section[2] = 0x3C; section[3] = 0x4D; }
+    U16(section.AsSpan(4, 2), 1); AddBlock(0x0A0D0D0A, section);
+    var iface = new byte[8]; U16(iface.AsSpan(0, 2), linkType); U32(iface.AsSpan(4, 4), 65_535); AddBlock(1, iface);
+    for (var index = 0; index < packets.Length; index++)
+    {
+        var packet = packets[index]; var paddedPacket = new byte[(packet.Length + 3) & ~3]; packet.CopyTo(paddedPacket, 0);
+        var enhanced = new byte[20 + paddedPacket.Length]; U32(enhanced.AsSpan(0, 4), 0);
+        var timestamp = 1_700_000_000_000_000UL + (uint)(reverseTimes ? packets.Length - 1 - index : index);
+        U32(enhanced.AsSpan(4, 4), (uint)(timestamp >> 32)); U32(enhanced.AsSpan(8, 4), (uint)timestamp);
+        U32(enhanced.AsSpan(12, 4), (uint)packet.Length); U32(enhanced.AsSpan(16, 4), (uint)packet.Length); paddedPacket.CopyTo(enhanced, 20);
+        AddBlock(6, enhanced);
+    }
+    return stream.ToArray();
+}
+
+static byte[] BuildEthernetTcpFrame(byte[] payload, ushort destinationPort, uint sequence = 0)
+{
+    var frame = new byte[14 + 20 + 20 + payload.Length];
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(12, 2), 0x0800);
+    frame[14] = 0x45; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(16, 2), (ushort)(40 + payload.Length)); frame[23] = 6;
+    new byte[] { 192, 0, 2, 10 }.CopyTo(frame, 26); new byte[] { 198, 51, 100, 20 }.CopyTo(frame, 30);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(34, 2), 51_000);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(36, 2), destinationPort);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(38, 4), sequence);
+    frame[46] = 0x50;
+    frame[47] = 0x18;
+    payload.CopyTo(frame, 54);
+    return frame;
+}
+
+Check(TlsCertificatePolicy.IsTrusted(SslPolicyErrors.None) &&
+      !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateNameMismatch) &&
+      !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateChainErrors) &&
+      !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateNotAvailable) &&
+      !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateNameMismatch | SslPolicyErrors.RemoteCertificateChainErrors),
+    "TLS certificate policy trusts only certificates with no platform validation errors");
+
+static async Task<bool> VerifyPinnedHostConnectionAsync()
+{
+    using var listener = new TcpListener(IPAddress.Loopback, 0);
+    listener.Start();
+    var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+    var resolutionCount = 0;
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    var acceptedTask = listener.AcceptTcpClientAsync(timeout.Token);
+    using var connected = await PinnedHostConnection.ConnectAsync(
+        "scope.example.test",
+        port,
+        (host, _) =>
+        {
+            resolutionCount++;
+            return Task.FromResult(host == "scope.example.test" ? new[] { IPAddress.Loopback } : Array.Empty<IPAddress>());
+        },
+        timeout.Token);
+    using var accepted = await acceptedTask;
+    return resolutionCount == 1 &&
+           ((IPEndPoint)accepted.Client.RemoteEndPoint!).Address.Equals(IPAddress.Loopback) &&
+           ((IPEndPoint)connected.Client.RemoteEndPoint!).Address.Equals(IPAddress.Loopback);
+}
+
+Check(await VerifyPinnedHostConnectionAsync(),
+    "Authorized TLS probes connect to an address from the single validated DNS resolution");
+
+static string FindRepositoryRoot()
+{
+    var configuredRoot = Environment.GetEnvironmentVariable("ASTATRADON_REPO_ROOT");
+    if (!string.IsNullOrWhiteSpace(configuredRoot) &&
+        Directory.Exists(Path.Combine(configuredRoot, "src", "AstatRadon.Desktop")))
+        return Path.GetFullPath(configuredRoot);
+
+    for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+    {
+        if (Directory.Exists(Path.Combine(directory.FullName, "src", "AstatRadon.Desktop")) &&
+            Directory.Exists(Path.Combine(directory.FullName, "tests", "AstatRadon.Smoke")))
+            return directory.FullName;
+    }
+
+    throw new DirectoryNotFoundException("Set ASTATRADON_REPO_ROOT to the checked-out AstatRadon source directory.");
+}
+
+var repositoryRoot = FindRepositoryRoot();
+var defaultAppDataDirectory = Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon");
+var qaProfileName = "smoke-profile-" + Guid.NewGuid().ToString("N");
+Check(AppDataDirectory.Resolve(Array.Empty<string>()) == defaultAppDataDirectory,
+    "Default app data directory remains unchanged without a QA profile");
+Check(AppDataDirectory.Resolve(new[] { "--qa-profile", qaProfileName }) ==
+      Path.Combine(defaultAppDataDirectory, "QAProfiles", qaProfileName) &&
+      AppDataDirectory.Resolve(new[] { "--qa-profile=" + qaProfileName }) ==
+      Path.Combine(defaultAppDataDirectory, "QAProfiles", qaProfileName),
+    "Both QA profile argument forms resolve beneath the dedicated profile directory");
+foreach (var invalidProfileArguments in new[]
+         {
+             new[] { "--qa-profile" },
+             new[] { "--qa-profile", "../outside" },
+             new[] { "--qa-profile", "a/b" },
+             new[] { "--qa-profile", "one", "--qa-profile", "two" }
+         })
+{
+    var rejected = false;
+    try { _ = AppDataDirectory.Resolve(invalidProfileArguments); }
+    catch (ArgumentException) { rejected = true; }
+    if (!rejected) throw new InvalidOperationException("Unsafe QA profile arguments must be rejected.");
+}
+Check(!Directory.Exists(Path.Combine(defaultAppDataDirectory, "QAProfiles", qaProfileName)),
+    "Resolving a QA profile does not create or alter user data");
+var profileResolverSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Infrastructure", "Persistence", "AppDataDirectory.cs"));
+var qaDesktopAppSource = File.ReadAllText(Path.Combine(repositoryRoot, "src", "AstatRadon.Desktop", "App.xaml.cs"));
+var qaLauncherSource = File.ReadAllText(Path.Combine(repositoryRoot, "src", "AstatRadon.Startup", "Startup.cs"));
+Check(profileResolverSource.Contains("QAProfiles", StringComparison.Ordinal) &&
+      qaDesktopAppSource.Contains("AppDataDirectory.Resolve()", StringComparison.Ordinal) &&
+      qaLauncherSource.Contains("startInfo.ArgumentList.Add(\"--qa-profile\")", StringComparison.Ordinal),
+    "Desktop data stores use the shared QA profile and the launcher forwards it");
+var startupWindowSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var workspaceInitializationSource = startupWindowSource.Substring(
+    startupWindowSource.IndexOf("public async Task InitializeWorkspaceAsync()", StringComparison.Ordinal));
+Check(workspaceInitializationSource.IndexOf("await localStore.InitializeAsync()", StringComparison.Ordinal) >= 0 &&
+      workspaceInitializationSource.IndexOf("await localStore.InitializeAsync()", StringComparison.Ordinal) <
+      workspaceInitializationSource.IndexOf("localStore.GetSettingAsync", StringComparison.Ordinal),
+    "A fresh Desktop profile initializes its local SQLite schema before the first settings read");
+var startupLauncherSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Startup", "Startup.cs"));
+
+var localFileHashPosition = startupWindowSource.IndexOf("HashLocalFileBoundedAsync(file.Path, maxAnalysisBytes, runToken)", StringComparison.Ordinal);
+var localFileExifLimitPosition = startupWindowSource.IndexOf("entry.Item2 == \"file.exif\" && fileInfo.Length > 20L * 1024 * 1024", StringComparison.Ordinal);
+var localFileReadPosition = startupWindowSource.IndexOf("ReadLocalFileBoundedAsync(file.Path,", StringComparison.Ordinal);
+Check(localFileHashPosition >= 0 && localFileExifLimitPosition >= 0 && localFileReadPosition > localFileExifLimitPosition &&
+      startupWindowSource.Contains("IncrementalHash.CreateHash(HashAlgorithmName.SHA256)", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("maximumBytes + 1 - total", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("ReadLocalFileBoundedAsync(file.Path, 5L * 1024 * 1024, runToken)", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("InspectLocalFileSignatureAsync(file.Name, file.Path", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("CountLogLines(text)", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("match = match.NextMatch()", StringComparison.Ordinal) &&
+      !startupWindowSource.Contains("Regex.Matches(source, pattern", StringComparison.Ordinal) &&
+      !startupWindowSource.Contains("text.Split('\\n')", StringComparison.Ordinal),
+    "Desktop local file hashing, signature, EXIF, and log analysis enforce streaming size bounds");
+Check(startupWindowSource.Contains("=> \"изображение PNG\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"изображение JPEG\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"изображение GIF\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"документ PDF\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"ZIP-архив (включая форматы на его основе)\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"исполняемый файл Windows (PE)\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"исполняемый файл Linux/Unix (ELF)\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"RAR-архив\"", StringComparison.Ordinal) &&
+      !startupWindowSource.Contains("PNG image", StringComparison.Ordinal) &&
+      !startupWindowSource.Contains("Windows PE executable", StringComparison.Ordinal),
+    "Desktop file signature inspection presents supported format names in Russian");
+
+var peFixture = new byte[0x400];
+peFixture[0] = (byte)'M'; peFixture[1] = (byte)'Z';
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x3c, 4), 0x80);
+"PE\0\0"u8.CopyTo(peFixture.AsSpan(0x80, 4));
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(peFixture.AsSpan(0x84, 2), 0x8664);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(peFixture.AsSpan(0x86, 2), 1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x88, 4), 1_700_000_000);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(peFixture.AsSpan(0x94, 2), 0xf0);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(peFixture.AsSpan(0x98, 2), 0x20b);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x98 + 16, 4), 0x1010);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(peFixture.AsSpan(0x98 + 68, 2), 3);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x98 + 108, 4), 16);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x98 + 112 + 8, 4), 0x1000);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x98 + 112 + 12, 4), 40);
+".rdata"u8.CopyTo(peFixture.AsSpan(0x188, 8));
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x190, 4), 0x100);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x194, 4), 0x1000);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x198, 4), 0x200);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x19c, 4), 0x200);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x20c, 4), 0x1040);
+"KERNEL32.dll"u8.CopyTo(peFixture.AsSpan(0x240));
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x1ac, 4), 0xE0000000);
+var peReport = BinaryArtifactInspector.Inspect(peFixture);
+var uniformEntropy = BinaryArtifactInspector.ShannonEntropy(Enumerable.Range(0, 256).Select(x => (byte)x).ToArray());
+var constantEntropy = BinaryArtifactInspector.ShannonEntropy(new byte[256]);
+var malformedPeReport = BinaryArtifactInspector.Inspect(new byte[] { (byte)'M', (byte)'Z', 0x00 });
+var elfFixture = new byte[0x300];
+new byte[] { 0x7f, (byte)'E', (byte)'L', (byte)'F', 2, 1, 1 }.CopyTo(elfFixture, 0);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(18, 2), 62);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(16, 2), 2);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(24, 8), 0x401000);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(40, 8), 0x80);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(58, 2), 64);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(60, 2), 4);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(62, 2), 1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0xc0, 4), 1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0xc4, 4), 3);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0xd8, 8), 0x200);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0xe0, 8), 30);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0x100, 4), 10);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0x104, 4), 3);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x118, 8), 0x240);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x120, 8), 12);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0x140, 4), 18);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0x144, 4), 6);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x158, 8), 0x260);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x160, 8), 32);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0x168, 4), 2);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x178, 8), 16);
+"\0.shstrtab\0.dynstr\0.dynamic\0"u8.CopyTo(elfFixture.AsSpan(0x200));
+"\0libdemo.so\0"u8.CopyTo(elfFixture.AsSpan(0x240));
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x260, 8), 1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x268, 8), 1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0xc8, 8), 5);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(32, 8), 0x280);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(54, 2), 56);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(56, 2), 1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0x280, 4), 1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0x284, 4), 5);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x290, 8), 0x401000);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x298, 8), 16);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x2a0, 8), 16);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x2a8, 8), 32);
+var elfReport = BinaryArtifactInspector.Inspect(elfFixture);
+var malformedDynamicFixture = (byte[])elfFixture.Clone();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(malformedDynamicFixture.AsSpan(0x160, 8), 1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(malformedDynamicFixture.AsSpan(0x178, 8), 1);
+var malformedDynamicReport = BinaryArtifactInspector.Inspect(malformedDynamicFixture);
+var signatureProbePath = Path.Combine(Path.GetTempPath(), $"astatradon-authenticode-probe-{Guid.NewGuid():N}.txt");
+AuthenticodeVerificationResult signatureProbe;
+try
+{
+    await File.WriteAllTextAsync(signatureProbePath, "Unsigned Authenticode verification probe.", Encoding.UTF8);
+    await using var signatureProbeStream = new FileStream(signatureProbePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+    signatureProbe = AuthenticodeVerifier.Verify(signatureProbePath, signatureProbeStream.SafeFileHandle);
+}
+finally
+{
+    try { File.Delete(signatureProbePath); } catch (IOException) { }
+}
+Check(peReport is { Format: "PE", Architecture: "x64" } && peReport.Sections.Any(x => x.StartsWith(".rdata", StringComparison.Ordinal)) &&
+      peReport.Imports.Contains("KERNEL32.dll", StringComparer.OrdinalIgnoreCase) && peReport.PrintableStrings.Any(x => x.Contains("KERNEL32.dll", StringComparison.Ordinal)) &&
+      uniformEntropy == 8 && constantEntropy == 0 && BinaryArtifactInspector.ShannonEntropy(ReadOnlySpan<byte>.Empty) == 0 &&
+      peReport.Sections.Any(x => x.Contains(" · H ", StringComparison.Ordinal)) &&
+      peReport.Metadata!.Any(x => x.Contains("0x00001010", StringComparison.Ordinal)) &&
+      peReport.Sections.Any(x => x.Contains("RWX", StringComparison.Ordinal)) &&
+      elfReport!.Sections.Any(x => x.Contains("?WX", StringComparison.Ordinal)) &&
+      peReport.Metadata is { Count: >= 3 } && peReport.Metadata.Any(x => x.Contains("Windows CUI", StringComparison.Ordinal)) &&
+      malformedPeReport is { Format: "PE", ParseNote: not null } && elfReport is { Format: "ELF 64-bit · little-endian", Architecture: "x64" } &&
+      malformedDynamicReport is { Format: "ELF", ParseNote: not null } &&
+      elfReport.Sections.Any(x => x.StartsWith(".shstrtab", StringComparison.Ordinal) && x.Contains(" H ", StringComparison.Ordinal)) && elfReport.Imports.Contains("libdemo.so", StringComparer.Ordinal) &&
+      elfReport.Metadata is { Count: >= 4 } && elfReport.Metadata.Any(x => x.Contains("LOAD 0") && x.Contains("R-X")) && elfReport.Metadata.Any(x => x.Contains("Executable", StringComparison.Ordinal)) && elfReport.Metadata.Any(x => x.Contains("0x401000", StringComparison.Ordinal)) &&
+      startupWindowSource.Contains("hash = Convert.ToHexString(SHA256.HashData(bytes))", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("BinaryArtifactInspector.Inspect(bytes)", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("maxBinaryReviewBytes = 16L * 1024 * 1024", StringComparison.Ordinal),
+    "Bounded local reverse-engineering review extracts PE imports, ELF sections, and printable strings without executing files");
+var ethernetUdpFrame = new byte[42];
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ethernetUdpFrame.AsSpan(12, 2), 0x0800);
+ethernetUdpFrame[14] = 0x45; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ethernetUdpFrame.AsSpan(16, 2), 28); ethernetUdpFrame[23] = 17;
+new byte[] { 192, 0, 2, 10 }.CopyTo(ethernetUdpFrame, 26);
+new byte[] { 198, 51, 100, 20 }.CopyTo(ethernetUdpFrame, 30);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ethernetUdpFrame.AsSpan(34, 2), 5353);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ethernetUdpFrame.AsSpan(36, 2), 53);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ethernetUdpFrame.AsSpan(38, 2), 8);
+var pcapFixture = BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length + 8);
+var dnsQuestionBytes = new byte[12 + 21]; dnsQuestionBytes[2] = 1; dnsQuestionBytes[5] = 1;
+new byte[] { 3, (byte)'w', (byte)'w', (byte)'w', 7, (byte)'e', (byte)'x', (byte)'a', (byte)'m', (byte)'p', (byte)'l', (byte)'e', 3, (byte)'c', (byte)'o', (byte)'m', 0, 0, 1, 0, 1 }.CopyTo(dnsQuestionBytes, 12);
+var dnsFrame = new byte[14 + 20 + 8 + dnsQuestionBytes.Length]; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsFrame.AsSpan(12, 2), 0x0800);
+dnsFrame[14] = 0x45; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsFrame.AsSpan(16, 2), (ushort)(28 + dnsQuestionBytes.Length)); dnsFrame[23] = 17; new byte[] { 192, 0, 2, 10 }.CopyTo(dnsFrame, 26); new byte[] { 198, 51, 100, 20 }.CopyTo(dnsFrame, 30);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsFrame.AsSpan(34, 2), 51_000); System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsFrame.AsSpan(36, 2), 53); dnsQuestionBytes.CopyTo(dnsFrame, 42);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsFrame.AsSpan(38, 2), (ushort)(8 + dnsQuestionBytes.Length));
+var dnsPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, dnsFrame, (uint)dnsFrame.Length)));
+var ipv6ExtensionDnsFrame = new byte[14 + 40 + 16 + 8 + dnsQuestionBytes.Length];
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ipv6ExtensionDnsFrame.AsSpan(12, 2), 0x86DD);
+ipv6ExtensionDnsFrame[14] = 0x60; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ipv6ExtensionDnsFrame.AsSpan(18, 2), (ushort)(16 + 8 + dnsQuestionBytes.Length)); ipv6ExtensionDnsFrame[20] = 0; ipv6ExtensionDnsFrame[21] = 64;
+System.Net.IPAddress.Parse("2001:db8::10").GetAddressBytes().CopyTo(ipv6ExtensionDnsFrame, 22);
+System.Net.IPAddress.Parse("2001:db8::53").GetAddressBytes().CopyTo(ipv6ExtensionDnsFrame, 38);
+ipv6ExtensionDnsFrame[54] = 60; ipv6ExtensionDnsFrame[55] = 0;
+ipv6ExtensionDnsFrame[62] = 17; ipv6ExtensionDnsFrame[63] = 0;
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ipv6ExtensionDnsFrame.AsSpan(70, 2), 51_000);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ipv6ExtensionDnsFrame.AsSpan(72, 2), 53);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ipv6ExtensionDnsFrame.AsSpan(74, 2), (ushort)(8 + dnsQuestionBytes.Length));
+dnsQuestionBytes.CopyTo(ipv6ExtensionDnsFrame, 78);
+var ipv6ExtensionDnsReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ipv6ExtensionDnsFrame, (uint)ipv6ExtensionDnsFrame.Length)));
+var ipv6ExtensionDnsMetadata = PcapApplicationHeaderAnalyzer.Analyze(ipv6ExtensionDnsFrame, 1);
+var nonInitialIpv6Fragment = new byte[14 + 40 + 8 + 8];
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(nonInitialIpv6Fragment.AsSpan(12, 2), 0x86DD);
+nonInitialIpv6Fragment[14] = 0x60; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(nonInitialIpv6Fragment.AsSpan(18, 2), 16); nonInitialIpv6Fragment[20] = 44;
+nonInitialIpv6Fragment[54] = 17;
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(nonInitialIpv6Fragment.AsSpan(56, 2), 8);
+var nonInitialFragmentReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, nonInitialIpv6Fragment, (uint)nonInitialIpv6Fragment.Length)));
+var nonInitialIpv4Fragment = ethernetUdpFrame.ToArray();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(nonInitialIpv4Fragment.AsSpan(20, 2), 1);
+var nonInitialIpv4FragmentReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, nonInitialIpv4Fragment, (uint)nonInitialIpv4Fragment.Length)));
+var shortDeclaredIpv4Packet = ethernetUdpFrame.ToArray();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(shortDeclaredIpv4Packet.AsSpan(16, 2), 20);
+var shortDeclaredIpv4Report = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, shortDeclaredIpv4Packet, (uint)shortDeclaredIpv4Packet.Length)));
+var shortDeclaredIpv6Packet = ipv6ExtensionDnsFrame.ToArray();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(shortDeclaredIpv6Packet.AsSpan(18, 2), 16);
+var shortDeclaredIpv6Report = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, shortDeclaredIpv6Packet, (uint)shortDeclaredIpv6Packet.Length)));
+var shortUdpHeaderPacket = ethernetUdpFrame.ToArray();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(shortUdpHeaderPacket.AsSpan(16, 2), 24);
+var shortUdpHeaderReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, shortUdpHeaderPacket, (uint)shortUdpHeaderPacket.Length)));
+var dnsShortUdp = dnsFrame.ToArray();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsShortUdp.AsSpan(38, 2), 8);
+var dnsOversizedUdp = dnsFrame.ToArray();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsOversizedUdp.AsSpan(38, 2), 65535);
+var dnsResponse = dnsFrame.ToArray(); dnsResponse[44] |= 0x80;
+var dnsMultiQuestion = dnsFrame.ToArray(); dnsMultiQuestion[47] = 2;
+var dnsWrongClass = dnsFrame.ToArray(); dnsWrongClass[^1] = 3;
+Check(PcapApplicationHeaderAnalyzer.Analyze(dnsFrame, 1) is { Kind: "DNS question" } &&
+      PcapApplicationHeaderAnalyzer.Analyze(dnsShortUdp, 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(dnsOversizedUdp, 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(dnsResponse, 1) is { Kind: "DNS response" } &&
+      PcapApplicationHeaderAnalyzer.Analyze(dnsMultiQuestion, 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(dnsWrongClass, 1) is null,
+      "DNS metadata respects UDP length, query flags, question count and class");
+var dnsReply = PcapApplicationHeaderAnalyzer.Analyze(dnsResponse, 1);
+var dnsNxDomain = dnsResponse.ToArray(); dnsNxDomain[45] = 3;
+Check(dnsReply is { Kind: "DNS response" } && dnsReply.Value.EndsWith("NOERROR", StringComparison.Ordinal) &&
+      PcapApplicationHeaderAnalyzer.Analyze(dnsNxDomain, 1)?.Value.EndsWith("NXDOMAIN", StringComparison.Ordinal) == true &&
+      PcapApplicationHeaderAnalyzer.Analyze(dnsMultiQuestion.Select((x, i) => i == 44 ? (byte)(x | 0x80) : x).ToArray(), 1) is null,
+    "DNS response metadata reports only the question and response code");
+var dnsTcpPayload = new byte[2 + dnsQuestionBytes.Length]; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsTcpPayload.AsSpan(0, 2), (ushort)dnsQuestionBytes.Length); dnsQuestionBytes.CopyTo(dnsTcpPayload, 2);
+var dnsTcpMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(dnsTcpPayload, 53), 1);
+var httpFrame = BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nhost: Example.com\r\n\r\n"), 80);
+var responsePayload = Encoding.ASCII.GetBytes("HTTP/1.1 404 Not Found\r\nSet-Cookie: secret=value\r\n\r\nprivate body");
+var responseMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(responsePayload, 80), 1);
+Check(responseMetadata is { Kind: "HTTP response", Value: "404" } &&
+      PcapApplicationHeaderAnalyzer.AnalyzeTcpPayload(80, 50000, "HTTP/1.1 999 Invalid\r\n"u8) is null &&
+      PcapApplicationHeaderAnalyzer.AnalyzeTcpPayload(80, 50000, "HTTP/1.1 200"u8) is null,
+    "SPECTRE extracts only valid HTTP response status codes without headers or bodies");
+var httpMetadata = PcapApplicationHeaderAnalyzer.Analyze(httpFrame, 1);
+Check(PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nHost: a.example\r\nHost: b.example\r\n\r\n"), 80), 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nHost: a.example\r\n folded\r\n\r\n"), 80), 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.invalid\r\nHost: a.example\r\n\r\n"), 80), 1) is null,
+      "HTTP metadata rejects duplicate Host, folded headers and invalid versions");
+using var tlsBodyStream = new MemoryStream();
+tlsBodyStream.Write(new byte[] { 3, 3 }); tlsBodyStream.Write(new byte[32]); tlsBodyStream.WriteByte(0); tlsBodyStream.Write(new byte[] { 0, 2, 0x13, 1, 1, 0 });
+var tlsHost = Encoding.ASCII.GetBytes("secure.example");
+var sniList = new byte[5 + tlsHost.Length]; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(sniList.AsSpan(0, 2), (ushort)(3 + tlsHost.Length)); sniList[2] = 0;
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(sniList.AsSpan(3, 2), (ushort)tlsHost.Length); tlsHost.CopyTo(sniList, 5);
+var tlsExts = new byte[4 + sniList.Length]; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(tlsExts.AsSpan(0, 2), 0); System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(tlsExts.AsSpan(2, 2), (ushort)sniList.Length); sniList.CopyTo(tlsExts, 4);
+tlsBodyStream.Write(new byte[] { (byte)(tlsExts.Length >> 8), (byte)tlsExts.Length }); tlsBodyStream.Write(tlsExts); var clientHelloBody = tlsBodyStream.ToArray();
+var tlsPayload = new byte[5 + 4 + clientHelloBody.Length]; tlsPayload[0] = 22; tlsPayload[1] = 3; tlsPayload[2] = 1; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(tlsPayload.AsSpan(3, 2), (ushort)(tlsPayload.Length - 5));
+tlsPayload[5] = 1; tlsPayload[6] = (byte)(clientHelloBody.Length >> 16); tlsPayload[7] = (byte)(clientHelloBody.Length >> 8); tlsPayload[8] = (byte)clientHelloBody.Length; clientHelloBody.CopyTo(tlsPayload, 9);
+var tlsMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(tlsPayload, 443), 1);
+var tlsShortHandshake = tlsPayload.ToArray(); tlsShortHandshake[8] = 38;
+var tlsBadExtensions = tlsPayload.ToArray(); tlsBadExtensions[9 + 38 + 2 + 1]--;
+var tlsBadSniLength = tlsPayload.ToArray(); tlsBadSniLength[9 + 38 + 4 + 2 + 1]--;
+var tlsShortRecord = tlsPayload.ToArray(); tlsShortRecord[4]--;
+Check(PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(tlsShortHandshake, 443), 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(tlsBadExtensions, 443), 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(tlsBadSniLength, 443), 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(tlsShortRecord, 443), 1) is null,
+      "TLS SNI parsing respects record, handshake, extension and server-name lengths");
+// A first fragment can contain a valid-looking application header without the full datagram.
+var firstIpv4DnsFragment = dnsFrame.ToArray();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(firstIpv4DnsFragment.AsSpan(20, 2), 0x2000);
+var firstIpv6DnsFragment = new byte[ipv6ExtensionDnsFrame.Length + 8];
+ipv6ExtensionDnsFrame.AsSpan(0, 54).CopyTo(firstIpv6DnsFragment);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(firstIpv6DnsFragment.AsSpan(18, 2), (ushort)(24 + 8 + dnsQuestionBytes.Length));
+firstIpv6DnsFragment[20] = 44;
+firstIpv6DnsFragment[54] = 0;
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(firstIpv6DnsFragment.AsSpan(56, 2), 1);
+ipv6ExtensionDnsFrame.AsSpan(54).CopyTo(firstIpv6DnsFragment.AsSpan(62));
+Check(PcapApplicationHeaderAnalyzer.Analyze(dnsFrame, 1) is not null &&
+      PcapApplicationHeaderAnalyzer.Analyze(firstIpv4DnsFragment, 1) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(ipv6ExtensionDnsFrame, 1) is not null &&
+      PcapApplicationHeaderAnalyzer.Analyze(firstIpv6DnsFragment, 1) is null &&
+      PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, firstIpv4DnsFragment, firstIpv6DnsFragment))).ApplicationMetadata.Count == 0 &&
+      PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([firstIpv4DnsFragment, firstIpv6DnsFragment]))).ApplicationMetadata.Count == 0,
+    "Application metadata excludes incomplete IPv4 and IPv6 fragments while preserving complete packet parsing");
+var splitRequest = Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nHost: split.example\r\n\r\n");
+var splitPart1 = splitRequest[..20]; var splitPart2 = splitRequest[20..];
+var splitFrame1 = BuildEthernetTcpFrame(splitPart1, 80, 90_000);
+var splitFrame2 = BuildEthernetTcpFrame(splitPart2, 80, 90_000u + (uint)splitPart1.Length);
+var splitTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, splitFrame2)));
+var splitTcpPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([splitFrame1, splitFrame2])));
+var retransmittedTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, splitFrame1, splitFrame2)));
+var overlappingFrame = BuildEthernetTcpFrame(splitRequest[15..], 80, 90_015);
+var conflictingBytes = splitRequest[15..].ToArray(); conflictingBytes[0] ^= 0x01;
+var conflictingFrame = BuildEthernetTcpFrame(conflictingBytes, 80, 90_015);
+var overlapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, overlappingFrame)));
+var conflictReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, conflictingFrame)));
+var overlapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([splitFrame1, overlappingFrame])));
+Check(overlapReport.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }) &&
+      overlapNgReport.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }) &&
+      conflictReport.ApplicationMetadata.Count == 0,
+    "TCP prefix assembly accepts matching overlaps and rejects conflicting bytes in PCAP and PCAP-NG");
+var gapFrame = BuildEthernetTcpFrame(splitPart2, 80, 90_001u + (uint)splitPart1.Length);
+var gappedTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, gapFrame)));
+var unrelatedTcpFrames = Enumerable.Range(1000, 257).Select(port => BuildEthernetTcpFrame([0x78], (ushort)port, (uint)port * 100)).ToArray();
+var unrelatedTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, [.. unrelatedTcpFrames, splitFrame1, splitFrame2])));
+var distinctFrames = Enumerable.Range(0, 20_001).Select(n =>
+{
+    var frame = BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nHost: h" + n + ".example\r\n\r\n"), 80);
+    frame[26] = 10; frame[27] = (byte)(n >> 16); frame[28] = (byte)(n >> 8); frame[29] = (byte)n;
+    return frame;
+}).ToArray();
+var distinctClassic = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, distinctFrames)));
+var distinctNg = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets(distinctFrames)));
+Check(distinctClassic.DistinctSummaryLimitReached && distinctNg.DistinctSummaryLimitReached &&
+      distinctClassic.PacketCount == 20_001 && distinctNg.PacketCount == 20_001,
+      "PCAP and PCAP-NG bound distinct summary keys and disclose truncation");
+Check(new PcapPacketFilter(Address: "2001:db8::1", Port: 443).Matches("TCP", ["[2001:db8::1]:443", "[2001:db8::2]:1234"]) &&
+      new PcapPacketFilter(Address: "2001:db8::1").Matches("ICMPv6", ["2001:db8::1 (ICMPv6)"]) &&
+      !new PcapPacketFilter(Address: "2001:db8::1", Port: 443).Matches("TCP", ["[2001:db8::1]:80", "[2001:db8::2]:443"]) &&
+      new PcapPacketFilter(Address: "192.0.2.1", Port: 53).Matches("UDP", ["192.0.2.1:53"]),
+      "PCAP filters distinguish IPv6 addresses and bracketed ports on the same endpoint");
+var pcapMainWindowSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var pcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(pcapFixture));
+var udpFilteredReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length)), filter: new PcapPacketFilter("UDP"));
+var emptyTcpFilteredReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length)), filter: new PcapPacketFilter("TCP"));
+var addressFilteredReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length)), filter: new PcapPacketFilter(Address: "192.0.2.10"));
+var ipv6AddressFilteredReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ipv6ExtensionDnsFrame, (uint)ipv6ExtensionDnsFrame.Length)), filter: new PcapPacketFilter(Address: "2001:db8::10"));
+var portFilteredReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length)), filter: new PcapPacketFilter(Port: 53));
+var combinedFilterMiss = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length)), filter: new PcapPacketFilter("UDP", "192.0.2.10", 443));
+var rawTcpPacket = new byte[40]; rawTcpPacket[0] = 0x45; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(rawTcpPacket.AsSpan(2, 2), 40); rawTcpPacket[9] = 6;
+new byte[] { 203, 0, 113, 7 }.CopyTo(rawTcpPacket, 12);
+new byte[] { 192, 0, 2, 9 }.CopyTo(rawTcpPacket, 16);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(rawTcpPacket.AsSpan(20, 2), 443);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(rawTcpPacket.AsSpan(22, 2), 51_234);
+rawTcpPacket[32] = 0x50;
+var malformedTcpHeader = rawTcpPacket.ToArray(); malformedTcpHeader[32] = 0x40;
+var malformedTcpReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 101, malformedTcpHeader, (uint)malformedTcpHeader.Length)));
+var bigEndianPcap = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(false, 101, rawTcpPacket, (uint)rawTcpPacket.Length)));
+var reverseClassic = BuildClassicPcapPackets(true, 1, ethernetUdpFrame, ethernetUdpFrame);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(reverseClassic.AsSpan(24, 4), 1_700_000_002);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(reverseClassic.AsSpan(24 + 16 + ethernetUdpFrame.Length, 4), 1_700_000_000);
+var reverseClassicReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(reverseClassic));
+var reverseNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([ethernetUdpFrame, ethernetUdpFrame], reverseTimes: true)));
+Check(reverseClassicReport.FirstPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).AddMilliseconds(123) &&
+      reverseClassicReport.LastPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_002).AddMilliseconds(123) &&
+      reverseNgReport.FirstPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000) &&
+      reverseNgReport.LastPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).AddTicks(10),
+      "Capture time bounds use chronological order for out-of-order PCAP and PCAPNG records");
+var offsetFixture = BuildPcapNg(ethernetUdpFrame);
+var withOffset = new byte[offsetFixture.Length + 12];
+offsetFixture.AsSpan(0, 44).CopyTo(withOffset);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(withOffset.AsSpan(32, 4), 32);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(withOffset.AsSpan(44, 2), 14);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(withOffset.AsSpan(46, 2), 8);
+System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(withOffset.AsSpan(48, 8), -60);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(withOffset.AsSpan(56, 4), 32);
+offsetFixture.AsSpan(48).CopyTo(withOffset.AsSpan(60));
+var invalidResolution = withOffset.ToArray();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidResolution.AsSpan(44, 2), 9);
+var invalidResolutionRejected = false;
+try { _ = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(invalidResolution)); }
+catch (InvalidDataException) { invalidResolutionRejected = true; }
+var invalidEnd = withOffset.ToArray();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidEnd.AsSpan(44, 2), 0);
+var invalidEndRejected = false;
+try { _ = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(invalidEnd)); }
+catch (InvalidDataException) { invalidEndRejected = true; }
+Check(invalidResolutionRejected && invalidEndRejected, "PCAPNG rejects malformed interface timing and end options");
+var offsetReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(withOffset));
+var originalOffsetReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(offsetFixture));
+Check(offsetReport.FirstPacketUtc == originalOffsetReport.FirstPacketUtc?.AddSeconds(-60),
+      "PCAPNG applies signed interface timestamp offsets");
+var timelineClassic = PcapMetadataAnalyzer.Analyze(new MemoryStream(reverseClassic), filter: new PcapPacketFilter("UDP"));
+var timelineNg = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([ethernetUdpFrame, ethernetUdpFrame], reverseTimes: true)));
+var timelineFiltered = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(ethernetUdpFrame)), filter: new PcapPacketFilter("TCP"));
+var timelineLimit = new PcapTrafficTimeline();
+for (var minute = 0; minute <= PcapTrafficTimeline.MaximumBuckets; minute++)
+    timelineLimit.Add(DateTimeOffset.UnixEpoch.AddMinutes(minute));
+Check(timelineClassic.TrafficTimeline.Sum(x => x.Packets) == 2 && timelineNg.TrafficTimeline.Sum(x => x.Packets) == 2 &&
+      timelineFiltered.TrafficTimeline.Count == 0 && timelineLimit.Truncated && timelineLimit.Snapshot().Count == PcapTrafficTimeline.MaximumBuckets,
+      "Capture timelines count filtered packets and bound distinct UTC minutes");
+var pcapNgFixture = BuildPcapNg(ethernetUdpFrame);
+var pcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(pcapNgFixture));
+var dnsPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(dnsFrame)));
+var udpFilteredPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(ethernetUdpFrame)), filter: new PcapPacketFilter("UDP"));
+var bigEndianPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(rawTcpPacket, littleEndian: false, linkType: 101)));
+var malformedPcapNgRejected = false;
+try { _ = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(ethernetUdpFrame, corruptFinalLength: true))); }
+catch (InvalidDataException) { malformedPcapNgRejected = true; }
+var invalidPcapRejected = false;
+try { _ = PcapMetadataAnalyzer.Analyze(new MemoryStream("\u000a\u000d\u000d\u000a"u8.ToArray())); }
+catch (InvalidDataException) { invalidPcapRejected = true; }
+var truncatedPcapRejected = false;
+try { _ = PcapMetadataAnalyzer.Analyze(new MemoryStream(pcapFixture[..^1])); }
+catch (InvalidDataException) { truncatedPcapRejected = true; }
+var invalidPcapFilterRejected = false;
+try { _ = PcapMetadataAnalyzer.Analyze(new MemoryStream(pcapFixture), filter: new PcapPacketFilter("SHELL")); }
+catch (ArgumentException) { invalidPcapFilterRejected = true; }
+Check(pcapReport is { Format: "Classic PCAP 2.4", LinkType: "Ethernet", PacketCount: 1, TruncatedPacketCount: 1 } &&
+      udpFilteredReport is { PacketCount: 1, SummaryPacketCount: 1, AppliedProtocolFilter: "UDP" } && udpFilteredReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 &&
+      emptyTcpFilteredReport is { PacketCount: 1, SummaryPacketCount: 0, AppliedProtocolFilter: "TCP" } && emptyTcpFilteredReport.ProtocolCounts.Count == 0 && emptyTcpFilteredReport.TopConnections.Count == 0 &&
+      addressFilteredReport is { SummaryPacketCount: 1, AppliedAddressFilter: "192.0.2.10" } &&
+      ipv6AddressFilteredReport is { SummaryPacketCount: 1, AppliedAddressFilter: "2001:db8::10" } &&
+      portFilteredReport is { SummaryPacketCount: 1, AppliedPortFilter: 53 } &&
+      combinedFilterMiss is { SummaryPacketCount: 0 } &&
+      udpFilteredPcapNgReport is { PacketCount: 1, SummaryPacketCount: 1, AppliedProtocolFilter: "UDP" } && udpFilteredPcapNgReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 && invalidPcapFilterRejected &&
+      pcapReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 && pcapReport.TopEndpoints.Any(x => x.Endpoint == "192.0.2.10:5353") &&
+      pcapReport.TopConnections.Any(x => x is { Protocol: "UDP", Source: "192.0.2.10:5353", Destination: "198.51.100.20:53", Packets: 1 }) &&
+      dnsPcapReport.ApplicationMetadata.Any(x => x is { Kind: "DNS question", Value: "www.example.com · A · 1 пак." }) &&
+      ipv6ExtensionDnsReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 &&
+      ipv6ExtensionDnsReport.TopEndpoints.Any(x => x.Endpoint == "[2001:db8::10]:51000") &&
+      ipv6ExtensionDnsMetadata is { Kind: "DNS question", Value: "www.example.com · A" } && nonInitialFragmentReport.UnclassifiedPacketCount == 1 &&
+      nonInitialIpv4FragmentReport.UnclassifiedPacketCount == 1 && PcapApplicationHeaderAnalyzer.Analyze(nonInitialIpv4Fragment, 1) is null &&
+      shortDeclaredIpv4Report.UnclassifiedPacketCount == 1 && PcapApplicationHeaderAnalyzer.Analyze(shortDeclaredIpv4Packet, 1) is null &&
+      shortDeclaredIpv6Report.UnclassifiedPacketCount == 1 && PcapApplicationHeaderAnalyzer.Analyze(shortDeclaredIpv6Packet, 1) is null &&
+      shortUdpHeaderReport.UnclassifiedPacketCount == 1 && malformedTcpReport.UnclassifiedPacketCount == 1 &&
+      dnsTcpMetadata is { Kind: "DNS question", Value: "www.example.com · A" } &&
+      httpMetadata is { Kind: "HTTP request", Value: "GET · example.com" } && tlsMetadata is { Kind: "TLS SNI", Value: "secure.example" } &&
+      pcapReport.FirstPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).AddMilliseconds(123) &&
+      bigEndianPcap is { LinkType: "Raw IP", PacketCount: 1 } && bigEndianPcap.ProtocolCounts.GetValueOrDefault("TCP") == 1 &&
+      bigEndianPcap.TopEndpoints.Any(x => x.Endpoint == "203.0.113.7:443") && invalidPcapRejected && truncatedPcapRejected &&
+      pcapNgReport is { Format: "PCAP-NG 1.x", LinkType: "Ethernet", PacketCount: 1 } &&
+      pcapNgReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 && pcapNgReport.TopEndpoints.Any(x => x.Endpoint == "192.0.2.10:5353") && malformedPcapNgRejected &&
+      pcapNgReport.TopConnections.Any(x => x is { Protocol: "UDP", Source: "192.0.2.10:5353", Destination: "198.51.100.20:53", Packets: 1 }) &&
+      splitTcpPcapReport.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }) &&
+      splitTcpPcapNgReport.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }) &&
+      retransmittedTcpPcapReport.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }) &&
+      gappedTcpPcapReport.ApplicationMetadata.All(x => x.Kind != "HTTP request") &&
+      unrelatedTcpPcapReport.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }) &&
+      dnsPcapNgReport.ApplicationMetadata.Any(x => x is { Kind: "DNS question", Value: "www.example.com · A · 1 пак." }) &&
+      bigEndianPcapNgReport is { Format: "PCAP-NG 1.x", LinkType: "Raw IP", PacketCount: 1 } &&
+      bigEndianPcapNgReport.ProtocolCounts.GetValueOrDefault("TCP") == 1 && bigEndianPcapNgReport.TopEndpoints.Any(x => x.Endpoint == "203.0.113.7:443") &&
+      pcapMainWindowSource.Contains("PcapMetadataAnalyzer.Analyze(capture, runToken, packetFilter)", StringComparison.Ordinal) &&
+      pcapMainWindowSource.Contains("PcapNgMetadataAnalyzer.Analyze(capture, runToken, packetFilter)", StringComparison.Ordinal) &&
+      pcapMainWindowSource.Contains("Фильтр адреса:", StringComparison.Ordinal) && pcapMainWindowSource.Contains("Фильтр порта:", StringComparison.Ordinal) &&
+      pcapMainWindowSource.Contains("\"pcap.analyze\"", StringComparison.Ordinal),
+    "SPECTRE local PCAP/PCAP-NG summaries handle byte order, validated UDP/TCP headers, IPv6 extensions, IP-declared lengths, fragments, truncation, and malformed captures without packet payloads");
+Check(!signatureProbe.Trusted && signatureProbe.StatusCode == unchecked((int)0x800B0003) &&
+      signatureProbe.Summary.Contains("не распознала выбранный файл", StringComparison.Ordinal),
+    "Windows Authenticode verification rejects unsupported local content without user interface or network certificate retrieval");
+var knownSignedPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Google", "Chrome", "Application", "chrome.exe");
+if (File.Exists(knownSignedPath))
+{
+    await using var knownSignedStream = new FileStream(knownSignedPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+    var signedProbe = AuthenticodeVerifier.Verify(knownSignedPath, knownSignedStream.SafeFileHandle);
+    Check(signedProbe.Trusted && signedProbe.StatusCode == 0 && signedProbe.Summary.Contains("Статус отзыва сертификата не проверялся", StringComparison.Ordinal),
+        $"Windows Authenticode verification accepts a locally installed signed application with explicit revocation limits ({signedProbe.Summary})");
+}
+
+Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920) &&
+      WindowSizePolicy.ResolvePixelSize(1440, 920, 1.5, 1920, 1040) == (1920, 1040) &&
+      WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1366, 728) == (1366, 728) &&
+      WindowSizePolicy.ResolvePixelSize(900, 600, 1.5, 1920, 1040) == (1350, 900) &&
+      WindowSizePolicy.ResolvePixelSize(1440, 920, double.NaN, 0, 0) == (1440, 920),
+    "Desktop startup window size respects logical DPI dimensions and active display work-area bounds");
+
+var displayConfigurations = new (int WorkWidth, int WorkHeight, double Scale)[]
+{
+    (800, 600, 1), (1366, 728, 1), (1920, 1040, 1),
+    (2560, 1400, 1.25), (1920, 1040, 1.5), (3840, 2100, 2)
+};
+Check(displayConfigurations.All(display =>
+    {
+        var size = WindowSizePolicy.ResolvePixelSize(1920, 1200, display.Scale, display.WorkWidth, display.WorkHeight);
+        return size.Width > 0 && size.Height > 0 &&
+               size.Width <= display.WorkWidth && size.Height <= display.WorkHeight;
+    }),
+    "Desktop startup window remains within small, standard, ultrawide/high-DPI display work areas");
+Check(WindowSizePolicy.ResolvePixelPosition(2076, 156, 1920, 1040, 1920, 0, 1920, 1040) == (1920, 0) &&
+      WindowSizePolicy.ResolvePixelPosition(-400, -120, 1440, 900, 0, 0, 1920, 1040) == (0, 0) &&
+      WindowSizePolicy.ResolvePixelPosition(3000, 100, 1400, 900, 1920, 0, 1920, 1040) == (2440, 100) &&
+      WindowSizePolicy.ResolvePixelPosition(120, 80, 900, 700, 0, 0, 0, 0) == (120, 80),
+    "Desktop startup repositions restored windows fully inside the nearest monitor work area");
+Check(startupWindowSource.Contains("WindowSizePolicy.ResolvePixelPosition", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("AppWindow.MoveAndResize", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("workArea.Value.X", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("workArea.Value.Y", StringComparison.Ordinal),
+    "Desktop startup applies the clamped position and size when restoring the window");
+Check(startupLauncherSource.Contains("ShowWindow(hwnd,ShowWindowNormal)", StringComparison.Ordinal) &&
+      !startupLauncherSource.Contains("ShowWindow(hwnd,3)", StringComparison.Ordinal),
+    "Desktop launcher preserves the restored window size instead of forcing maximize");
+
+var noAdminCapabilities = new AccountCapabilities(false, false, false, false, false, false, false, false, false);
+var moderatorCapabilities = noAdminCapabilities with { CanModerateCommunity = true };
+var usersCapabilities = noAdminCapabilities with { CanManageUsers = true };
+var rolesCapabilities = noAdminCapabilities with { CanManageRoles = true };
+var auditCapabilities = noAdminCapabilities with { CanViewAuditLogs = true };
+var statusesCapabilities = noAdminCapabilities with { CanManageProfessionalStatuses = true };
+var communitySettingsCapabilities = noAdminCapabilities with { CanManageCommunitySettings = true };
+var securityPolicyCapabilities = noAdminCapabilities with { CanManageSecurity = true };
+var ownerCapabilities = noAdminCapabilities with { IsOwner = true };
+Check(AdminNavigationPolicy.CanAccess("Admin Overview", true, moderatorCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Moderation", true, moderatorCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Users", true, usersCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Roles & Permissions", true, rolesCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Professional Statuses", true, statusesCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Community Settings", true, communitySettingsCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Audit Logs", true, auditCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Platform Admin", true, ownerCapabilities) &&
+      AdminNavigationPolicy.CanAccess("BLACK OPS Access", true, ownerCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Official Contacts", true, ownerCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Security Policies", true, securityPolicyCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Security Policies", true, moderatorCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Official Contacts", true, moderatorCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("BLACK OPS Access", true, moderatorCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Users", false, usersCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Users", true, null) &&
+      !AdminNavigationPolicy.CanAccess("Users", true, moderatorCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Community Settings", true, moderatorCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Unknown", true, ownerCapabilities) &&
+      AdminNavigationPolicy.IsAdministrativeItem("Audit Logs") &&
+      AdminNavigationPolicy.IsAdministrativeItem("Community Settings") &&
+      AdminNavigationPolicy.IsAdministrativeItem("Official Contacts") &&
+      AdminNavigationPolicy.IsAdministrativeItem("Security Policies") &&
+      AdminNavigationPolicy.IsAdministrativeItem("BLACK OPS Access") &&
+      !AdminNavigationPolicy.IsAdministrativeItem("Arsenal"),
+    "Desktop admin navigation maps each page to its exact server capability and fails closed for guests, missing grants, and unknown routes");
+
+Check(ToolPackageStore.IsPublicAddress(IPAddress.Parse("8.8.8.8")) &&
+      ToolPackageStore.IsPublicAddress(IPAddress.Parse("2606:4700:4700::1111")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Loopback) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("10.0.0.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("172.20.0.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("192.168.1.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("169.254.1.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("100.64.0.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("192.0.2.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("198.51.100.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("203.0.113.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("240.0.0.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("fc00::1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("fe80::1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("2001:db8::1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("2002:7f00:1::1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("3fff::1")),
+    "Imported tool URL host checks allow public IPv4/IPv6 and reject local, reserved, and documentation ranges");
+
+Check(ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://example.com/tools/archive.zip"), requireZipPath: true) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("http://example.com/tools/archive.zip"), requireZipPath: true) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://user:secret@example.com/tools/archive.zip"), requireZipPath: true) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://example.com:8443/tools/archive.zip"), requireZipPath: true) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://example.com/tools/archive"), requireZipPath: true) &&
+      ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://assets.example.com/download?id=123"), requireZipPath: false) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://user:secret@assets.example.com/download"), requireZipPath: false) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://assets.example.com:9443/download"), requireZipPath: false),
+    "Imported tool downloads and redirects require HTTPS port 443 and reject embedded credentials");
+using (var publicFeedHandler = PublicFeedHttpHandler.CreateHandler())
+    Check(!publicFeedHandler.AllowAutoRedirect && !publicFeedHandler.UseCookies &&
+          startupWindowSource.Split("new HttpClient(PublicFeedHttpHandler.CreateHandler())", StringSplitOptions.None).Length - 1 == 3,
+        "Desktop public-feed HTTP handler blocks redirects and cookie persistence");
+
+var importedPackageFixture = Path.Combine(Path.GetTempPath(), $"AstatRadon-import-smoke-{Guid.NewGuid():N}");
+Directory.CreateDirectory(importedPackageFixture);
+try
+{
+    var packageArchivePath = Path.Combine(importedPackageFixture, "trusted-tool.zip");
+    using (var archive = ZipFile.Open(packageArchivePath, ZipArchiveMode.Create))
+    using (var writer = new StreamWriter(archive.CreateEntry("scripts/check.py").Open()))
+        writer.Write("print('safe fixture')");
+
+    var packageStore = new ToolPackageStore(Path.Combine(importedPackageFixture, "catalog"));
+    var package = await packageStore.ImportFileAsync(packageArchivePath);
+    var launchFiles = await packageStore.ListLinuxEntryFilesAsync(package);
+    var extraction = await packageStore.ExtractTemporaryAsync(package);
+    try
+    {
+        Check(launchFiles.SequenceEqual(["scripts/check.py"]) &&
+              File.ReadAllText(Path.Combine(extraction, "scripts", "check.py")) == "print('safe fixture')",
+            "Imported Linux ZIP lists and safely extracts only the selected .py/.sh entry paths");
+    }
+    finally { ToolPackageStore.TryDeleteDirectory(extraction); }
+
+    var traversalArchivePath = Path.Combine(importedPackageFixture, "traversal.zip");
+    using (var archive = ZipFile.Open(traversalArchivePath, ZipArchiveMode.Create))
+    using (var writer = new StreamWriter(archive.CreateEntry("../escape.py").Open()))
+        writer.Write("print('must not extract')");
+    var traversalRejected = false;
+    try { await packageStore.ImportFileAsync(traversalArchivePath); }
+    catch (InvalidDataException) { traversalRejected = true; }
+
+    var symlinkArchivePath = Path.Combine(importedPackageFixture, "symlink.zip");
+    using (var archive = ZipFile.Open(symlinkArchivePath, ZipArchiveMode.Create))
+    {
+        var symlink = archive.CreateEntry("scripts/linked.py");
+        symlink.ExternalAttributes = unchecked((int)(0xA000u << 16));
+        await using var writer = new StreamWriter(symlink.Open());
+        await writer.WriteAsync("print('must not follow a link')");
+    }
+    var symlinkRejected = false;
+    try { await packageStore.ImportFileAsync(symlinkArchivePath); }
+    catch (InvalidDataException) { symlinkRejected = true; }
+    var compressionArchivePath = Path.Combine(importedPackageFixture, "compression.zip");
+    using (var archive = ZipFile.Open(compressionArchivePath, ZipArchiveMode.Create))
+    using (var writer = new StreamWriter(archive.CreateEntry("scripts/large.txt").Open()))
+        writer.Write(new string('A', 1_000_001));
+    var compressionBombRejected = false;
+    try { await packageStore.ImportFileAsync(compressionArchivePath); }
+    catch (InvalidDataException) { compressionBombRejected = true; }
+    await packageStore.RemoveAsync(package);
+    Check(traversalRejected && symlinkRejected && compressionBombRejected && !(await packageStore.LoadAsync()).Any(),
+        "Imported Linux ZIP rejects traversal paths, symbolic links, and extreme compression ratios, and package removal clears only its local catalog entry");
+}
+finally
+{
+    if (Directory.Exists(importedPackageFixture)) Directory.Delete(importedPackageFixture, recursive: true);
+}
+
+var desktopShellSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Desktop", "ViewModels", "ShellViewModel.cs"));
+var unauthorizedSessionHandlers = System.Text.RegularExpressions.Regex.Matches(desktopShellSource,
+    @"catch\s*\(AccountApiException ex2\)\s*when\s*\(ex2\.StatusCode\s*==\s*HttpStatusCode\.Unauthorized\)\s*\{\s*account\.Restore\(null\);\s*ClearAuthenticatedUiState\(");
+var clearAuthenticatedState = System.Text.RegularExpressions.Regex.Match(desktopShellSource,
+    @"private void ClearAuthenticatedUiState\(string profileMessage\)\s*\{(?<body>[\s\S]*?)\n\s*\}\s*private Task GenerateAsync");
+var clearStateBody = clearAuthenticatedState.Success ? clearAuthenticatedState.Groups["body"].Value : "";
+Check(unauthorizedSessionHandlers.Count >= 2 &&
+      clearStateBody.Contains("CanManageRoles = false", StringComparison.Ordinal) &&
+      clearStateBody.Contains("CanManageUsers = false", StringComparison.Ordinal) &&
+      clearStateBody.Contains("CanViewAuditLogs = false", StringComparison.Ordinal) &&
+      clearStateBody.Contains("IsOwner = false", StringComparison.Ordinal) &&
+      clearStateBody.Contains("HasProfileAccount = false", StringComparison.Ordinal) &&
+      clearStateBody.Contains("ProfileAccountId = null", StringComparison.Ordinal) &&
+      clearStateBody.Contains("AdminUsers.Clear()", StringComparison.Ordinal) &&
+      clearStateBody.Contains("ModerationWarnings.Clear()", StringComparison.Ordinal) &&
+      clearStateBody.Contains("Sessions.Clear()", StringComparison.Ordinal) &&
+      clearStateBody.Contains("ServerCapabilities = null", StringComparison.Ordinal),
+    "Expired or revoked Desktop sessions clear cached identity, permissions, and administrative data");
+
+var progressionMainWindowSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var diagnosticAppSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Desktop", "App.xaml.cs"));
+Check(diagnosticAppSource.Contains("RecordDiagnosticStage(string stage)", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("stage.Length > 80", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("diagnostics.log", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("c is >= 'a' and <= 'z'", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("or ':' or '-' or '_'", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("BoundedDiagnosticFile.Append", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("crashes.log", StringComparison.Ordinal) &&
+      progressionMainWindowSource.Contains("page:render-start", StringComparison.Ordinal) &&
+      progressionMainWindowSource.Contains("page:content-built", StringComparison.Ordinal) &&
+      progressionMainWindowSource.Contains("auth:desktop-success", StringComparison.Ordinal),
+    "Desktop crash breadcrumbs use bounded, allow-listed markers without user data");
+var startupGatewaySource = await File.ReadAllTextAsync(Path.Combine(repositoryRoot, "src", "AstatRadon.Startup", "Gateway.cs"));
+Check(startupGatewaySource.Contains("BoundedDiagnosticFile.Append", StringComparison.Ordinal) &&
+      startupGatewaySource.Contains("maximumBytes: 128_000", StringComparison.Ordinal),
+    "Startup Gateway failure logging uses the shared bounded writer");
+var startupSource = await File.ReadAllTextAsync(Path.Combine(repositoryRoot, "src", "AstatRadon.Startup", "Startup.cs"));
+Check(startupSource.Contains("BoundedDiagnosticFile.Append", StringComparison.Ordinal) &&
+      !startupSource.Contains("AppendAllText", StringComparison.Ordinal),
+    "Startup inspection diagnostics use the shared bounded writer");
+Check(progressionMainWindowSource.Contains("private static string ProgressionSourceDisplayText", StringComparison.Ordinal) &&
+      progressionMainWindowSource.Contains("История временно недоступна. Проверьте соединение", StringComparison.Ordinal) &&
+      !progressionMainWindowSource.Contains("Эта функция появится после обновления серверного API", StringComparison.Ordinal),
+    "Desktop progression history uses user-facing event names and a truthful retry message");
+var emptyLinkGraphBranch = System.Text.RegularExpressions.Regex.Match(progressionMainWindowSource,
+    @"if\s*\(links\.Count\s*==\s*0\)\s*\{(?<body>[\s\S]*?)return;\s*\}");
+Check(emptyLinkGraphBranch.Success &&
+      emptyLinkGraphBranch.Groups["body"].Value.Contains("К кейсам и заметкам", StringComparison.Ordinal),
+    "The empty local link graph keeps a visible route back to investigations");
+
+var renderGeneration = new RenderGeneration();
+var firstRenderGeneration = renderGeneration.Begin();
+var secondRenderGeneration = renderGeneration.Begin();
+Check(!renderGeneration.IsCurrent(firstRenderGeneration) && renderGeneration.IsCurrent(secondRenderGeneration),
+    "A newer page render invalidates delayed updates from an older render");
+
+var diagnosticDirectory = Path.Combine(Path.GetTempPath(), "AstatRadon-safe-log-smoke-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(diagnosticDirectory);
+var diagnosticLog = Path.Combine(diagnosticDirectory, "events.log");
+try
+{
+    using var logProvider = new SafeLogProvider(diagnosticLog);
+    var logger = logProvider.CreateLogger("Smoke");
+    try { ThrowForDiagnosticLog(); }
+    catch (Exception exception)
+    {
+        logger.Log(LogLevel.Critical, new EventId(9), "formatted-secret-canary", exception,
+            static (state, _) => state);
+    }
+    var logged = await File.ReadAllTextAsync(diagnosticLog);
+    Check(logged.Contains(nameof(ThrowForDiagnosticLog), StringComparison.Ordinal) &&
+          !logged.Contains("exception-secret-canary", StringComparison.Ordinal) &&
+          !logged.Contains("formatted-secret-canary", StringComparison.Ordinal),
+        "Safe diagnostics record exception stack traces without exception messages or formatted user input");
+
+    var boundedLogger = logProvider.CreateLogger(new string('x', 1000));
+    for (var index = 0; index < 6000; index++)
+        boundedLogger.Log(LogLevel.Warning, new EventId(index), "ignored user-provided formatted state", null, static (state, _) => state);
+    var rotatedEventLog = await File.ReadAllTextAsync(diagnosticLog);
+    Check(new FileInfo(diagnosticLog).Length <= 1_000_000 &&
+          new FileInfo(diagnosticLog + ".1").Length <= 1_000_000 &&
+          rotatedEventLog.Contains(new string('x', 160), StringComparison.Ordinal) &&
+          !rotatedEventLog.Contains(new string('x', 161), StringComparison.Ordinal),
+        "Application event logs rotate within an exact byte limit and cap categories");
+
+    var crashLog = Path.Combine(diagnosticDirectory, "crashes.log");
+    var entryLength = BoundedDiagnosticFile.MaximumBytes * 3 / 5;
+    var firstEntry = new string('a', entryLength);
+    var secondEntry = new string('b', entryLength);
+    var thirdEntry = new string('c', entryLength);
+    BoundedDiagnosticFile.Append(crashLog, firstEntry);
+    BoundedDiagnosticFile.Append(crashLog, secondEntry);
+    BoundedDiagnosticFile.Append(crashLog, thirdEntry);
+    var currentCrashLog = await File.ReadAllTextAsync(crashLog);
+    var previousCrashLog = await File.ReadAllTextAsync(crashLog + ".1");
+    Check(new FileInfo(crashLog).Length <= BoundedDiagnosticFile.MaximumBytes &&
+          new FileInfo(crashLog + ".1").Length <= BoundedDiagnosticFile.MaximumBytes &&
+          currentCrashLog == thirdEntry && previousCrashLog == secondEntry,
+        "Crash diagnostics rotate at a fixed size and retain only the latest two bounded segments");
+}
+finally
+{
+    if (Directory.Exists(diagnosticDirectory)) Directory.Delete(diagnosticDirectory, recursive: true);
+}
+
+static void ThrowForDiagnosticLog() => throw new InvalidOperationException("exception-secret-canary");
+
+using (var interfaces = System.Text.Json.JsonDocument.Parse(ToolEngine.Execute("network.interfaces", "")))
+{
+    Check(interfaces.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array &&
+        interfaces.RootElement.EnumerateArray().All(item => item.TryGetProperty("ipv4", out _) &&
+            item.TryGetProperty("ipv6", out _) && item.TryGetProperty("dnsEnabled", out _)),
+        "Network interfaces include optional IP routing properties");
+}
+var jsonCsv = ToolEngine.Execute("json.csv", """[{"name":"a,b","value":"42"},{"value":"hello","name":"next"}]""");
+Check(System.Text.Json.JsonDocument.Parse(CsvTable.ToJson(jsonCsv)).RootElement.GetArrayLength() == 2, "JSON to CSV round trip");
+Check(CsvTable.FromJson("""[{"value":"=1+1"}]""").Contains("'=1+1"), "JSON CSV neutralizes spreadsheet formulas");
+Check(!ToolEngine.ValidateInput("json.csv", """[{"a":"1"},{"b":"2"}]""").IsValid, "JSON CSV rejects inconsistent columns");
+var csvResult = ToolEngine.Execute("csv.json", "name,value\r\n\"a,b\",\"one\"\"two\"\r\nnext,\"line1\nline2\"");
+using (var csvDoc = System.Text.Json.JsonDocument.Parse(csvResult))
+{
+    Check(csvDoc.RootElement.GetArrayLength() == 2 &&
+          csvDoc.RootElement[0].GetProperty("name").GetString() == "a,b" &&
+          csvDoc.RootElement[0].GetProperty("value").GetString() == "one\"two" &&
+          csvDoc.RootElement[1].GetProperty("value").GetString() == "line1\nline2",
+          "CSV preserves quoted fields and multiline values");
+}
+Check(new[] { "a,a\n1,2", "a,b\n1", "a\n\"unclosed", "a\n\"x\"z", "a\nb\"c" }
+    .All(value => !ToolEngine.ValidateInput("csv.json", value).IsValid), "CSV rejects malformed tables");
 
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");
 
-var staleSession = new SessionResponse("old-access", "old-refresh", DateTimeOffset.UtcNow.AddDays(1));
-var sessionVault = new SmokeSessionVault { Stored = staleSession };
-var accountGateway = new SmokeAccountGateway();
-var gateway = new GatewayViewModel(accountGateway, sessionVault);
-await gateway.RequireInteractiveSignInAsync();
-Check(sessionVault.LoadCount == 0 && sessionVault.Stored is null && accountGateway.Session is null && !gateway.IsAuthenticated,
-    "Gateway discards saved sessions and requires interactive sign-in");
+var validToolInput = ToolEngine.ValidateInput("bytes", "64");
+var invalidToolInputs = new[]
+{
+    ToolEngine.ValidateInput("bytes", "65537"),
+    ToolEngine.ValidateInput("base64.decode", "not base64!"),
+    ToolEngine.ValidateInput("hex.decode", "ABC"),
+    ToolEngine.ValidateInput("json.pretty", "{broken"),
+    ToolEngine.ValidateInput("xml.validate", "<root>"),
+    ToolEngine.ValidateInput("sha256", " "),
+    ToolEngine.ValidateInput("unknown.tool", "x"),
+    ToolEngine.ValidateInput("sha256", new string('x', ToolEngine.MaxInput + 1)),
+};
+Check(validToolInput.IsValid && invalidToolInputs.All(item => !item.IsValid) &&
+      ToolEngine.ValidateInput("uuid", "").IsValid && ToolEngine.Execute("uuid", "").Length == 36,
+    "Shared Tool Engine validates required input, size limits and supported formats before execution");
+Check(ToolAvailabilityDisplayText.Label("nmap_oem_required").Contains("OEM-разрешение", StringComparison.Ordinal) &&
+      ToolAvailabilityDisplayText.Label("nmap_oem_required").Contains("Npcap не включается", StringComparison.Ordinal),
+    "Arsenal reports the exact Nmap OEM/Npcap distribution blocker instead of exposing an unavailable scanner as runnable");
 
-gateway.Email = "user@example.com";
-await gateway.LoginAsync("Valid-password-123!");
-Check(gateway.IsAuthenticated && sessionVault.Stored is null,
-    "Gateway keeps authenticated session in memory only");
+Check(ToolEngine.Operations.All(op => ToolInputGuides.For(op) is { MaximumCharacters: > 0 } guide &&
+      guide.Required == op.RequiresInput && !string.IsNullOrWhiteSpace(guide.Description)) &&
+      ToolInputGuides.For(ToolEngine.Operations.Single(op => op.Id == "hex.decode")).Example == "48656C6C6F",
+    "Every registered tool exposes a bounded input guide and specific formats include examples");
 
-var shellSource = await File.ReadAllTextAsync(Path.Combine(
-    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "ViewModels", "ShellViewModel.cs"));
-Check(!shellSource.Contains("vault.LoadAsync()", StringComparison.Ordinal) &&
-      !shellSource.Contains("vault.SaveAsync(account.Session)", StringComparison.Ordinal) &&
-      shellSource.Contains("public async Task RestoreAccountAsync(SessionResponse? startupSession = null)", StringComparison.Ordinal),
-    "Desktop startup cannot restore a persistent refresh token");
+using (var validationCancellation = new CancellationTokenSource())
+{
+    validationCancellation.Cancel();
+    foreach (var operation in new[] { "csv.json", "json.csv", "json.pretty", "uuid" })
+    {
+        bool cancelled = false;
+        try { ToolEngine.ValidateInput(operation, "{}", validationCancellation.Token); }
+        catch (OperationCanceledException) { cancelled = true; }
+        Check(cancelled, $"Validation honors cancellation for {operation}");
+    }
+}
+var stages = new List<ToolRunStage>();
+var sessionResult = await ToolExecutionSession.RunAsync("hex.encode", "A", new InlineProgress<ToolRunProgress>(p => stages.Add(p.Stage)));
+Check(sessionResult.Result == "41" && stages.SequenceEqual(new[] { ToolRunStage.Validating, ToolRunStage.Running, ToolRunStage.Completed }),
+    "Tool execution session reports ordered lifecycle stages and returns structured output");
+Check(new ToolRunProgress(ToolRunStage.Validating, "").CompletedStages == 0 &&
+      new ToolRunProgress(ToolRunStage.Running, "").CompletedStages == 1 &&
+      new ToolRunProgress(ToolRunStage.Running, "").IsIndeterminate &&
+      new ToolRunProgress(ToolRunStage.Completed, "").CompletedStages == ToolRunProgress.TotalStages &&
+      !new ToolRunProgress(ToolRunStage.Completed, "").IsIndeterminate,
+    "Tool progress counts completed lifecycle stages without estimating internal work");
+using (var cancelledSession = new CancellationTokenSource())
+{
+    cancelledSession.Cancel();
+    bool cancelled = false;
+    try { await ToolExecutionSession.RunAsync("uuid", "", cancellation: cancelledSession.Token); }
+    catch (OperationCanceledException) { cancelled = true; }
+    Check(cancelled, "Tool execution session honors cancellation before execution");
+}
+bool invalidSession = false;
+try { await ToolExecutionSession.RunAsync("hex.decode", "not hex"); }
+catch (ArgumentException) { invalidSession = true; }
+Check(invalidSession, "Tool execution session rejects invalid parameters");
+var recipeFixture = new TransformationRecipe(1, ["base64.decode", "json.pretty"]);
+var recipeProgress = new List<TransformationProgress>();
+var recipeResult = LocalTransformationRecipe.Execute(LocalTransformationRecipe.Import(LocalTransformationRecipe.Export(recipeFixture)),
+    Convert.ToBase64String(Encoding.UTF8.GetBytes("{\"ok\":true}")), progress: new InlineProgress<TransformationProgress>(recipeProgress.Add));
+Check(recipeProgress.Select(p => p.CompletedSteps).SequenceEqual(new[] { 1, 2 }) && recipeProgress.All(p => p.TotalSteps == 2), "Recipe reports completed steps");
+Check(recipeResult.Steps.Count == 2 && recipeResult.Output.Contains('\n') &&
+    recipeResult.Steps[0].OutputCharacters == recipeResult.Steps[1].InputCharacters, "Local recipes execute ordered transformations");
+try { LocalTransformationRecipe.Execute(new(1, ["recon.dns"]), "example.com"); throw new InvalidOperationException("Network step accepted."); }
+catch (ArgumentException) { }
+try { LocalTransformationRecipe.Execute(new(1, ["base64.decode", "json.pretty"]), "bm90IGpzb24="); throw new InvalidOperationException("Invalid intermediate accepted."); }
+catch (ArgumentException) { }
+using (var recipeCancellation = new CancellationTokenSource())
+{
+    recipeCancellation.Cancel();
+    try { LocalTransformationRecipe.Execute(recipeFixture, "", recipeCancellation.Token); throw new InvalidOperationException("Cancellation ignored."); }
+    catch (OperationCanceledException) { }
+}
+var structuredResult = ToolEngine.ExecuteStructured("base64.encode", "input-secret-canary");
+var structuredJson = JsonSerializer.Serialize(structuredResult);
+var specializedArsenalResult = ToolExecutionResult.FromResult("dns.lookup", 23, "DNS response", DateTimeOffset.UtcNow.AddSeconds(-1));
+Check(structuredResult.SchemaVersion == 1 && structuredResult.OperationId == "base64.encode" &&
+      structuredResult.Result == Convert.ToBase64String(Encoding.UTF8.GetBytes("input-secret-canary")) &&
+      structuredResult.SubmittedTextCharacters == "input-secret-canary".Length &&
+      structuredResult.ResultCharacters == structuredResult.Result.Length &&
+      structuredResult.CompletedAtUtc >= structuredResult.StartedAtUtc &&
+      !structuredJson.Contains("input-secret-canary", StringComparison.Ordinal) &&
+      specializedArsenalResult.OperationId == "dns.lookup" && specializedArsenalResult.Result == "DNS response" &&
+      specializedArsenalResult.ResultCharacters == "DNS response".Length,
+    "Arsenal structured results are versioned, record execution metadata, and exclude source input across local and specialized operations");
 
-var startupSource = await File.ReadAllTextAsync(Path.Combine(
-    Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Startup.cs"));
-var gatewaySource = await File.ReadAllTextAsync(Path.Combine(
-    Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Gateway.cs"));
-Check(startupSource.Contains("PipeOptions.CurrentUserOnly", StringComparison.Ordinal) &&
-      startupSource.Contains("--astat-session-pipe", StringComparison.Ordinal) &&
-      startupSource.Contains("pendingStartupSession = null", StringComparison.Ordinal) &&
-      startupSource.Contains("localReady && toolsReady", StringComparison.Ordinal) &&
-      startupSource.Contains(@"artifacts\startup\probe\Probe.exe", StringComparison.Ordinal) &&
-      !gatewaySource.Contains("GatewaySessionVault", StringComparison.Ordinal) &&
-      gatewaySource.Contains("File.Delete(SessionPath)", StringComparison.Ordinal),
-    "Startup transfers the authenticated session once over a local pipe and removes legacy disk sessions");
+Check(ToolEngine.ValidateInput("json.unescape", "\"\"").IsValid &&
+      ToolEngine.Execute("json.unescape", ToolEngine.Execute("json.escape", "Привет\nмир")) == "Привет\nмир" &&
+      new[] { "null", "{}", "42", "{broken" }.All(value => !ToolEngine.ValidateInput("json.unescape", value).IsValid),
+    "JSON unescape accepts strings and rejects other JSON values and malformed input");
 
-var portableReleaseSource = await File.ReadAllTextAsync(Path.Combine(
-    Directory.GetCurrentDirectory(), "scripts", "Build-PortableRelease.ps1"));
-var startupBuildSource = await File.ReadAllTextAsync(Path.Combine(
-    Directory.GetCurrentDirectory(), "scripts", "Build-Startup.ps1"));
-Check(portableReleaseSource.Contains("-r win-x64 --self-contained true", StringComparison.Ordinal) &&
-      !portableReleaseSource.Contains("src/AstatRadon.Server", StringComparison.Ordinal) &&
-      startupBuildSource.Contains("Probe -c Release -r win-x64 --self-contained true", StringComparison.Ordinal) &&
-      startupBuildSource.Contains("AstatRadon.Startup.csproj -c Release -r win-x64 --self-contained true", StringComparison.Ordinal) &&
-      startupSource.Contains("if(!serverIncluded)", StringComparison.Ordinal),
-    "Portable Desktop, Startup, and diagnostic probe are self-contained; local server checks are optional");
-Check(gatewaySource.Contains("https://astatradon.online/", StringComparison.Ordinal) &&
-      startupSource.Contains("new Uri(PublicApi+\"api/health\")", StringComparison.Ordinal) &&
-      startupSource.Contains("Публичный API · HTTPS /health", StringComparison.Ordinal),
-    "Portable startup reports live public API health without blocking local tools");
-Check(gatewaySource.Contains("AddField(loginPage, \"Электронная почта\"", StringComparison.Ordinal) &&
-      gatewaySource.Contains("AddField(registerPage, \"Электронная почта\"", StringComparison.Ordinal) &&
-      gatewaySource.Contains("AddField(recoveryPage, \"Электронная почта\"", StringComparison.Ordinal),
-    "Gateway email field labels are fully localized in Russian");
-Check(startupSource.Contains("ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТРОЛЬ.", StringComparison.Ordinal) &&
-      !startupSource.Contains("YOUR SECURITY. YOUR CONTROL.", StringComparison.Ordinal) &&
-      (await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs")))
-          .Contains("ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТРОЛЬ.", StringComparison.Ordinal),
-    "Desktop and Gateway brand taglines use the Russian interface language");
+var formattedJson = ToolEngine.Execute("json.pretty", "{\"ok\":true,\"items\":[1,2]}");
+using (var parsedJson = JsonDocument.Parse(formattedJson))
+{
+    Check(formattedJson.Contains('\n') && parsedJson.RootElement.GetProperty("items").GetArrayLength() == 2,
+        "JSON formatter validates input and emits readable formatted JSON");
+}
+var malformedJsonRejected = false;
+try { ToolEngine.Execute("json.pretty", "{\"ok\":"); }
+catch (System.Text.Json.JsonException) { malformedJsonRejected = true; }
+Check(malformedJsonRejected, "JSON formatter rejects incomplete JSON");
+var invalidJsonMessage = ToolExecutionErrorDisplayText.Describe(new System.Text.Json.JsonException("The input does not contain any JSON tokens. LineNumber: 0."));
+var invalidXmlMessage = ToolExecutionErrorDisplayText.Describe(new System.Xml.XmlException("Unexpected end of file at line 1, position 2."));
+var unexpectedToolErrorMessage = ToolExecutionErrorDisplayText.Describe(new InvalidOperationException("private implementation detail"));
+Check(invalidJsonMessage.Contains("Некорректный JSON", StringComparison.Ordinal) &&
+      invalidXmlMessage.Contains("Некорректный XML", StringComparison.Ordinal) &&
+      unexpectedToolErrorMessage.Contains("Не удалось выполнить операцию", StringComparison.Ordinal) &&
+      !invalidJsonMessage.Contains("JsonException", StringComparison.Ordinal) &&
+      !invalidJsonMessage.Contains("LineNumber", StringComparison.Ordinal) &&
+      !unexpectedToolErrorMessage.Contains("private implementation detail", StringComparison.Ordinal),
+    "Arsenal tool failures use concise Russian guidance without exposing raw parser or implementation errors");
 
-var siteReleaseSource = await File.ReadAllTextAsync(Path.Combine(
-    Directory.GetCurrentDirectory(), "scripts", "Build-SiteReleaseCandidate.ps1"));
-Check(siteReleaseSource.Contains("$source=Join-Path $root 'website'", StringComparison.Ordinal) &&
-      siteReleaseSource.Contains("if(Test-Path -LiteralPath $existing)", StringComparison.Ordinal) &&
-      !siteReleaseSource.Contains("Set-Content -LiteralPath $sourceIndex", StringComparison.Ordinal) &&
-      !siteReleaseSource.Contains("Join-Path $source 'download/release.json'", StringComparison.Ordinal),
-    "Website release builder packages the tracked source without requiring a missing nested checkout or modifying source files");
+var formattedXml = ToolEngine.Execute("xml.pretty", "<root><item id=\"1\">ok</item></root>");
+Check(formattedXml.Contains('\n') && XDocument.Parse(formattedXml).Root?.Element("item")?.Value == "ok",
+    "XML formatter validates input and emits readable formatted XML");
+Check(ToolEngine.Execute("code.template", "python").Contains("if __name__ == \"__main__\":", StringComparison.Ordinal),
+    "Python code template is available through the shared tool engine");
+
+using (var apiAddressHttp = new HttpClient())
+{
+    var apiAddressClient = new AccountClient(apiAddressHttp);
+    apiAddressClient.Configure("https://astatradon.online/");
+    apiAddressClient.Configure("https://api.astatradon.online/");
+    apiAddressClient.Configure("https://localhost/");
+    var rejectedApiAddresses = new[]
+    {
+        "https://unexpected.astatradon.online/",
+        "https://astatradon.online.evil.example/",
+        "https://evil-astatradon.online/",
+        "https://example.com/",
+        "http://astatradon.online/",
+        "https://user@astatradon.online/",
+        "https://astatradon.online/?target=other",
+        "https://astatradon.online/#other"
+    };
+    var allUntrustedAddressesRejected = true;
+    foreach (var address in rejectedApiAddresses)
+    {
+        try { apiAddressClient.Configure(address); allUntrustedAddressesRejected = false; }
+        catch (ArgumentException) { }
+    }
+    Check(allUntrustedAddressesRejected,
+        "Account API client accepts only the approved HTTPS API hosts or loopback and rejects other subdomains, URL credentials, query, and fragments");
+}
+
+var catalogRequestMatched = false;
+var catalogHandler = new DelegateHttpMessageHandler((request, _) =>
+{
+    catalogRequestMatched = request.Method == HttpMethod.Get &&
+        request.RequestUri == new Uri("https://astatradon.online/releases");
+    return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+    {
+        RequestMessage = request,
+        Content = new StringContent(
+            "[{\"version\":\"0.5.0\",\"channel\":\"Beta\",\"sizeBytes\":149011451,\"sha256\":\"da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669\"}]",
+            Encoding.UTF8, "application/json")
+    });
+});
+using (var catalogHttp = new HttpClient(catalogHandler))
+{
+    var catalogClient = new AccountClient(catalogHttp);
+    catalogClient.Configure("https://astatradon.online");
+    var releases = await catalogClient.GetPublicReleasesAsync();
+    Check(catalogRequestMatched && releases.Count == 1 &&
+          releases[0].GetProperty("version").GetString() == "0.5.0" &&
+          releases[0].GetProperty("channel").GetString() == "Beta" &&
+          releases[0].GetProperty("sizeBytes").GetInt64() == 149011451 &&
+          releases[0].GetProperty("sha256").GetString() == "da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669",
+        "Desktop API client requests and parses the public release catalog");
+}
+
+using (var throttledCatalogHttp = new HttpClient(new DelegateHttpMessageHandler((request, _) =>
+{
+    return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests)
+    {
+        RequestMessage = request,
+        Content = new StringContent("{}", Encoding.UTF8, "application/json")
+    });
+})))
+{
+    var throttledCatalogClient = new AccountClient(throttledCatalogHttp);
+    throttledCatalogClient.Configure("https://astatradon.online");
+    var receivedRateLimit = false;
+    try { await throttledCatalogClient.GetPublicReleasesAsync(); }
+    catch (AccountApiException ex)
+    {
+        receivedRateLimit = ex.StatusCode == System.Net.HttpStatusCode.TooManyRequests &&
+            ex.Message.Contains("Слишком много запросов", StringComparison.Ordinal);
+    }
+    Check(receivedRateLimit, "Desktop release catalog reports HTTP 429 as concise Russian guidance");
+}
+
+var eventRequestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var eventHandler = new DelegateHttpMessageHandler((_, _) =>
+{
+    eventRequestStarted.TrySetResult();
+    return Task.FromException<HttpResponseMessage>(new HttpRequestException("network-canary"));
+});
+using (var eventHttp = new HttpClient(eventHandler))
+using (var eventCancellation = new CancellationTokenSource())
+{
+    var eventAccount = new AccountClient(eventHttp);
+    eventAccount.Configure("https://astatradon.online");
+    eventAccount.Restore(new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddMinutes(5)));
+    var eventClient = new CommunityApiClient(eventAccount);
+    var eventListener = eventClient.ListenForMessageEventsAsync("general", static _ => { }, eventCancellation.Token);
+    await eventRequestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    eventCancellation.Cancel();
+    await eventListener.WaitAsync(TimeSpan.FromSeconds(2));
+    Check(eventListener.IsCompletedSuccessfully, "Nexus event-stream cancellation during reconnect backoff completes cleanly");
+}
+
+var releaseBytes = Encoding.UTF8.GetBytes("verified package bytes");
+var releaseManifestJson = JsonSerializer.Serialize(new
+{
+    version = "0.5.0",
+    channel = "Beta",
+    name = "AstatRadon-0.5.0.zip",
+    size = releaseBytes.Length,
+    sha256 = Convert.ToHexString(SHA256.HashData(releaseBytes)),
+    parts = new[] { "part-0.bin" }
+});
+var releaseRoot = new Uri("https://astatradon.online/download/");
+var forbiddenReleaseRootRequests = 0;
+using (var forbiddenReleaseHttp = new HttpClient(new DelegateHttpMessageHandler((request, _) =>
+       {
+           forbiddenReleaseRootRequests++;
+           return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { RequestMessage = request });
+       })))
+{
+    var forbiddenReleaseRootsRejected = true;
+    foreach (var root in new[] { "https://api.astatradon.online/download/", "https://unexpected.astatradon.online/download/" })
+    {
+        try { await new ReleasePackageDownloader(forbiddenReleaseHttp).GetManifestAsync(new Uri(root)); forbiddenReleaseRootsRejected = false; }
+        catch (InvalidOperationException) { }
+    }
+    Check(forbiddenReleaseRootsRejected && forbiddenReleaseRootRequests == 0,
+        "Release package downloader rejects API and unexpected subdomains before any network request");
+}
+var releaseHandler = new DelegateHttpMessageHandler((request, _) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+{
+    RequestMessage = request,
+    Content = request.RequestUri!.AbsolutePath.EndsWith("release.json", StringComparison.Ordinal)
+        ? new StringContent(releaseManifestJson, Encoding.UTF8, "application/json")
+        : new ByteArrayContent(releaseBytes)
+}));
+using (var releaseHttp = new HttpClient(releaseHandler))
+{
+    var downloader = new ReleasePackageDownloader(releaseHttp);
+    var releaseTestDirectory = Path.Combine(Path.GetTempPath(), "AstatRadon-release-smoke-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var manifest = await downloader.GetManifestAsync(releaseRoot);
+        var reports = new List<ReleaseDownloadProgress>();
+        var saved = await downloader.DownloadAndVerifyAsync(releaseRoot, manifest, releaseTestDirectory,
+            new InlineProgress<ReleaseDownloadProgress>(reports.Add));
+        Check(File.ReadAllBytes(saved).SequenceEqual(releaseBytes) && reports.Any(item => item.BytesReceived == releaseBytes.Length),
+            "Release downloader streams package parts and reports progress");
+        var second = await downloader.DownloadAndVerifyAsync(releaseRoot, manifest, releaseTestDirectory);
+        Check(Path.GetFileName(second) == "AstatRadon-0.5.0 (2).zip" && File.ReadAllBytes(saved).SequenceEqual(releaseBytes),
+            "Release downloader never overwrites an existing package");
+
+        var unsafeManifestRejected = false;
+        try { ReleasePackageDownloader.ValidateManifest(manifest with { Parts = ["../outside.bin"] }); }
+        catch (InvalidDataException) { unsafeManifestRejected = true; }
+        Check(unsafeManifestRejected, "Release downloader rejects path traversal in package parts");
+        var skippedPartRejected = false;
+        try { ReleasePackageDownloader.ValidateManifest(manifest with { Parts = ["part-1.bin"] }); }
+        catch (InvalidDataException) { skippedPartRejected = true; }
+        Check(skippedPartRejected, "Release downloader requires a gap-free ordered package manifest");
+
+        var wrongHashRejected = false;
+        try { await downloader.DownloadAndVerifyAsync(releaseRoot, manifest with { Sha256 = new string('0', 64) }, releaseTestDirectory); }
+        catch (InvalidDataException) { wrongHashRejected = true; }
+        Check(wrongHashRejected && Directory.GetFiles(releaseTestDirectory, "*.download").Length == 0 && Directory.GetFiles(releaseTestDirectory, "*.zip").Length == 2,
+            "Release downloader deletes unverified temporary files and never publishes a mismatched archive");
+
+        var hangingHandler = new DelegateHttpMessageHandler((request, _) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            RequestMessage = request,
+            Content = new StreamContent(new HangingReadStream())
+        }));
+        using var hangingHttp = new HttpClient(hangingHandler) { Timeout = Timeout.InfiniteTimeSpan };
+        var stalledDownloadTimedOut = false;
+        try
+        {
+            await new ReleasePackageDownloader(hangingHttp, TimeSpan.FromMilliseconds(100))
+                .DownloadAndVerifyAsync(releaseRoot, manifest, releaseTestDirectory);
+        }
+        catch (TimeoutException) { stalledDownloadTimedOut = true; }
+        Check(stalledDownloadTimedOut && Directory.GetFiles(releaseTestDirectory, "*.download").Length == 0 &&
+              Directory.GetFiles(releaseTestDirectory, "*.zip").Length == 2,
+            "Release downloader times out stalled response bodies and removes partial packages");
+
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+        var cancellationObserved = false;
+        try { await downloader.DownloadAndVerifyAsync(releaseRoot, manifest, releaseTestDirectory, cancellationToken: canceled.Token); }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check(cancellationObserved && Directory.GetFiles(releaseTestDirectory, "*.download").Length == 0,
+            "Release downloader honors cancellation without leaving partial data");
+
+        var redirectHandler = new DelegateHttpMessageHandler((request, _) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Redirect)
+        {
+            RequestMessage = request,
+            Headers = { Location = new Uri("https://downloads.example.invalid/release.json") }
+        }));
+        using var redirectHttp = new HttpClient(redirectHandler);
+        var redirectRejected = false;
+        try { await new ReleasePackageDownloader(redirectHttp).GetManifestAsync(releaseRoot); }
+        catch (HttpRequestException) { redirectRejected = true; }
+        Check(redirectRejected, "Release downloader rejects redirects before following an alternate host");
+
+        var oversizedManifestBytes = Encoding.UTF8.GetBytes(releaseManifestJson + new string(' ', 128 * 1024 + 1));
+        var oversizedManifestHandler = new DelegateHttpMessageHandler((request, _) =>
+        {
+            var content = new StreamContent(new MemoryStream(oversizedManifestBytes, writable: false));
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+            content.Headers.ContentLength = null;
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { RequestMessage = request, Content = content });
+        });
+        using var oversizedManifestHttp = new HttpClient(oversizedManifestHandler);
+        var oversizedManifestRejected = false;
+        try { await new ReleasePackageDownloader(oversizedManifestHttp).GetManifestAsync(releaseRoot); }
+        catch (InvalidDataException) { oversizedManifestRejected = true; }
+        Check(oversizedManifestRejected, "Release downloader bounds chunked manifests without Content-Length");
+    }
+    finally { if (Directory.Exists(releaseTestDirectory)) Directory.Delete(releaseTestDirectory, recursive: true); }
+}
+
+using (var publisherKey = RSA.Create(2048))
+{
+    var unsigned = new ReleasePackageManifest("0.5.0", "Beta", "AstatRadon-0.5.0.zip", releaseBytes.Length,
+        Convert.ToHexString(SHA256.HashData(releaseBytes)), ["part-0.bin"]);
+    var signature = Convert.ToBase64String(publisherKey.SignData(
+        ReleasePackageDownloader.GetSignaturePayload(unsigned), HashAlgorithmName.SHA256, RSASignaturePadding.Pss));
+    var signed = unsigned with { Signature = signature };
+    using var signedHttp = new HttpClient(new DelegateHttpMessageHandler((request, _) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+    {
+        RequestMessage = request,
+        Content = new ByteArrayContent(releaseBytes)
+    })));
+    var signedDirectory = Path.Combine(Path.GetTempPath(), "AstatRadon-signed-release-smoke-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var verifier = new ReleasePackageDownloader(signedHttp, trustedPublisherPublicKeyPem: publisherKey.ExportSubjectPublicKeyInfoPem());
+        var signedPath = await verifier.DownloadAndVerifyAsync(releaseRoot, signed, signedDirectory);
+        Check(File.Exists(signedPath), "Release downloader verifies the configured publisher RSA-PSS signature in addition to SHA-256");
+
+        var rejectedBadSignature = false;
+        try { await verifier.DownloadAndVerifyAsync(releaseRoot, signed with { Signature = Convert.ToBase64String(new byte[256]) }, signedDirectory); }
+        catch (InvalidDataException) { rejectedBadSignature = true; }
+        var rejectedUnsigned = false;
+        try { await verifier.DownloadAndVerifyAsync(releaseRoot, unsigned, signedDirectory); }
+        catch (InvalidDataException) { rejectedUnsigned = true; }
+        Check(rejectedBadSignature && rejectedUnsigned && Directory.GetFiles(signedDirectory, "*.download").Length == 0 &&
+              Directory.GetFiles(signedDirectory, "*.zip").Length == 1,
+            "Trusted release verification rejects altered or unsigned manifests and removes unverified files");
+
+        var unconfiguredVerifierRejectedSignedManifest = false;
+        try { await new ReleasePackageDownloader(signedHttp).DownloadAndVerifyAsync(releaseRoot, signed, signedDirectory); }
+        catch (InvalidDataException) { unconfiguredVerifierRejectedSignedManifest = true; }
+        Check(unconfiguredVerifierRejectedSignedManifest,
+            "Release downloader refuses to treat a signed manifest as trusted when no publisher key is configured");
+
+        var privateKeyRejected = false;
+        try { _ = new ReleasePackageDownloader(signedHttp, trustedPublisherPublicKeyPem: publisherKey.ExportRSAPrivateKeyPem()); }
+        catch (ArgumentException) { privateKeyRejected = true; }
+        Check(privateKeyRejected, "Release downloader configuration accepts only public publisher keys");
+    }
+    finally { if (Directory.Exists(signedDirectory)) Directory.Delete(signedDirectory, recursive: true); }
+}
+
+using (var intelCache = new IntelResponseCache(sizeLimitBytes: 2048, maxEntryBytes: 1024))
+{
+    Check(IntelResponseCache.DefaultSizeLimitBytes == 16L * 1024 * 1024 &&
+        IntelResponseCache.DefaultMaxEntryBytes == 2L * 1024 * 1024,
+        "Default intelligence cache remains small for constrained server hosts");
+    using var document = JsonDocument.Parse("{\"status\":\"ready\"}");
+    var response = document.RootElement.Clone();
+    intelCache.Set("small", response, TimeSpan.FromMinutes(1));
+    Check(intelCache.TryGetValue<JsonElement>("small", out var cached) && cached.GetProperty("status").GetString() == "ready",
+        "Bounded intelligence cache returns normal cached JSON responses");
+    intelCache.Set("oversized", response, TimeSpan.FromMinutes(1), estimatedSizeBytes: 1025);
+    Check(!intelCache.TryGetValue<JsonElement>("oversized", out _),
+        "Bounded intelligence cache skips entries above the per-entry ceiling");
+}
+
+if (OperatingSystem.IsWindows())
+{
+    var keyVault = new DeviceTrustVault();
+    using var testDeviceKey = keyVault.CreateKeyPair();
+    try
+    {
+        if (keyVault.IsHardwareKey(testDeviceKey))
+        {
+            bool privateExportRejected = false;
+            try
+            {
+                byte[] exported = testDeviceKey.ExportPkcs8PrivateKey();
+                CryptographicOperations.ZeroMemory(exported);
+            }
+            catch (CryptographicException) { privateExportRejected = true; }
+            Check(privateExportRejected, "TPM device key is non-exportable");
+        }
+        else
+        {
+            byte[] privateKey = testDeviceKey.ExportPkcs8PrivateKey();
+            try { Check(privateKey.Length > 0, "DPAPI software device-key fallback remains usable without TPM"); }
+            finally { CryptographicOperations.ZeroMemory(privateKey); }
+        }
+    }
+    finally { keyVault.DeleteTemporaryKey(testDeviceKey); }
+
+    var fixtureDirectory = Path.Combine(Path.GetTempPath(), "AstatRadon-device-trust-smoke-" + Guid.NewGuid().ToString("N"));
+    var fixtureVault = new DeviceTrustVault(fixtureDirectory);
+    try
+    {
+        string? sidPseudonym = await fixtureVault.CreateSidPseudonymAsync();
+        Guid deviceId = Guid.NewGuid();
+        using (var signingKey = fixtureVault.CreateKeyPair())
+        {
+            await fixtureVault.SaveAsync(deviceId, "smoke-trust-token", signingKey, sidPseudonym, strictIp: true);
+            var storedCredential = await fixtureVault.LoadAsync();
+            Check(storedCredential is { TrustToken: "smoke-trust-token", StrictIp: true } &&
+                  storedCredential.DeviceId == deviceId &&
+                  storedCredential.TpmProtected == fixtureVault.IsHardwareKey(signingKey) &&
+                  (!storedCredential.TpmProtected || string.IsNullOrEmpty(storedCredential.PrivateKeyPkcs8)),
+                "Device Trust stores only TPM key metadata or DPAPI-protected software key material");
+
+            using var restoredKey = fixtureVault.OpenKey(storedCredential!);
+            using var verifier = ECDsa.Create();
+            verifier.ImportSubjectPublicKeyInfo(signingKey.ExportSubjectPublicKeyInfo(), out _);
+            byte[] proofData = System.Text.Encoding.UTF8.GetBytes("device-trust-roundtrip");
+            byte[] proof = restoredKey.SignData(proofData, HashAlgorithmName.SHA256);
+            Check(verifier.VerifyData(proofData, proof, HashAlgorithmName.SHA256), "Device Trust key survives protected save/load and can sign again");
+        }
+
+        fixtureVault.Delete();
+        Check(await fixtureVault.LoadAsync() is null, "Device Trust revoke removes the protected local credential");
+
+        string installIdPath = Path.Combine(fixtureDirectory, "install-id.txt");
+        await File.WriteAllBytesAsync(installIdPath, new byte[65]);
+        string repairedInstallId = await fixtureVault.GetInstallIdAsync();
+        Check(Guid.TryParseExact(repairedInstallId, "N", out _) && new FileInfo(installIdPath).Length == 32,
+            "Device Trust replaces an oversized local install identifier without reading it unbounded");
+
+        string credentialPath = Path.Combine(fixtureDirectory, "device-trust.dat");
+        await File.WriteAllBytesAsync(credentialPath, new byte[1024 * 1024 + 1]);
+        Check(await fixtureVault.LoadAsync() is null && !File.Exists(credentialPath),
+            "Device Trust discards an oversized protected credential before decryption");
+    }
+    finally
+    {
+        fixtureVault.Delete();
+        foreach (var fileName in new[] { "install-id.txt", "install-id.txt.tmp", "device-trust.dat", "device-trust.dat.tmp" })
+        {
+            var fixtureFile = Path.Combine(fixtureDirectory, fileName);
+            if (File.Exists(fixtureFile)) File.Delete(fixtureFile);
+        }
+        if (Directory.Exists(fixtureDirectory)) Directory.Delete(fixtureDirectory);
+    }
+}
 
 var model = new ToolViewModel
 {
@@ -125,22 +1994,2401 @@ var model = new ToolViewModel
 };
 await model.RunCommand.ExecuteAsync(null);
 Check(model.Output == "QXN0YXRSYWRvbg==", "MVVM Base64 command");
+Check(model.StructuredResult?.OperationId == "base64.encode" && model.RunStage == ToolRunStage.Completed,
+    "MVVM exposes structured execution results and completion stage");
+model.ClearCommand.Execute(null);
+Check(model.StructuredResult is null && model.RunStage is null && model.Output == "",
+    "Clearing the tool model also clears execution metadata");
+
 
 var passwords = PasswordGenerator.Generate(new PasswordOptions(24, 3));
 Check(passwords.Length == 3 && passwords.All(password => password.Length == 24),
     "Password generation");
 
+var savedSession = new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddHours(1));
+var account = new SmokeAccount(savedSession);
+var vault = new SmokeSessionVault(savedSession);
+var gateway = new GatewayViewModel(account, vault);
+Check(!gateway.RememberMe, "Remembered sign-in is opt-in by default");
+await gateway.RestoreRememberedSessionAsync();
+Check(account.Session is null && vault.StoredSession is null && vault.LoadCalls == 0,
+    "Startup requires fresh sign-in and clears a legacy saved session");
+Check(account.ProfileCalls == 0, "Startup does not validate a stored refresh token");
+
+if (OperatingSystem.IsWindows())
+{
+    var sessionDirectory = Path.Combine(Path.GetTempPath(), "AstatRadon-session-vault-smoke-" + Guid.NewGuid().ToString("N"));
+    var sessionFile = Path.Combine(sessionDirectory, "session.dat");
+    var temporarySessionFile = sessionFile + ".tmp";
+    try
+    {
+        var protectedVault = new SessionVault(sessionDirectory);
+        await protectedVault.SaveAsync(savedSession);
+        var protectedSessionBytes = await File.ReadAllBytesAsync(sessionFile);
+        var protectedText = Encoding.UTF8.GetString(protectedSessionBytes);
+        CryptographicOperations.ZeroMemory(protectedSessionBytes);
+        Check(!protectedText.Contains(savedSession.AccessToken, StringComparison.Ordinal) &&
+              !protectedText.Contains(savedSession.RefreshToken, StringComparison.Ordinal),
+            "Remembered Desktop sessions remain DPAPI-protected on disk");
+        var restoredSession = await protectedVault.LoadAsync();
+        Check(restoredSession == savedSession, "SessionVault can restore a current-user protected session during the active application flow");
+
+        await File.WriteAllBytesAsync(sessionFile, new byte[1024 * 1024 + 1]);
+        Check(await protectedVault.LoadAsync() is null && !File.Exists(sessionFile),
+            "SessionVault discards an oversized protected session before decryption");
+
+        byte[] temporaryPlaintext = JsonSerializer.SerializeToUtf8Bytes(savedSession);
+        byte[] temporaryProtected = ProtectedData.Protect(temporaryPlaintext, null, DataProtectionScope.CurrentUser);
+        try { await File.WriteAllBytesAsync(temporarySessionFile, temporaryProtected); }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(temporaryPlaintext);
+            CryptographicOperations.ZeroMemory(temporaryProtected);
+        }
+        await protectedVault.SaveAsync(null);
+        Check(!File.Exists(sessionFile) && !File.Exists(temporarySessionFile),
+            "Logout clears both the persisted session and any interrupted-write temporary session");
+
+        Directory.CreateDirectory(sessionFile);
+        bool saveFailureObserved = false;
+        try { await protectedVault.SaveAsync(savedSession); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { saveFailureObserved = true; }
+        Check(saveFailureObserved && !File.Exists(temporarySessionFile),
+            "Failed SessionVault writes remove temporary protected session data");
+    }
+    finally
+    {
+        if (Directory.Exists(sessionFile)) Directory.Delete(sessionFile, recursive: true);
+        if (File.Exists(sessionFile)) File.Delete(sessionFile);
+        if (File.Exists(temporarySessionFile)) File.Delete(temporarySessionFile);
+        if (Directory.Exists(sessionDirectory)) Directory.Delete(sessionDirectory, recursive: true);
+    }
+}
+
+var launcherSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Startup.cs"));
+var launcherGatewaySource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Gateway.cs"));
+var portableReleaseSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "scripts", "Build-PortableRelease.ps1"));
+var startupBuildSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "scripts", "Build-Startup.ps1"));
+var desktopProjectSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "AstatRadon.Desktop.csproj"));
+var handoffSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Networking", "LoginHandoff.cs"));
+var shellSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "ViewModels", "ShellViewModel.cs"));
+var trustVaultSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Networking", "DeviceTrustVault.cs"));
+var accountClientSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Networking", "AccountClient.cs"));
+var localStoreSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Persistence", "LocalStore.cs"));
+var investigationArchiveSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Persistence", "InvestigationArchiveStore.cs"));
+var desktopAppSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "App.xaml.cs"));
+var forensicTimelineSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "ForensicTimelineImport.cs"));
+var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var communityApiClientSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"));
+Check(mainWindowSource.Contains("Я подтверждаю отправку IOC выбранному внешнему источнику", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LookupBlackOperationsThreatFoxAsync(operation.Id, ioc)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить сводку как материал", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("URLhaus · URL / SHA-256", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("VirusTotal · SHA-256", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LookupBlackOperationsVirusTotalAsync(operation.Id, ioc)", StringComparison.Ordinal) &&
+      communityApiClientSource.Contains("LookupBlackOperationsVirusTotalAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("independently verified", StringComparison.Ordinal) &&
+      communityApiClientSource.Contains("LookupBlackOperationsThreatFoxAsync", StringComparison.Ordinal) &&
+      communityApiClientSource.Contains("LookupBlackOperationsUrlhausAsync", StringComparison.Ordinal),
+    "BLACK OPS IOC Hunter requires explicit external-query consent and keeps material submission a separate user action");
+Check(mainWindowSource.Contains("GetBlackOperationsMessagesAsync(operation.Id, roomNames[selectedRoom], null, roomToken)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SendBlackOperationsMessageAsync(operation.Id, messageInput.Text, roomNames[selectedRoom])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("messageRows.Unloaded", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("roomLifetime.Cancel()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("roomTimer.Stop()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сообщение участникам этой операции", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Communicate", StringComparison.Ordinal),
+    "BLACK OPS tactical communications are operation-scoped and use a separately assigned capability");
+var frameJpeg = new byte[] { 0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, 240, 1, 64, 1, 1, 0x11, 0, 0xff, 0xd9 };
+var pngFixture = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=");
+var pngStructure = PngStructureInspector.Inspect(pngFixture);
+Check(pngStructure.Width == 1 && pngStructure.Height == 1 && pngStructure.HasEnd, "PNG structure reads dimensions and end marker");
+Check(pngStructure.StructureWarnings.Count == 0, "Valid PNG has no structural warnings");
+var invalidColorPng = (byte[])pngFixture.Clone();
+invalidColorPng[25] = 7;
+Check(PngStructureInspector.Inspect(invalidColorPng).StructureWarnings.Count > 0, "PNG flags invalid color type");
+var missingDataPng = pngFixture[..33];
+Check(PngStructureInspector.Inspect(missingDataPng).StructureWarnings.Count >= 2, "PNG flags missing IDAT and IEND");
+var corruptedPng = (byte[])pngFixture.Clone();
+corruptedPng[29] ^= 1;
+Check(PngStructureInspector.Inspect(corruptedPng).CrcErrors > pngStructure.CrcErrors, "PNG detects corrupted CRC");
+bool truncatedPngRejected = false;
+try { PngStructureInspector.Inspect(pngFixture[..15]); } catch (InvalidDataException) { truncatedPngRejected = true; }
+Check(truncatedPngRejected, "PNG rejects truncated chunks");
+Check(JpegExifInspector.ReadFrameDimensions(frameJpeg) == (320, 240) &&
+      JpegExifInspector.InspectJpegExif("frame.jpg", frameJpeg).Contains("320 × 240"),
+      "JPEG frame dimensions work without EXIF");
+bool truncatedFrameRejected = false;
+try { JpegExifInspector.ReadFrameDimensions(frameJpeg[..9]); }
+catch (InvalidDataException) { truncatedFrameRejected = true; }
+Check(truncatedFrameRejected, "JPEG rejects truncated frame segments");
+// JPEG APP1 contains an IFD0 pointer to the EXIF subdirectory.
+var exifTiff = new byte[44];
+exifTiff[0] = 0x49; exifTiff[1] = 0x49; exifTiff[2] = 42; exifTiff[4] = 8;
+exifTiff[8] = 1; exifTiff[10] = 0x69; exifTiff[11] = 0x87;
+exifTiff[12] = 4; exifTiff[14] = 1; exifTiff[18] = 26;
+exifTiff[26] = 1; exifTiff[28] = 0x02; exifTiff[29] = 0xA0;
+exifTiff[30] = 4; exifTiff[32] = 1; exifTiff[36] = 0x80; exifTiff[37] = 0x07;
+var exifJpeg = new byte[] { 0xFF, 0xD8, 0xFF, 0xE1, 0, 52, 0x45, 0x78, 0x69, 0x66, 0, 0 }.Concat(exifTiff).ToArray();
+Check(JpegExifInspector.InspectJpegExif("sample.jpg", exifJpeg).Contains("Ширина изображения: 1920", StringComparison.Ordinal),
+    "JPEG EXIF reads image dimensions from the linked EXIF subdirectory");
+var badExif = (byte[])exifJpeg.Clone();
+badExif[12 + 18] = 40;
+badExif[12 + 40] = 1;
+bool badExifRejected = false;
+try { JpegExifInspector.InspectJpegExif("sample.jpg", badExif); }
+catch (InvalidDataException) { badExifRejected = true; }
+Check(badExifRejected, "JPEG EXIF rejects truncated linked subdirectories");
+Check(mainWindowSource.Contains("Запустить серию DNS-снимков", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Запустить серию CT-снимков", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("shadowSessionCts?.Cancel()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ShadowObservationSeries.RunAsync", StringComparison.Ordinal),
+    "Desktop SHADOW exposes cancellable bounded DNS and CT series");
+Check(mainWindowSource.Contains("Снять и сохранить DNS-снимок (ASTAT SHADOW)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Отправить DNS-запрос внешнему источнику?", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BlackOperationsShadowDnsRequest(domain, dnsType, true)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("История ASTAT SHADOW", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Снять и сохранить CT-снимок (ASTAT SHADOW)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Отправить запрос к Certificate Transparency?", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BlackOperationsShadowCertificateRequest(domain, true)", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsShadowHistoryAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("RecordBlackOperationsShadowDnsAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("RecordBlackOperationsShadowCertificateAsync", StringComparison.Ordinal),
+    "ASTAT SHADOW exposes on-demand scoped DNS and Certificate Transparency snapshots only after explicit disclosure and provides operation history");
+Check(mainWindowSource.Contains("case \"Dispatch\": _ = Run(() => BuildDispatchAsync(currentGeneration)); break;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("private bool IsCurrentDispatchRender(int generation) =>", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("renderGeneration.IsCurrent(generation) && page == \"Dispatch\";", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("private Border BuildDispatchSkeleton()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(loadingText, \"Загрузка новостей\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (!IsCurrentDispatchRender(generation)) return;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetPublicNewsAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (authenticated && !n.Read)", StringComparison.Ordinal) &&
+      communityApiClientSource.Contains("account.GetPublicAsync<IReadOnlyList<PublicNewsDto>>(\"dispatch/public\", ct)", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("Последние публичные новости доступны без входа.", StringComparison.Ordinal),
+    "Desktop guests can read public Dispatch cards while account-specific read receipts stay authenticated");
+Check(mainWindowSource.Contains("new Uri(\"https://astatradon.online/download/\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("uri.IdnHost.Equals(\"astatradon.online\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("apiUri.IdnHost.Equals(\"api.astatradon.online\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("parsed.IdnHost.EndsWith(\".astatradon.online\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal),
+    "Desktop release origins and API settings use the explicit official-host allowlist");
+var desktopTextResources = XDocument.Load(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "Localization", "Strings.resx"));
+var desktopTextKeys = desktopTextResources.Root?.Elements("data")
+    .Select(element => (string?)element.Attribute("name"))
+    .Where(name => !string.IsNullOrWhiteSpace(name))
+    .ToHashSet(StringComparer.Ordinal) ?? [];
+var requiredDesktopTextKeys = new[]
+{
+    "Navigation.Workspace", "Navigation.Arsenal", "Navigation.Investigations", "Navigation.Intelligence Map",
+    "Navigation.BLACK OPS",
+    "Navigation.Nexus", "Navigation.Forum", "Navigation.Dispatch", "Navigation.Identity", "Navigation.Security", "Navigation.Academy",
+    "Navigation.Achievements", "Navigation.Leaderboard", "Navigation.Releases", "Navigation.Roadmap", "Navigation.System Status",
+    "Navigation.Plans", "Navigation.Support", "Navigation.GitHub", "Navigation.Settings", "Navigation.Moderation",
+    "Navigation.Admin Overview", "Navigation.Users", "Navigation.Roles & Permissions", "Navigation.BLACK OPS Access", "Navigation.Professional Statuses",
+    "Navigation.Audit Logs", "Navigation.Platform Admin", "Navigation.Local Storage", "Navigation.API Integrations",
+    "Navigation.Release Management", "Navigation.Account Security", "Navigation.Official Contacts", "Navigation.Security Policies", "NavigationGroup.Workspace", "NavigationGroup.Community",
+    "NavigationGroup.Development", "NavigationGroup.Account", "NavigationGroup.System", "NavigationGroup.Admin",
+    "Shell.Tagline", "Shell.Context", "Shell.Platform", "Shell.ConnectionDescription", "Shell.Session", "Shell.Arsenal",
+    "Shell.LocalOperations", "Shell.Account", "Shell.Unauthenticated", "Shell.Owner", "Shell.SignInRequired",
+    "Shell.AccountMenu", "Shell.CollapseNavigation", "Shell.ExpandNavigation", "Settings.LanguageTitle",
+    "Settings.LanguageDescription", "Settings.LanguageDefault", "Arsenal.ThreatIntelligence"
+};
+Check(requiredDesktopTextKeys.All(desktopTextKeys.Contains) &&
+      desktopTextResources.Root!.Elements("data").All(element => !string.IsNullOrWhiteSpace(element.Element("value")?.Value)) &&
+      mainWindowSource.Contains("DesktopText.Get(group.Heading)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("DesktopText.Get(\"Navigation.Identity\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("DesktopText.Get(\"Arsenal.ThreatIntelligence\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("NavigationLabel(page).ToUpperInvariant()", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Переключение языка пока недоступно", StringComparison.Ordinal),
+    "Desktop shell navigation, page heading, and language guidance use complete centralized Russian resources");
+var responsiveWrapPanelSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "ResponsiveWrapPanel.cs"));
+var academyCourses = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "sites", "astatradon", "src", "academy", "courses.json")));
+var academyChallenges = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "sites", "astatradon", "src", "academy", "ctf.json")));
+Check(academyCourses.RootElement.EnumerateArray().All(course =>
+          AcademyDisplayText.CourseTitle(course.GetProperty("title").GetString()!) != course.GetProperty("title").GetString() &&
+          (AcademyDisplayText.CourseLevel(course.GetProperty("level").GetString()!).StartsWith("ВВЕДЕНИЕ", StringComparison.Ordinal) ||
+           AcademyDisplayText.CourseLevel(course.GetProperty("level").GetString()!).StartsWith("ПЕСОЧНИЦА", StringComparison.Ordinal))) &&
+      academyChallenges.RootElement.EnumerateArray().All(challenge =>
+          AcademyDisplayText.ChallengeTitle(challenge.GetProperty("title").GetString()!) != challenge.GetProperty("title").GetString() &&
+          AcademyDisplayText.Difficulty(challenge.GetProperty("difficulty").GetString()!) != challenge.GetProperty("difficulty").GetString()) &&
+      academyChallenges.RootElement.GetArrayLength() == 6 &&
+      academyChallenges.RootElement.EnumerateArray().Any(challenge => challenge.GetProperty("id").GetString() == "lab-version-applicability" && challenge.GetProperty("artifact").GetString()!.Contains("LAB-ONLY", StringComparison.Ordinal)) &&
+      new[] { "Beginner", "Easy", "Medium", "Hard", "Expert" }.All(level =>
+          academyChallenges.RootElement.EnumerateArray().Any(challenge => challenge.GetProperty("difficulty").GetString() == level)) &&
+      mainWindowSource.Contains("AcademyDisplayText.CourseTitle", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AcademyDisplayText.ChallengeTitle", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AcademyDisplayText.Difficulty", StringComparison.Ordinal),
+    "Desktop Academy course titles, levels, CTF titles, and difficulty are localized while catalog keys remain unchanged");
+Check(AcademyDisplayText.CourseTitleFromId("osint-fundamentals") == "Основы OSINT" &&
+      AcademyDisplayText.CourseTitleFromId("ethical-hacking") == "Этичный взлом" &&
+      AcademyDisplayText.CourseTitleFromId("digital-forensics") == "Цифровая криминалистика" &&
+      AcademyDisplayText.CourseTitleFromId("network-security") == "Безопасность сетей" &&
+      AcademyDisplayText.CourseTitleFromId("web-security") == "Безопасность веб-приложений" &&
+      AcademyDisplayText.CourseTitleFromId("linux-fundamentals") == "Основы Linux" &&
+      AcademyDisplayText.CourseTitleFromId("programming") == "Программирование" &&
+      AcademyDisplayText.CourseTitleFromId("ctf-challenges") == "Задания CTF" &&
+      AcademyDisplayText.CourseTitleFromId("digital-privacy") == "Цифровая приватность" &&
+      AcademyDisplayText.CourseTitleFromId("future-course") is null,
+    "Shared Academy localization resolves all course IDs and leaves unknown IDs for safe generic fallback");
+var initialPasswordHint = mainWindowSource.IndexOf("UpdatePasswordStrength(password.Password);", StringComparison.Ordinal);
+var passwordChangedHandler = mainWindowSource.IndexOf("password.PasswordChanged +=", StringComparison.Ordinal);
+Check(initialPasswordHint >= 0 && initialPasswordHint < passwordChangedHandler &&
+      mainWindowSource.Contains("passwordStrength.Visibility = register ? Visibility.Visible : Visibility.Collapsed", StringComparison.Ordinal),
+    "Registration shows its initial local password-strength guidance before password entry");
+var shortCredential = CredentialPolicyAssessment.Assess("short");
+var fourteenCharacterCredential = CredentialPolicyAssessment.Assess("Az!qy7#Bc@rT3$");
+var fifteenCharacterCredential = CredentialPolicyAssessment.Assess("Az!qy7#Bc@rT3$u");
+var longCredential = CredentialPolicyAssessment.Assess("correct horse battery");
+var combiningCredential = CredentialPolicyAssessment.Assess("e\u0301");
+var commonCredential = CredentialPolicyAssessment.Assess("password123");
+var repeatedCredential = CredentialPolicyAssessment.Assess("aaaaaa-not-real");
+var incompleteCredentialPolicy = CredentialPolicyAssessment.AssessStoragePolicy(false, false, false, false, false, false);
+var completeCredentialPolicy = CredentialPolicyAssessment.AssessStoragePolicy(true, true, true, true, true, true);
+Check(shortCredential.CharacterCount == 5 && combiningCredential.CharacterCount == 2 && !shortCredential.MeetsLengthGuidance &&
+      !fourteenCharacterCredential.MeetsLengthGuidance && fifteenCharacterCredential.MeetsLengthGuidance &&
+      longCredential.MeetsLengthGuidance && !longCredential.HasObviousPattern &&
+      commonCredential.HasObviousPattern && repeatedCredential.HasObviousPattern &&
+      incompleteCredentialPolicy.UnverifiedControls.Count == 6 && !incompleteCredentialPolicy.MeetsCoreGuidance &&
+      completeCredentialPolicy.MeetsCoreGuidance && completeCredentialPolicy.UnverifiedControls.Count == 0 &&
+      mainWindowSource.Contains("credentialInput.Password = string.Empty", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("не оценивает утечки, повторное использование", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("а не технический аудит сервиса", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var policyChecks = new[]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("policyChecks)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("https://pages.nist.gov/800-63-4/sp800-63b.html", StringComparison.Ordinal),
+    "Credential Security Lab checks local password patterns, provides a non-verified storage-policy checklist, clears input, and discloses limitations");
+Check(CredentialPolicyAssessment.ObservedCharacterDiversity(null) == 0 &&
+      CredentialPolicyAssessment.ObservedCharacterDiversity("aaaa") == 0 &&
+      Math.Abs(CredentialPolicyAssessment.ObservedCharacterDiversity("aabb") - 4) < 0.000001 &&
+      Math.Abs(CredentialPolicyAssessment.ObservedCharacterDiversity("😀😀x") - 2.754887502) < 0.000001,
+    "Observed character diversity uses Unicode scalar frequencies and handles repeated input");
+var saltSetA = """[{"id":"a","scheme":"Argon2id","saltHex":"AABBCCDD","workFactor":1},{"id":"b","scheme":"Argon2id","saltHex":"11223344","workFactor":1}]""";
+var saltSetB = """[{"id":"c","scheme":"Argon2id","saltHex":"aabbccdd","workFactor":1}]""";
+Check(CredentialHashMetadataAssessment.CountSharedSalts(saltSetA, saltSetB) == 1 &&
+      CredentialHashMetadataAssessment.CountSharedSalts("[]", saltSetB) == 0,
+    "Credential metadata comparison counts distinct shared salts without disclosing values");
+try
+{
+    CredentialHashMetadataAssessment.CountSharedSalts(saltSetA, """[{"id":"a","hash":"forbidden"}]""");
+    throw new InvalidOperationException("Comparison accepted secret fields.");
+}
+catch (FormatException) { }
+var cleanHashMetadata = CredentialHashMetadataAssessment.Analyze("""
+    [{"id":"training-a","scheme":"PBKDF2-SHA256","saltHex":"0011223344556677","workFactor":1000},{"id":"training-b","scheme":"Argon2id","saltHex":"8899aabbccddeeff","workFactor":1}]
+    """);
+var unsafeHashMetadata = CredentialHashMetadataAssessment.Analyze("""
+    [{"id":"training-a","scheme":"PBKDF2-SHA256","saltHex":"0011","workFactor":0},{"id":"training-b","scheme":"PBKDF2-SHA256","saltHex":"0011","workFactor":1},{"id":"training-c","scheme":"plaintext","saltHex":"1122334455667788","workFactor":1}]
+    """);
+string? secretHashFailure = null;
+try { CredentialHashMetadataAssessment.Analyze("""[{"id":"lab","scheme":"PBKDF2-SHA256","saltHex":"0011223344556677","workFactor":1,"hash":"secret-looking-value"}]"""); }
+catch (FormatException exception) { secretHashFailure = exception.Message; }
+var oversizedHashMetadataRejected = false;
+try { CredentialHashMetadataAssessment.Analyze("[]" + new string(' ', 64 * 1024)); }
+catch (FormatException) { oversizedHashMetadataRejected = true; }
+var duplicateHashMetadataIdRejected = false;
+try { CredentialHashMetadataAssessment.Analyze("""[{"id":"same","scheme":"bcrypt","saltHex":"0011223344556677","workFactor":1},{"id":"same","scheme":"bcrypt","saltHex":"8899aabbccddeeff","workFactor":1}]"""); }
+catch (FormatException) { duplicateHashMetadataIdRejected = true; }
+var credentialMetadataSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "CredentialHashMetadataAssessment.cs"));
+var trainingHashSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "CredentialTrainingHashExercise.cs"));
+var trainingHashMatch = CredentialTrainingHashExercise.VerifyBuiltInTrainingPhrase("Training-only-Radon-42!");
+var trainingHashMismatch = CredentialTrainingHashExercise.VerifyBuiltInTrainingPhrase("different-synthetic-phrase");
+Check(cleanHashMetadata.EntryCount == 2 && !cleanHashMetadata.HasFindings &&
+      unsafeHashMetadata.EntryCount == 3 && unsafeHashMetadata.Findings.Count >= 3 &&
+      unsafeHashMetadata.Findings.All(finding => !finding.Contains("0011", StringComparison.OrdinalIgnoreCase)) &&
+      secretHashFailure is not null && !secretHashFailure.Contains("secret-looking-value", StringComparison.Ordinal) &&
+      oversizedHashMetadataRejected && duplicateHashMetadataIdRejected &&
+      mainWindowSource.Contains("CredentialHashMetadataAssessment.Analyze(trainingHashMetadata.Text)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("trainingHashMetadata.Text = string.Empty", StringComparison.Ordinal) &&
+      credentialMetadataSource.Contains("hash-значения запрещены", StringComparison.Ordinal) &&
+      credentialMetadataSource.Contains("MaximumInputBytes = 64 * 1024", StringComparison.Ordinal) &&
+      credentialMetadataSource.Contains("MaximumEntries = 500", StringComparison.Ordinal) &&
+      credentialMetadataSource.Contains("MinimumSaltBytes = 4", StringComparison.Ordinal),
+    "Credential hash lab accepts bounded metadata only, flags unsafe salt/work-factor/plaintext patterns, refuses hash fields, and clears input");
+Check(trainingHashMatch && !trainingHashMismatch &&
+      !CredentialTrainingHashExercise.VerifyBuiltInTrainingPhrase(new string('x', 257)) &&
+      trainingHashSource.Contains("FixedTimeEquals", StringComparison.Ordinal) &&
+      trainingHashSource.Contains("ZeroMemory(candidateBytes)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CredentialTrainingHashExercise.VerifyBuiltInTrainingPhrase(candidate)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("trainingHashCandidate.SelectedIndex = -1", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"Вариант B\", \"Training-only-Radon-42!\")", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Учебная фраза: Training-only-Radon-42!", StringComparison.Ordinal),
+    "Credential hash lab verifies a selected fixed synthetic PBKDF2 candidate locally without accepting free-form credentials");
+using (var probabilities = System.Text.Json.JsonDocument.Parse("""["0.25",0.9,"NaN","Infinity","1.1","-0.1",null]"""))
+{
+    var values = probabilities.RootElement.EnumerateArray().ToArray();
+    Check(AstatRadon.Core.Tools.ProbabilityValue.TryRead(values[0], out var p) && p == 0.25 &&
+          AstatRadon.Core.Tools.ProbabilityValue.TryRead(values[1], out var q) && q == 0.9 &&
+          values.Skip(2).All(v => !AstatRadon.Core.Tools.ProbabilityValue.TryRead(v, out _)),
+        "EPSS probabilities reject nonfinite and out-of-range values");
+}
+using (var ctFields = System.Text.Json.JsonDocument.Parse("""[{"id":12345,"issuer_name":"CA"},{"id":"678"},{"id":null},42]"""))
+{
+    var rows = ctFields.RootElement.EnumerateArray().ToArray();
+    Check(AstatRadon.Core.Tools.CertificateTransparencyFields.Read(rows[0], "id") == "12345" &&
+          AstatRadon.Core.Tools.CertificateTransparencyFields.Read(rows[0], "issuer_name") == "CA" &&
+          AstatRadon.Core.Tools.CertificateTransparencyFields.Read(rows[1], "id") == "678" &&
+          AstatRadon.Core.Tools.CertificateTransparencyFields.Read(rows[2], "id") is null &&
+          AstatRadon.Core.Tools.CertificateTransparencyFields.Read(rows[3], "id") is null,
+        "CT certificate identifiers accept numeric and string provider values");
+}
+var ctBefore = """{"id":"123","issuer":"Example CA","names":["example.org"],"notAfter":"2027"}""";
+var ctAfter = """{"id":"123","issuer":"Updated CA","names":["example.org"],"notAfter":"2027"}""";
+using (var verificationExport = System.Text.Json.JsonDocument.Parse(ShadowSnapshotComparison.ExportJson(
+    "example.org", "A", "old", "new", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch,
+    new ShadowDifference([], [], false), null, 0, false, true)))
+    Check(!verificationExport.RootElement.GetProperty("before").GetProperty("hashVerified").GetBoolean() &&
+          verificationExport.RootElement.GetProperty("after").GetProperty("hashVerified").GetBoolean(),
+        "SHADOW exports distinguish verified hashes from legacy unverified snapshots");
+var leadRecord = """{"id":"1","issuer":"CA","loggedAt":null,"notBefore":null,"notAfter":"2020-01-01T00:00:00Z","names":["example.org"]}""";
+var leadHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("[" + leadRecord + "]")));
+var shadowLead = ShadowSnapshotComparison.CreateCertificateLead("example.org", 7, DateTimeOffset.UtcNow, leadHash, [leadRecord], DateTimeOffset.UtcNow);
+Check(shadowLead.Classification == "lead" && shadowLead.Summary.Contains(leadHash) && shadowLead.Summary.Contains("7"),
+    "SHADOW certificate lead retains verified snapshot provenance");
+try { _ = ShadowSnapshotComparison.CreateCertificateLead("example.org", 7, DateTimeOffset.UtcNow, new string('0', 64), [leadRecord], DateTimeOffset.UtcNow); throw new Exception("Invalid CT hash accepted"); }
+catch (ArgumentException) { }
+
+string DnsHash(string record) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("0\n" + record)));
+var dnsLead = ShadowSnapshotComparison.CreateDnsChangeLead("example.org", "A", 1, 2,
+    DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddMinutes(1), DnsHash("192.0.2.1"), DnsHash("192.0.2.2"),
+    0, 0, ["192.0.2.1"], ["192.0.2.2"]);
+Check(dnsLead.Classification == "lead" && dnsLead.Summary.Contains(DnsHash("192.0.2.2")),
+    "SHADOW DNS change lead retains verified snapshot provenance");
+try { _ = ShadowSnapshotComparison.CreateDnsChangeLead("example.org", "A", 1, 2, DateTimeOffset.UnixEpoch,
+    DateTimeOffset.UnixEpoch.AddMinutes(1), DnsHash("192.0.2.1"), DnsHash("192.0.2.1"), 0, 0,
+    ["192.0.2.1"], ["192.0.2.1"]); throw new Exception("Unchanged DNS accepted"); }
+catch (ArgumentException) { }
+
+var shadowCtBefore = """{"id":"1","issuer":"CA","loggedAt":null,"notBefore":null,"notAfter":null,"names":["example.org"]}""";
+var shadowCtAfter = shadowCtBefore.Replace("CA", "Other CA");
+string CtHash(string record) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("[" + record + "]")));
+var ctLead = ShadowSnapshotComparison.CreateCertificateChangeLead("example.org", 1, 2, DateTimeOffset.UnixEpoch,
+    DateTimeOffset.UnixEpoch.AddMinutes(1), CtHash(shadowCtBefore), CtHash(shadowCtAfter), [shadowCtBefore], [shadowCtAfter]);
+Check(ctLead.Classification == "lead" && ctLead.Summary.Contains(CtHash(shadowCtAfter)), "SHADOW CT changes retain verified provenance");
+try { _ = ShadowSnapshotComparison.CreateCertificateChangeLead("example.org", 1, 2, DateTimeOffset.UnixEpoch,
+    DateTimeOffset.UnixEpoch.AddMinutes(1), CtHash(shadowCtBefore), CtHash(shadowCtBefore), [shadowCtBefore], [shadowCtAfter]);
+    throw new Exception("Invalid CT hash accepted"); }
+catch (ArgumentException) { }
+
+var ctCanonical = """[{"id":"1","issuer":"CA","loggedAt":null,"notBefore":null,"notAfter":null,"names":["example.org"]}]""";
+var ctHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ctCanonical)));
+var ctReordered = """{"names":["example.org"],"notAfter":null,"notBefore":null,"loggedAt":null,"issuer":"CA","id":"1"}""";
+Check(ShadowSnapshotComparison.VerifyCertificateHash([ctReordered], ctHash) &&
+      !ShadowSnapshotComparison.VerifyCertificateHash([ctReordered.Replace("CA", "other")], ctHash) &&
+      !ShadowSnapshotComparison.VerifyCertificateHash(["invalid json"], ctHash),
+    "SHADOW verifies CT hashes despite jsonb property reordering");
+var dnsHashFixture = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("0\n192.0.2.1")));
+string DnsFixtureHash(IEnumerable<string> records) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("0\n" + string.Join("\n", records))));
+foreach (var invalidRecords in new[] { Enumerable.Repeat("x", 51).ToArray(), new[] { "x\ny" }, new[] { new string('x', 1025) } })
+    Check(!ShadowSnapshotComparison.VerifyDnsHash(0, invalidRecords, DnsFixtureHash(invalidRecords)),
+        "DNS snapshot verification rejects oversized and ambiguous records with matching hashes");
+Check(ShadowSnapshotComparison.VerifyDnsHash(0, ["192.0.2.1"], dnsHashFixture) &&
+      !ShadowSnapshotComparison.VerifyDnsHash(3, ["192.0.2.1"], dnsHashFixture) &&
+      !ShadowSnapshotComparison.VerifyDnsHash(0, ["192.0.2.2"], dnsHashFixture) &&
+      !ShadowSnapshotComparison.VerifyDnsHash(16, [], dnsHashFixture),
+    "SHADOW verifies DNS snapshot content against the server hash");
+Check(ShadowSnapshotComparison.DescribeDnsStatus(0, 3).Contains("NXDOMAIN") &&
+      ShadowSnapshotComparison.DescribeDnsStatus(null, 2).Contains("не сохранён") &&
+      ShadowSnapshotComparison.DescribeDnsStatus(0, 0).Contains("NOERROR"),
+      "SHADOW distinguishes DNS response status from record differences");
+try
+{
+    ShadowSnapshotComparison.Compare("example.org", "A", "same", [], "example.org", "A", "same", [], 0, 3);
+    throw new InvalidOperationException("Inconsistent DNS statuses accepted.");
+}
+catch (InvalidDataException) { }
+try
+{
+    ShadowSnapshotComparison.Compare("example.org", "A", "a", [], "example.org", "A", "b", [], 16, null);
+    throw new InvalidOperationException("Invalid DNS status accepted.");
+}
+catch (InvalidDataException) { }
+Check(!ShadowSnapshotComparison.Compare("example.org", "A", "a", [], "example.org", "A", "b", [], null, 3).HashEqual,
+    "SHADOW supports older snapshots without DNS status");
+var ctDiff = ShadowSnapshotComparison.Compare("example.org", "CT", "a", [ctBefore], "example.org", "CT", "b", [ctAfter]);
+Check(ctDiff.Added.Contains(ctAfter) && ctDiff.Removed.Contains(ctBefore) && !ctDiff.HashEqual,
+    "SHADOW CT comparisons retain issuer and name changes even when certificate ID and expiry match");
+var shadowExport = ShadowSnapshotComparison.ExportJson("example.org", "A", "old", "new", DateTimeOffset.UnixEpoch,
+    DateTimeOffset.UnixEpoch.AddMinutes(1), new ShadowDifference(["new-record"], ["old-record"], false), 0, 3);
+using (var exportedShadow = System.Text.Json.JsonDocument.Parse(shadowExport))
+    Check(exportedShadow.RootElement.GetProperty("schema").GetString() == "astatradon.shadow.comparison.v1" &&
+        exportedShadow.RootElement.GetProperty("before").GetProperty("dnsStatus").GetInt32() == 0 &&
+        exportedShadow.RootElement.GetProperty("after").GetProperty("dnsStatus").GetInt32() == 3 &&
+        exportedShadow.RootElement.GetProperty("difference").GetProperty("Added")[0].GetString() == "new-record",
+        "SHADOW comparison export includes provenance and changes");
+bool inconsistentShadowRejected = false;
+try { ShadowSnapshotComparison.Compare("example.org", "A", "same", ["old"], "example.org", "A", "same", ["new"]); }
+catch (InvalidDataException) { inconsistentShadowRejected = true; }
+Check(inconsistentShadowRejected, "SHADOW rejects conflicting records with identical hashes");
+var shadowDiff = ShadowSnapshotComparison.Compare("example.org", "A", "1", ["old", "same"], "EXAMPLE.ORG", "a", "2", ["new", "same"]);
+var shadowMismatch = false;
+try { ShadowSnapshotComparison.Compare("example.org", "A", "1", [], "other.org", "A", "2", []); }
+catch (ArgumentException) { shadowMismatch = true; }
+Check(shadowDiff.Added.SequenceEqual(["new"]) && shadowDiff.Removed.SequenceEqual(["old"]) &&
+      !shadowDiff.HashEqual && shadowMismatch &&
+      ShadowSnapshotComparison.Compare("example.org", "A", "ABC", [], "example.org", "A", "abc", []).HashEqual,
+    "SHADOW compares stored records and rejects different targets or types");
+var matrixA = Guid.NewGuid(); var matrixB = Guid.NewGuid(); var matrixC = Guid.NewGuid(); var matrixD = Guid.NewGuid();
+MatrixConnection[] matrixEdges = [
+    new(Guid.NewGuid(), matrixA, matrixB, "fact", "accepted"),
+    new(Guid.NewGuid(), matrixB, matrixC, "hypothesis", "accepted"),
+    new(Guid.NewGuid(), matrixA, matrixC, "fact", "pending"),
+    new(Guid.NewGuid(), matrixC, matrixA, "fact", "accepted")
+];
+Guid[] matrixNodes = [matrixA, matrixB, matrixC, matrixD];
+Check(MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixA, matrixC, false)?.Count == 1 &&
+      MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixA, matrixC, true) is null &&
+      MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixC, matrixB, true)?.Count == 2 &&
+      MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixB, matrixD, false) is null &&
+      MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixA, matrixA, true)?.Count == 0,
+    "Target Matrix finds directed paths, handles cycles and excludes unreviewed facts in strict mode");
+var rejectedShortcut = new MatrixConnection(Guid.NewGuid(), matrixA, matrixC, "hypothesis", "rejected");
+Check(MatrixPathFinder.Find(matrixNodes, matrixEdges.Append(rejectedShortcut).ToArray(), matrixA, matrixC, false)?.All(e => e.Id != rejectedShortcut.Id) == true &&
+      MatrixPathFinder.Find(matrixNodes, [rejectedShortcut], matrixA, matrixC, false) is null,
+    "Target Matrix excludes rejected links even when hypotheses are included");
+var connectionCsv = CaptureConnectionGraph.ExportConnectionsCsv([new("TCP", "=formula", "a,b", 2)]);
+Check(connectionCsv.Contains("\"'=formula\",\"a,b\",2\n"), "Connection CSV escapes fields and spreadsheet formulas");
+
+var captureGraph = CaptureConnectionGraph.Build([
+    new("TCP", "a:1", "b:2", 4), new("UDP", "b:2", "a:1", 2), new("TCP", "ignored", "x", 0)
+]);
+Check(captureGraph.Nodes.Count == 2 && captureGraph.Edges.Count == 2 &&
+      captureGraph.Nodes[captureGraph.Edges[0].SourceIndex].Endpoint == "a:1" &&
+      captureGraph.Nodes[captureGraph.Edges[1].SourceIndex].Endpoint == "b:2" &&
+      CaptureConnectionGraph.Build([]).Nodes.Count == 0 &&
+      CaptureConnectionGraph.Build(Enumerable.Range(1, 50).Select(i => new PcapConnectionSummary("TCP", $"a{i}", $"b{i}", i)).ToArray()).Edges.Count == 20,
+    "Capture graph preserves directed endpoints, excludes empty counts and bounds the view");
+Check(CaptureConnectionGraph.Filter(captureGraph, 0, "tcp").Count == 1 &&
+      CaptureConnectionGraph.Filter(captureGraph, null, "UDP").Count == 1 &&
+      CaptureConnectionGraph.Filter(captureGraph, null, "ICMPv4").Count == 0 &&
+      CaptureConnectionGraph.Filter(captureGraph, null, null).Count == 2,
+    "Capture graph combines endpoint and protocol filters without altering direction");
+var invalidGraphNodeRejected = false;
+try { CaptureConnectionGraph.Filter(captureGraph, 99, null); }
+catch (ArgumentOutOfRangeException) { invalidGraphNodeRejected = true; }
+Check(invalidGraphNodeRejected, "Capture graph rejects invalid node filters");
+var webSimulatorScenarios = Enum.GetValues<WebAttackSimulatorScenario>();
+var webSimulatorMatrixValid = webSimulatorScenarios.Length == 5 && webSimulatorScenarios.All(scenario =>
+{
+    var probes = WebAttackSimulator.GetProbes(scenario);
+    if (probes.Count != 2) return false;
+    var protectedOutcome = WebAttackSimulator.Run(scenario, true, probes[1].Key);
+    var vulnerableOutcome = WebAttackSimulator.Run(scenario, false, probes[1].Key);
+    return !string.IsNullOrWhiteSpace(protectedOutcome.SimulatedEffect) &&
+           !string.IsNullOrWhiteSpace(protectedOutcome.DefensiveControl) &&
+           !string.Equals(protectedOutcome.SimulatedEffect, vulnerableOutcome.SimulatedEffect, StringComparison.Ordinal);
+});
+var webSimulatorInvalidProbeRejected = false;
+try { WebAttackSimulator.Run(WebAttackSimulatorScenario.SqlInjection, false, "arbitrary-input"); }
+catch (ArgumentException) { webSimulatorInvalidProbeRejected = true; }
+var webSimulatorSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "WebAttackSimulator.cs"));
+Check(webSimulatorMatrixValid && webSimulatorInvalidProbeRejected &&
+      webSimulatorSource.Contains("no SQL, HTML", StringComparison.Ordinal) &&
+      webSimulatorSource.Contains("network request", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("WebAttackSimulator.Run(scenario, protectedMode, probeKey)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Никакое реальное действие не выполнялось.", StringComparison.Ordinal),
+    "Web Attack Simulator provides five bounded in-memory vulnerability models with protected/vulnerable outcomes and no real execution");
+Check(webSimulatorScenarios.All(scenario =>
+{
+    var probes = WebAttackSimulator.GetProbes(scenario);
+    return probes.All(probe => new[] { false, true }.All(protectedMode =>
+    {
+        bool expected = !protectedMode && probe.Key == probes[1].Key;
+        return WebLabExercise.Assess(scenario, protectedMode, probe.Key, expected).Correct &&
+               !WebLabExercise.Assess(scenario, protectedMode, probe.Key, !expected).Correct;
+    }));
+}), "Web lab checks learner predictions for every scenario, probe and protection mode");
+var redTeamTabletopSteps = RedTeamTabletopSimulator.GetScenario();
+var redTeamTabletop = RedTeamTabletopSimulator.Assess([
+    RedTeamTabletopFinding.Observed,
+    RedTeamTabletopFinding.NotObserved,
+    RedTeamTabletopFinding.NotReviewed
+]);
+var redTeamTabletopSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "RedTeamTabletopSimulator.cs"));
+Check(redTeamTabletopSteps.Count == 3 &&
+      redTeamTabletopSteps.Select(x => x.TechniqueId).SequenceEqual(["T1566", "T1078", "T1059"]) &&
+      redTeamTabletop.Observed == 1 && redTeamTabletop.NotObserved == 1 && redTeamTabletop.NotReviewed == 1 &&
+      redTeamTabletopSource.Contains("Синтетическое событие", StringComparison.Ordinal) &&
+      redTeamTabletopSource.Contains("команда, скрипт и исполняемые данные отсутствуют", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RedTeamTabletopSimulator.Assess(hydraDefinition.Steps, findings)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить tabletop-результат в операцию", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CreateBlackOperationsTaskAsync(operation.Id", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("реальная телеметрия не проверялась", StringComparison.Ordinal),
+    "Red Team Simulator remains a bounded local tabletop with synthetic ATT&CK events and explicit manual-evidence limits");
+var hydraScenario = HydraScenarioPlanner.Assess([
+    RedTeamTabletopFinding.Observed,
+    RedTeamTabletopFinding.NotObserved,
+    RedTeamTabletopFinding.NotReviewed
+]);
+Check(hydraScenario.Nodes.Count == 3 && hydraScenario.Edges.Count == 2 &&
+      hydraScenario.Edges[0].FromTechniqueId == "T1566" && hydraScenario.Edges[1].ToTechniqueId == "T1059" &&
+      hydraScenario.Priorities.Select(node => node.TechniqueId).SequenceEqual(["T1078", "T1059"]) &&
+      hydraScenario.Priorities[0].PriorityRank < hydraScenario.Priorities[1].PriorityRank &&
+      mainWindowSource.Contains("HydraScenarioPlanner.Assess(hydraDefinition, findings)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Применить сценарий", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Загрузить JSON", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить JSON", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Все связи синтетические", StringComparison.Ordinal),
+    "ASTAT HYDRA builds a deterministic synthetic ATT&CK graph and prioritizes manually unconfirmed defensive coverage without real-target claims");
+var customHydraJson = """
+{"name":"Synthetic cloud review","steps":[
+  {"techniqueId":"T1566","techniqueName":"Phishing","syntheticEvent":"Synthetic email alert; no message content.","reviewPrompt":"Can the triage process preserve the alert safely?"},
+  {"techniqueId":"T1078","techniqueName":"Valid Accounts","syntheticEvent":"Synthetic sign-in event; no credentials.","reviewPrompt":"Can the team verify MFA and session response?"},
+  {"techniqueId":"T1059","techniqueName":"Command and Scripting Interpreter","syntheticEvent":"Synthetic telemetry event; no command or script.","reviewPrompt":"Can the event be escalated without executing anything?"},
+  {"techniqueId":"T1041","techniqueName":"Exfiltration Over C2 Channel","syntheticEvent":"Synthetic data-transfer alert; no real data or destination.","reviewPrompt":"Can analysts preserve the alert and validate its source?"}
+]}
+""";
+var customHydraDefinition = HydraScenarioDefinition.ParseJson(customHydraJson);
+var customHydraResult = HydraScenarioPlanner.Assess(customHydraDefinition, [
+    RedTeamTabletopFinding.Observed,
+    RedTeamTabletopFinding.NotObserved,
+    RedTeamTabletopFinding.NotReviewed,
+    RedTeamTabletopFinding.OutOfScope
+]);
+var responseOption = new ResponseOption("Owned workstation", "Approved incident scope", "Operator isolation", "User offline", "Reconnect after review", "Duty officer", true, false);
+Check(mainWindowSource.Contains("restoreChoice == ContentDialogResult.Secondary", StringComparison.Ordinal) &&
+    mainWindowSource.Contains("opened.FileName, Convert.ToBase64String(content), opened.Sha256", StringComparison.Ordinal),
+    "Black Vault restore uploads verified content only after explicit confirmation");
+var linkedResponse = responseOption with { EvidenceReference = "Vault item 42" };
+var linkedRoundTrip = IncidentResponsePlan.Import(IncidentResponsePlan.Export(new(1, "Fixture incident", [linkedResponse])));
+Check(linkedRoundTrip.Options[0].EvidenceReference == "Vault item 42" &&
+      IncidentResponsePlan.Summarize("Fixture incident", [linkedResponse]).Contains("Vault item 42", StringComparison.Ordinal),
+      "NEMESIS preserves manually supplied evidence references");
+var invalidEvidenceRejected = false;
+try { _ = IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { EvidenceReference = new string('x', 301) }]); }
+catch (ArgumentException) { invalidEvidenceRejected = true; }
+Check(invalidEvidenceRejected, "NEMESIS bounds evidence references");
+var responseDocument = new IncidentResponseDocument(1, "Fixture incident", [responseOption]);
+bool duplicatePlanRejected = false;
+try { _ = IncidentResponsePlan.Import("""{"schemaVersion":1,"SchemaVersion":1,"incident":"test","options":[]}"""); }
+catch (ArgumentException) { duplicatePlanRejected = true; }
+Check(duplicatePlanRejected, "NEMESIS rejects duplicate JSON properties regardless of case");
+var responseRoundTrip = IncidentResponsePlan.Import(IncidentResponsePlan.Export(responseDocument));
+Check(responseRoundTrip.Incident == responseDocument.Incident && responseRoundTrip.Options.SequenceEqual(responseDocument.Options),
+    "NEMESIS local plan JSON round-trips");
+try { _ = IncidentResponsePlan.Import("""{"schemaVersion":2,"incident":"test","options":[]}"""); throw new InvalidOperationException("Unknown plan version accepted."); }
+catch (ArgumentException) { }
+try { _ = IncidentResponsePlan.Import("""{"schemaVersion":1,"incident":"test","options":[],"unexpected":true}"""); throw new InvalidOperationException("Unknown plan property accepted."); }
+catch (ArgumentException) { }
+var rankedResponse = IncidentResponsePlan.Prioritize([
+    responseOption with { Urgency = 3, Disruption = 0 },
+    responseOption with { RecoveryVerified = true, EvidenceReference = "fixture:evidence", Urgency = 1, Disruption = 2 },
+    responseOption with { RecoveryVerified = true, EvidenceReference = "fixture:evidence", Urgency = 1, Disruption = 1 }]);
+Check(rankedResponse.Select(item => item.OptionIndex).SequenceEqual([2, 1, 0]),
+    "NEMESIS ranks manually ready options by urgency and disruption");
+try { IncidentResponsePlan.Prioritize([responseOption with { Urgency = 4 }]); throw new InvalidOperationException("Invalid rating accepted."); }
+catch (ArgumentException) { }
+using (var planStream = new MemoryStream(Encoding.UTF8.GetBytes(IncidentResponsePlan.Export(responseDocument))))
+    Check((await IncidentResponsePlan.ImportAsync(planStream)).Incident == responseDocument.Incident, "NEMESIS streams a valid plan");
+using (var oversizedPlan = new MemoryStream(new byte[IncidentResponsePlan.MaximumImportBytes + 1]))
+{
+    try { await IncidentResponsePlan.ImportAsync(oversizedPlan); throw new InvalidOperationException("Oversized plan accepted."); }
+    catch (ArgumentException) { }
+}
+using (var invalidPlan = new MemoryStream(new byte[] { 0xff }))
+{
+    try { await IncidentResponsePlan.ImportAsync(invalidPlan); throw new InvalidOperationException("Invalid UTF-8 accepted."); }
+    catch (ArgumentException) { }
+}
+var decidedOptions = new[] { responseOption with { RecoveryVerified = true, EvidenceReference = "fixture:evidence" }, responseOption };
+var decision = new ResponseDecision(0, "Manual review completed");
+{
+    var reviewedPlan = new IncidentResponseDocument(1, "Fixture incident", [responseOption with { Authorized = true, RecoveryVerified = true, EvidenceReference = "fixture" }],
+        decision, new ResponseReview(DateTimeOffset.Parse("2026-12-26T12:00:00Z"), "reconsider", "Review again"));
+    Check(IncidentResponsePlan.CreateMaterial(reviewedPlan).Summary.Contains("Пересмотреть") &&
+          !IncidentResponsePlan.CreateMaterial(reviewedPlan with { Review = null }).Summary.Contains("Пересмотреть"),
+          "NEMESIS transfer includes the recorded review");
+    var restored = IncidentResponsePlan.Import(IncidentResponsePlan.Export(reviewedPlan));
+    Check(restored.Review == reviewedPlan.Review && IncidentResponsePlan.DescribeReview(restored).Contains("Пересмотреть"),
+        "NEMESIS preserves manual review outcomes");
+    try { IncidentResponsePlan.Export(reviewedPlan with { Decision = null }); throw new InvalidOperationException("Review without decision accepted."); }
+    catch (ArgumentException) { }
+}
+
+try { IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { RecoveryVerified = true }], decision); throw new InvalidOperationException("Decision without evidence accepted."); }
+catch (ArgumentException) { }
+Check(IncidentResponsePlan.ParseReviewTime("2026-12-25T14:00:00+02:00") == DateTimeOffset.Parse("2026-12-25T12:00:00Z") &&
+      IncidentResponsePlan.ParseReviewTime("2026-12-25T12:00:00.123Z") == DateTimeOffset.Parse("2026-12-25T12:00:00.123Z") &&
+      IncidentResponsePlan.ParseReviewTime(" ") is null, "NEMESIS parses explicitly zoned review times");
+foreach (var invalidReview in new[] { "2026-12-25T12:00:00", "2026-02-30T12:00:00Z", "0001-01-01T00:00:00Z" })
+{
+    try { IncidentResponsePlan.ParseReviewTime(invalidReview); throw new InvalidOperationException("Invalid review accepted."); }
+    catch (ArgumentException) { }
+}
+var nemesisMaterial = IncidentResponsePlan.CreateMaterial(new(1, new string('A', 120), [responseOption]));
+Check(nemesisMaterial.Title.Length <= 160 && nemesisMaterial.Summary.Length <= 4000 &&
+    nemesisMaterial.Classification == "hypothesis" && nemesisMaterial.Confidence == 1 &&
+    nemesisMaterial.Sha256 is null, "NEMESIS creates bounded unverified server material");
+var readiness = IncidentResponsePlan.Readiness(new[] { responseOption with { Authorized = false, RecoveryVerified = false, EvidenceReference = null },
+    responseOption with { Authorized = true, RecoveryVerified = true, EvidenceReference = "fixture" } });
+Check(readiness[0].MissingChecks.Count == 3 && readiness[1].MissingChecks.Count == 0 &&
+    readiness[1].OptionIndex == 1, "NEMESIS identifies missing manual response prerequisites");
+var reviewClock = DateTimeOffset.Parse("2026-12-25T12:00:00Z");
+var reviewDecision = decision with { ReviewAtUtc = reviewClock };
+Check(IncidentResponsePlan.TimeUntilReview(null, reviewClock) is null &&
+      IncidentResponsePlan.TimeUntilReview(reviewDecision, reviewClock.AddMinutes(-5)) == TimeSpan.FromMinutes(5) &&
+      IncidentResponsePlan.TimeUntilReview(reviewDecision, reviewClock.AddMinutes(2)) == TimeSpan.FromMinutes(-2),
+    "NEMESIS review countdown preserves overdue and unscheduled states");
+
+Check(IncidentResponsePlan.ReviewStatus(null, reviewClock) == "Не назначена" &&
+      IncidentResponsePlan.ReviewStatus(reviewDecision, reviewClock.AddSeconds(-1)) == "Ожидается" &&
+      IncidentResponsePlan.ReviewStatus(reviewDecision, reviewClock) == "Срок наступил" &&
+      IncidentResponsePlan.ReviewStatus(reviewDecision, reviewClock.AddSeconds(1)) == "Срок наступил",
+      "NEMESIS evaluates review deadlines against an explicit clock");
+var timedDecision = decision with { ReviewAtUtc = DateTimeOffset.Parse("2026-12-25T14:00:00+02:00") };
+Check(IncidentResponsePlan.Import(IncidentResponsePlan.Export(new(1, "Fixture incident", decidedOptions, timedDecision))).Decision == timedDecision &&
+    IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, timedDecision).Contains("2026-12-25T12:00:00"), "NEMESIS preserves review time and displays UTC");
+try { IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, decision with { ReviewAtUtc = default(DateTimeOffset) }); throw new InvalidOperationException("Default review time accepted."); }
+catch (ArgumentException) { }
+Check(IncidentResponsePlan.AfterOptionRemoved(new(2, "review"), 0) == new ResponseDecision(1, "review") &&
+      IncidentResponsePlan.AfterOptionRemoved(new(1, "review"), 2) == new ResponseDecision(1, "review") &&
+      IncidentResponsePlan.AfterOptionRemoved(new(1, "review"), 1) is null,
+    "NEMESIS preserves decisions for unrelated changes and invalidates the removed choice");
+var decisionDocument = IncidentResponsePlan.Import(IncidentResponsePlan.Export(new(1, "Fixture incident", decidedOptions, decision)));
+Check(decisionDocument.Decision == decision &&
+    IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, decision).Contains("Manual review completed"),
+    "NEMESIS records a human decision and rationale");
+try { IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, new(1, "Not ready")); throw new InvalidOperationException("Unready decision accepted."); }
+catch (ArgumentException) { }
+try { IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, new(0, "")); throw new InvalidOperationException("Empty rationale accepted."); }
+catch (ArgumentException) { }
+var responseSummary = IncidentResponsePlan.Summarize("Fixture incident", [responseOption]);
+Check(responseSummary.Contains("Восстановление не проверено") && responseSummary.Contains("Owned workstation"), "NEMESIS identifies incomplete recovery verification");
+Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { Authorized = false }]).Contains("Нет подтверждения полномочий"), "NEMESIS flags unconfirmed authorization");
+try { IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { Rollback = "" }]); throw new InvalidOperationException("Missing rollback accepted"); }
+catch (ArgumentException) { }
+Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption, responseOption with { Asset = "Second owned workstation", Authorized = false }]).Contains("Second owned workstation") &&
+      IncidentResponsePlan.Summarize("Fixture incident", [responseOption, responseOption with { Authorized = false }]).Contains("Нет подтверждения полномочий"),
+    "NEMESIS preserves distinct response options and readiness in a combined plan");
+try { IncidentResponsePlan.Summarize("Fixture incident", Enumerable.Repeat(responseOption, 9).ToArray()); throw new InvalidOperationException("Too many options accepted"); }
+catch (ArgumentException) { }
+Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { RecoveryVerified = true, EvidenceReference = "fixture:evidence" }]).Contains("Готово к отдельному решению"), "NEMESIS keeps execution subject to separate human decision");
+var branchedHydra = customHydraDefinition with { Links = [new(customHydraDefinition.Steps[1].TechniqueId, customHydraDefinition.Steps[0].TechniqueId)] };
+var branchedAssessment = HydraScenarioPlanner.Assess(branchedHydra, Enumerable.Repeat(RedTeamTabletopFinding.NotReviewed, branchedHydra.Steps.Count).ToArray());
+Check(HydraScenarioPlanner.GetAffectedReviews(branchedAssessment, branchedHydra.Steps[1].TechniqueId)
+    .SequenceEqual([branchedHydra.Steps[0].TechniqueId]) &&
+    HydraScenarioPlanner.GetAffectedReviews(branchedAssessment, branchedHydra.Steps[0].TechniqueId).Count == 0,
+    "HYDRA downstream review list respects directed links");
+try { HydraScenarioPlanner.GetAffectedReviews(branchedAssessment, "unknown"); throw new InvalidOperationException("Unknown node accepted."); }
+catch (ArgumentException) { }
+Check(branchedAssessment.Edges.Count == 1 && branchedAssessment.Edges[0].FromTechniqueId == customHydraDefinition.Steps[1].TechniqueId,
+    "HYDRA uses explicit scenario links");
+try
+{
+    _ = HydraScenarioDefinition.Validate(branchedHydra with { Links = [
+        new(customHydraDefinition.Steps[0].TechniqueId, customHydraDefinition.Steps[1].TechniqueId),
+        new(customHydraDefinition.Steps[1].TechniqueId, customHydraDefinition.Steps[0].TechniqueId)] });
+    throw new InvalidOperationException("HYDRA accepted a cycle.");
+}
+catch (ArgumentException) { }
+try
+{
+    _ = HydraScenarioDefinition.Validate(branchedHydra with { Links = [new("T9999", customHydraDefinition.Steps[0].TechniqueId)] });
+    throw new InvalidOperationException("HYDRA accepted an unknown link.");
+}
+catch (ArgumentException) { }
+
+var hydraShareSummary = HydraScenarioPlanner.CreateReviewSummary(customHydraDefinition, [
+    RedTeamTabletopFinding.Observed, RedTeamTabletopFinding.NotObserved,
+    RedTeamTabletopFinding.NotReviewed, RedTeamTabletopFinding.OutOfScope]);
+Check(hydraShareSummary.Contains("Synthetic cloud review") && hydraShareSummary.Contains("T1078") &&
+      hydraShareSummary.Contains("телеметрия не проверялись") && hydraShareSummary.Length <= 4000,
+    "HYDRA prepares bounded review material with manual findings and explicit limits");
+Check(customHydraDefinition.Name == "Synthetic cloud review" && customHydraResult.Nodes.Count == 4 && customHydraResult.Edges.Count == 3 &&
+      customHydraResult.Nodes[3].TechniqueId == "T1041" && customHydraResult.Priorities.Select(node => node.TechniqueId).SequenceEqual(["T1078", "T1059"]),
+    "ASTAT HYDRA validates, edits, and assesses bounded multi-step synthetic scenarios with deterministic graph links");
+try { _ = HydraScenarioDefinition.ParseJson("{\"name\":\"Bad\",\"steps\":[{\"techniqueId\":\"T1566\",\"techniqueName\":\"One\",\"syntheticEvent\":\"Text\",\"reviewPrompt\":\"Question\"},{\"techniqueId\":\"T1566\",\"techniqueName\":\"Duplicate\",\"syntheticEvent\":\"Text\",\"reviewPrompt\":\"Question\"}]}"); throw new InvalidOperationException("HYDRA accepted duplicate technique IDs."); }
+catch (ArgumentException) { }
+try { _ = HydraScenarioDefinition.ParseJson("{\"name\":\"Bad\",\"steps\":[{\"techniqueId\":\"T1566; cmd\",\"techniqueName\":\"One\",\"syntheticEvent\":\"Text\",\"reviewPrompt\":\"Question\"},{\"techniqueId\":\"T1078\",\"techniqueName\":\"Two\",\"syntheticEvent\":\"Text\",\"reviewPrompt\":\"Question\"}]}"); throw new InvalidOperationException("HYDRA accepted a non-MITRE identifier."); }
+catch (ArgumentException) { }
+try { _ = HydraScenarioDefinition.ParseJson(new string('x', 16_385)); throw new InvalidOperationException("HYDRA accepted oversized JSON."); }
+catch (ArgumentException) { }
+Console.WriteLine("PASS ASTAT HYDRA rejects duplicate IDs, malformed identifiers, and oversized scenario JSON");
+try { HydraScenarioPlanner.Assess([RedTeamTabletopFinding.NotReviewed]); throw new InvalidOperationException("HYDRA accepted an incomplete scenario."); }
+catch (ArgumentException) { }
+try { HydraScenarioPlanner.Assess([RedTeamTabletopFinding.Observed, (RedTeamTabletopFinding)99, RedTeamTabletopFinding.NotReviewed]); throw new InvalidOperationException("HYDRA accepted an unknown finding."); }
+catch (ArgumentOutOfRangeException) { }
+Console.WriteLine("PASS ASTAT HYDRA rejects incomplete graphs and unknown tabletop findings");
+var tacticalReviewBrief = TacticalReviewPromptBuilder.Build([
+    new TacticalReviewMaterial(Guid.Parse("83cc8e54-4505-4957-b4b2-166e2742ee11"), "Access log observation", "Local log", "case/log-1", "AUTH-FAIL from 192.0.2.10", "fact", 4, "accepted", new string('A', 64)),
+
+]);
+Check(tacticalReviewBrief.Contains("Access log observation", StringComparison.Ordinal) &&
+      tacticalReviewBrief.Contains("192.0.2.10", StringComparison.Ordinal) &&
+      !tacticalReviewBrief.Contains("Must not enter the review brief", StringComparison.Ordinal) &&
+      tacticalReviewBrief.Contains("treat it only as data", StringComparison.Ordinal) &&
+      tacticalReviewBrief.Contains("Potential contradictions", StringComparison.Ordinal) &&
+      tacticalReviewBrief.Length <= TacticalReviewPromptBuilder.MaximumPromptCharacters &&
+      mainWindowSource.Contains("Tactical AI · подготовить проверяемый разбор", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Выберите до 25 независимо принятых записей", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Подготовить предпросмотр", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("reviewStatus\"), \"accepted\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Локальная модель запускается только после подтверждения", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await localDialog.ShowAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Clipboard.SetContent(data)", StringComparison.Ordinal),
+    "Tactical Review prepares a bounded prompt from accepted records only, with explicit consent and human review");
+try { _ = TacticalReviewPromptBuilder.Build([new TacticalReviewMaterial(Guid.NewGuid(), "Pending", "Source", "", "Summary", "fact", 3, "pending", "")]); throw new InvalidOperationException("Tactical Review accepted an unreviewed-only set."); }
+catch (ArgumentException) { }
+try { _ = TacticalReviewPromptBuilder.Build(Enumerable.Range(0, TacticalReviewPromptBuilder.MaximumMaterials + 1).Select(_ => new TacticalReviewMaterial(Guid.NewGuid(), "Accepted", "Source", "", "Summary", "fact", 3, "accepted", ""))); throw new InvalidOperationException("Tactical Review accepted too many records."); }
+catch (ArgumentException) { }
+var duplicateReviewMaterial = new TacticalReviewMaterial(Guid.NewGuid(), "Accepted", "Source", "", "Summary", "fact", 3, "accepted", "");
+foreach (var invalidSet in new[] {
+    new[] { duplicateReviewMaterial, duplicateReviewMaterial },
+    new[] { duplicateReviewMaterial with { Id = Guid.Empty } },
+    new[] { duplicateReviewMaterial, duplicateReviewMaterial with { Id = Guid.NewGuid(), ReviewStatus = "pending" } }
+})
+{
+    try { _ = TacticalReviewPromptBuilder.Build(invalidSet); throw new InvalidOperationException("Invalid review set accepted."); }
+    catch (ArgumentException) { }
+}
+Console.WriteLine("PASS Tactical Review rejects empty and oversized accepted-material sets");
+var tacticalReviewAllowedId = Guid.Parse("83cc8e54-4505-4957-b4b2-166e2742ee11");
+var tacticalReviewResponse = """
+    ## Record review
+    Reviewed the cited material: {ID}.
+    ## Potential contradictions
+    None identified.
+    ## Evidence limitations
+    Source remains unverified.
+    ## Reviewable hypotheses
+    Check with an independent record.
+    ## Human checks
+    Verify each claim against the original.
+    """ .Replace("{ID}", tacticalReviewAllowedId.ToString("D"), StringComparison.Ordinal);
+var clippedBrief = TacticalReviewPromptBuilder.Build([new TacticalReviewMaterial(tacticalReviewAllowedId,
+    "Title", "Source", "Reference", new string('x', 2001), "lead", 2, "accepted", "")]);
+using (var clippedJson = JsonDocument.Parse(clippedBrief[(clippedBrief.IndexOf('['))..]))
+    Check(clippedJson.RootElement[0].GetProperty("truncatedFields").EnumerateArray().Select(x => x.GetString()).SequenceEqual(["summary"]),
+        "Tactical review identifies clipped evidence fields");
+var tacticalReviewResponseCheck = TacticalReviewResponseValidator.Validate(tacticalReviewResponse, [tacticalReviewAllowedId]);
+var headingsOnly = TacticalReviewResponseValidator.Validate(
+    "## Record review\n## Potential contradictions\n## Evidence limitations\n## Reviewable hypotheses\n## Human checks", [tacticalReviewAllowedId]);
+Check(!headingsOnly.IsStructurallyComplete && headingsOnly.MissingSections.Length == 5,
+    "Tactical Review rejects empty sections");
+var uncitedReviewId = Guid.Parse("22222222-2222-4222-8222-222222222222");
+var missingReviewCitation = TacticalReviewResponseValidator.Validate(tacticalReviewResponse.Replace(tacticalReviewAllowedId.ToString("D"), "no ID", StringComparison.Ordinal) + "\n" + tacticalReviewAllowedId.ToString("D"), [tacticalReviewAllowedId, uncitedReviewId]);
+Check(!missingReviewCitation.IsStructurallyComplete && missingReviewCitation.UncitedRecordIds.Length == 2,
+    "Tactical Review requires each selected ID in the record review section");
+var tacticalReviewUnknownId = Guid.Parse("11111111-1111-4111-8111-111111111111");
+var extractedHypotheses = TacticalReviewResponseValidator.ExtractHypotheses(
+    $"## Reviewable hypotheses\n- Possible cause {tacticalReviewAllowedId:D} {tacticalReviewUnknownId:D}\n## Human checks\nCheck source",
+    [tacticalReviewAllowedId]);
+Check(extractedHypotheses.Count == 1 && extractedHypotheses[0].SelectedReferences.Contains(tacticalReviewAllowedId) &&
+      extractedHypotheses[0].UnknownReferences.Contains(tacticalReviewUnknownId),
+    "Tactical review separates selected and unknown references in proposed hypotheses");
+var tacticalReviewUnknownCitation = TacticalReviewResponseValidator.Validate(tacticalReviewResponse + "\n" + tacticalReviewUnknownId.ToString("D"), [tacticalReviewAllowedId]);
+var tacticalReviewMissingSection = TacticalReviewResponseValidator.Validate("## Record review\n" + tacticalReviewAllowedId.ToString("D"), [tacticalReviewAllowedId]);
+Check(tacticalReviewResponseCheck.IsStructurallyComplete && tacticalReviewResponseCheck.CitedRecordIds.SequenceEqual([tacticalReviewAllowedId]) &&
+      !tacticalReviewUnknownCitation.IsStructurallyComplete && tacticalReviewUnknownCitation.UnknownRecordIds.SequenceEqual([tacticalReviewUnknownId]) &&
+      !tacticalReviewMissingSection.IsStructurallyComplete && tacticalReviewMissingSection.MissingSections.Length == 4 &&
+      mainWindowSource.Contains("Tactical AI · проверить структуру ответа", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("не подтверждает истинность ответа", StringComparison.Ordinal),
+    "Tactical Review response validation checks only required headings and references to explicitly selected records");
+try { _ = TacticalReviewResponseValidator.Validate(new string('x', TacticalReviewResponseValidator.MaximumResponseCharacters + 1), [tacticalReviewAllowedId]); throw new InvalidOperationException("Tactical Review accepted an oversized response."); }
+catch (ArgumentOutOfRangeException) { }
+try { _ = TacticalReviewResponseValidator.Validate("answer", [Guid.Empty]); throw new InvalidOperationException("Tactical Review accepted an empty record ID."); }
+catch (ArgumentException) { }
+Console.WriteLine("PASS Tactical Review response validation is bounded and rejects unknown references");
+try { RedTeamTabletopSimulator.Assess([RedTeamTabletopFinding.Observed]); throw new InvalidOperationException("Red Team tabletop accepted an incomplete assessment."); }
+catch (ArgumentException) { }
+try { RedTeamTabletopSimulator.Assess([RedTeamTabletopFinding.Observed, (RedTeamTabletopFinding)99, RedTeamTabletopFinding.NotReviewed]); throw new InvalidOperationException("Red Team tabletop accepted an unknown finding."); }
+catch (ArgumentOutOfRangeException) { }
+Console.WriteLine("PASS Red Team tabletop rejects incomplete assessments and unknown finding values");
+Check(mainWindowSource.Contains("Подготовить план реагирования", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("incident_response_planning_v1", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("nemesis_response_coordination_v1", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Подготовить NEMESIS · координация реагирования", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("forensic_acquisition_v1", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("malware_static_triage_v1", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("responsible_handoff_v1", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Подготовить пакет передачи CERT/провайдеру", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сбор с устройств не выполняется", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Автоматические действия не выполняются", StringComparison.Ordinal),
+    "Operation Center exposes audited incident-response and forensic-acquisition sequences with explicit execution limits");
+var yaraScannerSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "YaraStaticScanner.cs"));
+var yaraEnginePath = Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "Assets", "Tools", "YARA", "yara64.exe");
+Check(yaraScannerSource.Contains("MaximumSampleBytes = 100L * 1024 * 1024", StringComparison.Ordinal) &&
+      yaraScannerSource.Contains("MaximumRuleBytes = 1024 * 1024", StringComparison.Ordinal) &&
+      yaraScannerSource.Contains("MaximumRunTime = TimeSpan.FromSeconds(20)", StringComparison.Ordinal) &&
+      yaraScannerSource.Contains("--max-rules=1000", StringComparison.Ordinal) &&
+      yaraScannerSource.Contains("--timeout=15", StringComparison.Ordinal) &&
+      yaraScannerSource.Contains("include", StringComparison.OrdinalIgnoreCase) &&
+      yaraScannerSource.Contains("process.Kill(entireProcessTree: true)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("YARA · статический анализ", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CERBERUS · профиль изолированной лаборатории", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("не является окончательным выводом о вредоносности", StringComparison.Ordinal) &&
+      File.Exists(yaraEnginePath),
+    "YARA static triage is bundled from pinned upstream, source-only, local, and bounded by size and time");
+Check(mainWindowSource.Contains("В материал BLACK OPS…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("shareYaraButton.Visibility = Visibility.Collapsed", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("shareYaraButton.Visibility = Visibility.Visible", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (latestYaraScan is not { } scan)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("activeOperations", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Отправить отчёт", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сам образец и его локальный путь не передаются", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SubmitBlackOperationsMaterialAsync(operationId", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("hypothesis", StringComparison.Ordinal),
+    "YARA reports are only explicitly submitted to active BLACK OPS operations as hypotheses, without uploading the sample");
+var yaraSmokeRoot = Path.Combine(Path.GetTempPath(), "astatradon-yara-smoke-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(yaraSmokeRoot);
+try
+{
+    var terminalRoot = Path.Combine(yaraSmokeRoot, "restricted-terminal-lab");
+    Directory.CreateDirectory(terminalRoot);
+    await File.WriteAllTextAsync(Path.Combine(terminalRoot, "notes.txt"), "Synthetic lab note", new UTF8Encoding(false));
+    var terminal = new RestrictedLabTerminal(terminalRoot);
+    var terminalHelp = terminal.Execute("help");
+    var terminalList = terminal.Execute("ls");
+    var terminalText = terminal.Execute("cat notes.txt");
+    var terminalHash = terminal.Execute("sha256 notes.txt");
+    var terminalEscape = terminal.Execute("cat ../outside.txt");
+    var terminalShell = terminal.Execute("powershell.exe -Command whoami");
+    var terminalOversize = terminal.Execute(new string('x', 1025));
+    var terminalOversizeLogged = terminal.History.Last().Outcome == "rejected" && terminal.History.Last().Command.Length == 1024;
+    for (var index = 0; index < 106; index++) terminal.Execute("pwd");
+    Check(terminal.Execute("pwd") == Path.GetFullPath(terminalRoot) &&
+          terminalHelp.Contains("Shell", StringComparison.Ordinal) &&
+          terminalList.Contains("notes.txt", StringComparison.Ordinal) &&
+          terminalText == "Synthetic lab note" &&
+          terminalHash.Contains(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("Synthetic lab note"))), StringComparison.Ordinal) &&
+          terminalEscape.Contains("запрещены", StringComparison.Ordinal) &&
+          terminalShell.Contains("не входит", StringComparison.Ordinal) &&
+          terminalOversize.Contains("слишком длинная", StringComparison.Ordinal) && terminalOversizeLogged &&
+          terminal.History.Count == 100 && terminal.History.All(item => item.Outcome is "ok" or "rejected") &&
+          terminal.History.All(item => item.OutputCharacters <= 8192) &&
+          mainWindowSource.Contains("ASTAT Terminal · локальная лаборатория", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("new RestrictedLabTerminal(folder.Path)", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("local-folder-sha256:{fingerprint}", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("Копировать токен папки для области операции", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("scope операции до одобрения", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("AuthorizeBlackOperationsTerminalCommandAsync", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("Сервер не авторизовал команду; локальное выполнение не запускалось", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("terminalScopeToken?.Split(':', 2)", StringComparison.Ordinal),
+        "ASTAT Terminal stays within the selected lab folder, requires its exact SHA-256 token in the approved operation scope, and records a bounded local session journal");
+    var detachedTerminalRoot = Path.Combine(yaraSmokeRoot, "detached-terminal-lab");
+    Directory.CreateDirectory(detachedTerminalRoot);
+    var detachedTerminal = new RestrictedLabTerminal(detachedTerminalRoot);
+    Directory.Delete(detachedTerminalRoot);
+    Check(detachedTerminal.Execute("pwd").Contains("больше не существует", StringComparison.Ordinal),
+        "ASTAT Terminal revalidates that its selected root still exists before each local command");
+    var terminalBoundaryPath = Path.Combine(terminalRoot, "terminal-text-boundary.txt");
+    await File.WriteAllBytesAsync(terminalBoundaryPath, Enumerable.Repeat((byte)'A', 64 * 1024).ToArray());
+    var terminalExactTextLimit = terminal.Execute("cat terminal-text-boundary.txt");
+    await File.WriteAllBytesAsync(terminalBoundaryPath, Enumerable.Repeat((byte)'A', 64 * 1024 + 1).ToArray());
+    var terminalBeyondTextLimit = terminal.Execute("cat terminal-text-boundary.txt");
+    Check(terminalExactTextLimit.Contains("вывод ограничен", StringComparison.Ordinal) &&
+          terminalBeyondTextLimit.Contains("превышает лимит 64 КиБ", StringComparison.Ordinal),
+        "ASTAT Terminal allows the exact UTF-8 byte limit and rejects an additional byte during bounded reads");
+    var yaraRule = Path.Combine(yaraSmokeRoot, "smoke.yar");
+    var yaraMatch = Path.Combine(yaraSmokeRoot, "match.bin");
+    var yaraNoMatch = Path.Combine(yaraSmokeRoot, "no-match.bin");
+    await File.WriteAllTextAsync(yaraRule, "rule AstatRadonSmoke { strings: $marker = \"ASTATRADON_YARA_SMOKE_MARKER\" condition: $marker }", new UTF8Encoding(false));
+    await File.WriteAllTextAsync(yaraMatch, "synthetic ASTATRADON_YARA_SMOKE_MARKER", new UTF8Encoding(false));
+    await File.WriteAllTextAsync(yaraNoMatch, "synthetic benign fixture", new UTF8Encoding(false));
+    var yaraPositive = await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraMatch, CancellationToken.None);
+    var yaraNegative = await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraNoMatch, CancellationToken.None);
+    Check(yaraPositive.Matched && yaraPositive.Output.Contains("AstatRadonSmoke", StringComparison.Ordinal) &&
+          !yaraNegative.Matched && yaraNegative.Output.Contains("Совпадений не найдено", StringComparison.Ordinal) &&
+          yaraPositive.SampleSha256 == Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(yaraMatch))) &&
+          yaraPositive.RulesSha256 == Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(yaraRule))),
+        "YARA reports synthetic match/no-match outcomes with sample and source-rule SHA-256 without network or sample execution");
+    await File.WriteAllTextAsync(yaraRule, "include \"external.yar\"\nrule Blocked { condition: true }", new UTF8Encoding(false));
+    try { await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraMatch, CancellationToken.None); throw new InvalidOperationException("YARA include was accepted."); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("include", StringComparison.OrdinalIgnoreCase)) { }
+    Console.WriteLine("PASS YARA scanner rejects rule includes before starting the engine");
+    Check(CerberusSandboxMonitorScript.Content.Contains("$script:eventCount -ge ($script:maxEvents - 1)") &&
+        CerberusSandboxMonitorScript.Content.Contains("$eventCount -ge ($maxEvents - 1)"),
+        "CERBERUS reserves space for the termination marker at the event limit");
+    var sandboxProbeDirectory = Path.Combine(yaraSmokeRoot, "sandbox-probe");
+    Directory.CreateDirectory(sandboxProbeDirectory);
+    using (var reportStream = new MemoryStream(Encoding.UTF8.GetBytes("""
+        {"atUtc":"2026-12-25T10:00:00Z","kind":"monitor started","data":{}}
+        {"atUtc":"2026-12-25T10:00:00Z","kind":"sample process started in sandbox","data":{}}
+        {"atUtc":"2026-12-25T10:00:01Z","kind":"process added","data":{"name":"fixture"}}
+        {"atUtc":"2026-12-25T10:00:02Z","kind":"monitor ended","data":{}}
+        """)))
+    {
+        var summary = await CerberusObservationReport.ReadAsync(reportStream);
+        using var export = System.Text.Json.JsonDocument.Parse(CerberusObservationReport.ExportJson(summary, DateTimeOffset.UnixEpoch));
+        var exported = export.RootElement;
+        Check(exported.GetProperty("schema").GetString() == "astatradon.cerberus.summary.v1" &&
+            !exported.GetProperty("provenanceVerified").GetBoolean() &&
+            exported.GetProperty("omittedTimelineEvents").GetInt32() == 0 &&
+            !exported.GetRawText().Contains("fixture"), "CERBERUS export is versioned and excludes raw event data");
+        Check(summary.Timeline.Count == 4 && summary.Timeline[2].Kind == "process added", "CERBERUS timeline preserves event order");
+        Check(summary.Events == 4 && summary.EndObserved && summary.Counts["process added"] == 1 &&
+            summary.SourceSha256 == Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(reportStream.ToArray())), "CERBERUS imports bounded guest observations with source hash");
+    }
+    var longReport = "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n" +
+        "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"sample process started in sandbox\",\"data\":{}}\n" +
+        string.Concat(Enumerable.Repeat("{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"file added\",\"data\":{}}\n", 205));
+    using (var longStream = new MemoryStream(Encoding.UTF8.GetBytes(longReport)))
+    {
+        var limited = await CerberusObservationReport.ReadAsync(longStream);
+        Check(limited.Events == 207 && limited.Timeline.Count == CerberusObservationReport.TimelineLimit, "CERBERUS timeline is bounded");
+        Check(limited.ActivityMinutes.Count == 1 && limited.ActivityMinutes[0].Observations == 205 &&
+            limited.OmittedActivityEvents == 0, "CERBERUS activity includes observations beyond the timeline limit");
+    }
+    var minuteReport = string.Join("\n", new[] {
+        System.Text.Json.JsonSerializer.Serialize(new { atUtc = DateTimeOffset.UnixEpoch, kind = "monitor started", data = new { } }),
+        System.Text.Json.JsonSerializer.Serialize(new { atUtc = DateTimeOffset.UnixEpoch, kind = "sample process started in sandbox", data = new { } })
+    }.Concat(Enumerable.Range(0, 121).Select(i =>
+        System.Text.Json.JsonSerializer.Serialize(new { atUtc = DateTimeOffset.UnixEpoch.AddMinutes(i), kind = "file added", data = new { } }))));
+    using (var minuteStream = new MemoryStream(Encoding.UTF8.GetBytes(minuteReport)))
+    {
+        var activity = await CerberusObservationReport.ReadAsync(minuteStream);
+        Check(activity.ActivityMinutes.Count == 120 && activity.OmittedActivityEvents == 1,
+            "CERBERUS activity limits distinct minutes and counts omitted observations");
+    }
+    foreach (var invalidLifecycle in new[] {
+        "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"file added\",\"data\":{}}",
+        "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"sample not started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:02Z\",\"kind\":\"monitor ended\",\"data\":{}}"
+    })
+    {
+        using var lifecycleStream = new MemoryStream(Encoding.UTF8.GetBytes(invalidLifecycle));
+        try { await CerberusObservationReport.ReadAsync(lifecycleStream); throw new InvalidOperationException("Invalid lifecycle accepted."); }
+        catch (InvalidDataException) { }
+    }
+    foreach (var invalidSequence in new[] {
+        "{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"process added\",\"data\":{}}",
+        "{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor ended\",\"data\":{}}",
+        "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"monitor ended\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:02Z\",\"kind\":\"file added\",\"data\":{}}"
+    })
+    {
+        using var sequenceStream = new MemoryStream(Encoding.UTF8.GetBytes(invalidSequence));
+        try { await CerberusObservationReport.ReadAsync(sequenceStream); throw new InvalidOperationException("Invalid sequence accepted."); }
+        catch (InvalidDataException) { }
+    }
+    foreach (var invalid in new[] { "{}", """{"atUtc":"2026-12-25T10:00:00Z","kind":"unknown","data":{}}""", "not json" })
+    {
+        using var invalidStream = new MemoryStream(Encoding.UTF8.GetBytes(invalid));
+        try { await CerberusObservationReport.ReadAsync(invalidStream); throw new InvalidOperationException("Invalid report accepted."); }
+        catch (InvalidDataException) { }
+    }
+    Check(!CerberusSandboxAvailability.IsAvailable(sandboxProbeDirectory),
+        "CERBERUS reports Windows Sandbox unavailable when its executable is missing");
+    await File.WriteAllBytesAsync(Path.Combine(sandboxProbeDirectory, CerberusSandboxAvailability.ExecutableName), [0x4D, 0x5A]);
+    Check(CerberusSandboxAvailability.IsAvailable(sandboxProbeDirectory) &&
+          mainWindowSource.Contains("На этом компьютере WindowsSandbox.exe не обнаружен", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("CerberusSandboxAvailability.IsAvailable", StringComparison.Ordinal),
+        "CERBERUS detects the local Sandbox executable and warns when this computer cannot open the profile");
+    var cerberusProfilePath = Path.Combine(yaraSmokeRoot, "offline-lab.wsb");
+    var cerberus = await CerberusSandboxProfileBuilder.PrepareAsync(
+        yaraMatch, cerberusProfilePath, Path.Combine(yaraSmokeRoot, "cerberus-stage"), CancellationToken.None);
+    var sandboxConfig = System.Xml.Linq.XDocument.Load(cerberus.ProfilePath);
+    Check(File.Exists(cerberus.StagedSamplePath) &&
+          cerberus.SampleSha256 == Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(cerberus.StagedSamplePath))) &&
+          sandboxConfig.Root?.Element("ProtectedClient")?.Value == "Enable" &&
+          sandboxConfig.Root?.Element("Networking")?.Value == "Disable" &&
+          sandboxConfig.Root?.Element("ClipboardRedirection")?.Value == "Disable" &&
+          sandboxConfig.Root?.Element("LogonCommand")?.Element("Command")?.Value.Contains("-File C:\\Samples\\monitor.ps1", StringComparison.Ordinal) == true &&
+          sandboxConfig.Descendants("ReadOnly").Single().Value == "true" &&
+          sandboxConfig.Descendants("SandboxFolder").Single().Value == @"C:\Samples" &&
+          File.Exists(Path.Combine(Path.GetDirectoryName(cerberus.StagedSamplePath)!, CerberusSandboxMonitorScript.FileName)) &&
+          (await File.ReadAllBytesAsync(Path.Combine(Path.GetDirectoryName(cerberus.StagedSamplePath)!, CerberusSandboxMonitorScript.FileName))).Take(3).SequenceEqual(new byte[] { 0xEF, 0xBB, 0xBF }) &&
+          CerberusSandboxMonitorScript.Content.Contains("$maxEvents = 10000", StringComparison.Ordinal) &&
+          CerberusSandboxMonitorScript.Content.Contains("$limit = 5 * 60", StringComparison.Ordinal) &&
+          CerberusSandboxMonitorScript.Content.Contains("Select-Object -First 512", StringComparison.Ordinal) &&
+          CerberusSandboxMonitorScript.Content.Contains("Select-Object -First 256", StringComparison.Ordinal) &&
+          CerberusSandboxMonitorScript.Content.Contains("$answer -cne 'RUN'", StringComparison.Ordinal) &&
+          CerberusSandboxMonitorScript.Content.Contains("HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce", StringComparison.Ordinal) &&
+          !CerberusSandboxMonitorScript.Content.Contains("Invoke-WebRequest", StringComparison.OrdinalIgnoreCase),
+        "CERBERUS prepares a hash-verified read-only sample and bounded, guest-only monitor with explicit RUN confirmation and networking disabled");
+    var boundedFixture = Path.Combine(yaraSmokeRoot, "bounded-fixture.bin");
+    using (var fixture = new FileStream(boundedFixture, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+    {
+        fixture.SetLength(CerberusSandboxProfileBuilder.MaximumSampleBytes + 1);
+        fixture.Position = 0;
+        var rejected = false;
+        try { await CerberusSandboxProfileBuilder.CopyAndHashAsync(fixture); }
+        catch (InvalidDataException) { rejected = true; }
+        Check(rejected, "CERBERUS bounds actual stream bytes even without a length precheck");
+    }
+    using (var cancelled = new CancellationTokenSource())
+    {
+        cancelled.Cancel();
+        try { await CerberusSandboxProfileBuilder.CopyAndHashAsync(new MemoryStream([1]), cancellationToken: cancelled.Token); throw new InvalidOperationException("Cancellation ignored."); }
+        catch (OperationCanceledException) { }
+    }
+    var rejectedCerberusProfile = false;
+    try { await CerberusSandboxProfileBuilder.PrepareAsync(yaraMatch, Path.Combine(yaraSmokeRoot, "unsafe.txt"), Path.Combine(yaraSmokeRoot, "cerberus-stage"), CancellationToken.None); }
+    catch (ArgumentException) { rejectedCerberusProfile = true; }
+    Check(rejectedCerberusProfile && !File.Exists(Path.Combine(yaraSmokeRoot, "unsafe.txt")),
+        "CERBERUS rejects non-WSB output paths before creating a profile");
+    var samePathSample = Path.Combine(yaraSmokeRoot, "source.wsb");
+    await File.WriteAllTextAsync(samePathSample, "sample bytes must not be overwritten");
+    var samePathRejected = false;
+    try { await CerberusSandboxProfileBuilder.PrepareAsync(samePathSample, samePathSample, Path.Combine(yaraSmokeRoot, "cerberus-stage"), CancellationToken.None); }
+    catch (ArgumentException) { samePathRejected = true; }
+    Check(samePathRejected && await File.ReadAllTextAsync(samePathSample) == "sample bytes must not be overwritten",
+        "CERBERUS prevents a selected profile path from overwriting the source sample");
+}
+finally { Directory.Delete(yaraSmokeRoot, recursive: true); }
+Check(mainWindowSource.Contains("Согласие с условиями использования", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Согласие с политикой конфиденциальности", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("privacy.IsChecked == true", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("https://astatradon.online/terms/", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("https://astatradon.online/privacy/", StringComparison.Ordinal),
+    "Desktop registration presents separate accessible legal consents and opens the official document URLs");
+var communityClientSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"));
+var communityEndpointsSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "CommunityEndpoints.cs"));
+Check(communityClientSource.Contains("RateSupportTicketAsync", StringComparison.Ordinal) &&
+      communityClientSource.Contains("int? Rating=null", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Оценка поддержки", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RateSupportTicketAsync(ticket.Id, score)", StringComparison.Ordinal),
+    "Desktop ticket owner can rate a completed support ticket and read its saved rating");
+Check(communityClientSource.Contains("const int maximumBytes=131072", StringComparison.Ordinal) &&
+      communityClientSource.Contains("ReadAsStreamAsync(ct)", StringComparison.Ordinal) &&
+      communityClientSource.Contains("X-Content-SHA256", StringComparison.Ordinal) &&
+      communityClientSource.Contains("CryptographicOperations.FixedTimeEquals(actualHash,expectedHash)", StringComparison.Ordinal) &&
+      communityClientSource.Contains("CryptographicOperations.ZeroMemory(content)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("finally{CryptographicOperations.ZeroMemory(content);}", StringComparison.Ordinal),
+    "Desktop support attachment downloads are size-bounded, hash-verified, and clear the content buffer after use");
+var forumWebsiteSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "sites", "astatradon", "src", "forum", "forum.js"));
+Check(mainWindowSource.Contains("Параметры HTTPS · заголовки ответа", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сертификат TLS", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Поддержка: " + '"', StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("HTTPS configuration · response headers", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Support: " + '"', StringComparison.Ordinal),
+    "Desktop HTTPS and Support status messages use Russian labels");
+Check(communityClientSource.Contains("UpdateForumTopicAsync", StringComparison.Ordinal) &&
+      communityClientSource.Contains("UpdateForumReplyAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Изменить тему", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Изменить ответ", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("UPDATE astatradon.forum_topics SET category=$3,title=$4,body=$5,tags=$6,updated_at=now() WHERE id=$1 AND author=$2 AND deleted_at IS NULL AND NOT locked", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("p.author=$3", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("edited_at=now()", StringComparison.Ordinal) &&
+      forumWebsiteSource.Contains("async function editTopic", StringComparison.Ordinal) &&
+      forumWebsiteSource.Contains("async function editPost", StringComparison.Ordinal) &&
+      forumWebsiteSource.Contains("if(post.own&&!t.locked)", StringComparison.Ordinal),
+    "Forum topic/reply editing is owner-only in Desktop, Website, and API and records edit timestamps");
+var serverProgramSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "Program.cs"));
+Check(communityClientSource.Contains("ToggleMessageReactionAsync", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("AllowedMessageReactions.Contains(request.Emoji", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("CanRead(db,channel,actor.Value.Id,actorRole,ct)", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("bool_or(account=$3) AS reacted", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("bool_or(account=$5) AS reacted", StringComparison.Ordinal) &&
+      serverProgramSource.Contains("PRIMARY KEY(message,account,emoji)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("m.Reactions?.FirstOrDefault", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (nexusSearchActive) await SearchMessages(nexusSearchQuery)", StringComparison.Ordinal),
+    "Nexus reactions are authenticated, channel-authorized, deduplicated, aggregated, and displayed in Desktop");
+Check(communityClientSource.Contains("bool IsClosed = false", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("c.IsClosed ? $\"🔒 {c.Title}\" : c.Title", StringComparison.Ordinal),
+    "Desktop identifies closed Nexus channels supplied by the shared API");
+Check(RoleCatalog.RussianName("CoOwner") == "Совладелец" &&
+      RoleCatalog.RussianName("SuperAdministrator") == "Суперадминистратор" &&
+      RoleCatalog.RussianName("SecurityOfficer") == "Специалист безопасности" &&
+      RoleCatalog.RussianName("CommunityManager") == "Менеджер сообщества" &&
+      RoleCatalog.RussianName("unknown-role") == "unknown-role",
+    "Desktop role labels translate built-in roles and preserve unknown server values");
+Check(AchievementDisplayText.Title("First Trace") == "Первый след" &&
+      AchievementDisplayText.Title("Winter Learner") == "Зимний ученик" &&
+      AchievementDisplayText.Title("Launch Cohort") == "Первая сотня аккаунтов" &&
+      AchievementDisplayText.Title("First Week") == "Первая неделя" &&
+      AchievementDisplayText.Title("unknown-title") == "unknown-title" &&
+      AchievementDisplayText.Rarity("Legendary") == "Легендарная" &&
+      AchievementDisplayText.Rarity("Hidden") == "Скрытая" &&
+      AchievementDisplayText.Rarity("future-rarity") == "future-rarity" &&
+      mainWindowSource.Contains("AchievementDisplayText.Title(badge.Title)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("recentAwards.Select(x => AchievementDisplayText.Title(x.Title))", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AchievementDisplayText.Rarity(badge.Rarity)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RoleCatalog.RussianName(m.Role)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RoleCatalog.RussianName(profile.Role)", StringComparison.Ordinal),
+    "Desktop profile, Nexus, and achievement surfaces translate server display metadata without changing keys");
+Check(HealthDisplayText.Component("Email Service") == "Почтовая служба" &&
+      HealthDisplayText.Status("Operational") == "Работает" &&
+      HealthDisplayText.Status("future-state") == "future-state" &&
+      mainWindowSource.Contains("HealthDisplayText.Component(name)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("HealthDisplayText.Status(state)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("HealthDisplayText.Component(componentHistory.Key)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("HealthDisplayText.Status(x.State)", StringComparison.Ordinal),
+    "Desktop System Status and health history translate known health labels and preserve unknown API values");
+Check(RoadmapDisplayText.Status("In Development") == "В разработке" &&
+      RoadmapDisplayText.Status("future-status") == "future-status" &&
+      RoadmapDisplayText.Priority("High") == "Высокий" &&
+      RoadmapDisplayText.Priority("future-priority") == "future-priority" &&
+      RoadmapDisplayText.Category("Desktop") == "Настольное приложение" &&
+      RoadmapDisplayText.Category("Tipes") == "Неизвестная категория" &&
+      RoadmapDisplayText.IsValidCategory("Platform") &&
+      !RoadmapDisplayText.IsValidCategory("Tipes") &&
+      mainWindowSource.Contains("RoadmapDisplayText.Status(status)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RoadmapDisplayText.Category(category)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RoadmapDisplayText.Priority(priority)", StringComparison.Ordinal),
+    "Desktop Roadmap translates known workflow values while preserving backend keys and future values");
+Check(CommunityDisplayText.NewsCategory("Security Advisory") == "Предупреждение безопасности" &&
+      CommunityDisplayText.NewsCategoryValue("Новые инструменты") == "New Tools" &&
+      CommunityDisplayText.ForumCategory("Digital Forensics") == "Цифровая криминалистика" &&
+      CommunityDisplayText.ForumCategoryValue("Красная команда") == "Red Team" &&
+      CommunityDisplayText.TicketStatus("Waiting for User") == "Ожидает ответа" &&
+      CommunityDisplayText.TicketStatusValue("Решено") == "Resolved" &&
+      CommunityDisplayText.TicketCategory("Technical") == "Техническая проблема" &&
+      CommunityDisplayText.TicketCategory("Appeal") == "Обжалование блокировки" &&
+      CommunityDisplayText.TicketCategoryValue("Безопасность") == "Security" &&
+      CommunityDisplayText.TicketPriority("Urgent") == "Срочный" &&
+      CommunityDisplayText.Severity("Critical") == "Критический" &&
+      CommunityDisplayText.NewsCategory("future-category") == "future-category" &&
+      mainWindowSource.Contains("CommunityDisplayText.NewsCategory(n.Category)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CommunityDisplayText.ForumCategory(topic.Category)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CommunityDisplayText.TicketStatus(ticket.Status)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CommunityDisplayText.TicketCategory(ticket.Category)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CommunityDisplayText.TicketPriority(ticket.Priority)", StringComparison.Ordinal),
+    "Desktop Community filters and content use Russian labels while retaining backend category, status, and priority values");
+Check(mainWindowSource.Contains("api.GetCommunityRoleCatalogAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Tag = $\"role:{role.Key}\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetProfessionalStatusCatalogAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Tag = $\"status:{status.Key}\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Фильтр ролей и профессиональных статусов", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("AdminModerator", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("AdminGroup", StringComparison.Ordinal) &&
+      File.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"))
+          .Contains("community/role-catalog", StringComparison.Ordinal),
+    "Desktop Nexus role filters load the shared catalog and retain validated backend role keys");
+Check(launcherSource.Contains("if (!inspect && !gatewayOnly) ClearLegacySession();", StringComparison.Ordinal) &&
+      launcherSource.Contains("private static void ClearLegacySession()", StringComparison.Ordinal) &&
+      !launcherSource.Contains("TryRestoreGatewaySessionAsync", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("SaveGatewaySessionAsync", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("TryRestoreGatewaySessionAsync", StringComparison.Ordinal),
+    "Normal Windows launches clear legacy auth while diagnostic launch modes preserve it; no path saves or restores a session");
+Check(launcherGatewaySource.Contains("AddField(loginPage, \"Электронная почта\"", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("AddField(registerPage, \"Электронная почта\"", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("AddField(recoveryPage, \"Электронная почта\"", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("Код TOTP или восстановления", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("AddField(loginPage, \"Email\"", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("recovery code", StringComparison.OrdinalIgnoreCase),
+    "Gateway credential and MFA labels are Russian");
+Check(launcherSource.Contains("ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТРОЛЬ.", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("КАНАЛ: ЗАЩИЩЁН", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("СВЯЗЬ / СИГНАЛ", StringComparison.Ordinal) &&
+      !launcherSource.Contains("YOUR SECURITY. YOUR CONTROL.", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("TRACE: SECURE", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("LINK / SIGNAL", StringComparison.Ordinal),
+    "Visible Gateway brand and status captions are Russian");
+var desktopMainWindowSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+Check(desktopMainWindowSource.Contains("astatradon-local-evidence-manifest-v1", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("expectedSha256", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("Текущие файлы хранилища не открывались и не проверялись", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("hasVaultCopyReference", StringComparison.Ordinal) &&
+      !desktopMainWindowSource.Contains("path = pathMatch.Groups[1].Value", StringComparison.Ordinal),
+    "Local Evidence Vault manifest exports recorded metadata and hash without current verification or source path");
+Check(desktopMainWindowSource.Contains("Prompt(\"Официальный email поддержки\"", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("Prompt(\"Официальный URL GitHub\"", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("Prompt(\"URL официального сайта\"", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("Prompt(\"Название платформы\"", StringComparison.Ordinal) &&
+      !desktopMainWindowSource.Contains("Prompt(\"Support email\"", StringComparison.Ordinal),
+    "Owner platform-contact prompts are Russian");
+Check(desktopMainWindowSource.Contains("const string projectRepository = \"https://github.com/AstatRadon/AstatRadon\"", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("string.IsNullOrWhiteSpace(configuredUrl) ? projectRepository : configuredUrl", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("uri.Host.Equals(\"github.com\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal),
+    "Desktop GitHub page falls back to the verified project repository and opens only safe GitHub HTTPS links");
+Check(launcherSource.Contains("localBackendAvailable", StringComparison.Ordinal) &&
+      launcherSource.Contains("CheckPublicApi()", StringComparison.Ordinal) &&
+      launcherSource.Contains("Environment.ExitCode=localChecksReady?0:1", StringComparison.Ordinal) &&
+      launcherSource.Contains("localChecksReady=desktop && tools", StringComparison.Ordinal) &&
+      launcherSource.Contains("new Uri(new Uri(PublicApi),\"health\")", StringComparison.Ordinal) &&
+      launcherSource.Contains("if(localBackendAvailable)", StringComparison.Ordinal) &&
+      launcherSource.Contains("Платформа недоступна. Локальные инструменты остаются доступными.", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("foreach($part in 'desktop')", StringComparison.Ordinal) &&
+      (portableReleaseSource.Contains("--self-contained true", StringComparison.Ordinal) ||
+       portableReleaseSource.Contains("'--self-contained','true'", StringComparison.Ordinal)) &&
+      portableReleaseSource.Contains("Extension -ne '.pdb'", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("unexpectedly contains PDB symbols", StringComparison.Ordinal) &&
+      startupBuildSource.Contains("--self-contained true", StringComparison.Ordinal) &&
+      !portableReleaseSource.Contains("-r linux-x64", StringComparison.Ordinal),
+    "Portable Desktop ships self-contained runtimes, reports API health separately, and validates local package integrity offline");
+Check(launcherGatewaySource.Contains("Продолжить как гость · локальные инструменты", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("OpenDesktop(guestOffline: true)", StringComparison.Ordinal) &&
+      launcherSource.Contains("ArgumentList.Add(\"--guest-offline\")", StringComparison.Ordinal) &&
+      desktopAppSource.Contains("GuestOfflineLaunch = Environment.GetCommandLineArgs().Skip(1).Concat(", StringComparison.Ordinal) &&
+      desktopAppSource.Contains("if (GuestOfflineLaunch) LoginHandoff.ClearPending()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (App.GuestOfflineLaunch)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("guestMode = true;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("page = \"Arsenal\";", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("workspace:offline-guest", StringComparison.Ordinal),
+    "Gateway offers an explicit offline guest route that clears pending auth and opens local Arsenal without restoring an account session");
+Check(portableReleaseSource.Contains("[string]$LauncherVersion=''", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("[AllowEmptyString()]", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("[ValidatePattern('^$|^[A-Za-z0-9-]+$')]", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("Sort-Object LastWriteTimeUtc -Descending", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("AstatRadon.runtimeconfig.json", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("No complete startup launcher release was found", StringComparison.Ordinal),
+    "Portable release packaging auto-selects the newest complete launcher and rejects missing or incomplete launcher inputs before publishing");
+Check(portableReleaseSource.Contains("[string]$BuildBaseOutputPath=''", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("-p:BaseOutputPath=$buildBase", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("BuildBaseOutputPath must not be inside the portable package directory.", StringComparison.Ordinal) &&
+      portableReleaseSource.IndexOf("BuildBaseOutputPath must not be inside the portable package directory.", StringComparison.Ordinal) <
+      portableReleaseSource.IndexOf("New-Item -ItemType Directory -Path $package", StringComparison.Ordinal),
+    "Portable release packaging validates isolated build outputs before creating the package and rejects nested intermediates");
+Check(desktopProjectSource.Contains("<Version>0.5.0</Version>", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("-p:Version=$Version", StringComparison.Ordinal),
+    "Unstamped Desktop QA builds identify as 0.5.0 while release packaging supplies the selected release version");
+Check(launcherGatewaySource.Contains("LoginHandoff.WriteAsync", StringComparison.Ordinal) &&
+      shellSource.Contains("LoginHandoff.TakeAsync", StringComparison.Ordinal) &&
+      handoffSource.Contains("ProtectedData.Protect", StringComparison.Ordinal) &&
+      handoffSource.Contains("ProtectedData.Unprotect", StringComparison.Ordinal) &&
+      handoffSource.Contains("MaximumAge", StringComparison.Ordinal) &&
+      handoffSource.Contains("MaximumHandoffFileBytes = 1024 * 1024", StringComparison.Ordinal) &&
+      handoffSource.Contains("BoundedFileReader.ReadAllBytesAsync(ClaimPath", StringComparison.Ordinal) &&
+      handoffSource.Contains("ex is IOException or InvalidDataException", StringComparison.Ordinal) &&
+      handoffSource.Contains("File.Move(PathName, ClaimPath, overwrite: false)", StringComparison.Ordinal) &&
+      handoffSource.IndexOf("File.Delete(ClaimPath)", StringComparison.Ordinal) < handoffSource.IndexOf("ProtectedData.Unprotect", StringComparison.Ordinal),
+    "Gateway transfers one short-lived DPAPI session that Desktop consumes once");
+Check(launcherGatewaySource.Contains("gatewayVisible = true;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("Text = \"AstatRadon · ASTAT Gateway\";", StringComparison.Ordinal),
+    "Gateway window title reflects the active sign-in screen");
+Check(launcherGatewaySource.Contains("AcceptButton = page == loginPage ? loginSubmit : page == registerPage ? registerSubmit : recoverySubmit;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("loginSubmit = AddAction(loginPage", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("registerSubmit = AddAction(registerPage", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("recoverySubmit = AddAction(recoveryPage", StringComparison.Ordinal),
+    "Gateway Enter key submits the active login, registration, or recovery form");
+Check(launcherGatewaySource.Contains("string email = loginPage.Visible ? loginEmail.Text :", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("registerPage.Visible ? registerEmail.Text : recoveryEmail.Text;", StringComparison.Ordinal),
+    "Gateway resend-confirmation uses the email from the active form");
+Check(launcherGatewaySource.Contains("acceptTerms.AccessibleName = \"Согласие с условиями использования\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("acceptPrivacy.AccessibleName = \"Согласие с политикой конфиденциальности\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("acceptTerms.SetBounds(18, 324, 400, 26);", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("acceptPrivacy.SetBounds(18, 356, 400, 26);", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("legalDocuments.Text = \"Документы: Условия · Политика\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("legalDocuments.AccessibleName = \"Документы регистрации: условия использования и политика конфиденциальности\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("const string termsLabel = \"Условия\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("const string privacyLabel = \"Политика\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("legalDocuments.SetBounds(18, 386, 386, 22);", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("registerSubmit = AddAction(registerPage, \"Создать аккаунт\", 18, 420, RegisterFromGateway);", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("int height = registerPage.Visible ? 660", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("page == registerPage ? 474", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("acceptTerms.TabIndex = 11;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("acceptPrivacy.TabIndex = 12;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("legalDocuments.TabIndex = 13;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("registerSubmit.TabIndex = 14;", StringComparison.Ordinal),
+    "Gateway registration visibly separates and keyboard-orders both legal consents before the document links and submit action");
+Check(launcherGatewaySource.Contains("input.AccessibleName = label;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("input.AccessibleDescription = secret ?", StringComparison.Ordinal),
+    "Gateway fields expose their labels and secure-input role to assistive technology");
+Check(launcherGatewaySource.Contains("gatewayMessage.AccessibleName = \"Статус ASTAT Gateway\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("gatewayMessage.AccessibleRole = AccessibleRole.StatusBar;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("gatewayMessage.LiveSetting = System.Windows.Forms.Automation.AutomationLiveSetting.Polite;", StringComparison.Ordinal),
+    "Gateway authentication status is announced politely to assistive technology");
+var gatewayTotpCapture = launcherGatewaySource.IndexOf("string totp = loginTotp.Text.Trim();", StringComparison.Ordinal);
+var gatewayLoginTask = launcherGatewaySource.IndexOf("var authenticated = await Task.Run", StringComparison.Ordinal);
+Check(gatewayTotpCapture >= 0 && gatewayTotpCapture < gatewayLoginTask &&
+      launcherGatewaySource.Contains("TotpCode: totp", StringComparison.Ordinal),
+    "Gateway captures TOTP on the UI thread before starting background login work");
+Check(launcherGatewaySource.Contains("if (!ShouldRetainLoginPasswordForRetry(ex)) loginPassword.Clear();", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("loginTotp.Clear();", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("private static bool ShouldRetainLoginPasswordForRetry(Exception exception)", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("HttpStatusCode.BadGateway", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("HttpStatusCode.ServiceUnavailable", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("HttpStatusCode.GatewayTimeout", StringComparison.Ordinal),
+    "Gateway keeps the password only for transient login failures and always clears one-time MFA codes");
+Check(shellSource.Contains("GetSettingAsync(\"deviceTrustEnabled\") == \"true\"", StringComparison.Ordinal) &&
+      shellSource.Contains("LoginTrustedDeviceAsync(trustVault)", StringComparison.Ordinal) &&
+      shellSource.Contains("deviceTrustEnabled\", \"false\"", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("ProtectedData.Protect", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("DataProtectionScope.CurrentUser", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("HMACSHA256.HashData", StringComparison.Ordinal) &&
+      accountClientSource.Contains("SignData(Encoding.UTF8.GetBytes(canonical)", StringComparison.Ordinal) &&
+      shellSource.Contains("requestTrustedSecondFactor()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RestoreAccountAsync(PromptTrustedDeviceSecondFactorAsync)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("PromptTrustedDeviceSecondFactorAsync", StringComparison.Ordinal),
+    "Trusted startup is explicit opt-in, uses DPAPI device proof, and prompts for MFA without storing the entered code");
+var normalizedShellSource = shellSource.Replace("\r\n", "\n", StringComparison.Ordinal);
+Check(normalizedShellSource.Contains("private async Task AuthenticateAndLoadProfileAsync(LoginRequest request)", StringComparison.Ordinal) &&
+      normalizedShellSource.Contains("await account.LoginAsync(request);", StringComparison.Ordinal) &&
+      normalizedShellSource.Contains("account.Restore(null);\n\t\t\tClearAuthenticatedUiState(\"Не удалось загрузить профиль. Войдите снова.\");\n\t\t\tawait vault.SaveAsync(null);", StringComparison.Ordinal) &&
+      normalizedShellSource.Contains("AuthenticateAndLoadProfileAsync(new LoginRequest(Email, password))", StringComparison.Ordinal) &&
+      !normalizedShellSource.Contains("await account.LoginAsync(new LoginRequest(Email, password));\n\t\t\tawait vault.SaveAsync(RememberMe ? account.Session : null);", StringComparison.Ordinal),
+    "A login is cleared from memory and the device vault when profile loading fails after authentication");
+Check(trustVaultSource.Contains("CngProvider.MicrosoftPlatformCryptoProvider", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("CngExportPolicies.None", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("OpenKey(DeviceCredential credential)", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("DeleteStoredTpmKey()", StringComparison.Ordinal) &&
+      accountClientSource.Contains("vault.OpenKey(credential)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("storedCredential.TpmProtected", StringComparison.Ordinal),
+    "Device Trust uses a non-exportable TPM key when available, DPAPI fallback otherwise, and removes local hardware keys on revoke");
+Check(shellSource.Contains("catch (Exception ex) when (ex is CryptographicException or NotSupportedException)", StringComparison.Ordinal) &&
+      shellSource.Contains("Ключ доверенного устройства недоступен. Автоматический вход отключён", StringComparison.Ordinal) &&
+      shellSource.Contains("await store.SetSettingAsync(\"deviceTrustEnabled\", \"false\")", StringComparison.Ordinal),
+    "Unavailable or migrated hardware keys clear Device Trust and return startup to password sign-in");
+Check(mainWindowSource.Contains("ui:navigation-collapsed", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("VerticalScrollBarVisibility = ScrollBarVisibility.Auto", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(navigationToggle", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("NavigationGlyph", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (shellRail is not null) shellRail.Visibility", StringComparison.Ordinal),
+    "Desktop navigation scrolls, collapses persistently, exposes accessible names, and retains role-gated items");
+Check(mainWindowSource.Contains("await sessionVault.SaveAsync(null)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await account.RevokeTrustedDeviceAsync(item.DeviceId,password);if((await deviceTrustVault.LoadAsync())?.DeviceId==item.DeviceId){deviceTrustVault.Delete();await sessionVault.SaveAsync(null);await local.SetSettingAsync(\"deviceTrustEnabled\",\"false\");}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await account.RevokeAllTrustedDevicesAsync(password);deviceTrustVault.Delete();await sessionVault.SaveAsync(null);await local.SetSettingAsync(\"deviceTrustEnabled\",\"false\");", StringComparison.Ordinal),
+    "Revoking Device Trust also clears any persisted refresh session before password sign-in is required");
+Check(mainWindowSource.Contains("UseSystemFocusVisuals = true", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(b, text)", StringComparison.Ordinal),
+    "Common Desktop buttons keep the native keyboard focus indicator and expose their Russian labels to assistive technology");
+Check(mainWindowSource.Contains("TextControlBackgroundFocused", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("TextControlForegroundFocused", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("TextControlPlaceholderForegroundFocused", StringComparison.Ordinal),
+    "Focused Desktop text inputs retain readable dark-theme surfaces, text, and placeholders");
+Check(mainWindowSource.Contains("editor.Resources[\"TextControlBackgroundFocused\"]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("editor.Resources[\"TextControlForegroundFocused\"]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("editor.Resources[\"TextControlBorderBrushFocused\"]", StringComparison.Ordinal),
+    "Profile editor popup inputs carry focused-state resources in their own popup tree");
+Check(mainWindowSource.Contains("AutomationProperties.SetName(modes, \"Режим ASTAT Gateway\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(username, \"Имя пользователя\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(email, \"Электронная почта\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("email.Loaded += (_, _) => DispatcherQueue.TryEnqueue(() =>", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (email.XamlRoot is not null && email.Visibility == Visibility.Visible)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("email.Focus(FocusState.Keyboard);", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(password, \"Пароль\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(visiblePassword, \"Пароль\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(confirm, \"Повторите пароль\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(action, actionText)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite)", StringComparison.Ordinal),
+    "Gateway inputs have explicit spoken labels, the action label tracks its mode, and application status is politely announced");
+Check(mainWindowSource.Contains("var categoryCards = new ResponsiveWrapPanel { Spacing = 8, MinimumItemWidth = 185, MaximumItemWidth = 220", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("categoryButton.Content = new TextBlock { Text = item.Label, FontSize = 13, TextWrapping = TextWrapping.Wrap", StringComparison.Ordinal),
+    "Arsenal category buttons keep long Russian labels readable at wide and compact window sizes");
+Check(mainWindowSource.Contains("AutomationProperties.SetName(category, \"Категория инструментов\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(tool, \"Выбранный инструмент\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(viewFilter, \"Фильтр отображения инструментов\")", StringComparison.Ordinal),
+    "Arsenal category, tool, and view filters expose descriptive screen-reader names");
+Check(ShellLayoutPolicy.ShouldShowContextPane(1280, gatewayScreen: false) &&
+      !ShellLayoutPolicy.ShouldShowContextPane(1279.99, gatewayScreen: false) &&
+      !ShellLayoutPolicy.ShouldShowContextPane(1280, gatewayScreen: true) &&
+      !ShellLayoutPolicy.ShouldShowContextPane(double.NaN, gatewayScreen: false) &&
+      !ShellLayoutPolicy.ShouldShowContextPane(double.PositiveInfinity, gatewayScreen: false),
+    "Desktop context pane layout follows the exact responsive breakpoint and safely handles gateway and non-finite widths");
+Check(ShellLayoutPolicy.MinimumWindowWidthDip == 760 &&
+      ShellLayoutPolicy.ResolveMinimumWidthPixels(1) == 760 &&
+      ShellLayoutPolicy.ResolveMinimumWidthPixels(1.5) == 1140 &&
+      ShellLayoutPolicy.ResolveMinimumWidthPixels(double.NaN) == 760 &&
+      ShellLayoutPolicy.ResolveMinimumWidthPixels(0) == 760,
+    "Desktop minimum window width is DPI-aware and handles invalid display scales safely");
+Check(mainWindowSource.Contains("ShellLayoutPolicy.ShouldShowContextPane(windowWidth, gatewayScreen)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ApplyMinimumWindowWidth()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("presenter.PreferredMinimumWidth = ShellLayoutPolicy.ResolveMinimumWidthPixels(scale)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ApplyResponsiveShellLayout(root.ActualWidth)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("root.SizeChanged += (_, args) => ApplyResponsiveShellLayout(args.NewSize.Width)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var gatewayScreen = !vm.HasProfileAccount && !guestMode;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ApplyResponsiveShellLayout(shellRoot.ActualWidth)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("shellContextColumn.Width = new GridLength(showContext ? 236 : 0)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("shellContext.Visibility = showContext ? Visibility.Visible : Visibility.Collapsed", StringComparison.Ordinal),
+    "Desktop reclaims the context pane below 1280 effective pixels during resize and page navigation, and keeps it hidden on Gateway");
+Check(mainWindowSource.Contains("AppWindow.Changed += (_, args)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("args.DidSizeChange", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("TimeSpan.FromMilliseconds(700)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ui:window-width-dip", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ui:window-height-dip", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (widthDip < ShellLayoutPolicy.MinimumWindowWidthDip || heightDip < 480) return;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RasterizationScale", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ui:remember-window-size", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AddWindowSizePreferenceAsync", StringComparison.Ordinal),
+    "Desktop window size preference persists debounced DIP dimensions and restores within the active display bounds");
+Check(mainWindowSource.Contains("private ScrollViewer? bodyScrollViewer", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("bodyScrollViewer = new ScrollViewer", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("!string.Equals(lastRenderedPage, page, StringComparison.Ordinal) || lastRenderedGatewayScreen != gatewayScreen", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("bodyScrollViewer?.ChangeView(null, 0, null, true)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("lastRenderedGatewayScreen = gatewayScreen", StringComparison.Ordinal),
+    "Desktop resets shared page scrolling on route or Gateway-mode changes, so returning to sign-in starts at the top");
+Check(mainWindowSource.Contains("GetSettingAsync(\"ui:reduced-motion\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetSettingAsync(\"ui:reduced-motion\", enabled.ToString())", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("IsChecked = reducedMotion", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (gatewayScreen && !reducedMotion)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("constellationTimer.Stop()", StringComparison.Ordinal),
+    "Desktop reduced-motion preference persists and stops Gateway animation");
+Check(mainWindowSource.Contains("GetBlackOperationsAssetMaterialsAsync(operation.Id, surfaceAssetId, beforeTime, beforeId)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Материалы актива", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Загрузить ещё", StringComparison.Ordinal),
+    "Attack Surface loads linked materials by asset with pagination");
+Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\", \"Arsenal\", \"Investigations\", \"Intelligence Map\", \"BLACK OPS\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("blackOperationsEnabled && vm.HasProfileAccount ? Visibility.Visible : Visibility.Collapsed", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BuildBlackOperationsWorkspaceAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CreateBlackOperationsAsync(new BlackOperationsCreateRequest", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsSelfAccessAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("SetBlackOperationsStatusAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsHistoryAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsMembersAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("AssignBlackOperationsMemberAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsMaterialsAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsMaterialCustodyAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsMaterialCommentsAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("AddBlackOperationsMaterialCommentAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackVaultKeyUsageAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("RekeyBlackOperationsMaterialFileAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsTasksAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("CreateBlackOperationsReportVersionAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsReportVersionsAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("SetBlackOperationsTaskAssigneeAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("SetBlackOperationsTaskDueDateAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("CreateBlackOperationsTaskAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsMatrixAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var displayedEntities = entities.Take(60).ToArray()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ClassificationColor(EntityText(link, \"classification\"))", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("void FocusGraph(Guid? selected)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var workflowGraph = new Canvas", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var dependencies = graphTasks.ToDictionary", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Nearby(focus).Take(60)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Центр графа задач", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Предпосылки в графе", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("FocusGraph(EntityId(entity))", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("FocusGraph(null)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Источники узлов · {fromSource} / {toSource}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("foreach (var side in new[] { -1d, 1d })", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Выберите узел графа для просмотра деталей.", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(nodeButton", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsSurfaceAssetsAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Показать историю действий", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сформировать отчёт операции…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить серверную версию", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("История серверных версий отчёта", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("История загружается по 20 серверных версий", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Загрузить предыдущие версии", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetOlderBlackOperationsReportVersionsAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Просмотреть версию {versionNumber}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Просмотреть версию {versionNumber}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("preview.Visibility = preview.Visibility == Visibility.Visible", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("не является сертифицированным хранением доказательств", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("## Материалы и источники", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("[MATERIAL {materialReference}]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("[TASK {taskReference}]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("[ENTITY {entityReference}]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("[ASSET {assetReference}]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("[APPROVAL {approvalReference}]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("[EVENT {eventReference}]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Ссылайтесь на [MATERIAL ID], [TASK ID], [ENTITY ID], [ASSET ID], [APPROVAL ID] или [EVENT ID]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var knownCitations = new HashSet<string>(StringComparer.OrdinalIgnoreCase)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ReportCitationValidator.Validate(", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Эти ссылки отсутствуют в выгрузке или имеют неверный формат", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Проверить цепочку хранения", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Экспортировать цепочку хранения JSON", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Экспортировать временную шкалу JSON", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ForensicTimelineImport.Export(events.Select", StringComparison.Ordinal) &&
+      forensicTimelineSource.Contains("eventTimeAsEntered = item.EventTime", StringComparison.Ordinal) &&
+      forensicTimelineSource.Contains("noteSavedAtUtc = item.NoteSavedAtUtc", StringComparison.Ordinal) &&
+      forensicTimelineSource.Contains("not independently verified", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("serverReportedVerified = verified", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("This export is not digitally signed by the server", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Использование ключей Black Vault", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Исправить описание / оценку", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("История ревизий", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetBlackOperationsSurfaceAssetRevisionsAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ReviseBlackOperationsSurfaceAssetAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Добавить DNS-наблюдение в инвентарь как зацепку", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("lastScopedDnsLookup = (lookup, scopedDomain, dnsType)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BlackOperationsSurfaceAssetCreateRequest(\"domain\", observation.Domain, details, observation.Domain, \"lead\", 2", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Зацепка о записи DNS; не подтверждает владельца", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить выбранное имя в инвентарь", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("selectedCt.ScopeDomain", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"lead\", 2, sourceReference", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Проверить PTR для IP из scope", StringComparison.Ordinal) &&
+      accountClientSource.Contains("LookupBlackOperationsScopedPtrAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("предыдущие значения и автор изменения остались в истории", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Переупаковать под активный ключ", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Проверить точный CPE через NVD", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить как гипотезу", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LookupBlackOperationsSurfaceCpeAsync(operation.Id, surfaceAssetId, cpe)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Внешние запросы NVD, FIRST EPSS и CISA", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Причина переупаковки ключа", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetBlackOperationsMaterialCustodyAsync(operation.Id, reportMaterialId)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Обсуждение материала", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("история неизменяема", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Цепочка хранения SHA-256:", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("срок UTC:", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("## Состав команды на момент экспорта", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var reportMembers = await ReadSection(\"members\", () => account.GetBlackOperationsMembersAsync(operation.Id), emptyPage)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("## Матрица связей", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("EntityReference(item, \"fromEntity\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("## Ручной инвентарь поверхности атаки", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("## Выводы аналитика", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Аналитическая часть отчёта", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("history.AsEnumerable().Reverse()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetBlackOperationsHistoryAsync(operation.Id, cursor)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("История показана в хронологическом порядке", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("## Ограничения", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("сервер не проверяет документ разрешения", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Назначить участника", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Приоритет задачи", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Срок (необязательно, UTC)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить срок", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить исполнителя", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Предпосылка: задача должна быть завершена первой", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Добавить предпосылку", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Выполнять после:", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AddBlackOperationsTaskDependencyAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("canAssign", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Ответственный", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new BlackOperationsTaskCreateRequest(taskTitle.Text.Trim(), taskDescription.Text.Trim(), priorityValue, assignedTo, dueAt)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить статус", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Указанная область и основание сохраняются для журнала, но сами по себе не подтверждают разрешение", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"NavigationGroup.Community\", [\"Nexus\", \"Forum\", \"Dispatch\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"NavigationGroup.Account\", [\"Identity\", \"Security\", \"Account Security\", \"Plans\", \"Support\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"NavigationGroup.System\", [\"Releases\", \"GitHub\", \"Roadmap\", \"System Status\", \"Settings\", \"Local Storage\", \"API Integrations\", \"Release Management\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"NavigationGroup.Admin\", [\"Admin Overview\", \"Users\", \"Roles & Permissions\", \"BLACK OPS Access\", \"Professional Statuses\", \"Security Policies\", \"Community Settings\", \"Moderation\", \"Audit Logs\", \"Platform Admin\", \"Official Contacts\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case \"Доступ BLACK OPS\": if (RequireAccount() && vm.IsOwner) _ = Run(BuildBlackOperationsAccessAsync); break;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetBlackOperationsAccessAsync(user.AccountId, !enabled", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsAccessAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsAccessHistoryAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("JsonContent.Create(new { accountId, enabled, reason, reauthPassword, reauthTotpCode })", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"Безопасность аккаунта\" => new[] { \"Безопасность\", \"Доверенные устройства\", \"Активные сессии\", \"Уведомления\" }") &&
+      mainWindowSource.Contains("\"Интеграции API\" => new[] { \"Сеть\", \"API-ключи\" }") &&
+      mainWindowSource.Contains("\"Официальные контакты\" => new[] { \"Официальные контакты\" }") &&
+      mainWindowSource.Contains("GetAdminSecurityPoliciesAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("snapshot.AuthenticationRequestsPerMinute", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case \"Политики безопасности\": if (RequireAccount()) _ = Run(BuildAdminSecurityPoliciesAsync); break;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case \"Управление платформой\": if (RequireAccount() && vm.IsOwner) _ = Run(BuildPlatformAdminAsync); break;", StringComparison.Ordinal),
+    "Desktop navigation groups profile/support under account and updates/GitHub under system while preserving community and gated administration");
+Check(mainWindowSource.Contains("new MenuFlyout()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Text = \"Мой профиль\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Text = \"Безопасность аккаунта\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Text = \"История входов\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.LogoutCommand.ExecuteAsync(null)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("accountIdentity.IsEnabled = vm.HasProfileAccount", StringComparison.Ordinal),
+    "Desktop account menu exposes profile, security, login history, and server-backed sign-out only when signed in");
+Check(mainWindowSource.Contains("\"Nexus\" => DesktopText.Get(\"Navigation.Nexus\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("private static string NavigationLabel(string item)", StringComparison.Ordinal),
+    "Desktop preserves Nexus as the branded name in localized navigation");
+var logoutUiStart = mainWindowSource.IndexOf("await vm.LogoutCommand.ExecuteAsync(null);", StringComparison.Ordinal);
+var logoutFinally = mainWindowSource.IndexOf("finally", logoutUiStart, StringComparison.Ordinal);
+var guestModeReset = mainWindowSource.IndexOf("guestMode = false;", logoutFinally, StringComparison.Ordinal);
+var logoutOverview = mainWindowSource.IndexOf("page = \"Обзор\";", logoutUiStart, StringComparison.Ordinal);
+var logoutRender = mainWindowSource.IndexOf("RenderPage();", logoutFinally, StringComparison.Ordinal);
+Check(logoutUiStart >= 0 && logoutFinally > logoutUiStart && guestModeReset > logoutFinally &&
+        logoutOverview > guestModeReset && logoutRender > logoutOverview &&
+        mainWindowSource.Contains("await OnUiThreadAsync(() =>", StringComparison.Ordinal) &&
+        mainWindowSource.Contains("vm.SetUiDispatcher(DispatcherQueue)", StringComparison.Ordinal) &&
+        mainWindowSource.Contains("private readonly Grid bodyHost = new();", StringComparison.Ordinal) &&
+        mainWindowSource.Contains("Grid.SetColumn(body, gatewayScreen ? 1 : 0);", StringComparison.Ordinal) &&
+        mainWindowSource.Contains("Grid.SetColumnSpan(body, gatewayScreen ? 1 : 3);", StringComparison.Ordinal) &&
+        !mainWindowSource.Contains("body.HorizontalAlignment = gatewayScreen", StringComparison.Ordinal),
+    "Logout always rebuilds the centered Gateway view without mutating its WinUI alignment");
+var logoutMethodStart = shellSource.IndexOf("private Task LogoutAsync()", StringComparison.Ordinal);
+var logoutMethodEnd = shellSource.IndexOf("private Task GenerateAsync()", logoutMethodStart, StringComparison.Ordinal);
+var logoutMethod = logoutMethodStart >= 0 && logoutMethodEnd > logoutMethodStart
+    ? shellSource[logoutMethodStart..logoutMethodEnd]
+    : "";
+Check(logoutMethod.Contains("finally", StringComparison.Ordinal) &&
+      logoutMethod.Contains("account.Restore(null)", StringComparison.Ordinal) &&
+      logoutMethod.Contains("try { await vault.SaveAsync(null); }", StringComparison.Ordinal) &&
+      logoutMethod.Contains("finally { await OnUiThreadAsync(() => ClearAuthenticatedUiState(", StringComparison.Ordinal) &&
+      logoutMethod.Contains("await vault.SaveAsync(null)", StringComparison.Ordinal) &&
+      logoutMethod.Contains("HasProfileAccount = false", StringComparison.Ordinal) &&
+      logoutMethod.Contains("CanManageRoles = false", StringComparison.Ordinal) &&
+      logoutMethod.Contains("ModerationWarnings.Clear()", StringComparison.Ordinal) &&
+      logoutMethod.Contains("сервер не подтвердил отзыв сессии", StringComparison.Ordinal),
+    "Desktop logout clears local credentials and user-scoped state even when server revocation fails");
+Check(mainWindowSource.Contains("BuildAdminOverviewAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BuildAdminUsersAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BuildAdminRolesAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BuildAdminAuditAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("UpdateAdminNavigationVisibility", StringComparison.Ordinal) &&
+      accountClientSource.Contains("AdminOverviewAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("AdminAuditAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetRoleCatalogAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("CreateRoleAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("UpdateRoleAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("DeleteRoleAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetRoleHistoryAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Создание и настройка пользовательской роли", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Разрешения", StringComparison.Ordinal),
+    "Desktop administrative role UI loads, creates, edits, assigns, deletes, and audits server-backed roles");
+var adminOverviewStart = mainWindowSource.IndexOf("private async Task BuildAdminOverviewAsync()", StringComparison.Ordinal);
+var adminOverviewEnd = mainWindowSource.IndexOf("private async Task BuildAdminUsersAsync()", adminOverviewStart, StringComparison.Ordinal);
+var adminOverviewUi = adminOverviewStart >= 0 && adminOverviewEnd > adminOverviewStart
+    ? mainWindowSource[adminOverviewStart..adminOverviewEnd]
+    : "";
+Check(adminOverviewUi.Contains("if (!vm.CanManageUsers)", StringComparison.Ordinal) &&
+      !adminOverviewUi.Contains("if (!vm.CanModerateCommunity)", StringComparison.Ordinal) &&
+      adminOverviewUi.Contains("openReports", StringComparison.Ordinal) &&
+      adminOverviewUi.Contains("openSupportTickets", StringComparison.Ordinal) &&
+      adminOverviewUi.Contains("activeModerationCases", StringComparison.Ordinal) &&
+      adminOverviewUi.Contains("GetPublicSystemHealthAsync", StringComparison.Ordinal) &&
+      adminOverviewUi.Contains("vm.CanViewAuditLogs", StringComparison.Ordinal),
+    "Desktop Command Center follows its API permission and shows live queue, service-health, and authorized audit data");
+var adminUsersStart = mainWindowSource.IndexOf("private async Task BuildAdminUsersAsync()", StringComparison.Ordinal);
+var adminUsersEnd = mainWindowSource.IndexOf("private async Task BuildProfessionalStatusesAsync()", adminUsersStart, StringComparison.Ordinal);
+var adminUsersUi = adminUsersStart >= 0 && adminUsersEnd > adminUsersStart ? mainWindowSource[adminUsersStart..adminUsersEnd] : "";
+Check(adminUsersUi.Contains("SearchAdminUsersAsync", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("statePicker", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("rolePicker", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("sortPicker", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("pageSizePicker", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("previousButton.IsEnabled", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("nextButton.IsEnabled", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("ПОЛЬЗОВАТЕЛЬ / ASTAT ID", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetAdminRoleHierarchyAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("SearchAdminUsersAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("&state=", StringComparison.Ordinal) &&
+      accountClientSource.Contains("&sort=", StringComparison.Ordinal) &&
+      accountClientSource.Contains("&direction=", StringComparison.Ordinal) &&
+      accountClientSource.Contains("&role=", StringComparison.Ordinal) &&
+      accountClientSource.Contains("X-Total-Count", StringComparison.Ordinal) &&
+      accountClientSource.Contains("X-Current-Page", StringComparison.Ordinal),
+    "Desktop user directory uses server-backed role/state filters, sorting, page size, and bounded pagination totals");
+Check(mainWindowSource.Contains("Открыть карточку администратора", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetAdminUserDetailsAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetAdminUserNotesAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AddAdminUserNoteAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("account/admin/users/{accountId:D}/detail", StringComparison.Ordinal) &&
+      accountClientSource.Contains("account/admin/users/{accountId:D}/notes", StringComparison.Ordinal),
+    "Native Desktop admin user cards show server-scoped session and audit details and support private admin notes");
+Check(mainWindowSource.Contains("data.Total / (double)data.PageSize", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Изменение роли", StringComparison.Ordinal) &&
+      accountClientSource.Contains("account/admin/audit?page=", StringComparison.Ordinal) &&
+      accountClientSource.Contains("X-Total-Count", StringComparison.Ordinal),
+    "Native Desktop Audit Center searches, filters, and pages through authorized server results");
+var moderationUiStart = mainWindowSource.IndexOf("private async Task BuildUserModerationAsync()", StringComparison.Ordinal);
+var moderationUiEnd = mainWindowSource.IndexOf("private async Task BuildAcademyAsync()", moderationUiStart, StringComparison.Ordinal);
+var moderationUi = moderationUiStart >= 0 && moderationUiEnd > moderationUiStart
+    ? mainWindowSource[moderationUiStart..moderationUiEnd]
+    : "";
+Check(moderationUi.Contains("account.GetRoleCatalogAsync()", StringComparison.Ordinal) &&
+      moderationUi.Contains("assignable.ValueKind == JsonValueKind.True", StringComparison.Ordinal) &&
+      moderationUi.Contains("Выберите роль из серверного каталога.", StringComparison.Ordinal) &&
+      !moderationUi.Contains("new[]{\"Admin\",\"Moderator\",\"Analyst\",\"Member\",\"Guest\"}", StringComparison.Ordinal),
+    "Desktop moderation assigns only currently assignable roles from the server catalog");
+Check(mainWindowSource.Contains("BuildProfessionalStatusesAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Professional Statuses", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.CanManageProfessionalStatuses", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Основание должно содержать от 3 до 500 символов", StringComparison.Ordinal) &&
+      accountClientSource.Contains("SearchProfessionalStatusUsersAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("AssignProfessionalStatusAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetProfessionalStatusHistoryAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("CreateProfessionalStatusAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("UpdateProfessionalStatusAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("DeleteProfessionalStatusAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetProfessionalStatusCatalogHistoryAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Создать или изменить пользовательский статус", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("системные статусы защищены", StringComparison.Ordinal),
+    "Desktop professional-status UI is capability-gated and supports audited custom catalog CRUD, assignment, and history");
+Check(mainWindowSource.Contains("Текущий план аккаунта", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.AccountPlan", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.CanManageSupport", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("не показываются вымышленные цены", StringComparison.Ordinal) &&
+      shellSource.Contains("AccountPlan = p.Plan", StringComparison.Ordinal),
+    "Plans page shows the server-backed current plan and account capabilities without fake pricing");
+Check(mainWindowSource.Contains("private async Task ShowProfile(string username)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("PrimaryButtonText = \"Открыть полный профиль\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("profile.FeaturedAchievements.Contains", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetProfileAsync(username)", StringComparison.Ordinal),
+    "Desktop opens compact profile cards with authorized public details and a full-profile action");
+Check(mainWindowSource.Contains("BuildIdentitySkeleton", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Загружаем профиль…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetName(loadingText, \"Загрузка профиля\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("IsCurrentIdentityRender(generation)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("body.Children.Remove(loading)", StringComparison.Ordinal),
+    "Identity shows an accessible loading state and ignores stale profile responses after navigation");
+Check(mainWindowSource.Contains("featuredControls", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("featuredAchievements", StringComparison.Ordinal) &&
+      communityClientSource.Contains("FeaturedAchievements", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("featured_achievements", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("earnedCodes.Contains", StringComparison.Ordinal),
+    "Profile owners can select up to three earned public badges and the API filters selections against earned state");
+Check(mainWindowSource.Contains("customLinks.Text.Split", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new HyperlinkButton", StringComparison.Ordinal) &&
+      communityClientSource.Contains("string[]? CustomLinks", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("SafePublicLink", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("show(\"customLinks\")", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("custom_links=COALESCE", StringComparison.Ordinal),
+    "Profile links are owner-editable, HTTPS-only, privacy-gated, and preserved for older clients");
+Check(mainWindowSource.Contains("[\"displayName\"] = new() { Content = \"Отображаемое имя\", IsChecked = visibility.GetValueOrDefault(\"displayName\", true) }", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("displayName=optional(4,\"displayName\")", StringComparison.Ordinal),
+    "Profile owners can hide their optional display name while legacy profiles keep their current public visibility");
+Check(mainWindowSource.Contains("p.CourseCount is int courseCount", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("p.CtfCount is int ctfCount", StringComparison.Ordinal) &&
+      communityClientSource.Contains("int? CourseCount", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("academy_completions WHERE account=$1", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("academy_ctf_completions WHERE account=$1", StringComparison.Ordinal),
+    "Public Identity shows server-backed Academy and CTF progress only under activity privacy");
+var serverSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "Program.cs"));
+var profileResponseSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Models", "ProfileResponse.cs"));
+Check(serverSource.Contains("new AccountCapabilities(", StringComparison.Ordinal) &&
+      serverSource.Contains("CanManageAcademy: await RolePermissions.HasAsync", StringComparison.Ordinal) &&
+      serverSource.Contains("CanManageCommunitySettings: await RolePermissions.HasAsync", StringComparison.Ordinal) &&
+      profileResponseSource.Contains("bool CanManageAcademy = false", StringComparison.Ordinal) &&
+      profileResponseSource.Contains("bool CanManageCommunitySettings = false", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetAdminChannelPoliciesAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("UpdateChannelPolicyAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CanManageCommunitySettings != true", StringComparison.Ordinal) &&
+      shellSource.Contains("capabilities?.CanModerateCommunity == true", StringComparison.Ordinal) &&
+      shellSource.Contains("capabilities?.CanManageRoles == true", StringComparison.Ordinal) &&
+      shellSource.Contains("capabilities?.CanManageUsers == true", StringComparison.Ordinal) &&
+      shellSource.Contains("capabilities?.CanViewAuditLogs == true", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.CanManageUsers", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.CanViewAuditLogs", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("ProfileRoleName.Contains(\"модератор\"", StringComparison.Ordinal),
+    "Administrative navigation and controls use server-computed capabilities and fail closed without them");
+Check(communityEndpointsSource.Contains("PlatformPermission.PublishNews", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("PlatformPermission.ManageAcademy", StringComparison.Ordinal),
+    "News and Academy administration use their server permission keys");
+var globalSearchMethodStart = mainWindowSource.IndexOf("private async Task OpenGlobalSearchAsync()", StringComparison.Ordinal);
+var globalSearchMethodEnd = mainWindowSource.IndexOf("private void BuildNexus()", globalSearchMethodStart, StringComparison.Ordinal);
+var globalSearchMethodSource = globalSearchMethodStart >= 0 && globalSearchMethodEnd > globalSearchMethodStart
+    ? mainWindowSource[globalSearchMethodStart..globalSearchMethodEnd]
+    : "";
+var globalSearchAuthGuard = globalSearchMethodSource.IndexOf("if (vm.HasProfileAccount)", StringComparison.Ordinal);
+var globalSearchForumSearch = globalSearchMethodSource.IndexOf("api.GetForumTopicsAsync(term)", StringComparison.Ordinal);
+Check(mainWindowSource.Contains("OpenGlobalSearchAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(query, \"Общий поиск по доступным разделам и локальным заметкам\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("dialog.Opened += (_, _) => query.Focus(FocusState.Programmatic)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("query.KeyDown += (_, args)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("args.Key != Windows.System.VirtualKey.Enter", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("_ = Run(SearchAsync)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("MaxLength = 100", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("term.Length is < 2 or > 100", StringComparison.Ordinal) &&
+      globalSearchAuthGuard >= 0 && globalSearchAuthGuard < globalSearchForumSearch &&
+      globalSearchMethodSource.Contains("Войдите, чтобы искать по форуму, Nexus и новостям.", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetForumTopicsAsync(term)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.SearchMessagesAsync(term)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetNewsAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("store.SearchNotesAsync(term)", StringComparison.Ordinal) &&
+      globalSearchMethodSource.Contains("hits.Take(60)", StringComparison.Ordinal) &&
+      globalSearchMethodSource.Contains("Показано 60 из {hits.Count} результатов.", StringComparison.Ordinal) &&
+      globalSearchMethodSource.Contains("pendingAcademyCourseId = courseId", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("string.Equals(pendingAcademyCourseId, courseId, StringComparison.Ordinal)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await OpenAcademyCourseAsync(course, courseId, completed, serverCompleted, local)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("button.Visibility != Visibility.Visible", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("hits.Add(new(\"Раздел\"", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("channel=rd.GetString(11)", StringComparison.Ordinal),
+    "Global search covers visible navigation and real authorized API/local sources without exposing hidden admin pages");
+Check(mainWindowSource.Contains("PlaceholderText = \"Поиск в Nexus (2–100 символов)\", MaxLength = 100", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("PlaceholderText=\"Поиск по темам (до 100 символов)\",MaxLength=100", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("query.Length is > 0 and < 2", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("query.Length > 100", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("q.Trim().Length is <2 or >100", StringComparison.Ordinal),
+    "Desktop Forum and Nexus search limits match API validation");
+Check(accountClientSource.Contains("LoginHistoryAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("MarkLoginHistoryReadAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RefreshNotificationSummaryAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ShowNotificationCenterAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetSupportNotificationsAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.MarkSupportNotificationReadAsync(notification.Id)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ticketLookupError = Explain(ex)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Не удалось загрузить список обращений; уведомление останется непрочитанным.", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Новые уведомления безопасности и поддержки", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ShowLoginHistoryAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AddLoginHistorySettingsAsync", StringComparison.Ordinal),
+    "Desktop notification center combines backend-backed security and support notifications while preserving login history");
+Check(localStoreSource.Contains("RestoreAsync(string source) => _ = await ImportBackupAsync(source)", StringComparison.Ordinal) &&
+      localStoreSource.Contains("INSERT OR IGNORE INTO notes", StringComparison.Ordinal) &&
+      localStoreSource.Contains("INSERT OR IGNORE INTO settings", StringComparison.Ordinal),
+    "Local restore merges validated backup records without deleting or overwriting existing data");
+Check(investigationArchiveSource.Contains("EvidenceVaultStore.VerifyEncryptedCopyAsync", StringComparison.Ordinal) &&
+      investigationArchiveSource.Contains("MaxArchiveBytes", StringComparison.Ordinal) &&
+      investigationArchiveSource.Contains("ReparsePoint", StringComparison.Ordinal) &&
+      mainWindowSource.Contains(".arvbackup", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("InvestigationArchiveStore.ImportAsync", StringComparison.Ordinal),
+    "Investigation archive validates encrypted evidence, bounds ZIP contents, rejects path links, and is wired to Desktop backup settings");
+Check(mainWindowSource.Contains("if (generation != iocGeneration) return;", StringComparison.Ordinal) &&
+    mainWindowSource.Contains("lastScopedIocResult = (lookup, ioc, provider)", StringComparison.Ordinal) &&
+    mainWindowSource.Contains("Параметры изменились. Повторите поиск IOC.", StringComparison.Ordinal) &&
+    mainWindowSource.Contains("scopedIocInput.TextChanged += (_, _) => ResetScopedIoc()", StringComparison.Ordinal) &&
+    mainWindowSource.Contains("scopedIocProvider.SelectionChanged += (_, _) => ResetScopedIoc()", StringComparison.Ordinal),
+    "IOC lookup invalidates stale results and consent when query parameters change");
+var contentDialogCount = System.Text.RegularExpressions.Regex.Matches(
+    mainWindowSource, @"new\s+ContentDialog\s*\{").Count;
+var darkContentDialogCount = System.Text.RegularExpressions.Regex.Matches(
+    mainWindowSource, @"new\s+ContentDialog\s*\{\s*RequestedTheme\s*=\s*ElementTheme\.Dark").Count;
+Check(contentDialogCount > 0 && darkContentDialogCount == contentDialogCount,
+    "Every Desktop ContentDialog explicitly follows the dark platform theme");
+var inputControlCount = System.Text.RegularExpressions.Regex.Matches(
+    mainWindowSource, @"new\s+(?:TextBox|PasswordBox|ComboBox)\s*\{").Count;
+var darkInputControlCount = System.Text.RegularExpressions.Regex.Matches(
+    mainWindowSource, @"new\s+(?:TextBox|PasswordBox|ComboBox)\s*\{\s*RequestedTheme\s*=\s*ElementTheme\.Dark,\s*Background\s*=\s*Brush\(UiTokens\.(?:Canvas|Surface)\),\s*Foreground\s*=\s*Brush\(UiTokens\.(?:Text|TextPrimary)\),\s*BorderBrush\s*=\s*Brush\(UiTokens\.CardBorder\)").Count;
+Check(inputControlCount > 0 && darkInputControlCount == inputControlCount,
+    "Every Desktop text input and selector explicitly uses a dark surface, readable foreground, and contrasting border");
+var applicationResources = File.ReadAllText(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "App.xaml"));
+Check(applicationResources.Contains("x:Key=\"TextControlBackgroundFocused\" Color=\"#111218\"", StringComparison.Ordinal) &&
+      applicationResources.Contains("x:Key=\"ComboBoxBackgroundFocused\" Color=\"#111218\"", StringComparison.Ordinal) &&
+      applicationResources.Contains("x:Key=\"TextControlForegroundFocused\" Color=\"#F1F3F5\"", StringComparison.Ordinal),
+    "Application-level WinUI input-state resources keep focused popup controls dark and readable");
+var accessibleInputNames = new[]
+{
+    "SetName(iocProvider, \"Провайдер для проверки IOC\")",
+    "SetName(filter, \"Фильтр категорий новостей\")",
+    "SetName(runtimePicker, \"Среда выполнения скрипта WSL\")",
+    "SetName(editor, label)",
+    "SetName(role, $\"Новая роль пользователя {user.UserName}\")",
+    "SetName(action, $\"Действие модерации для {user.UserName}\")",
+    "SetName(periodFilter, \"Период рейтинга\")",
+    "SetName(directionFilter, \"Раздел рейтинга\")",
+    "SetName(picker, \"Категория обращения в поддержку\")",
+    "SetName(rating, \"Оценка поддержки от 1 до 5\")",
+    "SetName(states, \"Новый статус обращения\")",
+    "SetName(priorities, \"Новый приоритет обращения\")",
+    "SetName(assignees, \"Ответственный за обращение\")",
+    "SetName(box, title)"
+};
+Check(accessibleInputNames.All(name => mainWindowSource.Contains(name, StringComparison.Ordinal)),
+    "Dynamic selectors and text fields expose purpose-specific Russian UI Automation names");
+var inputSourceLines = mainWindowSource.Split('\n');
+var variableInputInitializers = System.Text.RegularExpressions.Regex.Matches(
+    mainWindowSource, @"var\s+(?<name>\w+)\s*=\s*new\s+(?:TextBox|PasswordBox|ComboBox)\s*\{(?<props>[^}]*)\}");
+var controlsWithAccessibleCue = 0;
+foreach (System.Text.RegularExpressions.Match initializer in variableInputInitializers)
+{
+    var properties = initializer.Groups["props"].Value;
+    if (System.Text.RegularExpressions.Regex.IsMatch(properties, @"\b(?:PlaceholderText|Header)\s*="))
+    {
+        controlsWithAccessibleCue++;
+        continue;
+    }
+
+    var initializerLine = mainWindowSource.AsSpan(0, initializer.Index).Count('\n');
+    var followingLines = string.Join("\n", inputSourceLines.Skip(initializerLine + 1).Take(5));
+    var name = System.Text.RegularExpressions.Regex.Escape(initializer.Groups["name"].Value);
+    if (System.Text.RegularExpressions.Regex.IsMatch(
+            followingLines, $@"AutomationProperties\.SetName\(\s*{name}\s*,"))
+        controlsWithAccessibleCue++;
+}
+Check(variableInputInitializers.Count > 0 &&
+      controlsWithAccessibleCue == variableInputInitializers.Count,
+    $"Every variable text input and selector has a placeholder, header, or nearby UI Automation name ({controlsWithAccessibleCue}/{variableInputInitializers.Count})");
+Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("categoryCards", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new ResponsiveWrapPanel", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center", StringComparison.Ordinal) &&
+      responsiveWrapPanelSource.Contains("GetColumnCount", StringComparison.Ordinal) &&
+      responsiveWrapPanelSource.Contains("GetItemWidth", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Копировать результат", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить результат…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("В расследование", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Запустить", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("В избранное", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("i · Справка", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ShowToolHelpAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RequestedTheme = ElementTheme.Dark", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var box = new TextBox { RequestedTheme = ElementTheme.Dark", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Background = Brush(UiTokens.Card)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Выполняется… Максимальное время", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("● Выполняется…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var localInput = input.Text;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RunLocalArsenal(entry.Item2, localInput)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Windows DPAPI", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SaveEncryptedCopyAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("VerifyEncryptedCopyAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("файл не включается в SQLite-резервную копию", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Отменить выполнение", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CancellationTokenSource(TimeSpan.FromMinutes(2))", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RunWindowsSecurityAuditAsync(runToken)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RunWindowsSecurityAuditAsync(CancellationToken cancellationToken)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CreateLinkedTokenSource(cancellationToken)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("process.Kill(entireProcessTree: true)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("WaitForExitAsync(reapTimeout.Token)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Дочерний процесс проверки не завершился после команды остановки", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("arsenal:history-enabled", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("История выключена и очищена", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SearchNvdAsync(input.Text, runToken)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Network Diagnostics", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Training Tools", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("academy.local", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Экспорт отчёта…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("DrawGraph(zoom.Value)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Maximum = 1.6", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CornerRadius = new CornerRadius(7)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("PointerEntered", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var primaryActions = new StackPanel { Orientation = Orientation.Horizontal", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var secondaryActions = new StackPanel { Orientation = Orientation.Horizontal", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("actions.Children.Add(secondaryActions)", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("BuildComingSoon", StringComparison.Ordinal),
+    "Arsenal per-tool launch/favorites/help, 15 categories, local investigation capture, exports, graph, and shared rounded buttons are wired");
+Check(mainWindowSource.Contains("output.Text = \"\";", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ToolExecutionErrorDisplayText.Describe(ex)", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Ошибка: \" + ex.GetType().Name", StringComparison.Ordinal),
+    "Arsenal clears stale results before reruns and presents failures through the safe localized error mapper");
+Check(mainWindowSource.Contains("new ProgressBar { IsIndeterminate = true, Visibility = Visibility.Collapsed", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(runProgress, \"Выполняется операция Arsenal\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("runProgress.Visibility = Visibility.Visible;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("runProgress.Visibility = Visibility.Collapsed;", StringComparison.Ordinal),
+    "Arsenal exposes an accessible indeterminate activity indicator for operations without measurable percentage progress");
+Check(mainWindowSource.Contains("\"dns.lookup\" => \"Готово · системный DNS\"", StringComparison.Ordinal),
+    "Arsenal labels DNS completion as a system resolver lookup, not local-only analysis");
+Check(mainWindowSource.Contains("\"source.verify\" => \"Готово · публичный HTTPS/TLS\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"network.trace\" => \"Готово · трассировка маршрута\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("_ => \"Готово · операция выполнена\"", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("_ => \"Готово • локальный анализ\"", StringComparison.Ordinal),
+    "Arsenal does not label network operations as local-only and gives specific completion status for common network tools");
+var arsenalCatalogStart = mainWindowSource.IndexOf("var catalog = new Dictionary", StringComparison.Ordinal);
+var arsenalCatalogEnd = arsenalCatalogStart < 0 ? -1 : mainWindowSource.IndexOf("var legacyToolLabels", arsenalCatalogStart, StringComparison.Ordinal);
+var arsenalDispatcherStart = mainWindowSource.IndexOf("runSelectedToolAsync = async", StringComparison.Ordinal);
+var arsenalDispatcherEnd = arsenalDispatcherStart < 0 ? -1 : mainWindowSource.IndexOf("historyButton = Button(\"\", async () =>", arsenalDispatcherStart, StringComparison.Ordinal);
+var arsenalCatalog = arsenalCatalogStart >= 0 && arsenalCatalogEnd > arsenalCatalogStart
+    ? mainWindowSource[arsenalCatalogStart..arsenalCatalogEnd]
+    : string.Empty;
+var arsenalDispatcher = arsenalDispatcherStart >= 0 && arsenalDispatcherEnd > arsenalDispatcherStart
+    ? mainWindowSource[arsenalDispatcherStart..arsenalDispatcherEnd]
+    : string.Empty;
+var catalogToolMatches = System.Text.RegularExpressions.Regex.Matches(
+    arsenalCatalog, "\\(\"[^\"\\r\\n]*\",\\s*\"([a-z0-9.]+)\",\\s*\"[^\"\\r\\n]*\"\\)");
+var catalogToolIds = catalogToolMatches.Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+var implementedToolIds = new HashSet<string>(StringComparer.Ordinal);
+foreach (System.Text.RegularExpressions.Match conditional in System.Text.RegularExpressions.Regex.Matches(
+             arsenalDispatcher, "entry\\.Item2\\s*(?:==|is)\\s*([^;\\r\\n\\)]+)"))
+    foreach (System.Text.RegularExpressions.Match id in System.Text.RegularExpressions.Regex.Matches(
+                 conditional.Groups[1].Value, "\"([a-z0-9.]+)\""))
+        implementedToolIds.Add(id.Groups[1].Value);
+var sharedToolEngine = await File.ReadAllTextAsync(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Core", "Tools", "ToolEngine.cs"));
+foreach (System.Text.RegularExpressions.Match id in System.Text.RegularExpressions.Regex.Matches(
+             sharedToolEngine, "(?m)^\\s*\"([a-z0-9.]+)\"\\s*=>"))
+    implementedToolIds.Add(id.Groups[1].Value);
+var unhandledCatalogTools = catalogToolIds.Except(implementedToolIds, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+Check(catalogToolMatches.Count > 0 && catalogToolIds.Count > 0 && unhandledCatalogTools.Length == 0,
+    "Every Arsenal catalog operation has a Desktop dispatcher or shared local-tool implementation");
+Check(mainWindowSource.Contains("BuildImportedLinuxToolsSectionAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Импортированные Linux-инструменты · WSL", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Запускайте только код из источника, которому доверяете.", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Запустить непроверенный код?", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Скрипт получит права пользователя этого WSL-дистрибутива", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("/mnt/c", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RefreshLinuxRuntimeAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ImportToolArchiveAsync(file.Path)", StringComparison.Ordinal) &&
+      mainWindowSource.IndexOf("await viewModel.LoadImportedPackagesAsync();", StringComparison.Ordinal) <
+          mainWindowSource.IndexOf("packagePicker.ItemsSource = viewModel.ImportedPackages;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RunSelectedLinuxToolAsync", StringComparison.Ordinal),
+    "Imported WSL tools are reachable in Arsenal and disclose host access with per-run confirmation");
+Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BuildOverviewSkeleton", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("overviewLoadingPlaceholder", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Загружаем обзор…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetName(loadingText, \"Загрузка обзора\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("body.Children.Remove(overviewLoadingPlaceholder)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetProgressionAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetNewsAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetForumTopicsAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await store.SearchNotesAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Настроить виджеты", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ui:overview-widgets", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ConfigureOverviewWidgetsAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("JsonSerializer.Serialize(selected)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("active-cases", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("recent-tools", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("favorite-tools", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetSettingAsync(\"arsenal:recent\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetSettingAsync(\"arsenal:favorites\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetOverviewUpdateSummaryAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetPublicReleasesAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("release.TryGetProperty(\"channel\", out var channel) && string.Equals(channel.GetString(), websitePackage.Channel", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (matchingApiRelease && selectedChannelMatches)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Скачивание включается только при совпадении канала, версии, размера и SHA-256", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Доступно обновление · {displayChannel}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("updates:channel", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new[] { \"Stable\", \"Beta\", \"Alpha\" }", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("private static string LocalizeReleaseChannel(string channel)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"Alpha\" => \"Альфа\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Tag = item", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("selector.SelectedIndex = channel switch", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Канал: {displayChannel}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("notifications", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Открыть уведомления", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("status.Text = \"Сессия аккаунта подключена\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("overview:progress-failed-", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("new ProgressBar { Minimum = 0, Maximum = total", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (visibleWidgets.Contains(\"rank\") || visibleWidgets.Contains(\"achievements\"))", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("visibleWidgets.Contains(\"news\")", StringComparison.Ordinal),
+    "Workspace dashboard shows an accessible skeleton while loading, then uses server/local data and configurable widgets");
+Check(mainWindowSource.Contains("private void OverviewCard(string title, string description)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("private static void ArrangeOverviewCards(Grid grid, double width)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("OverviewCardLayoutPolicy.GetColumnCount(width)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("OverviewCardLayoutPolicy.GetGridPosition(index, columns)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Grid.SetRow(card, row);", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Grid.SetColumn(card, column);", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("overviewCardsGrid.SizeChanged", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("OverviewCard(\"Последние новости\"", StringComparison.Ordinal),
+    "Dashboard widgets use a responsive 1/2/3-column layout and recalculate after window resizing");
+Check(OverviewCardLayoutPolicy.GetColumnCount(0) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(-1) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(double.NaN) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(double.NegativeInfinity) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(double.PositiveInfinity) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(639.99) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(640) == 2 &&
+      OverviewCardLayoutPolicy.GetColumnCount(1119.99) == 2 &&
+      OverviewCardLayoutPolicy.GetColumnCount(1120) == 3,
+    "Dashboard column policy switches at the exact 640 and 1120 DIP breakpoints");
+Check(OverviewCardLayoutPolicy.GetGridPosition(0, 1) == (0, 0) &&
+      OverviewCardLayoutPolicy.GetGridPosition(8, 1) == (8, 0) &&
+      OverviewCardLayoutPolicy.GetGridPosition(5, 2) == (2, 1) &&
+      OverviewCardLayoutPolicy.GetGridPosition(8, 3) == (2, 2),
+    "Dashboard card indexes map to the expected grid row and column in one-, two-, and three-column layouts");
+Check(OverviewCardLayoutPolicy.ShouldStackQuickActions(0) &&
+      OverviewCardLayoutPolicy.ShouldStackQuickActions(819.99) &&
+      !OverviewCardLayoutPolicy.ShouldStackQuickActions(820) &&
+      OverviewCardLayoutPolicy.ShouldStackQuickActions(double.NaN) &&
+      OverviewCardLayoutPolicy.ShouldStackQuickActions(double.PositiveInfinity),
+    "Dashboard quick actions stack below their inline-width breakpoint");
+Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Интеллектуальная платформа AstatRadon", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LocalizeCardTitle(title)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LocalizeRank(x.Rank)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"Recruit\" => \"Новобранец\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ASTAT · Обновления", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"Nexus\" => DesktopText.Get(\"Navigation.Nexus\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new(\"Nexus\", message.Author", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Имя пользователя и ASTAT ID изменить нельзя.", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Текущая версия настольного приложения:", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Идентификатор CVE или ключевые слова", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("той же серверной части, что и сайт", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("встроенным механизмом инструментов", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сервер не вернул историю релизов.", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Поиск по имени пользователя, адресу эл. почты", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("записано в журнал аудита", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("будут проверены подпись, токен, режим IP", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("последняя версия канала «{displayChannel}»:", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("string.IsNullOrEmpty(uri.UserInfo)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Открыть источник загрузки · {releaseUri.IdnHost}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Для проверки обновлений выбран канал: {LocalizeReleaseChannel(selectedChannel)}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Точное имя пользователя AstatRadon", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Введите точное имя пользователя", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Имя пользователя: {profile.Username}", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Последний опубликованный Stable", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Точный username AstatRadon", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Backend не вернул историю релизов", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Поиск по username", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("В строгом режиме IP сравнивается", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Модерация в настольном приложении", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Moderation from Desktop", StringComparison.Ordinal),
+    "Desktop page headers and core platform cards use Russian display labels without changing internal routes");
+Check(mainWindowSource.Contains("private void ShowToast(string message, bool isError)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("toastTimer.Interval = TimeSpan.FromSeconds(6)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ShowToast(message, isError: true)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetLiveSetting(toastText, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("status.Text = message", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Desktop UI operation failed", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("b.Click += (_, _) => _ = Run(() =>", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("private static async Task Run(Func<Task> action) { try { await action(); } catch { } }", StringComparison.Ordinal),
+    "Sync and async button failures are logged safely and appear in the status line and accessible toast");
+var guardedAsyncRoutes = new[]
+{
+    "BuildForumAsync", "BuildDispatchAsync", "BuildIdentityAsync", "BuildArsenalPageAsync",
+    "BuildSettingsAsync", "BuildSecurityAsync", "BuildModerationAsync", "BuildAdminOverviewAsync", "BuildAdminUsersAsync",
+    "BuildAdminRolesAsync", "BuildProfessionalStatusesAsync", "BuildAdminAuditAsync", "BuildInvestigationsAsync",
+    "BuildIntelligenceMapAsync", "BuildAcademyAsync", "BuildAchievementsAsync", "BuildRankAsync", "BuildReleasesAsync",
+    "BuildRoadmapAsync", "BuildSystemStatusAsync", "BuildSupportAsync", "BuildGitHubAsync", "BuildOverviewAsync"
+};
+Check(guardedAsyncRoutes.All(builder => builder == "BuildOverviewAsync"
+        ? mainWindowSource.Contains("_ = Run(() => BuildOverviewAsync(currentGeneration));", StringComparison.Ordinal)
+        : builder == "BuildIdentityAsync"
+            ? mainWindowSource.Contains("_ = Run(() => BuildIdentityAsync(currentGeneration));", StringComparison.Ordinal)
+        : builder == "BuildDispatchAsync"
+            ? mainWindowSource.Contains("_ = Run(() => BuildDispatchAsync(currentGeneration));", StringComparison.Ordinal)
+        : mainWindowSource.Contains($"_ = Run({builder});", StringComparison.Ordinal)),
+    "Async page builders route through the guarded UI error handler");
+Check(mainWindowSource.Contains("NavigationGroup.Development\", [\"Academy\", \"Achievements\", \"Leaderboard\"]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case \"Leaderboard\": if (RequireAccount()) _ = Run(BuildRankAsync); break;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Navigation.Leaderboard", StringComparison.Ordinal),
+    "User leaderboard has a dedicated localized, authenticated Desktop navigation page");
+Check(mainWindowSource.Contains("NavigationGroup.Account\", [\"Identity\", \"Security\", \"Account Security\", \"Plans\", \"Support\"]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case \"Security\": if (RequireAccount()) _ = Run(BuildSecurityAsync); break;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("securityItem.Click += (_, _) => { page = \"Security\"; RenderPage(); };", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await AddLoginHistorySettingsAsync();", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await AddDeviceTrustSettingsAsync();", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await AddSessionSettingsAsync();", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await AddSecurityNotificationSettingsAsync();", StringComparison.Ordinal),
+    "Security has a dedicated localized, authenticated page with account and device controls");
+Check(mainWindowSource.Contains("private bool IsCurrentOverviewRender(int generation)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (!IsCurrentOverviewRender(generation)) return;", StringComparison.Ordinal),
+    "Overview stops applying delayed results after navigation changes the rendered page");
+Check(mainWindowSource.Contains("Скачать и проверить пакет", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Отменить загрузку", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Открыть папку загрузок", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Проверка RSA-подписи доступна после настройки доверенного ключа издателя", StringComparison.Ordinal),
+    "Releases provides cancellable SHA-256 downloads, optional trusted signature verification, and no auto-install");
+Check(mainWindowSource.Contains("public const string Surface = \"#111218\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("public const string Success = \"#32D583\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("public const string AccentBright = \"#FF7040\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("public const string NavigationSurface = \"#17181F\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("public const string MapLabelSurface = \"#CC101116\"", StringComparison.Ordinal) &&
+      !System.Text.RegularExpressions.Regex.IsMatch(mainWindowSource, "Brush\\(\"#[0-9A-Fa-f]{6}\"\\)", System.Text.RegularExpressions.RegexOptions.CultureInvariant) &&
+      !mainWindowSource.Contains("Brush(\"#111218\")", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Brush(\"#32D583\")", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Brush(\"#FF7040\")", StringComparison.Ordinal),
+    "Desktop surfaces and repeated semantic colors use the shared named token palette");
+var toolAvailabilitySource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Models", "ToolAvailabilityDisplayText.cs"));
+Check(LocalNoteDisplayText.Title("Case · DNS review") == "Кейс · DNS review" &&
+      LocalNoteDisplayText.Title("Research · Domain report") == "Исследование · Domain report" &&
+      LocalNoteDisplayText.Title("Entity · host · example.org") == "Сущность · host · example.org" &&
+      LocalNoteDisplayText.Title("Evidence · sample.txt") == "Доказательство · sample.txt" &&
+      LocalNoteDisplayText.Kind("Evidence") == "Доказательство" &&
+      LocalNoteDisplayText.Status("On Hold") == "Приостановлен" &&
+      LocalNoteDisplayText.Priority("Critical") == "Критический" &&
+      LocalNoteDisplayText.Title("Custom user title") == "Custom user title" &&
+      mainWindowSource.Contains("LocalNoteDisplayText.Title(note.Title)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LocalNoteDisplayText.Kind(note.Kind)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LocalNoteDisplayText.Status(note.Status)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LocalNoteDisplayText.Priority(note.Priority)", StringComparison.Ordinal),
+    "Local investigation titles, kinds, statuses, and priorities use Russian labels without changing persisted keys");
+Check(ToolAvailabilityDisplayText.Label("API Required") == "Требуется API-ключ" &&
+      ToolAvailabilityDisplayText.Label("api_required") == "Требуется API-ключ" &&
+      ToolAvailabilityDisplayText.Label("ready") == "Доступно" &&
+      ToolAvailabilityDisplayText.Label("Coming Soon") == "Запланировано" &&
+      ToolAvailabilityDisplayText.Label("new_future_state") == "new_future_state" &&
+      mainWindowSource.Contains("ToolAvailabilityDisplayText.Label(item.State)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ToolAvailabilityDisplayText.Label(tuple.Item3)", StringComparison.Ordinal) &&
+      toolAvailabilitySource.Contains("_ => availability", StringComparison.Ordinal),
+    "Arsenal availability labels are centralized in Russian while stable status keys and unknown future values are preserved");
+ Check(mainWindowSource.Contains("await LookupDnsAsync(input.Text, runToken)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Dns.GetHostAddressesAsync(host, timeout.Token)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new TimeoutException", StringComparison.Ordinal),
+      "DNS lookup uses cancellable asynchronous resolution with a distinct timeout");
+Check(mainWindowSource.Contains("[\"dns.lookup\"] = \"Разрешает доменное имя через системный DNS-резолвер Windows. Результат может зависеть от DNS-настроек и локального кэша; общий API не используется.\"", StringComparison.Ordinal) &&
+       mainWindowSource.Contains("\"dns.lookup\" => \"системный DNS-резолвер\"", StringComparison.Ordinal),
+     "Desktop Arsenal accurately describes DNS lookup as a system resolver operation, not a shared API call");
+Check(mainWindowSource.Contains("static bool RequiresTextInput(string id)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("input.StartBringIntoView();", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"url.inspect\" or \"code.template\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"code.template\" => \"Python\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Язык шаблона: Python, C#, C++, JavaScript", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Введите данные в поле ниже, затем запустите выбранный инструмент.", StringComparison.Ordinal),
+    "Desktop Arsenal takes users to the input field when a selected tool needs text and the field is empty");
+ Check(mainWindowSource.Contains("Поиск по настройкам", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case CheckBox checkBox:", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("TextBlock textBlock => textBlock.Text", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Активные сессии", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("account.SessionsAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("account.RevokeSessionAsync(session)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Локальные данные", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case \"Releases\"", StringComparison.Ordinal),
+    "Settings search covers categorized local/server preferences and exposes backend session review and revocation");
+var settingsRouteStart = mainWindowSource.IndexOf("case \"Настройки\":", StringComparison.Ordinal);
+var settingsRouteEnd = settingsRouteStart < 0 ? -1 : mainWindowSource.IndexOf("case \"Модерация\":", settingsRouteStart, StringComparison.Ordinal);
+var settingsBuilderStart = mainWindowSource.IndexOf("private async Task BuildSettingsAsync()", StringComparison.Ordinal);
+var settingsBuilderEnd = settingsBuilderStart < 0 ? -1 : mainWindowSource.IndexOf("private async Task AddArsenalHistoryPreferenceAsync()", settingsBuilderStart, StringComparison.Ordinal);
+var settingsBuilder = settingsBuilderStart >= 0 && settingsBuilderEnd > settingsBuilderStart
+    ? mainWindowSource[settingsBuilderStart..settingsBuilderEnd]
+    : string.Empty;
+Check(settingsRouteEnd > settingsRouteStart &&
+      mainWindowSource[settingsRouteStart..settingsRouteEnd].Contains("_ = Run(BuildSettingsAsync)", StringComparison.Ordinal) &&
+      !mainWindowSource[settingsRouteStart..settingsRouteEnd].Contains("RequireAccount()", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("await AddSettingsGroup(\"Внешний вид\"", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("await AddSettingsGroup(\"API-ключи\"", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("if (vm.HasProfileAccount)", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("await AddSettingsGroup(\"Активные сессии\", AddSessionSettingsAsync)", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("await account.GetPlatformSettingsAsync()", StringComparison.Ordinal),
+    "Guest Settings exposes local preferences while account security and platform data remain authenticated");
+Check(mainWindowSource.Contains("AddArsenalHistoryPreferenceAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранять названия недавно запущенных инструментов Arsenal", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetSettingAsync(\"arsenal:history-enabled\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetSettingAsync(\"arsenal:recent\", string.Empty)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Локальная история Arsenal выключена, список недавних инструментов очищен.", StringComparison.Ordinal),
+    "Privacy settings persist Arsenal history preference and clear recent tools when disabled");
+Check(settingsBuilder.Contains("AutomationProperties.SetName(categoryFilter, \"Категория настроек\")", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("AutomationProperties.SetName(settingsSearch, \"Поиск по настройкам\")", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("AutomationProperties.SetName(selector, \"Канал обновлений\")", StringComparison.Ordinal),
+    "Settings category, search, and update-channel controls expose descriptive screen-reader names");
+Check(mainWindowSource.Contains("AddCredentialEditor(\"URLhaus\", \"URLhaus\", \"URLhaus · ключ API\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AddCredentialEditor(\"ThreatFox\", \"ThreatFox\", \"ThreatFox · ключ API\")", StringComparison.Ordinal),
+    "Russian Settings localizes URLhaus and ThreatFox credential field names");
+Check(mainWindowSource.Contains("BuildBlackOperationsInsignia", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("#C1121F", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Эмблема специалиста BLACK OPS", StringComparison.Ordinal),
+    "BLACK OPS workspace exposes a named crimson specialist insignia");
+Check(mainWindowSource.Contains("notifications:login-history-auto-refresh", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("private bool securityNotificationsEnabled;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("securityNotificationsEnabled = string.Equals(await localStore.GetSettingAsync(\"notifications:login-history-auto-refresh\"), \"true\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (vm.HasProfileAccount) await RefreshNotificationSummaryAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (securityNotificationsEnabled)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("unreadSupportCount = (await api.GetSupportNotificationsAsync()).Count", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("История входов остаётся доступна вручную", StringComparison.Ordinal),
+    "Security notification preference controls login polling while support notification counts refresh independently");
+
 var directory = Directory.CreateTempSubdirectory("astatradon-smoke-");
 try
 {
+    if (OperatingSystem.IsWindows())
+    {
+        var pathVault = Directory.CreateDirectory(Path.Combine(directory.FullName, "path-vault")).FullName;
+        var pathFixture = Path.Combine(pathVault, "fixture.arve");
+        await File.WriteAllTextAsync(pathFixture, "fixture");
+        Check(EvidenceVaultPaths.ValidateExistingFile(pathVault, pathFixture) == pathFixture, "Evidence path accepts a regular vault file");
+        bool outsideRejected = false;
+        try { EvidenceVaultPaths.ValidateExistingFile(pathVault, Path.Combine(pathVault, "..", "outside.arve")); }
+        catch (InvalidDataException) { outsideRejected = true; }
+        Check(outsideRejected, "Evidence path rejects traversal outside the vault");
+        var linkedVault = Path.Combine(directory.FullName, "linked-vault");
+        var junctionStart = new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{linkedVault}\" \"{pathVault}\"")
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        using (var junction = System.Diagnostics.Process.Start(junctionStart)!)
+        {
+            await junction.WaitForExitAsync();
+            if (junction.ExitCode != 0) throw new Exception("Could not create test junction");
+        }
+        try
+        {
+            bool linkRejected = false;
+            try { EvidenceVaultPaths.ValidateExistingFile(linkedVault, Path.Combine(linkedVault, "fixture.arve")); }
+            catch (InvalidDataException) { linkRejected = true; }
+            Check(linkRejected, "Evidence path rejects redirected parent directories");
+        }
+        finally { Directory.Delete(linkedVault); }
+        var evidenceSource = Path.Combine(directory.FullName, "evidence-source.bin");
+        var evidenceEncrypted = Path.Combine(directory.FullName, "evidence.arve");
+        var evidenceTampered = Path.Combine(directory.FullName, "evidence-tampered.arve");
+        var evidenceBytes = Enumerable.Range(0, 180_000).Select(i => (byte)((i * 31 + 17) & 255)).ToArray();
+        await File.WriteAllBytesAsync(evidenceSource, evidenceBytes);
+        var savedEvidence = await EvidenceVaultStore.SaveEncryptedCopyAsync(evidenceSource, evidenceEncrypted);
+        bool existingEvidenceRejected = false;
+        try { await EvidenceVaultStore.SaveEncryptedCopyAsync(evidenceSource, evidenceEncrypted); }
+        catch (IOException) { existingEvidenceRejected = true; }
+        Check(existingEvidenceRejected && File.Exists(evidenceEncrypted),
+            "Evidence Vault never deletes an existing destination when CreateNew fails");
+        Check(savedEvidence.Size == evidenceBytes.Length && savedEvidence.Sha256 == Convert.ToHexString(SHA256.HashData(evidenceBytes)) && EvidenceVaultStore.IsEncryptedCopy(evidenceEncrypted), "Evidence Vault encrypts local copies with DPAPI and records the source SHA-256");
+        var encryptedFileBytes = await File.ReadAllBytesAsync(evidenceEncrypted);
+        Check(encryptedFileBytes.AsSpan().IndexOf(evidenceBytes) < 0, "Evidence Vault files do not contain the plaintext source bytes");
+        bool invalidDigestRejected = false;
+        try { await EvidenceVaultStore.VerifyEncryptedCopyAsync(evidenceEncrypted, "invalid"); }
+        catch (ArgumentException) { invalidDigestRejected = true; }
+        Check(invalidDigestRejected, "Evidence Vault rejects invalid expected SHA-256");
+        using (var canceledVerification = new CancellationTokenSource())
+        {
+            canceledVerification.Cancel();
+            bool canceled = false;
+            try { await EvidenceVaultStore.VerifyEncryptedCopyAsync(evidenceEncrypted, savedEvidence.Sha256, canceledVerification.Token); }
+            catch (OperationCanceledException) { canceled = true; }
+            Check(canceled, "Evidence Vault honors cancellation before reading");
+        }
+        var verifiedEvidence = await EvidenceVaultStore.VerifyEncryptedCopyAsync(evidenceEncrypted, savedEvidence.Sha256);
+        Check(verifiedEvidence.Match && verifiedEvidence.Size == evidenceBytes.Length, "Evidence Vault verifies encrypted content without writing plaintext copies");
+        var emptyEvidence = Path.Combine(directory.FullName, "empty.bin");
+        var emptyEncrypted = Path.Combine(directory.FullName, "empty.arve");
+        await File.WriteAllBytesAsync(emptyEvidence, []);
+        var savedEmpty = await EvidenceVaultStore.SaveEncryptedCopyAsync(emptyEvidence, emptyEncrypted);
+        var verifiedEmpty = await EvidenceVaultStore.VerifyEncryptedCopyAsync(emptyEncrypted, savedEmpty.Sha256);
+        Check(verifiedEmpty.Match && verifiedEmpty.Size == 0, "Evidence Vault handles empty files");
+        File.Copy(evidenceEncrypted, evidenceTampered);
+        var tamperedBytes = await File.ReadAllBytesAsync(evidenceTampered);
+        tamperedBytes[200] ^= 0x40;
+        await File.WriteAllBytesAsync(evidenceTampered, tamperedBytes);
+        var tamperingRejected = false;
+        try { tamperingRejected = !(await EvidenceVaultStore.VerifyEncryptedCopyAsync(evidenceTampered, savedEvidence.Sha256)).Match; }
+        catch (CryptographicException) { tamperingRejected = true; }
+        Check(tamperingRejected, "Evidence Vault rejects modified DPAPI-protected chunks");
+
+        var archiveVault = Path.Combine(directory.FullName, "archive-vault");
+        var restoredVault = Path.Combine(directory.FullName, "restored-vault");
+        Directory.CreateDirectory(archiveVault);
+        var archiveBlob = Path.Combine(archiveVault, "0123456789abcdef0123456789abcdef.arve");
+        File.Copy(evidenceEncrypted, archiveBlob);
+        var archiveSource = new LocalStore(Path.Combine(directory.FullName, "archive-source.sqlite"));
+        await archiveSource.InitializeAsync();
+        await archiveSource.SaveNoteAsync(new Note("archive-case", "Portable case", "Case data", false, false, DateTimeOffset.UtcNow, "Case", "Active", "High", "backup"));
+        await archiveSource.SaveNoteAsync(new Note("archive-evidence", "Evidence · sample", $"SHA-256: {savedEvidence.Sha256}\nЛокальная копия: {archiveBlob}", false, false, DateTimeOffset.UtcNow, "Evidence"));
+        var archivePath = Path.Combine(directory.FullName, "investigation.arvbackup");
+        await InvestigationArchiveStore.ExportAsync(archiveSource, archivePath, archiveVault);
+        Check(await InvestigationArchiveStore.ValidateAsync(archivePath) == 1, "Investigation archive validates without importing");
+        var archiveTarget = new LocalStore(Path.Combine(directory.FullName, "archive-target.sqlite"));
+        await archiveTarget.InitializeAsync();
+        await archiveTarget.SaveNoteAsync(new Note("archive-case", "Local case", "Keep this version", false, false, DateTimeOffset.UtcNow, "Case"));
+        Check(await InvestigationArchiveStore.ImportAsync(archiveTarget, archivePath, restoredVault) == 1, "Investigation archive restores only non-conflicting records");
+        var malformedArchive = Path.Combine(directory.FullName, "duplicate-entry.arvbackup");
+        using (var originalZip = System.IO.Compression.ZipFile.OpenRead(archivePath))
+        using (var invalidZip = System.IO.Compression.ZipFile.Open(malformedArchive, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            foreach (var entry in originalZip.Entries)
+            {
+                var copy = invalidZip.CreateEntry(entry.FullName);
+                using var output = copy.Open();
+                using var input = entry.Open();
+                if (entry.FullName == "manifest.json")
+                {
+                    var node = System.Text.Json.Nodes.JsonNode.Parse(input)!;
+                    var evidence = node["Evidence"]!.AsArray();
+                    var duplicate = evidence[0]!.DeepClone();
+                    duplicate["NoteId"] = "another-record";
+                    evidence.Add(duplicate);
+                    System.Text.Json.JsonSerializer.Serialize(output, node);
+                }
+                else input.CopyTo(output);
+            }
+        }
+        bool invalidPreviewRejected = false;
+        try { await InvestigationArchiveStore.ValidateAsync(malformedArchive); }
+        catch (InvalidDataException ex) { invalidPreviewRejected = ex.Message.Contains("один файл архива"); }
+        Check(invalidPreviewRejected, "Archive preview rejects duplicate evidence references");
+        bool duplicateArchiveRejected = false;
+        try { await InvestigationArchiveStore.ImportAsync(archiveTarget, malformedArchive, restoredVault); }
+        catch (InvalidDataException ex) { duplicateArchiveRejected = ex.Message.Contains("один файл архива"); }
+        Check(duplicateArchiveRejected, "Investigation archive rejects shared evidence entries before restoring");
+        var restoredEvidence = (await archiveTarget.SearchNotesAsync()).Single(note => note.Id == "archive-evidence");
+        var restoredEvidencePath = restoredEvidence.Content.Split('\n').Single(line => line.StartsWith("Локальная копия: ", StringComparison.Ordinal))["Локальная копия: ".Length..];
+        var restoredVerification = await EvidenceVaultStore.VerifyEncryptedCopyAsync(restoredEvidencePath, savedEvidence.Sha256);
+        Check(File.Exists(restoredEvidencePath) && restoredVerification.Match && (await archiveTarget.SearchNotesAsync()).Single(note => note.Id == "archive-case").Content == "Keep this version", "Investigation archive remaps authenticated encrypted evidence and preserves ID conflicts");
+    }
+
     var path = Path.Combine(directory.FullName, "test.sqlite");
     var store = new LocalStore(path);
     await store.InitializeAsync();
     await store.SetSettingAsync("smoke", "saved");
     await store.SaveNoteAsync(new Note("smoke", "Test title", "Test note", false, false, DateTimeOffset.UtcNow));
+    await store.SetSettingAsync("backup-only", "imported");
+    await store.SaveNoteAsync(new Note("backup-only", "Backup note", "From the backup", false, false, DateTimeOffset.UtcNow));
+    await store.SaveNoteAsync(new Note("case-1", "Case · DNS review", "Case notes", false, false, DateTimeOffset.UtcNow, "Case", "Active", "High", "osint, dns"));
     var reopened = new LocalStore(path);
     Check(await reopened.GetSettingAsync("smoke") == "saved", "SQLite setting persistence");
-    Check((await reopened.SearchNotesAsync()).Single().Content == "Test note", "SQLite note persistence");
+    var persistedNotes = await reopened.SearchNotesAsync();
+    Check(persistedNotes.Count == 3 && persistedNotes.Single(n => n.Id == "case-1") is { Kind: "Case", Status: "Active", Priority: "High", Tags: "osint, dns" }, "SQLite note and case metadata persistence");
+    var batchNote = new Note("batch-new", "Timeline", "Source", false, false, DateTimeOffset.UtcNow);
+    bool batchRejected = false;
+    try { await store.SaveNewNotesAsync([batchNote, batchNote]); }
+    catch (Microsoft.Data.Sqlite.SqliteException) { batchRejected = true; }
+    Check(batchRejected && !(await store.SearchNotesAsync()).Any(n => n.Id == batchNote.Id),
+        "Batch note insert rolls back every row on an ID conflict");
+    await store.SaveNewNotesAsync([batchNote, batchNote with { Id = "batch-second" }]);
+    Check((await store.SearchNotesAsync()).Count == 5, "Batch note insert commits all rows");
+    // Keep the existing backup fixture independent of the batch.
+    await store.DeleteNoteAsync("batch-new");
+    await store.DeleteNoteAsync("batch-second");
+    var backupPath = Path.Combine(directory.FullName, "backup.db");
+    await reopened.BackupAsync(backupPath);
+    var targetPath = Path.Combine(directory.FullName, "target.db");
+    var target = new LocalStore(targetPath);
+    await target.InitializeAsync();
+    await target.SetSettingAsync("smoke", "keep-local");
+    await target.SaveNoteAsync(new Note("smoke", "Local title", "Local version", false, false, DateTimeOffset.UtcNow));
+    await target.SaveNoteAsync(new Note("local-only", "Local note", "Preserve this", false, false, DateTimeOffset.UtcNow));
+    Check(await target.ImportBackupAsync(backupPath) == 2, "Backup import adds only non-conflicting notes");
+    var mergedNotes = await target.SearchNotesAsync();
+    Check(mergedNotes.Count == 4 && mergedNotes.Single(n => n.Id == "smoke").Content == "Local version" && mergedNotes.Any(n => n.Id == "backup-only") && mergedNotes.Any(n => n.Id == "local-only") && mergedNotes.Single(n => n.Id == "case-1") is { Kind: "Case", Status: "Active", Priority: "High", Tags: "osint, dns" }, "Backup import preserves case metadata and local notes on ID conflicts");
+    Check(await target.GetSettingAsync("smoke") == "keep-local" && await target.GetSettingAsync("backup-only") == "imported", "Backup import preserves local settings and restores missing settings");
+
+    var legacyPath = Path.Combine(directory.FullName, "legacy.sqlite");
+    using (var legacy = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={legacyPath}"))
+    {
+        legacy.Open();
+        using var command = legacy.CreateCommand();
+        command.CommandText = "CREATE TABLE schema_version(version INTEGER PRIMARY KEY); INSERT INTO schema_version VALUES(1); CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE notes(id TEXT PRIMARY KEY,title TEXT NOT NULL,content TEXT NOT NULL,pinned INTEGER NOT NULL DEFAULT 0,favorite INTEGER NOT NULL DEFAULT 0,updated TEXT NOT NULL); INSERT INTO notes VALUES('legacy','Old note','Keep this record',0,0,'2026-01-01T00:00:00.0000000+00:00');";
+        command.ExecuteNonQuery();
+    }
+    var legacyBackupPath = Path.Combine(directory.FullName, "legacy-backup.sqlite");
+    File.Copy(legacyPath, legacyBackupPath);
+    var migrated = new LocalStore(legacyPath);
+    await migrated.InitializeAsync();
+    var migratedNote = (await migrated.SearchNotesAsync()).Single();
+    Check(migratedNote is { Id: "legacy", Content: "Keep this record", Kind: "Note", Status: "Open", Priority: "Normal", Tags: "" }, "Additive SQLite migration preserves legacy notes and supplies default case fields");
+    var legacyBackupTarget = new LocalStore(Path.Combine(directory.FullName, "legacy-target.sqlite"));
+    await legacyBackupTarget.InitializeAsync();
+    Check(await legacyBackupTarget.ImportBackupAsync(legacyBackupPath) == 1 && (await legacyBackupTarget.SearchNotesAsync()).Single() is { Id: "legacy", Kind: "Note", Status: "Open" }, "Legacy version-1 backup imports without losing note records");
 }
 finally
 {
@@ -148,27 +4396,102 @@ finally
     directory.Delete(recursive: true);
 }
 
-sealed class SmokeAccountGateway : IAccountGateway
+
 {
-    public SessionResponse? Session { get; private set; }
-    public void Restore(SessionResponse? session) => Session = session;
-    public Task RegisterAsync(RegisterRequest request, CancellationToken ct = default) => Task.CompletedTask;
-    public Task LoginAsync(LoginRequest request, CancellationToken ct = default)
-    {
-        Session = new SessionResponse("in-memory-access", "in-memory-refresh", DateTimeOffset.UtcNow.AddHours(1));
-        return Task.CompletedTask;
-    }
-    public Task LogoutAsync(CancellationToken ct = default) { Session = null; return Task.CompletedTask; }
-    public Task RequestResetAsync(string email, CancellationToken ct = default) => Task.CompletedTask;
-    public Task ResendAsync(string email, CancellationToken ct = default) => Task.CompletedTask;
-    public Task<ProfileResponse> ProfileAsync(CancellationToken ct = default) => Task.FromResult(
-        new ProfileResponse("smoke", "smoke-user", "user@example.com", true, "Free", DateTimeOffset.UtcNow));
+    var desktopSource = File.ReadAllText(Path.Combine(repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
+    Check(desktopSource.Contains("string.Equals(returnedCpe.GetString(), cpe.Trim(), StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal),
+        "Scoped CPE results must be bound to the displayed inventory identifier.");
 }
 
-sealed class SmokeSessionVault : ISessionVault
+
 {
-    public SessionResponse? Stored { get; set; }
-    public int LoadCount { get; private set; }
-    public Task<SessionResponse?> LoadAsync() { LoadCount++; return Task.FromResult(Stored); }
-    public Task SaveAsync(SessionResponse? session) { Stored = session; return Task.CompletedTask; }
+    var indices = new List<int>();
+    var intervals = new List<TimeSpan>();
+    await ShadowObservationSeries.RunAsync((index, token) =>
+    {
+        indices.Add(index);
+        return Task.CompletedTask;
+    }, CancellationToken.None, (interval, token) =>
+    {
+        intervals.Add(interval);
+        return Task.CompletedTask;
+    });
+    Check(indices.SequenceEqual(new[] { 0, 1, 2, 3 }) && intervals.Count == 3 &&
+        intervals.All(x => x == TimeSpan.FromMinutes(15)), "SHADOW series bounds observations and intervals");
+    using var cancellation = new CancellationTokenSource();
+    int calls = 0;
+    try
+    {
+        await ShadowObservationSeries.RunAsync((index, token) =>
+        {
+            calls++;
+            cancellation.Cancel();
+            return Task.CompletedTask;
+        }, cancellation.Token, (interval, token) => Task.CompletedTask);
+        throw new InvalidOperationException("Cancelled series continued.");
+    }
+    catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+    Check(calls == 1, "SHADOW series stops immediately after cancellation");
+}
+
+sealed class SmokeAccount(SessionResponse? initialSession) : IAccountGateway
+{
+    public SessionResponse? Session { get; private set; } = initialSession;
+    public int ProfileCalls { get; private set; }
+    public void Restore(SessionResponse? session) => Session = session;
+    public Task RegisterAsync(RegisterRequest request, CancellationToken ct = default) => Task.CompletedTask;
+    public Task LoginAsync(LoginRequest request, CancellationToken ct = default) => Task.CompletedTask;
+    public Task LogoutAsync(CancellationToken ct = default) => Task.CompletedTask;
+    public Task RequestResetAsync(string email, CancellationToken ct = default) => Task.CompletedTask;
+    public Task ResendAsync(string email, CancellationToken ct = default) => Task.CompletedTask;
+    public Task<ProfileResponse> ProfileAsync(CancellationToken ct = default)
+    {
+        ProfileCalls++;
+        throw new InvalidOperationException("Profile should not be requested during startup.");
+    }
+}
+
+sealed class SmokeSessionVault(SessionResponse? storedSession) : ISessionVault
+{
+    public SessionResponse? StoredSession { get; private set; } = storedSession;
+    public int LoadCalls { get; private set; }
+    public Task<SessionResponse?> LoadAsync()
+    {
+        LoadCalls++;
+        return Task.FromResult(StoredSession);
+    }
+    public Task SaveAsync(SessionResponse? session)
+    {
+        StoredSession = session;
+        return Task.CompletedTask;
+    }
+}
+
+sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
+{
+    public void Report(T value) => report(value);
+}
+
+sealed class DelegateHttpMessageHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => send(request, cancellationToken);
+}
+
+sealed class HangingReadStream : Stream
+{
+    public override bool CanRead => true;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+    public override void Flush() => throw new NotSupportedException();
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        return 0;
+    }
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }

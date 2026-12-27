@@ -1,0 +1,28 @@
+.direct-messages {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 14px;
+  padding: 4px 0 14px;
+}
+.direct-messages h2 {
+  color: var(--muted);
+  font: 10px Consolas, monospace;
+  letter-spacing: 1px;
+  margin: 0 0 9px;
+}
+.direct-open-row { display: flex; gap: 7px; }
+.direct-open-row input { min-width: 0; width: 100%; }
+#direct-dialogs { display: grid; gap: 5px; margin-top: 8px; max-height: 160px; overflow: auto; }
+#direct-dialogs button {
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#direct-dialogs button.active { background: #24140f; border-color: var(--orange); color: var(--text); }
+.direct-message { border-left: 2px solid var(--orange); padding-left: 12px; }
+.direct-message>small { color: var(--orange); font: 9px Consolas, monospace; letter-spacing: .8px; }
+@media(max-width:800px) {
+  #direct-dialogs { display: flex; max-height: none; overflow-x: auto; }
+  #direct-dialogs button { flex: 0 0 auto; max-width: 75vw; }
+  .direct-open-row input { width: auto; flex: 1; }
+}

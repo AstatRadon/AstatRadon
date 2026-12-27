@@ -1,0 +1,44 @@
+# PostgreSQL encrypted backups
+
+The backup helper streams a PostgreSQL custom-format dump into age encryption.
+It decrypts and parses the resulting archive with pg_restore before publishing
+it and a SHA-256 checksum. It refuses to overwrite an existing destination.
+No plaintext dump is written by the helper. It does not back up cluster roles,
+server configuration, application secrets or the age identity.
+
+Requirements are Python 3.11+, PostgreSQL client tools compatible with the
+server, and age. Use a PostgreSQL service definition or environment variables
+for connection credentials. Do not put passwords in command arguments.
+Store the age identity separately from the archive and restrict access to both.
+
+Example with a configured PostgreSQL service and an existing recipient
+
+    python3 scripts/Backup-Postgres.py --database service=astatradon --recipient age1... --identity /secure/backup-identity.txt --output /secure/backups/astatradon-20261224.age
+
+The identity must match the recipient. The destination directory must exist
+and support hard links. The temporary encrypted file is created with restrictive
+permissions. A checksum detects accidental changes and does not authenticate
+the archive independently. Copy the encrypted archive to a separate protected
+location and monitor backup failures and available space.
+
+For a recovery drill, use a separate PostgreSQL instance with a compatible
+version. Set PGHOST, PGPORT, PGUSER and the appropriate protected credential
+source for that instance before running the commands. Confirm the destination
+host independently. The helper does not identify production hosts.
+
+    python3 scripts/Verify-PostgresBackup.py --archive /secure/backups/astatradon-20261224.age --identity /secure/backup-identity.txt
+    bash scripts/Restore-PostgresVerification.sh /secure/backups/astatradon-20261224.age /secure/backup-identity.txt astat_verify_drill
+
+The restore helper verifies the checksum and decrypted archive format first.
+It creates a new database with the astat_verify_ prefix, refuses existing
+databases and restores in a single transaction. It prints a table count.
+On failure the newly created database remains for inspection. The helper
+never drops databases. Remove the drill database only after an operator
+confirms its identity and approves removal.
+
+A successful restore and table count do not establish application integrity.
+Compare expected table and record counts, verify Black Vault custody chains
+and test application reads against the isolated database. Recover required
+roles and application encryption keys separately from approved secret storage.
+Do not connect a production application to the drill database. Retention and
+deletion require an operator policy and are not performed by these helpers.

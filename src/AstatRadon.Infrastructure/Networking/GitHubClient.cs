@@ -45,7 +45,10 @@ public sealed partial class GitHubClient(HttpClient client)
 		response.EnsureSuccessStatusCode();
 		using JsonDocument jsonDocument = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
 		RepositoryInfo[] array = (from r in jsonDocument.RootElement.EnumerateArray()
-			select new RepositoryInfo(r.GetProperty("name").GetString() ?? throw new JsonException("GitHub repository name is missing."), r.GetProperty("description").GetString() ?? "", r.GetProperty("html_url").GetString() ?? throw new JsonException("GitHub repository URL is missing."), r.GetProperty("stargazers_count").GetInt32(), r.GetProperty("language").GetString() ?? "—")).ToArray();
+			let name = r.GetProperty("name").GetString()
+			let htmlUrl = r.GetProperty("html_url").GetString()
+			where !string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(htmlUrl) && IsSafeUrl(htmlUrl)
+			select new RepositoryInfo(name!, r.GetProperty("description").GetString() ?? "", htmlUrl!, r.GetProperty("stargazers_count").GetInt32(), r.GetProperty("language").GetString() ?? "—")).ToArray();
 		lock (cache)
 		{
 			cache[owner] = (DateTimeOffset.UtcNow, array);

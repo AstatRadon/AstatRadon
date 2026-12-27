@@ -17,14 +17,19 @@
 
   async function deriveKey(passphrase, salt, usage) {
     const crypto = cryptoApi();
-    const material = await crypto.subtle.importKey('raw', encoder.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
-    return crypto.subtle.deriveKey(
-      { name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ITERATIONS },
-      material,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      [usage]
-    );
+    const passphraseBytes = encoder.encode(passphrase);
+    try {
+      const material = await crypto.subtle.importKey('raw', passphraseBytes, 'PBKDF2', false, ['deriveKey']);
+      return await crypto.subtle.deriveKey(
+        { name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ITERATIONS },
+        material,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        [usage]
+      );
+    } finally {
+      passphraseBytes.fill(0);
+    }
   }
 
   function validateSize(file, maximum, message) {
@@ -42,31 +47,48 @@
       throw new Error('Для шифрования задайте парольную фразу длиной от 12 до 1024 символов.');
     }
 
-    const nameBytes = encoder.encode(safeName(file.name));
-    const typeBytes = encoder.encode(String(file.type || 'application/octet-stream').slice(0, 255));
-    if (nameBytes.length > 65535 || typeBytes.length > 65535) throw new Error('Метаданные файла слишком велики.');
+    let nameBytes, typeBytes, source, payload, ciphertext, container;
+    try {
+      nameBytes = encoder.encode(safeName(file.name));
+      typeBytes = encoder.encode(String(file.type || 'application/octet-stream').slice(0, 255));
+      if (nameBytes.length > 65535 || typeBytes.length > 65535) throw new Error('Метаданные файла слишком велики.');
 
-    const source = new Uint8Array(await file.arrayBuffer());
-    const payload = new Uint8Array(4 + nameBytes.length + typeBytes.length + source.length);
-    const view = new DataView(payload.buffer);
-    view.setUint16(0, nameBytes.length, false);
-    payload.set(nameBytes, 2);
-    const typeOffset = 2 + nameBytes.length;
-    view.setUint16(typeOffset, typeBytes.length, false);
-    payload.set(typeBytes, typeOffset + 2);
-    payload.set(source, typeOffset + 2 + typeBytes.length);
+      source = new Uint8Array(await file.arrayBuffer());
+      if (source.length !== file.size || source.length > MAX_FILE_BYTES) throw new Error('Размер исходного файла изменился во время чтения.');
+      payload = new Uint8Array(4 + nameBytes.length + typeBytes.length + source.length);
+      const view = new DataView(payload.buffer);
+      view.setUint16(0, nameBytes.length, false);
+      payload.set(nameBytes, 2);
+      const typeOffset = 2 + nameBytes.length;
+      view.setUint16(typeOffset, typeBytes.length, false);
+      payload.set(typeBytes, typeOffset + 2);
+      payload.set(source, typeOffset + 2 + typeBytes.length);
 
-    const crypto = cryptoApi();
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const key = await deriveKey(passphrase, salt, 'encrypt');
-    const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, tagLength: 128 }, key, payload));
-    const container = new Uint8Array(MAGIC.length + salt.length + iv.length + ciphertext.length);
-    container.set(MAGIC, 0);
-    container.set(salt, MAGIC.length);
-    container.set(iv, MAGIC.length + salt.length);
-    container.set(ciphertext, MAGIC.length + salt.length + iv.length);
-    return { blob: new Blob([container], { type: 'application/octet-stream' }), name: `evidence-${crypto.randomUUID()}.arve` };
+      const crypto = cryptoApi();
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      try {
+        const key = await deriveKey(passphrase, salt, 'encrypt');
+        ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, tagLength: 128 }, key, payload));
+        container = new Uint8Array(MAGIC.length + salt.length + iv.length + ciphertext.length);
+        container.set(MAGIC, 0);
+        container.set(salt, MAGIC.length);
+        container.set(iv, MAGIC.length + salt.length);
+        container.set(ciphertext, MAGIC.length + salt.length + iv.length);
+        const blob = new Blob([container], { type: 'application/octet-stream' });
+        return { blob, name: `evidence-${crypto.randomUUID()}.arve` };
+      } finally {
+        salt.fill(0);
+        iv.fill(0);
+      }
+    } finally {
+      nameBytes?.fill(0);
+      typeBytes?.fill(0);
+      source?.fill(0);
+      payload?.fill(0);
+      ciphertext?.fill(0);
+      container?.fill(0);
+    }
   }
 
   async function decrypt(file, passphrase) {
@@ -76,41 +98,53 @@
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const headerLength = MAGIC.length + 16 + 12;
-    if (bytes.length < headerLength + 16 || !MAGIC.every((value, index) => bytes[index] === value)) {
-      throw new Error('Файл не является поддерживаемым контейнером ARVE.');
-    }
-    const salt = bytes.slice(MAGIC.length, MAGIC.length + 16);
-    const iv = bytes.slice(MAGIC.length + 16, headerLength);
-    const crypto = cryptoApi();
-    const key = await deriveKey(passphrase, salt, 'decrypt');
-    let payload;
+    let salt, iv, ciphertext, payload, data;
     try {
-      payload = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, tagLength: 128 }, key, bytes.slice(headerLength)));
-    } catch {
-      throw new Error('Не удалось расшифровать файл: пароль неверен или контейнер повреждён.');
-    }
+      if (bytes.length !== file.size) throw new Error('Размер контейнера изменился во время чтения.');
+      const headerLength = MAGIC.length + 16 + 12;
+      if (bytes.length < headerLength + 16 || !MAGIC.every((value, index) => bytes[index] === value)) {
+        throw new Error('Файл не является поддерживаемым контейнером ARVE.');
+      }
+      salt = bytes.slice(MAGIC.length, MAGIC.length + 16);
+      iv = bytes.slice(MAGIC.length + 16, headerLength);
+      ciphertext = bytes.slice(headerLength);
+      const crypto = cryptoApi();
+      const key = await deriveKey(passphrase, salt, 'decrypt');
+      try {
+        payload = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, tagLength: 128 }, key, ciphertext));
+      } catch {
+        throw new Error('Не удалось расшифровать файл: пароль неверен или контейнер повреждён.');
+      }
 
-    if (payload.length < 4) throw new Error('Контейнер повреждён: отсутствуют метаданные.');
-    const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
-    const nameLength = view.getUint16(0, false);
-    const typeLengthOffset = 2 + nameLength;
-    if (typeLengthOffset + 2 > payload.length) throw new Error('Контейнер повреждён: некорректное имя файла.');
-    const typeLength = view.getUint16(typeLengthOffset, false);
-    const dataOffset = typeLengthOffset + 2 + typeLength;
-    if (dataOffset > payload.length) throw new Error('Контейнер повреждён: некорректный тип файла.');
+      if (payload.length < 4) throw new Error('Контейнер повреждён: отсутствуют метаданные.');
+      const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
+      const nameLength = view.getUint16(0, false);
+      const typeLengthOffset = 2 + nameLength;
+      if (typeLengthOffset + 2 > payload.length) throw new Error('Контейнер повреждён: некорректное имя файла.');
+      const typeLength = view.getUint16(typeLengthOffset, false);
+      const dataOffset = typeLengthOffset + 2 + typeLength;
+      if (dataOffset > payload.length) throw new Error('Контейнер повреждён: некорректный тип файла.');
 
-    let name;
-    let type;
-    try {
-      name = safeName(decoder.decode(payload.slice(2, typeLengthOffset)));
-      type = decoder.decode(payload.slice(typeLengthOffset + 2, dataOffset));
-    } catch {
-      throw new Error('Контейнер повреждён: текстовые метаданные некорректны.');
+      let name;
+      let type;
+      try {
+        name = safeName(decoder.decode(payload.subarray(2, typeLengthOffset)));
+        type = decoder.decode(payload.subarray(typeLengthOffset + 2, dataOffset));
+      } catch {
+        throw new Error('Контейнер повреждён: текстовые метаданные некорректны.');
+      }
+      data = payload.slice(dataOffset);
+      if (data.length > MAX_FILE_BYTES) throw new Error('Исходный файл внутри контейнера превышает 20 МиБ.');
+      const blob = new Blob([data], { type: type || 'application/octet-stream' });
+      return { blob, name };
+    } finally {
+      bytes.fill(0);
+      salt?.fill(0);
+      iv?.fill(0);
+      ciphertext?.fill(0);
+      payload?.fill(0);
+      data?.fill(0);
     }
-    const data = payload.slice(dataOffset);
-    if (data.length > MAX_FILE_BYTES) throw new Error('Исходный файл внутри контейнера превышает 20 МиБ.');
-    return { blob: new Blob([data], { type: type || 'application/octet-stream' }), name };
   }
 
   globalThis.astatEvidenceVault = Object.freeze({ encrypt, decrypt, maxFileBytes: MAX_FILE_BYTES });

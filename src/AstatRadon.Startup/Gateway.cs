@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Diagnostics;
 using System.Windows.Forms;
 using System.Net.Http;
+using AstatRadon.Core.Diagnostics;
 using AstatRadon.Core.Models;
 using AstatRadon.Infrastructure.Networking;
 using AstatRadon.Infrastructure.Persistence;
@@ -11,20 +12,23 @@ internal sealed partial class Startup
     // Authentication and account endpoints are reverse-proxied at the domain root.
     // Only /api/health is exposed under the /api prefix.
     private const string PublicApi = "https://astatradon.online/";
-    private readonly HttpClient gatewayHttp = new() { Timeout = TimeSpan.FromSeconds(20) };
-    private readonly LocalStore gatewayStore = new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "local.db"));
+    private readonly HttpClient gatewayHttp = new(AccountHttpHandler.CreateHandler()) { Timeout = TimeSpan.FromSeconds(20) };
+    private readonly LocalStore gatewayStore = new(Path.Combine(AppDataDirectory.Resolve(), "local.db"));
     private readonly Panel gatewayPanel = new();
     private readonly Label gatewayHeading = new();
     private readonly Label gatewayMessage = new();
     private readonly Button tabLogin = new();
     private readonly Button tabRegister = new();
     private readonly Button tabRecovery = new();
+    private Button? loginSubmit;
+    private Button? registerSubmit;
+    private Button? recoverySubmit;
     private readonly Panel loginPage = new();
     private readonly Panel registerPage = new();
     private readonly Panel recoveryPage = new();
     private readonly TextBox loginEmail = new();
     private readonly TextBox loginPassword = new();
+    private readonly TextBox loginTotp = new();
     private readonly TextBox registerName = new();
     private readonly TextBox registerEmail = new();
     private readonly TextBox registerPassword = new();
@@ -35,11 +39,10 @@ internal sealed partial class Startup
     private readonly Button registerConfirmationVisibility = new();
     private readonly Label registerPasswordStrength = new();
     private readonly CheckBox acceptTerms = new();
+    private readonly CheckBox acceptPrivacy = new();
+    private readonly LinkLabel legalDocuments = new();
     private readonly List<ConstellationNode> constellation = new();
     private bool gatewayVisible;
-
-    private string SessionPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "session.dat");
 
     private void BuildGateway()
     {
@@ -69,8 +72,11 @@ internal sealed partial class Startup
         AddField(loginPage, "Электронная почта", loginEmail, 18, 18);
         AddField(loginPage, "Пароль", loginPassword, 18, 102, true);
         AddPasswordVisibility(loginPage, loginPasswordVisibility, loginPassword);
-        AddAction(loginPage, "Войти", 18, 190, LoginFromGateway);
-        AddAction(loginPage, "Отправить письмо подтверждения повторно", 18, 238, ResendFromGateway, secondary: true);
+        AddField(loginPage, "Код TOTP или восстановления (если включена двухфакторная защита)", loginTotp, 18, 186);
+        loginTotp.MaxLength = 40;
+        loginSubmit = AddAction(loginPage, "Войти", 18, 270, LoginFromGateway);
+        AddAction(loginPage, "Отправить письмо подтверждения повторно", 18, 318, ResendFromGateway, secondary: true);
+        AddAction(loginPage, "Продолжить как гость · локальные инструменты", 18, 364, ContinueAsGuest, secondary: true);
 
         ConfigurePage(registerPage);
         AddField(registerPage, "Имя пользователя", registerName, 18, 12);
@@ -87,21 +93,59 @@ internal sealed partial class Startup
         AddField(registerPage, "Повторите пароль", registerConfirmation, 18, 254, true);
         AddPasswordVisibility(registerPage, registerConfirmationVisibility, registerConfirmation);
         acceptTerms.Text = "Я принимаю условия использования";
+        acceptTerms.AccessibleName = "Согласие с условиями использования";
         acceptTerms.ForeColor = Color.FromArgb(190, 190, 201);
         acceptTerms.BackColor = Color.Transparent;
         acceptTerms.SetBounds(18, 324, 400, 26);
+        acceptTerms.TabIndex = 11;
         registerPage.Controls.Add(acceptTerms);
-        AddAction(registerPage, "Создать аккаунт", 18, 366, RegisterFromGateway);
+        acceptPrivacy.Text = "Я принимаю политику конфиденциальности";
+        acceptPrivacy.AccessibleName = "Согласие с политикой конфиденциальности";
+        acceptPrivacy.ForeColor = Color.FromArgb(190, 190, 201);
+        acceptPrivacy.BackColor = Color.Transparent;
+        acceptPrivacy.SetBounds(18, 356, 400, 26);
+        acceptPrivacy.TabIndex = 12;
+        registerPage.Controls.Add(acceptPrivacy);
+        legalDocuments.Text = "Документы: Условия · Политика";
+        legalDocuments.AccessibleName = "Документы регистрации: условия использования и политика конфиденциальности";
+        legalDocuments.LinkColor = Color.FromArgb(255, 120, 73);
+        legalDocuments.ActiveLinkColor = Color.FromArgb(255, 150, 112);
+        legalDocuments.VisitedLinkColor = Color.FromArgb(210, 115, 93);
+        legalDocuments.LinkBehavior = LinkBehavior.HoverUnderline;
+        legalDocuments.SetBounds(18, 386, 386, 22);
+        legalDocuments.TabIndex = 13;
+        const string termsLabel = "Условия";
+        const string privacyLabel = "Политика";
+        int termsLinkStart = legalDocuments.Text.IndexOf(termsLabel, StringComparison.Ordinal);
+        int privacyLinkStart = legalDocuments.Text.IndexOf(privacyLabel, StringComparison.Ordinal);
+        legalDocuments.Links.Add(termsLinkStart, termsLabel.Length, "https://astatradon.online/terms/");
+        legalDocuments.Links.Add(privacyLinkStart, privacyLabel.Length, "https://astatradon.online/privacy/");
+        legalDocuments.LinkClicked += (_, e) =>
+        {
+            if (e.Link?.LinkData is not string destination ||
+                !Uri.TryCreate(destination, UriKind.Absolute, out var uri) ||
+                !uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+                !uri.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase))
+                return;
+            try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
+            catch (Exception ex) { SetGatewayMessage("Не удалось открыть документ: " + ex.Message, true); }
+        };
+        registerPage.Controls.Add(legalDocuments);
+        registerSubmit = AddAction(registerPage, "Создать аккаунт", 18, 420, RegisterFromGateway);
+        registerSubmit.TabIndex = 14;
 
         ConfigurePage(recoveryPage);
         AddField(recoveryPage, "Электронная почта", recoveryEmail, 18, 18);
-        AddAction(recoveryPage, "Восстановить пароль", 18, 102, ResetFromGateway);
+        recoverySubmit = AddAction(recoveryPage, "Восстановить пароль", 18, 102, ResetFromGateway);
         AddAction(recoveryPage, "Переотправить подтверждение", 18, 150, ResendFromGateway, secondary: true);
 
         gatewayMessage.ForeColor = Color.FromArgb(153, 153, 170);
         gatewayMessage.Font = new Font("Segoe UI", 9);
         gatewayMessage.AutoSize = false;
         gatewayMessage.TextAlign = ContentAlignment.MiddleCenter;
+        gatewayMessage.AccessibleName = "Статус ASTAT Gateway";
+        gatewayMessage.AccessibleRole = AccessibleRole.StatusBar;
+        gatewayMessage.LiveSetting = System.Windows.Forms.Automation.AutomationLiveSetting.Polite;
         gatewayPanel.Controls.Add(gatewayMessage);
         SelectGatewayPage(loginPage);
         LayoutGateway();
@@ -143,6 +187,8 @@ internal sealed partial class Startup
         input.BorderStyle = BorderStyle.FixedSingle;
         input.Font = new Font("Segoe UI", 11);
         input.UseSystemPasswordChar = secret;
+        input.AccessibleName = label;
+        input.AccessibleDescription = secret ? "Защищённое поле ввода." : label;
         input.SetBounds(left, top + 23, 386, 34);
         page.Controls.Add(caption);
         page.Controls.Add(input);
@@ -187,7 +233,7 @@ internal sealed partial class Startup
         registerPasswordStrength.ForeColor = state.Color;
     }
 
-    private void AddAction(Panel page, string label, int left, int top, Func<Task> action, bool secondary = false)
+    private Button AddAction(Panel page, string label, int left, int top, Func<Task> action, bool secondary = false)
     {
         var button = new Button
         {
@@ -209,6 +255,7 @@ internal sealed partial class Startup
             finally { button.Enabled = true; }
         };
         page.Controls.Add(button);
+        return button;
     }
 
     private void SelectGatewayPage(Panel page)
@@ -216,6 +263,7 @@ internal sealed partial class Startup
         loginPage.Visible = page == loginPage;
         registerPage.Visible = page == registerPage;
         recoveryPage.Visible = page == recoveryPage;
+        AcceptButton = page == loginPage ? loginSubmit : page == registerPage ? registerSubmit : recoverySubmit;
         gatewayHeading.Text = page == loginPage ? "ASTAT GATEWAY · ВХОД" :
             page == registerPage ? "ASTAT GATEWAY · РЕГИСТРАЦИЯ" : "ASTAT GATEWAY · ДОСТУП";
         LayoutGateway();
@@ -225,7 +273,7 @@ internal sealed partial class Startup
     {
         if (gatewayPanel.IsDisposed) return;
         int width = Math.Min(460, Math.Max(360, ClientSize.Width - 40));
-        int height = registerPage.Visible ? 600 : loginPage.Visible ? 510 : 460;
+        int height = registerPage.Visible ? 660 : loginPage.Visible ? 600 : 460;
         int top = Math.Max(16, (ClientSize.Height - height) / 2 + 56);
         top = Math.Min(top, Math.Max(16, ClientSize.Height - height - 16));
         gatewayPanel.SetBounds((ClientSize.Width - width) / 2, top, width, height);
@@ -234,12 +282,14 @@ internal sealed partial class Startup
         tabRegister.SetBounds(26 + (width - 52) / 3, 48, (width - 52) / 3, 34);
         tabRecovery.SetBounds(34 + 2 * (width - 52) / 3, 48, (width - 52) / 3, 34);
         foreach (var page in new[] { loginPage, registerPage, recoveryPage })
-            page.SetBounds(18, 94, width - 36, page == registerPage ? 438 : page == loginPage ? 342 : 300);
-        foreach (var textBox in new[] { loginEmail, loginPassword, registerName, registerEmail, registerPassword, registerConfirmation, recoveryEmail })
+            page.SetBounds(18, 94, width - 36, page == registerPage ? 474 : page == loginPage ? 408 : 300);
+        foreach (var textBox in new[] { loginEmail, loginPassword, loginTotp, registerName, registerEmail, registerPassword, registerConfirmation, recoveryEmail })
             textBox.Width = width - 74;
         foreach (var button in new[] { loginPage, registerPage, recoveryPage }.SelectMany(page => page.Controls.OfType<Button>()))
             button.Width = width - 74;
         acceptTerms.Width = width - 74;
+        acceptPrivacy.Width = width - 74;
+        legalDocuments.Width = width - 74;
         foreach (var (input, button) in new[]
         {
             (loginPassword, loginPasswordVisibility),
@@ -257,6 +307,7 @@ internal sealed partial class Startup
     private void ShowGateway(string message = "Войдите, чтобы открыть рабочее пространство.")
     {
         gatewayVisible = true;
+        Text = "AstatRadon · ASTAT Gateway";
         expanded = false;
         log.Visible = false;
         details.Visible = false;
@@ -327,8 +378,8 @@ internal sealed partial class Startup
         using var labelFont = new Font("Consolas", 8, FontStyle.Regular, GraphicsUnit.Pixel);
         using var labelBrush = new SolidBrush(Color.FromArgb(30, 180, 180, 195));
         graphics.DrawString("NODE / 064", labelFont, labelBrush, 28, 30);
-        graphics.DrawString("TRACE: SECURE", labelFont, labelBrush, width - 142, 30);
-        graphics.DrawString("LINK / SIGNAL", labelFont, labelBrush, 28, height - 44);
+        graphics.DrawString("КАНАЛ: ЗАЩИЩЁН", labelFont, labelBrush, width - 142, 30);
+        graphics.DrawString("СВЯЗЬ / СИГНАЛ", labelFont, labelBrush, 28, height - 44);
 
         if (gatewayVisible)
         {
@@ -354,23 +405,43 @@ internal sealed partial class Startup
     {
         string email = loginEmail.Text.Trim();
         string password = loginPassword.Text;
+        string totp = loginTotp.Text.Trim();
         SetGatewayMessage("Проверяю аккаунт…", false);
         try
         {
-            var profile = await Task.Run(async () =>
+            var authenticated = await Task.Run(async () =>
             {
                 AccountClient account = await CreateAccountClientAsync();
-                await account.LoginAsync(new LoginRequest(email, password));
+                await account.LoginAsync(new LoginRequest(email, password, TotpCode: totp));
                 var result = await account.ProfileAsync();
                 if (!result.EmailConfirmed) throw new InvalidOperationException("Сначала подтвердите адрес по ссылке из письма.");
-                pendingStartupSession = account.Session ?? throw new InvalidOperationException("Сервер не вернул сессию.");
-                return result;
+                return (Profile: result, Session: account.Session);
             });
+            if (authenticated.Session is null) throw new InvalidOperationException("Сервер не выдал сессию входа.");
+            await LoginHandoff.WriteAsync(authenticated.Session);
             loginPassword.Clear();
-            SetGatewayMessage("Здравствуйте, " + profile.UserName + ". Открываю AstatRadon…", false);
+            loginTotp.Clear();
+            SetGatewayMessage("Здравствуйте, " + authenticated.Profile.UserName + ". Открываю AstatRadon…", false);
             await OpenDesktop();
         }
-        catch (Exception ex) { loginPassword.Clear(); LogGatewayFailure("login", ex); SetGatewayMessage(ExplainGatewayError(ex), true); }
+        catch (Exception ex)
+        {
+            LoginHandoff.ClearPending();
+            if (!ShouldRetainLoginPasswordForRetry(ex)) loginPassword.Clear();
+            loginTotp.Clear();
+            LogGatewayFailure("login", ex);
+            SetGatewayMessage(ExplainGatewayError(ex), true);
+        }
+    }
+
+    private async Task ContinueAsGuest()
+    {
+        loginEmail.Clear();
+        loginPassword.Clear();
+        loginTotp.Clear();
+        LoginHandoff.ClearPending();
+        SetGatewayMessage("Открываю локальный гостевой режим без входа…", false);
+        await OpenDesktop(guestOffline: true);
     }
 
     private async Task RegisterFromGateway()
@@ -380,6 +451,7 @@ internal sealed partial class Startup
         string password = registerPassword.Text;
         string confirmation = registerConfirmation.Text;
         bool termsAccepted = acceptTerms.Checked;
+        bool privacyAccepted = acceptPrivacy.Checked;
         SetGatewayMessage("Отправляю письмо для подтверждения…", false);
         try
         {
@@ -389,8 +461,10 @@ internal sealed partial class Startup
                 if (!string.Equals(password, confirmation, StringComparison.Ordinal))
                     throw new ArgumentException("Пароли не совпадают.");
                 if (!termsAccepted) throw new ArgumentException("Для регистрации нужно принять условия использования.");
+                if (!privacyAccepted) throw new ArgumentException("Для регистрации нужно принять политику конфиденциальности.");
                 AccountClient account = await CreateAccountClientAsync();
-                await account.RegisterAsync(new RegisterRequest(userName, email, password, true));
+                await account.RegisterAsync(new RegisterRequest(userName, email, password, true, true,
+                    LegalDocumentVersions.Terms, LegalDocumentVersions.Privacy));
             });
             loginEmail.Text = email;
             registerPassword.Clear();
@@ -401,9 +475,12 @@ internal sealed partial class Startup
         catch (Exception ex) { LogGatewayFailure("register", ex); SetGatewayMessage(ExplainGatewayError(ex), true); }
     }
 
-    private Task ResendFromGateway() => RunGatewayEmailActionAsync(
-        string.IsNullOrWhiteSpace(loginEmail.Text) ? (registerPage.Visible ? registerEmail.Text : recoveryEmail.Text) : loginEmail.Text,
-        resend: true);
+    private Task ResendFromGateway()
+    {
+        string email = loginPage.Visible ? loginEmail.Text :
+            registerPage.Visible ? registerEmail.Text : recoveryEmail.Text;
+        return RunGatewayEmailActionAsync(email, resend: true);
+    }
 
     private Task ResetFromGateway() => RunGatewayEmailActionAsync(recoveryEmail.Text, resend: false);
 
@@ -439,16 +516,6 @@ internal sealed partial class Startup
         return account;
     }
 
-    private async Task<bool> TryRestoreGatewaySessionAsync()
-    {
-        // Device Trust is not implemented yet; discard legacy disk sessions and require a fresh login.
-        try { if (File.Exists(SessionPath)) File.Delete(SessionPath); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        await Task.CompletedTask;
-        return false;
-    }
-
     private static string ExplainGatewayError(Exception exception)
     {
         Exception cause = exception.GetBaseException();
@@ -458,7 +525,7 @@ internal sealed partial class Startup
         {
             return apiException.StatusCode switch
             {
-                System.Net.HttpStatusCode.Unauthorized => "Вход не выполнен. Проверьте пароль и подтвердите email по ссылке из письма.",
+                System.Net.HttpStatusCode.Unauthorized => apiException.Message,
                 System.Net.HttpStatusCode.BadRequest => "Сервер отклонил введённые данные (HTTP 400). Проверьте email и заполненные поля.",
                 System.Net.HttpStatusCode.NotFound => "Маршрут авторизации не найден (HTTP 404). Обновите адрес API в настройках приложения.",
                 System.Net.HttpStatusCode.TooManyRequests => "Слишком много попыток. Подождите и попробуйте снова.",
@@ -473,20 +540,34 @@ internal sealed partial class Startup
         return "Не удалось выполнить запрос. Проверьте введённые данные и повторите попытку.";
     }
 
+    private static bool ShouldRetainLoginPasswordForRetry(Exception exception)
+    {
+        Exception cause = exception.GetBaseException();
+        if (cause is HttpRequestException or TaskCanceledException) return true;
+        return cause is AccountApiException apiException &&
+            apiException.StatusCode is System.Net.HttpStatusCode.RequestTimeout
+                or System.Net.HttpStatusCode.InternalServerError
+                or System.Net.HttpStatusCode.BadGateway
+                or System.Net.HttpStatusCode.ServiceUnavailable
+                or System.Net.HttpStatusCode.GatewayTimeout;
+    }
+
     private static void LogGatewayFailure(string operation, Exception exception)
     {
         try
         {
-            string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon");
+            string directory = AppDataDirectory.Resolve();
             Directory.CreateDirectory(directory);
             string details = exception is AccountApiException api
                 ? " HTTP=" + (int)api.StatusCode
                 : " Exception=" + exception.GetBaseException().GetType().Name;
-            File.AppendAllText(Path.Combine(directory, "gateway.log"),
-                DateTimeOffset.UtcNow.ToString("O") + " " + operation + details + Environment.NewLine);
+            BoundedDiagnosticFile.Append(Path.Combine(directory, "gateway.log"),
+                DateTimeOffset.UtcNow.ToString("O") + " " + operation + details + Environment.NewLine,
+                maximumBytes: 128_000);
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
+        catch (ArgumentOutOfRangeException) { }
     }
 
 }

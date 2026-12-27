@@ -37,6 +37,8 @@
     document.body.append(dialog);
 
     let downloadUrl = null;
+    let operationInProgress = false;
+    dialog.addEventListener('cancel', event => { if (operationInProgress) event.preventDefault(); });
     function clearDownload() { if (downloadUrl) URL.revokeObjectURL(downloadUrl); downloadUrl = null; }
     function updateMode() {
       const decrypting = mode.value === 'decrypt';
@@ -51,19 +53,25 @@
     close.addEventListener('click', () => { clearDownload(); password.value = ''; dialog.close(); dialog.remove(); });
     dialog.addEventListener('close', () => { clearDownload(); password.value = ''; dialog.remove(); });
     run.addEventListener('click', async () => {
-      run.disabled = true; clearDownload();
+      operationInProgress = true;
+      run.disabled = true; close.disabled = true; mode.disabled = true; file.disabled = true; password.disabled = true; clearDownload();
       try {
         const selected = file.files?.[0];
         if (!selected) throw new Error('Сначала выберите файл.');
         status.textContent = mode.value === 'encrypt' ? 'Шифрование выполняется локально…' : 'Расшифрование и проверка целостности…';
-        const result = await window.astatEvidenceVault[mode.value](selected, password.value);
+        const passphrase = password.value;
+        password.value = '';
+        const result = await window.astatEvidenceVault[mode.value](selected, passphrase);
         downloadUrl = URL.createObjectURL(result.blob);
         const link = document.createElement('a'); link.href = downloadUrl; link.download = result.name; link.textContent = `Скачать ${result.name}`; link.className = 'secondary';
         status.replaceChildren(document.createTextNode('Готово. '), link);
-        password.value = '';
       } catch (error) {
         status.textContent = error instanceof Error ? error.message : 'Операция не выполнена.';
-      } finally { run.disabled = false; }
+      } finally {
+        password.value = '';
+        run.disabled = false; close.disabled = false; mode.disabled = false; file.disabled = false; password.disabled = false;
+        operationInProgress = false;
+      }
     });
     dialog.showModal();
   };

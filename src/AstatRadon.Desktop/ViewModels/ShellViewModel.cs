@@ -8,6 +8,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,18 +20,50 @@ using AstatRadon.Desktop.Services;
 using AstatRadon.Infrastructure.Networking;
 using AstatRadon.Infrastructure.Persistence;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.ComponentModel.__Internals;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Storage;
 
 namespace AstatRadon.Desktop.ViewModels;
 
-public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient account, SessionVault vault, ToolViewModel tool, AuthorizedHttpHeaderChecker headerChecker, ToolPackageStore packageStore, LinuxToolRunner linuxToolRunner, AvatarStore avatarStore, ILogger<ShellViewModel> logger) : ObservableObject
+public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient account, SessionVault vault, DeviceTrustVault trustVault, ToolViewModel tool, AuthorizedHttpHeaderChecker headerChecker, ToolPackageStore packageStore, LinuxToolRunner linuxToolRunner, AvatarStore avatarStore, ILogger<ShellViewModel> logger) : ObservableObject
 {
+	private DispatcherQueue? uiDispatcher;
+
+	public void SetUiDispatcher(DispatcherQueue dispatcher) => uiDispatcher = dispatcher;
+
+	private Task OnUiThreadAsync(Action action)
+	{
+		var dispatcher = uiDispatcher;
+		if (dispatcher is null || dispatcher.HasThreadAccess)
+		{
+			action();
+			return Task.CompletedTask;
+		}
+
+		var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+		if (!dispatcher.TryEnqueue(() =>
+		{
+			try
+			{
+				action();
+				completion.TrySetResult(true);
+			}
+			catch (Exception exception)
+			{
+				completion.TrySetException(exception);
+			}
+		}))
+		{
+			completion.TrySetException(new InvalidOperationException("Не удалось очистить состояние аккаунта в интерфейсе."));
+		}
+		return completion.Task;
+	}
+
 	private readonly SemaphoreSlim accountGate = new SemaphoreSlim(1, 1);
 
 	private int activeOperations;
@@ -168,6 +201,42 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	}
 
 	public ObservableCollection<SessionInfo> Sessions { get; } = new ObservableCollection<SessionInfo>();
+	private bool canModerateCommunity;
+	public bool CanModerateCommunity
+	{
+		get => canModerateCommunity;
+		private set => SetProperty(ref canModerateCommunity, value);
+	}
+	private bool canManageUsers;
+	private AccountCapabilities? serverCapabilities;
+	public AccountCapabilities? ServerCapabilities
+	{
+		get => serverCapabilities;
+		private set => SetProperty(ref serverCapabilities, value);
+	}
+	public bool CanManageUsers
+	{
+		get => canManageUsers;
+		private set => SetProperty(ref canManageUsers, value);
+	}
+	private bool canViewAuditLogs;
+	public bool CanViewAuditLogs
+	{
+		get => canViewAuditLogs;
+		private set => SetProperty(ref canViewAuditLogs, value);
+	}
+	private bool canManageProfessionalStatuses;
+	public bool CanManageProfessionalStatuses
+	{
+		get => canManageProfessionalStatuses;
+		private set => SetProperty(ref canManageProfessionalStatuses, value);
+	}
+	private bool canManageSupport;
+	public bool CanManageSupport
+	{
+		get => canManageSupport;
+		private set => SetProperty(ref canManageSupport, value);
+	}
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
 	[ExcludeFromCodeCoverage]
 	public bool CanManageRoles
@@ -366,15 +435,6 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		new ModerationOption("review-pass", "Отметить проверку пройденной")
 	});
 
-	public IReadOnlyList<RoleOption> AvailableRoles { get; } = new _003C_003Ez__ReadOnlyArray<RoleOption>(new RoleOption[5]
-	{
-		new RoleOption("Admin", "Администратор", "#F97316"),
-		new RoleOption("Moderator", "Модератор", "#EAB308"),
-		new RoleOption("Analyst", "Аналитик", "#38BDF8"),
-		new RoleOption("Member", "Участник", "#A78BFA"),
-		new RoleOption("Guest", "Гость", "#94A3B8")
-	});
-
 	public ToolViewModel Tool { get; } = tool;
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
 	[ExcludeFromCodeCoverage]
@@ -502,6 +562,24 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			}
 		}
 	}
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool RememberMe
+	{
+		get
+		{
+			return field;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(field, value))
+			{
+				OnPropertyChanging(nameof(RememberMe));
+				field = value;
+				OnPropertyChanged(nameof(RememberMe));
+			}
+		}
+	} = false;
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
 	[ExcludeFromCodeCoverage]
 	public string Email
@@ -721,6 +799,19 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 				OnPropertyChanging(nameof(ProfileRoleName));
 				field = value;
 				OnPropertyChanged(nameof(ProfileRoleName));
+			}
+		}
+	} = "";
+	public string AccountPlan
+	{
+		get => field;
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(field, value))
+			{
+				OnPropertyChanging(nameof(AccountPlan));
+				field = value;
+				OnPropertyChanged(nameof(AccountPlan));
 			}
 		}
 	} = "";
@@ -1031,7 +1122,6 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			{
 				OnPropertyChanging(nameof(SelectedImportedPackage));
 				field = value;
-				OnSelectedImportedPackageChanged(value);
 				OnPropertyChanged(nameof(SelectedImportedPackage));
 			}
 		}
@@ -1332,15 +1422,14 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			catch (AccountApiException ex2) when (ex2.StatusCode == HttpStatusCode.Unauthorized)
 			{
 				account.Restore(null);
-				ProfileText = "Сессия недействительна. Войдите снова.";
-				Sessions.Clear();
+				ClearAuthenticatedUiState("Сессия недействительна. Войдите снова.");
 				throw;
 			}
 			finally
 			{
 				try
 				{
-					await vault.SaveAsync(null);
+					await vault.SaveAsync(RememberMe ? account.Session : null);
 				}
 				finally
 				{
@@ -1375,7 +1464,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		return AccountAction(async () =>
 		{
-			if (SelectedSession is SessionInfo selected)
+			if (SelectedSession is { } selected)
 			{
 				await account.RevokeSessionAsync(selected);
 				Sessions.Remove(selected);
@@ -1446,11 +1535,10 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		return AccountAction(async () =>
 		{
-			if (SelectedAdminUser is null)
+			if (SelectedAdminUser is not { } target)
 			{
 				throw new ArgumentException("Выберите пользователя.");
 			}
-			AdminUserInfo target = SelectedAdminUser;
 			await account.AssignRoleAsync(target.UserName, SelectedRole);
 			await RefreshAdminUsersAsync(target.UserName);
 		}, "Роль пользователя обновлена.");
@@ -1459,19 +1547,19 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		return AccountAction(async () =>
 		{
-			if (SelectedAdminUser is null)
+			if (SelectedAdminUser is not { } target)
 			{
 				throw new ArgumentException("Выберите пользователя.");
 			}
 			AccountValidation.ValidateUserName(AdminNewUserName);
-			await RefreshAdminUsersAsync((await account.RenameManagedUserAsync(SelectedAdminUser.UserName, AdminNewUserName)).UserName);
+			await RefreshAdminUsersAsync((await account.RenameManagedUserAsync(target.UserName, AdminNewUserName)).UserName);
 		}, "Профиль пользователя обновлён.");
 	}
 	private Task ModerateSelectedUserAsync()
 	{
 		return AccountAction(async () =>
 		{
-			if (SelectedAdminUser is null)
+			if (SelectedAdminUser is not { } user)
 			{
 				throw new ArgumentException("Выберите пользователя.");
 			}
@@ -1490,7 +1578,6 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 				}
 				durationMinutes = checked(AdminModerationDurationDays * 1440);
 			}
-			AdminUserInfo user = SelectedAdminUser;
 			await account.ModerateUserAsync(new ModerationRequest(user.UserName, SelectedModerationAction, AdminModerationReason.Trim(), durationMinutes));
 			AdminModerationReason = "";
 			await RefreshAdminUsersAsync(user.UserName);
@@ -1547,16 +1634,14 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		catch (AccountApiException ex2) when (ex2.StatusCode == HttpStatusCode.Unauthorized)
 		{
 			account.Restore(null);
-			HasProfileAccount = false;
-			ProfileAvatar = null;
-			ProfileText = "Сессия недействительна. Войдите снова.";
+			ClearAuthenticatedUiState("Сессия недействительна. Войдите снова.");
 		}
 		catch (HttpRequestException)
 		{
 		}
 		finally
 		{
-			await vault.SaveAsync(null);
+			await vault.SaveAsync(RememberMe ? account.Session : null);
 			accountGate.Release();
 		}
 	}
@@ -1570,9 +1655,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			{
 				throw new ArgumentException("Введите пароль.");
 			}
-			await account.LoginAsync(new LoginRequest(Email, password));
-			await vault.SaveAsync(null);
-			await LoadProfile();
+			await AuthenticateAndLoadProfileAsync(new LoginRequest(Email, password));
 		}, "Проверка пройдена, доступ восстановлен.");
 	}
 
@@ -1613,7 +1696,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		}
 		finally
 		{
-			if (pendingSaves.TryGetValue(snapshot.Id, out CancellationTokenSource? value) && value is not null && value == cancellation)
+			if (pendingSaves.TryGetValue(snapshot.Id, out CancellationTokenSource? value) && value == cancellation)
 			{
 				pendingSaves.Remove(snapshot.Id);
 			}
@@ -1704,12 +1787,8 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		});
 	}
 
-	public async Task RestoreAccountAsync(SessionResponse? startupSession = null)
+	public async Task RestoreAccountAsync(Func<Task<string?>>? requestTrustedSecondFactor = null)
 	{
-		// Persistent refresh-token sign-in is disabled until cryptographic Device Trust is implemented.
-		// Always discard sessions written by older builds before showing the Gateway.
-		account.Restore(null);
-		await vault.SaveAsync(null);
 		if (ApiUrl.Length <= 0)
 		{
 			return;
@@ -1717,12 +1796,70 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		await AccountAction(async () =>
 		{
 			account.Configure(ApiUrl);
-			account.Restore(startupSession);
-			if (startupSession is not null)
+			RememberMe = false;
+			var handoff = await LoginHandoff.TakeAsync();
+			account.Restore(handoff);
+			await vault.SaveAsync(null);
+			if (handoff is null)
 			{
-				if (startupSession.ExpiresAt <= DateTimeOffset.UtcNow)
-					throw new InvalidOperationException("Сессия входа истекла. Войдите ещё раз.");
+				if (await store.GetSettingAsync("deviceTrustEnabled") == "true")
+				{
+					var secondFactorRequested = false;
+					try
+					{
+						try { await account.LoginTrustedDeviceAsync(trustVault); }
+						catch (AccountApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized && ex.Message.Contains("двухфакторной", StringComparison.OrdinalIgnoreCase))
+						{
+							secondFactorRequested = true;
+							var code = requestTrustedSecondFactor is null ? null : await requestTrustedSecondFactor();
+							if (string.IsNullOrWhiteSpace(code))
+							{
+								account.Restore(null);
+								Status = "Вход с доверенного устройства отменён. Можно войти через ASTAT Gateway.";
+								return;
+							}
+							await account.LoginTrustedDeviceAsync(trustVault, code.Trim());
+						}
+						await LoadProfile();
+						Status = "Вход выполнен с доверенного устройства по криптографической проверке.";
+						return;
+					}
+					catch (AccountApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+					{
+						account.Restore(null);
+						if (secondFactorRequested)
+							Status = "Код TOTP или резервный код не принят. Доверие устройства сохранено; повторите вход через Gateway или попробуйте снова.";
+						else if (ex.Message.Contains("двухфакторной", StringComparison.OrdinalIgnoreCase))
+							Status = "Для доверенного входа требуется свежий TOTP или резервный код.";
+						else
+						{
+							trustVault.Delete(); await store.SetSettingAsync("deviceTrustEnabled", "false");
+							Status = "Доверие устройства отозвано или изменились данные установки. Войдите через Gateway.";
+						}
+						return;
+					}
+					catch (HttpRequestException) { account.Restore(null); Status = "Сервер доверия недоступен. Проверьте соединение или войдите через Gateway."; return; }
+					catch (Exception ex) when (ex is CryptographicException or NotSupportedException)
+					{
+						account.Restore(null);
+						trustVault.Delete();
+						await store.SetSettingAsync("deviceTrustEnabled", "false");
+						Status = "Ключ доверенного устройства недоступен. Автоматический вход отключён; войдите через ASTAT Gateway.";
+						return;
+					}
+				}
+				Status = "Для входа в аккаунт введите email и пароль. Автоматический вход с доверенного устройства отключён.";
+				return;
+			}
+			try
+			{
 				await LoadProfile();
+				Status = "Вход подтверждён через ASTAT Gateway.";
+			}
+			catch
+			{
+				account.Restore(null);
+				throw;
 			}
 		});
 	}
@@ -1763,7 +1900,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		return Guard(async () =>
 		{
-			if (ApiUrl.Length > 0 && (!Uri.TryCreate(ApiUrl, UriKind.Absolute, out Uri? result) || result.Scheme != "https"))
+			if (ApiUrl.Length > 0 && (!Uri.TryCreate(ApiUrl, UriKind.Absolute, out Uri? result) || result is null || result.Scheme != "https"))
 			{
 				throw new ArgumentException("API должен использовать HTTPS.");
 			}
@@ -1799,13 +1936,11 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			{
 				throw new ArgumentException("Введите пароль.");
 			}
-			await account.LoginAsync(new LoginRequest(Email, password));
-			await vault.SaveAsync(null);
-			await LoadProfile();
+			await AuthenticateAndLoadProfileAsync(new LoginRequest(Email, password));
 		}, "Вход выполнен.");
 	}
 
-	public Task RegisterAsync(string password, string confirmation, bool accepted)
+	public Task RegisterAsync(string password, string confirmation, bool acceptedTerms, bool acceptedPrivacy)
 	{
 		return Guard(async () =>
 		{
@@ -1816,11 +1951,16 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			{
 				throw new ArgumentException("Пароли не совпадают.");
 			}
-			if (!accepted)
+			if (!acceptedTerms)
 			{
 				throw new ArgumentException("Необходимо принять условия использования.");
 			}
-			await account.RegisterAsync(new RegisterRequest(UserName, Email, password, accepted));
+			if (!acceptedPrivacy)
+			{
+				throw new ArgumentException("Необходимо принять политику конфиденциальности.");
+			}
+			await account.RegisterAsync(new RegisterRequest(UserName, Email, password, true, true,
+				LegalDocumentVersions.Terms, LegalDocumentVersions.Privacy));
 		}, "Если регистрация доступна, письмо отправлено. Подтвердите почту перед входом.");
 	}
 	private Task ForgotAsync()
@@ -1836,14 +1976,38 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		return AccountAction(LoadProfile);
 	}
 
+	private async Task AuthenticateAndLoadProfileAsync(LoginRequest request)
+	{
+		await account.LoginAsync(request);
+		try
+		{
+			await LoadProfile();
+		}
+		catch
+		{
+			account.Restore(null);
+			ClearAuthenticatedUiState("Не удалось загрузить профиль. Войдите снова.");
+			await vault.SaveAsync(null);
+			throw;
+		}
+	}
+
 	private async Task LoadProfile()
 	{
 		ProfileResponse p = await account.ProfileAsync();
+		var capabilities = p.Capabilities;
+		ServerCapabilities = capabilities;
+		IsOwner = capabilities?.IsOwner == true;
+		CanModerateCommunity = capabilities?.CanModerateCommunity == true;
+		CanManageUsers = capabilities?.CanManageUsers == true;
+		CanViewAuditLogs = capabilities?.CanViewAuditLogs == true;
+		CanManageRoles = capabilities?.CanManageRoles == true;
+		CanManageProfessionalStatuses = capabilities?.CanManageProfessionalStatuses == true;
+		CanManageSupport = capabilities?.CanManageSupport == true;
 		IReadOnlyList<string> source = p.Roles ?? Array.Empty<string>();
-		IsOwner = source.Contains("Owner", StringComparer.Ordinal);
-		CanManageRoles = IsOwner || source.Contains("Admin", StringComparer.Ordinal);
 		string role = source.FirstOrDefault() ?? "Guest";
 		UserName = p.UserName;
+		AccountPlan = p.Plan;
 		Email = p.Email;
 		ProfileAccountId = p.Id;
 		HasProfileAccount = true;
@@ -1872,22 +2036,61 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		ProfileText = $"{p.UserName}\n{p.Email}\nТариф: {p.Plan}\nПочта подтверждена\nДата регистрации: {p.CreatedAt:d}";
 		IsApplicationLocked = false;
 		await store.SetSettingAsync("accountModerationLock", "false");
-		await vault.SaveAsync(null);
+		if (RememberMe)
+		{
+			await vault.SaveAsync(account.Session);
+		}
 	}
 	private Task LogoutAsync()
 	{
 		return AccountAction(async () =>
 		{
-			await account.LogoutAsync();
-			await vault.SaveAsync(null);
-			CanManageRoles = false;
-			IsOwner = false;
-			HasProfileAccount = false;
-			ProfileAccountId = null;
-			ProfileAvatar = null;
-			AdminUsers.Clear();
-			ProfileText = "Вы вышли из аккаунта.";
+			try
+			{
+				await account.LogoutAsync();
+			}
+			catch (Exception ex)
+			{
+				throw new InvalidOperationException("Локальный выход выполнен, но сервер не подтвердил отзыв сессии. Проверьте активные сессии на сайте.", ex);
+			}
+			finally
+			{
+				account.Restore(null);
+				try { await vault.SaveAsync(null); }
+				finally { await OnUiThreadAsync(() => ClearAuthenticatedUiState("Вы вышли из аккаунта на этом устройстве.")); }
+			}
 		}, "Сессия отозвана на сервере.");
+	}
+	private void ClearAuthenticatedUiState(string profileMessage)
+	{
+		ServerCapabilities = null;
+		CanManageRoles = false;
+		CanManageProfessionalStatuses = false;
+		CanManageSupport = false;
+		CanModerateCommunity = false;
+		CanManageUsers = false;
+		CanViewAuditLogs = false;
+		IsOwner = false;
+		HasProfileAccount = false;
+		ProfileAccountId = null;
+		AccountPlan = "";
+		UserName = "";
+		Email = "";
+		ProfileRoleName = "";
+		ProfileRoleBrush = RoleOption.CreateBrush("#94A3B8");
+		ProfileAvatar = null;
+		IsMuted = false;
+		ModerationWarnings.Clear();
+		ModerationWarningText = "";
+		AdminUsers.Clear();
+		SelectedAdminUser = null;
+		AdminQuery = "";
+		AdminModerationReason = "";
+		Sessions.Clear();
+		SelectedSession = null;
+		NewUserName = "";
+		NewEmail = "";
+		ProfileText = profileMessage;
 	}
 	private Task GenerateAsync()
 	{
@@ -1949,7 +2152,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		return Guard(async () =>
 		{
-		string? id = SelectedNote?.Id;
+			string? id = SelectedNote?.Id;
 			if (id != null)
 			{
 				await FlushNotesAsync();
@@ -2018,7 +2221,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 				throw new InvalidOperationException("Войдите в профиль, чтобы добавить аватар.");
 			}
 			await avatarStore.SaveAsync(ProfileAccountId, file);
-		BitmapImage? profileAvatar = await avatarStore.LoadAsync(ProfileAccountId);
+			BitmapImage? profileAvatar = await avatarStore.LoadAsync(ProfileAccountId);
 			ProfileAvatar = profileAvatar;
 		}, "Аватар сохранён на этом компьютере.");
 	}
@@ -2044,6 +2247,12 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			ImportedPackages.Add(item);
 		}
+	}
+
+	public async Task SelectImportedPackageAsync(ImportedToolPackage? package)
+	{
+		SelectedImportedPackage = package;
+		await LoadLinuxEntryFilesAsync(package);
 	}
 
 	private async Task LoadLinuxEntryFilesAsync(ImportedToolPackage? package)
@@ -2097,7 +2306,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 				throw new ArgumentException("Выберите ZIP-пакет, дистрибутив WSL и файл запуска.");
 			}
 			LinuxToolOutput = "Запуск в WSL…";
-			LinuxToolRunResult linuxToolRunResult = await linuxToolRunner.RunAsync(SelectedImportedPackage, SelectedLinuxDistro, SelectedLinuxEntryFile, SelectedLinuxRuntime);
+			LinuxToolRunResult linuxToolRunResult = await linuxToolRunner.RunAsync(SelectedImportedPackage!, SelectedLinuxDistro!, SelectedLinuxEntryFile!, SelectedLinuxRuntime);
 			LinuxToolOutput = $"Код завершения: {linuxToolRunResult.ExitCode}\n\n{linuxToolRunResult.Output}";
 			Status = ((linuxToolRunResult.ExitCode == 0) ? "Linux-инструмент завершился успешно." : $"Linux-инструмент завершился с кодом {linuxToolRunResult.ExitCode}. Проверьте зависимости и вывод.");
 		});
@@ -2109,7 +2318,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			ImportedToolPackage item = await packageStore.ImportFileAsync(path);
 			await LoadImportedPackagesAsync();
-			SelectedImportedPackage = ImportedPackages.FirstOrDefault((ImportedToolPackage p) => p.Id == item.Id);
+			await SelectImportedPackageAsync(ImportedPackages.FirstOrDefault((ImportedToolPackage p) => p.Id == item.Id));
 		}, "ZIP добавлен в каталог. Код не распаковывался и не запускался.");
 	}
 	private Task ImportToolUrlAsync()
@@ -2118,7 +2327,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			ImportedToolPackage item = await packageStore.ImportUrlAsync(PackageUrl);
 			await LoadImportedPackagesAsync();
-			SelectedImportedPackage = ImportedPackages.FirstOrDefault((ImportedToolPackage p) => p.Id == item.Id);
+			await SelectImportedPackageAsync(ImportedPackages.FirstOrDefault((ImportedToolPackage p) => p.Id == item.Id));
 			PackageUrl = "";
 		}, "Архив загружен в каталог. Код не распаковывался и не запускался.");
 	}
@@ -2126,12 +2335,12 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		return Guard(async () =>
 		{
-			if (SelectedImportedPackage is null)
+			if (SelectedImportedPackage is not { } selectedPackage)
 			{
 				throw new ArgumentException("Выберите пакет в каталоге.");
 			}
-			await packageStore.RemoveAsync(SelectedImportedPackage);
-			SelectedImportedPackage = null;
+			await packageStore.RemoveAsync(selectedPackage);
+			await SelectImportedPackageAsync(null);
 			await LoadImportedPackagesAsync();
 		}, "Пакет удалён из каталога.");
 	}
@@ -2184,9 +2393,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		}
 	}
 
-	private async void OnToolCompleted(ToolOperation operation)
+	private void OnToolCompleted(ToolOperation operation)
 	{
-		await TrackRecentAsync(operation);
+		_ = TrackRecentAsync(operation);
 	}
 
 	private async Task TrackRecentAsync(ToolOperation operation)
@@ -2212,7 +2421,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		return Guard(async () =>
 		{
 			ToolOperation selectedOperation = Tool.SelectedOperation;
-			if (selectedOperation is not null)
+			if ((object)selectedOperation != null)
 			{
 				if (!FavoriteOperations.Remove(selectedOperation))
 				{
@@ -2312,9 +2521,4 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		ScheduleSave();
 	}
 
-	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
-	private async void OnSelectedImportedPackageChanged(ImportedToolPackage? value)
-	{
-		await LoadLinuxEntryFilesAsync(value);
-	}
 }

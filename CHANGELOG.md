@@ -1,222 +1,646 @@
-## 2026-12-02 · Server-verified achievement catalog · 0.5.0 overhaul
+# AstatRadon 0.5.0 — Platform Overhaul
 
-- Replaced the 10-entry achievement placeholder with 67 catalog entries across seven rarity tiers. Server-computed conditions now cover account tenure, XP milestones, nine Academy courses, three CTF labs and difficulty levels, helpful forum votes, profile completeness, seasonal XP, and combined Academy/CTF completion. Local Workspace, Arsenal, and Investigations activity remains device-local and is not presented as server-verified progress.
-- Added authenticated progress and idempotent evaluation endpoints. Hidden awards use opaque identifiers and masked metadata until earned; manual awards remain Owner-only, require a reason, and are written to Audit Logs. The admin award selector now exposes every supported manual award except Founder, which remains system-assigned.
-- Updated the public catalog and profile pages to render all seven rarities, progress, availability windows, localized labels, earned dates, and up to 100 badges. The Desktop achievement view now uses localized rarity names.
-- Release solution build succeeded with 0 warnings and 0 errors. Desktop Smoke and ServerChecks passed; all eight Website regression scripts and JavaScript syntax checks passed. The isolated achievement/API/PostgreSQL test passed with 67 catalog entries and 44 server-verified fixture awards; it also checked hidden metadata masking, authentication, manual-award progress boundaries, earned dates, and idempotent evaluation.
-- The broader legacy Community API integration script currently reaches an unrelated missing `/account/security/login-history` route and returns 404; this branch also lacks the required Device Trust endpoints. Those security requirements remain open. No production API or database was changed as part of this catalog work.
+## 2026-12-25 · BLACK OPS Intelligence Transfer
 
-## 2026-12-02 · Username Research opt-in search links · 0.5.0 overhaul
+Добавлен просмотр исходящих передач и состояния независимой проверки.
 
-- Replaced the Workspace `Username Research` placeholder with bounded, manually opened GitHub, GitLab, and Reddit user-search links. No profile lookup is performed by AstatRadon; the entered query is sent to a provider only if the user opens that link. New tabs use `noopener noreferrer`.
-- Release solution build succeeded with 0 warnings and 0 errors; all six Website regression scripts and the Workspace JavaScript syntax check passed. The canonical Workspace script and server build copy have identical SHA-256 `EA121DC1DAC1555B20DC7210A4BC239E0F5B70C045AC2D12402EFB26EBC8F2DD`.
-- Published the static change at `/srv/astatradon/releases/site-20261202-username-research-r1/root`; previous root `/srv/astatradon/releases/site-20261202-desktop-codex8-r1/root` is retained for rollback. Public Workspace script hash matched; homepage, Workspace, manifest, status, and API health returned 200; API remained `ready`.
 
-## 2026-12-02 · Desktop Beta package refresh · 0.5.0 overhaul
+## 2026-12-25 · BLACK OPS Reverse Engineering Lab
 
-- Published the rebuilt self-contained Windows x64 Desktop candidate (`185,782,926` bytes; SHA-256 `FF678BFB27E3BCCDBED9F2E51E7DE459AF2FDEE2751081DB6E9FF9E841908246`) as the public 0.5.0 Beta download in 15 parts. The candidate contains the native sign-in email localization fix; the Release solution build and Desktop Smoke checks passed, and the packaged sign-in screen was visually checked.
-- Active site root: `/srv/astatradon/releases/site-20261202-desktop-codex8-r1/root`. It was created as a hard-link clone of the prior active root, replacing only the download manifest and 15 parts. Rollback root: `/srv/astatradon/releases/site-20261202-source-sync-r1/root`.
-- The server-side concatenated parts hash to the published Desktop archive. Public HTTPS returned 200 for the homepage, Workspace, Academy, Forum, Control Center, manifest, API health, status health, and all 15 part URLs; every part's content length matched. API health remained `ready`. API, environment, Nginx configuration, PostgreSQL, and user data were not changed.
-- This remains a Beta candidate; full 0.5.0 security, TPM, signed-in visual, DPI/resizing, and release acceptance gates remain open.
+Добавлен разбор загрузочных сегментов ELF и расположения точки входа.
 
-## 2026-12-02 · Desktop Beta package on the public site · 0.5.0 overhaul
 
-- Published the self-contained Windows x64 Desktop candidate (`185,782,912` bytes, SHA-256 `07F4B1272A434AD0A07F659A5C225E5FD8CC8E282A5549A9F1D07ED8F9AE409C`) in the public Beta download manifest as 15 parts. The candidate contains no PDB symbols or key/database files.
-- Built a new immutable site root from the verified active-site backup at `/srv/astatradon/releases/site-20261202-desktop-r7/root`; only the download manifest and archive parts changed. All 57 other files match the prior active site byte-for-byte. The root-only backup is `/srv/astatradon/backups/site-deploy-20261202-desktop-r7`; the previous active release remains available at `/srv/astatradon/releases/site-20261202-control-css-r1/root`.
-- HTTPS checks returned 200 for the homepage, Workspace, Control Center, API health, status, and all 15 part URLs; every part's content length matched, and downloaded first/last part hashes matched local files. API health remained `ready`. API binary, environment, Nginx configuration, and PostgreSQL were not changed.
-- This remains a Beta candidate; full 0.5.0 security, TPM, visual, and release acceptance gates remain open.
+## 2026-12-25 · BLACK OPS Reverse Engineering Lab
 
-## 2026-12-02 · Website release candidate builder repair · 0.5.0 overhaul
+Добавлен разбор загрузочных сегментов ELF и расположения точки входа.
 
-- Corrected the candidate builder to package the tracked `website/` source, tolerate an absent optional `sites/astatradon/dist` snapshot, and write release-version/manifest changes only into the generated candidate. The integration check built a candidate with a matching SHA-256 manifest and four chunks while confirming the source page and source download directory were unchanged.
-- No production deployment was performed.
 
-## 2026-12-02 · Shared Desktop card and button styling · 0.5.0 overhaul
+## 2026-12-25 · BLACK OPS Reverse Engineering Lab
 
-- Updated shared card surfaces with a subtle border and rounded corners. Shared action buttons now have a consistent minimum height, rounded shape, and pointer hover feedback while retaining the platform keyboard focus behavior.
-- Desktop Release build succeeded with 522 warnings and no errors; all Desktop Smoke checks passed, including the shared-style guard. This phase changes no website files or production services.
+Отчёт показывает флаги чтения, записи и исполнения секций PE и доступные флаги ELF.
 
-## 2026-12-02 · Interactive sign-in session handoff · 0.5.0 overhaul
 
-- Disabled persistent session restoration in Desktop and Startup; a fresh sign-in is required on each application launch. After a successful Startup Gateway login, the session is passed once to Desktop over a random Windows named pipe restricted to the current user, validated for expiry, and kept in memory only. Legacy `session.dat` is removed; refresh tokens are not written for automatic sign-in.
-- Restored valid Desktop icon and Academy/intelligence asset paths so the packaged client can build from the current repository layout. Desktop and Startup Release builds succeeded; Desktop Smoke passed. Desktop has 522 existing compiler warnings; Startup has two nullable warnings.
-- No website files changed in this phase, and no production services were modified.
+## 2026-12-25 · BLACK OPS Reverse Engineering Lab
 
-## 2026-12-02 · Nullable warning cleanup · 0.5.0 overhaul
+Разбор PE показывает RVA точки входа и её принадлежность файловой или виртуальной части секции.
 
-- Merged GitHub PR #31 as `578a3adec98931b27e600234cc863c670092396c`. Core and Infrastructure clients now handle nullable parser/JSON results explicitly, avoid stale session use after an empty refresh response, and keep deterministic JSON sorting. The Release rebuild completed with 0 warnings and 0 errors; Desktop Smoke and ServerChecks passed. Website assets and production services were not changed.
 
-## 2026-12-02 · Owner-only Forum editing · 0.5.0 overhaul
+## 2026-12-25 · BLACK OPS file inspection
 
-- Merged GitHub PR #29 as `68007d082382d71e6e94c525d2e1ceaf8b1ad139`: authenticated authors can edit their own forum topics and replies; edits are denied for other authors and locked topics. Desktop controls and isolated API regression cases were added. Local website controls are ready, but coordinated production publication is deferred until the accepted API release can include these routes.
-- Release build completed with 0 warnings and 0 errors. Desktop smoke and full isolated PostgreSQL/API integration suites passed; external RIPE ASN returned 504 during one run and the API returned an explicit unavailable response without fabricated data.
+SHA-256 структурного анализа вычисляется по тому же снимку байтов, который получает анализатор.
 
-## 2026-12-02 · Server Control Center stylesheet parity · 0.5.0 overhaul
 
-- Synced the server-packaged `/control/control.css` with the native form styling used by the static website, so an API bundle built from current source will keep the same control palette and focus indicators. This is source-only; the production API was not deployed.
+## 2026-12-25 · BLACK OPS Reverse Engineering Lab
 
-## 2026-12-02 · Control Center form controls · 0.5.0 overhaul
+Добавлена энтропия секций ELF с ограничением объёма обработки.
 
-- Applied the dark platform palette to native inputs, selects, textareas, options, and keyboard focus rings, including controls created dynamically by admin views.
-- The update changes only static CSS; it requires no API, database, or Nginx changes.
 
-## 2026-12-02 · CISA KEV upstream cache · 0.5.0 overhaul
+## 2026-12-25 · BLACK OPS Reverse Engineering Lab
 
-- The public `/intel/kev` route now normalizes and caches one bounded CISA catalog for 15 minutes, then applies each search locally. This avoids refetching the full upstream feed for each distinct query and prevents unbounded per-query cache entries.
-- Added deterministic ServerChecks coverage for projection, case-insensitive filtering, source labeling, and newest-first ordering. The production API has not been deployed; this is a repository candidate pending the broader release gates.
+Добавлена энтропия Шеннона секций PE с общим пределом 32 МиБ обработанных данных.
 
-## 2026-12-01 · External intelligence test resilience · 0.5.0 overhaul
 
-- The isolated Community API integration suite now reports temporary upstream 429/502/503/504 responses as degraded checks while contract-checking successful 200 responses. It never substitutes fixture data. The full suite then passed with live RIPE IP, RIPE ASN and RDAP responses; post-run verification found no generated accounts or fixture announcements.
+## 2026-12-25 · BLACK OPS Reverse Engineering Lab
 
-## 2026-12-01 · External email confirmation script · 0.5.0 overhaul
+Разбор ELF отклоняет укороченные и неполные динамические записи до чтения полей.
 
-- Moved email confirmation JavaScript out of the `/confirm` HTML into same-origin `/confirm.js`, avoiding the production CSP inline-script exception. Added API packaging and integration guards; the new checks passed within the isolated API suite. The suite later stopped at a public RIPEstat ASN request after HTTP 504, so the complete integration rerun is incomplete.
-- Refreshed the public static site at `/srv/astatradon/releases/site-20261201-confirm-r1/root`. Candidate ZIP SHA-256 `ACBC24CB50D8D1E251A59FDAB91552404F416E0E1695F2F7ED25BE3FE69A70FF`; all 70 files were verified against a per-file manifest before the atomic switch. Root-only recovery snapshot: `/srv/astatradon/backups/site-deploy-20261201-confirm-r1`. Public `/confirm.js`, release manifest, and API health returned 200/ready. Production API binary, environment, Nginx, and PostgreSQL were not changed.
 
-## 2026-12-01 · Email confirmation CSP compatibility · 0.5.0 overhaul
+## 2026-12-25 · BLACK OPS Operation Workflow
 
-- Reviewed the live `/confirm` HTML after deploying strict CSP and found its single inline email-confirmation script. Added only the exact SHA-256 script hash to the static/API CSP; arbitrary inline scripts remain blocked. Live script hash matches CSP, headless Chrome rendered `/confirm` without a CSP violation, Nginx configuration test/reload passed, and the confirmation route plus nine representative public/API routes returned 200. No account data, API binary, secrets, or database were changed.
+Руководитель операции может восстановить отменённую обычную задачу с обязательной причиной. Независимые проверки сохраняют отдельные ограничения.
 
-## 2026-12-01 · Production static-site security headers · 0.5.0 overhaul
 
-- Read-only review found static pages bypassed the API security middleware. Updated the active TLS virtual host and all 28 proxied API locations to send one-year HSTS, `nosniff`, frame denial, `no-referrer`, a restrictive Permissions Policy and CSP. The CSP permits same-origin connections and blob workers used by the local regex tool. Nginx configuration test passed and was reloaded; homepage, Workspace, `/api/health`, `/health`, `/intel/providers`, and `/status/health` return 200 with all six headers; API health remains ready. API, environment, database, TLS certificate configuration and static assets were unchanged. Root-only rollback copies are retained for the site config and API route snippet, and the shared header snippet is `/etc/nginx/snippets/astatradon-security-headers.conf`.
+## 2026-12-24 · BLACK OPS Target Matrix
 
-## 2026-12-01 · Desktop owner-settings localization · 0.5.0 Beta candidate
+Выбор узла подсвечивает соседние узлы и связи, показывает пояснения и источники узлов. Можно вернуть полный отображаемый граф.
 
-- Localized the owner-only prompts for editing support email, GitHub URL, official site URL, and platform name. Forum-report closure now writes a Russian audit reason. Added a smoke regression check.
-- Release build completed with 0 warnings and 0 errors; Desktop smoke suite passed. Portable archive: `artifacts/AstatRadon-0.5.0-win-x64-localization-r1.zip`, 149,006,415 bytes, SHA-256 `421B6D6092C665A8A38FACCEF9DC39447DFCBB81DA735DAAA8216ED3EDE3EBC7`; no PDB files. Website candidate SHA-256 `AA9A88EF027B5ADB366B660951CF4BCC6869C00FD99E8E232D4F7F7A3A773ECC`, 69 files; 12 chunks match the Desktop archive.
-- Published at `/srv/astatradon/releases/site-20261201-localization-r1/root`. Root-only rollback record `/srv/astatradon/backups/site-deploy-20261201-localization-r1` points to prior r13. Final HTTPS returned 200 for core pages, API health, and all 12 parts. API, Nginx configuration, environment, and PostgreSQL were not changed.
+## 2026-12-24 · BLACK OPS Operation Report
 
-## 2026-12-01 · API suite rerun and fixture cleanup · 0.5.0 overhaul
+Отчёт операции теперь печатает стабильные ID материалов, задач, сущностей, активов, согласований и событий журнала, чтобы выводы могли ссылаться на исходные записи. Интерфейс и публичное описание уточняют, что ссылка сама по себе не подтверждает точность вывода.
 
-- Re-ran the complete isolated Community API integration suite after the r13 refresh; it exited 0 against loopback PostgreSQL and the isolated API port. A post-run query confirmed zero generated test accounts and zero Dispatch fixture announcements remain. Production was not used.
-- GitHub PR #20 merged as `1485da13b935bd734db0dce99e0bf93a3284c0a0`. Production MFA key provisioning/backup, TPM hardware validation (TPM unavailable on this host), remaining audit coverage, and 0.5.0 release acceptance remain open.
+## ASTAT BLACK OPS — ASTAT Terminal потоково ограничивает чтение · 2026-12-24
 
-# 2026-12-01 · Current-source server preparation r2 · 0.5.0
+cat и SHA-256 теперь ограничивают фактически прочитанные байты: до 64 КиБ текста и до 100 МиБ для хеша. Превышение отклоняется во время чтения.
 
-- Published API source into an isolated Linux x64 output and prepared `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-r2-preparation.zip`, SHA-256 `F70002C29229A71382BC336BD8300640B49DA0534F17C0A2F7433E46489232DE`. Its manifest covers 58 API and 65 Website files; manifest hashes, Desktop/Website archive checksums, and native Linux SkiaSharp presence were verified. No PDB or secret-looking entries were found. Preparation only; production API/database were not changed.
-- The release packager now accepts `-ApiSourceDirectory` for current or separately staged API publish outputs.
 
-# 2026-12-01 · Website candidate r2 · 0.5.0
+## ASTAT BLACK OPS — ASTAT Terminal повторно проверяет корень лаборатории · 2026-12-24
 
-- Published Website candidate SHA-256 `1746D911984524835806A9FAA9100ED92E9BDD289DECEE183484B4AAEA2DE919`; 65 site-file hashes verified before activation at `/srv/astatradon/releases/site-20261201-reset-localization-r2`. The reset page uses deferred Russian localization. Site-only rollback snapshot and Nginx config are checksummed under `/srv/astatradon/backups/site-deploy-20261201-localization2`.
-- Five website regression checks and public HTTPS checks passed, including all eight Desktop archive chunks. Desktop candidate SHA-256 remains `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303`. API, database, Nginx configuration, and production environment were not changed.
+ASTAT Terminal перед каждой локальной командой перепроверяет, что выбранная корневая папка существует и не стала ссылкой. Если папка исчезла или стала ссылкой, команда отклоняется. Это снижает риск подмены корня после выбора, но не исключает все возможные локальные гонки файловой системы и не доказывает владение каталогом.
+## ASTAT BLACK OPS — Tactical Review response structure check · 2026-12-23
 
-# 2026-12-01 · Reset localization load order · 0.5.0
+Added a bounded local check for a manually pasted Tactical Review response. Users select the allowed record IDs; the check reports missing required sections and cited IDs outside that set. It does not assess factual accuracy, evidence quality, or send/store the response.
 
-- Marked the shared reset-page localization script `defer` so it runs after the browser creates `document.body`. The final site release verifies all 65 candidate file hashes and passes HTTPS checks; site-only rollback snapshots are retained. Production API, database, Nginx configuration, and environment were not changed.
+## ASTAT BLACK OPS — Tactical Review explicit material selection · 2026-12-23
 
-# 2026-12-01 · Reset page localization · 0.5.0
+Desktop now lets analysts choose up to 25 accepted records from the operation's bounded material list, shows the chosen count, and opens prompt preview only after selection. Copy remains a separate explicit action. Updated bilingual README and public site source to describe the actual flow. This does not add a model connector, network transmission, or answer import.
 
-- The public password-reset page now loads the shared Russian localization resource. The page inventory regression guard tracks all 15 website entry points, and the five existing website checks pass. The rebuilt static candidate was published with a backup and verified over HTTPS; API, Nginx configuration, environment, and PostgreSQL were not changed.
+## ASTAT BLACK OPS — Tactical Review prompt foundation · 2026-12-23
 
-# 2026-12-01 · Production MFA release gate · 0.5.0
+Added a local prompt-preparation step for material review. Only independently accepted text records are included (maximum 25); attached files and unreviewed/rejected entries are excluded. The full prompt is shown before a user chooses to copy it. No model or network call occurs, and any external model response requires human verification. Automated analysis and answer import remain unimplemented. Release build, Desktop Smoke, ServerChecks, all 78 Website/site-tool regressions, and the legal-gate regression passed.
 
-- A read-only check confirmed the active production API service has no `Security__TotpEncryptionKey`; no secret contents were exposed and no production configuration was changed. Production MFA remains fail-closed until secure provisioning and backup/restore verification.
+## ASTAT BLACK OPS — Black Vault custody log protection · 2026-12-23
 
-## 0.5.0 Beta candidate · 2026-12-01 · Device Trust ownership
+Black Vault now rejects direct changes to existing custody events. The server continues to verify the event hash chain before adding new events or serving protected files, and reports chain failures without exposing the attachment.
 
-- Added and passed a cross-account Device Trust revoke check. A Member with the correct password receives 404 for another account's device, which remains active in the actual owner's inventory. The full isolated API suite passed; production was not used.
+## ASTAT BLACK OPS — Immutable operation audit · 2026-12-23
 
-## 0.5.0 Beta candidate · 2026-12-01 · Dispatch read-state isolation
+Added PostgreSQL triggers that reject direct UPDATE, DELETE, and TRUNCATE against BLACK OPS operation audit rows. Cascading cleanup with deletion of the owning operation remains supported. Full PostgreSQL API integration verifies all three rejection paths preserve the original authorized audit row. Protection applies to normal SQL writes under the application database role; database owners/superusers can still alter schema or disable triggers.
 
-- Added and passed a two-account API test proving that one account can mark a fixture announcement read while the other account still sees it as unread. The full local API suite passed; fixture account and announcement cleanup was verified. Production was not used.
+## ASTAT BLACK OPS — ASTAT Terminal PostgreSQL authorization integration · 2026-12-23
 
-## 0.5.0 Beta candidate · 2026-12-01 · Private record ownership
+Добавлены и прошли в полном API-интеграционном наборе PostgreSQL проверки активного члена операции, `UseTools`, списка команд, fingerprint области и append-only аудита ASTAT Terminal. Проверяются отказы для shell-команды, malformed fingerprint, неучастника и пользователя без `UseTools`.
 
-- Added and passed cross-account support-notification and login-history read-state checks. A second account cannot read another user's notification or login event; denied attempts leave the event unread, and the owner can mark it read. Full isolated API integration suite passed; production was not used.
+## ASTAT BLACK OPS — ASTAT SHADOW on-demand DNS snapshots · 2026-12-23
 
-## 0.5.0 Beta candidate · 2026-12-01 · API ownership regression coverage
+ASTAT SHADOW now stores explicitly confirmed, on-demand DNS snapshots for an exact in-scope domain, exposes scoped history and SHA-256 change detection, and notifies eligible operation members. Background monitoring and Certificate Transparency monitoring remain unimplemented.
+## ASTAT BLACK OPS — Responsible incident handoff · 2026-12-23
 
-- Added and passed isolated API regression cases for cross-account Nexus message edit/delete denial and per-account forum subscription isolation. Raised the general request limit in the test harness so the expanded full suite can finish while retaining the separate authentication throttle check. Production was not used. Full 0.5.0 acceptance remains in progress.
+Added a lead-only five-step, audited handoff preparation workflow with authority/recipient checks, evidence timeline and hashes, fact/hypothesis separation, data minimization, and independent review. It does not send or export materials. Updated RU/EN README, module catalog, and public Website source. PostgreSQL integration passed in GitHub Quality [#1460](https://github.com/AstatRadon/AstatRadon/actions/runs/51382405847).
 
-## 0.5.0 Beta candidate · 2026-12-01 · Password reset usability
+## ASTAT BLACK OPS — Operation-linked YARA report · 2026-12-23
 
-- Added accessible show/hide control and local password-length guidance to the web reset page. Its minimum now matches API validation at 8 characters (maximum 256); the hint compares JavaScript UTF-16 length with the server's .NET length rule and sends nothing to a service.
-- Added the route to the versioned website source. Website candidate SHA-256 `65D1230CD8F9065F52624DCC65C9848CD03FC61ACC2F3B68CCB77F55D3F1405F`; Desktop archive is unchanged at `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303`. The site is active at `/srv/astatradon/releases/site-20261201-reset-pass-ui-r1/root`; HTTPS returned 200 for `/`, `/reset/`, `/reset/reset.js`, `/download/release.json`, and `/api/health`. A root-only active-site backup was verified at `/root/astatradon-site-update-20261201-reset-pass-ui`. API release, Nginx config, environment, and PostgreSQL are unchanged. Full 0.5.0 acceptance remains in progress.
+After a local YARA scan, users can explicitly choose an active operation and confirm submission of a bounded report as a hypothesis. The server enforces `SubmitMaterials` and records the material in operation audit; the sample and local filesystem path are not sent. The report includes sample/rules SHA-256, rules filename, result, and bounded rule output. Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smoke (220 checks), all 78 Website/site-tool regressions, public legal-gate verification, and diff checks passed. Portable x64 package verification passed. GitHub Quality #1456 and #1457 passed Windows Release/security/Smoke/legal/site regressions and PostgreSQL integration. The hosted site is unchanged.
 
-## 0.5.0 Beta candidate · 2026-12-01 · Gateway usability
+## ASTAT BLACK OPS — Local YARA static scanning · 2026-12-23
 
-- Added password show/hide controls to Desktop sign-in and registration, plus a local advisory password-strength hint that follows the existing 8–256 character server policy.
-- Portable Windows x64 Desktop ZIP: SHA-256 `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303` (98,612,339 bytes; 550 entries; no PDB files). Website candidate SHA-256 `644194819A3B199DF44A08346309FCA03D1355AAF84BA9CCF885B1C68F2B862F`, with 8 verified chunks. Candidate is live on the main website; full 0.5.0 acceptance is still in progress.
+Bundled the official YARA 4.6.0 Windows x64 scanner (upstream archive SHA-256 `5E7124F173ED442458429AC0F79A4DB2C024CC183C595737D477A7575D81E6DC`; BSD-3-Clause notice included). Arsenal scans one selected file with a standalone UTF-8 `.yar` or `.yara` source file; compiled rules and `include` are refused, the sample limit is 100 MiB, rule limit 1 MiB, engine timeout 15 seconds, process timeout 20 seconds, and at most 1,000 matched rules. The sample is not executed or sent externally. A match is only a rule result, not a malware verdict. Isolated analysis, curated rule updates, and operation-integrated YARA are still unimplemented.
 
-## 0.5.0 Beta candidate · 2026-12-01
+YARA results also include SHA-256 for the sample and source rules; both files are held open read-only during scanning. The output remains a rule observation rather than a malware verdict.
 
-- Published the current Windows x64 Beta candidate on the main website. Archive SHA-256: `68A9D29E5E654062CB7CE48E2F273A160327AB235BCB53B9D738E9B56CFB30DA` (778 entries; PDB symbols excluded).
-- Website candidate SHA-256: `207E8976804E31DB12E087D3791A688567EFF6382B4451546A9C4676D0756CE3`; the download manifest has 12 chunks matching the archive size and hash.
-- Five website regression checks and the Desktop smoke suite pass. This remains a Beta candidate; full 0.5.0 audit and acceptance are still in progress.
+## ASTAT BLACK OPS — Safe malware static-triage workflow · 2026-12-23
 
-## 2026-12-01 · Portable package symbol cleanup · 0.5.0 Beta candidate
+Added a lead-only five-step operation checklist for authority, sample provenance and SHA-256, passive inspection, cautious recording of detection context, and independent review. It does not execute or externally submit samples. YARA and the isolated analysis lab remain unintegrated.
 
-- The Windows portable packager excludes PDB diagnostic symbols from packaged components and verifies the finished ZIP contains none. Local source/build symbols remain available for debugging.
-- The current overhaul candidate was rebuilt with 778 ZIP entries and zero `.pdb` files (SHA-256 `68A9D29E5E654062CB7CE48E2F273A160327AB235BCB53B9D738E9B56CFB30DA`). Website candidate SHA-256 `207E8976804E31DB12E087D3791A688567EFF6382B4451546A9C4676D0756CE3`; server preparation SHA-256 `DB71BDAF2EAE56A6CA9930290F9973E3BDD8197896D1054AE89F7C9A79D623E1`.
-- Smoke checks pass. These are local Beta candidates; the 0.5.0 release audit remains open.
+## ASTAT BLACK OPS — SPECTRE transport-header validation · 2026-12-23
 
-# Changelog
+Локальная сводка теперь требует минимальный UDP-заголовок и допустимую длину датаграммы, а для TCP — полный заголовок с допустимым data offset. Повреждённые или обрезанные транспортные заголовки не учитываются как соединения; сетевой захват и сборка TCP-потоков не добавлялись.
 
-## 0.5.0 Beta candidate · 2026-12-02 · Ready Workspace tools and production health
+## ASTAT BLACK OPS — scoped CISA KEV enrichment · 2026-12-23
 
-- Implemented local URL encode/decode and local IOC normalization for the two enabled Workspace actions that previously had no action handler. IOC Lookup explicitly states it does not query external reputation. Added a 33-tool action coverage regression script and a Workspace JavaScript cache-buster. Website and API-packaged assets are synchronized.
-- Release solution build succeeded with 0 warnings and 0 errors; all seven Website regression scripts passed, including the new Ready-tool action check. Workspace JavaScript SHA-256: `C4CE14D5ADF3348A05A8BBBB254B9CA9072C7119A3F7A090389A0243C798FEB3`; HTML SHA-256: `4C25ADFCC280EFCA2DAF4080EA1529B37DB53369917CAE57C937E2EBEB96E309`.
-- Static assets were published at `/srv/astatradon/releases/site-20261202-ready-tool-audit-r1/root`; the previous root remains intact. Homepage and Workspace returned HTTP 200. Follow-up checks found API health timing out while the VPS root disk was full, memory availability was about 29 MiB, and load average reached 9.66 on one vCPU; Kestrel logged heartbeat delays. API, Nginx configuration, PostgreSQL, and user data were not changed. Seven old staging package directories were identified but retained pending explicit cleanup approval.
+Exact-CPE results now check returned CVE IDs against the cached CISA KEV catalog and show known-exploited status with bounded metadata. User consent names NVD, FIRST EPSS, and CISA; a missing KEV entry is not presented as safety. CISA failures leave NVD/EPSS results available.
 
-## 0.4.83 · 2026-11-30
+## ASTAT BLACK OPS — scoped NVD and EPSS context · 2026-12-23
 
-- Desktop and Website send DNS, RIPEstat IP/ASN, and domain RDAP lookups in bounded JSON request bodies. Validated GET compatibility remains available.
-- RIPEstat ASN identifiers are normalized to the public `AS<number>` form.
-- The website download manifest and six archive chunks match the 0.4.83 Windows x64 portable release.
-- The production API package includes a Linux x64 app host and runs on ASP.NET Core Runtime 10.0.15.
-- API integration checks passed against an isolated PostgreSQL database, including access control, chat/forum/support, privacy, Academy/CTF progression, DNS, RIPEstat and RDAP redaction.
-- Email registration, code confirmation, login, refresh, logout and token revocation passed using local Mailpit; no real mail was sent.
-- Production deployment completed after a verified database backup and additive schema migration. The public site, release catalog, health endpoint, email route and DNS lookup were checked after the switch.
+BLACK OPS exact-CPE vulnerability lookup now enriches up to 20 returned CVE IDs with FIRST EPSS probability and percentile. Consent names both public sources; EPSS is labeled prioritization context and remains separate from proof that an asset is vulnerable. EPSS failure does not hide the bounded NVD result.
 
-Release artifacts:
+## Administration Overhaul — Audit category filtering · 2026-12-23
 
-- Windows x64 package SHA-256: `A72B9FB8793C73123C723607A438A697E0E44B5818A154962025CECEB905DD4B`.
-- Website package SHA-256: `34C193800CFC16C3A0F0416E14C60819A0BF71F3CBE47F33D310BCB0902F0027`.
-- Server preparation package SHA-256: `33D348320B2762EE20534CD720EBCA80BDA5F71B70D688AAD8EA5A1200976F32`.
-- Production backup: `/srv/astatradon/backups/release-20261130T091357Z`.
+Audit Center search now filters by event category in the Website Control Center. The server validates a bounded category key and applies it with bound SQL parameters before pagination. Added source-filter regression and API integration coverage.
 
-## 0.4.82
+## Administration Overhaul — Audit export completeness · 2026-12-23
 
-- DNS, RIPE IP/ASN and RDAP lookups use JSON POST bodies in the desktop, website tools and browser workspace. The backend validates and caches requests; GET compatibility remains for older clients.
-## 2026-12-01 · Certificate Intelligence routing and website runtime repair
+The Admin Audit Center CSV now preserves event IDs and categories in exported records. Its description clarifies the current-page export scope; CSV quoting and spreadsheet-formula protection remain enabled.
 
-- The public tools client sends certificate lookup domains in a bounded JSON POST to the shared API; GET compatibility remains for older clients. Added a 400 validation regression check.
-- Restored valid JavaScript in the public Tools and Intelligence Map scripts, implemented the referenced RDAP/certificate/CVE handlers, and corrected the server project's academy catalog content path so a clean clone builds.
-- Verification: Release solution build succeeded (0 errors; 23 existing nullable warnings in a clean build); Smoke and ServerChecks passed; the API integration suite passed against the isolated PostgreSQL service; 14 website JavaScript files passed syntax checks.
-- The public deployment remains pending because the live API currently returns HTTP 405 for certificate JSON POST. Publishing the client before the matching API update would break this tool.
 
-## 2026-12-01 · Gateway r13 site and desktop refresh
+## Administration Overhaul — Support/user-data permission separation · 2026-12-23
 
-- Rebuilt the self-contained Windows x64 Desktop package with Launcher `overhaul-20261201-r13`; sign-in and registration password visibility controls were inspected in the packaged app.
-- Desktop `artifacts/AstatRadon-0.5.0-win-x64.zip`: 149,006,436 bytes, SHA-256 `C5B62F035ED7B3B7FDC4D70FA06A3EF446D872DE9BA85512C0CFDDCD2AF07D03`.
-- Website candidate: 69 files, SHA-256 `B424C65181F6840DAFC20402292A99D2DB21F89176CB542581BE5DB966767DC1`; its 12 parts total 149,006,436 bytes and its manifest matches the Desktop SHA-256.
-- Deployed static release `/srv/astatradon/releases/site-20261201-gateway-r13/root`; all 69 file hashes verified before atomic activation. Root-only backup: `/srv/astatradon/backups/site-deploy-20261201-gateway-r13`.
-- HTTPS checks returned 200 for homepage, Workspace, Control Center, reset page, reset/localization assets, release manifest, API health, and all 12 download parts. Production API, Nginx configuration, environment, and PostgreSQL were not changed.
-- Website localization, evidence vault, Intel routing, investigation tools, and web configuration audit checks passed. Broad release audit remains open.
-- Refreshed server preparation: `AstatRadon-Server-Release-0.5.0-gateway-r13-preparation.zip`, SHA-256 `102A0E15806FEB7D28C093794CD6C83CE416011010F35C2AC661DA8B795D34E8`.
+Added PostgreSQL API integration checks confirming that the support-only role can handle support tickets but cannot read confidential user details (`ManageUsers`) or read/create private user notes (`ManageAccounts`).
 
-## 2026-12-02 · Homepage demo initialization hotfix · 0.5.0 Beta
+## Administration Overhaul — Equal-priority role assignment regression · 2026-12-23
 
-- Fixed the homepage demo script's top-level `location` binding, which conflicted with the browser's built-in global and stopped the interactive preview from initializing. The change is merged as PR #24 (`d4ef37694f4e4e88f2eedb9d1de7987734248f9c`).
-- Published the static-site fix at `/srv/astatradon/releases/site-20261202-demo-hotfix-r1/root`; only `/demo.js` differs from the preceding immutable release. Its deployed SHA-256 is `CB3749EF7744F768832CB91BC2515F6958EF26D949041C4B06D8A382963E4F9B`.
-- HTTPS checks returned 200 for `/`, `/demo.js`, `/health`, `/workspace/`, and `/control/`. A root-only recovery snapshot was verified before activation. API, Nginx configuration, environment, and PostgreSQL were not changed. The wider 0.5.0 audit and acceptance remain open.
-# 2026-12-02 — Website/Desktop static asset parity (0.5.0 overhaul)
+Added a PostgreSQL API integration scenario proving that an administrator cannot change the role of an equal-priority administrator. The check verifies HTTP 403, unchanged target role, and no success audit entry.
 
-- Reconciled the tracked website source with the production website snapshot, restoring the live Workspace tools, localization resources, and other routes to the root repository. The website candidate contains 73 files and its 15 Desktop archive parts match the published 0.5.0 Beta archive (185,782,912 bytes; SHA-256 `07F4B1272A434AD0A07F659A5C225E5FD8CC8E282A5549A9F1D07ED8F9AE409C`). Candidate ZIP SHA-256: `96E291EC39BB1B0FDB93FD068CF5DE2B98251766F9E02480146E7EEECC424A4E`.
-- Added an API build target that synchronizes canonical Workspace, localization, and confirmation-page assets from `website/` into API `wwwroot`, preventing the Desktop-served copy from drifting again. The Release solution build completed with 0 warnings and 0 errors; Desktop Smoke, ServerChecks, and all 5 Website regression scripts passed.
-- Production website source-route publication and API deployment are tracked separately; this change does not modify production API/database configuration.
+## ASTAT SPECTRE — DNS over TCP · 2026-12-23
 
-# 2026-12-02 — Website source reconciliation published
+Добавлено чтение DNS length prefix для полного DNS-сообщения в одном TCP-пакете. Повторная сборка TCP-потоков по-прежнему не выполняется.
 
-- Atomically activated `/srv/astatradon/releases/site-20261202-source-sync-r1/root` after verifying a root-only backup at `/srv/astatradon/backups/site-deploy-20261202-source-sync-r1`. Seven static files changed; all other existing site files, including the 0.5.0 manifest and all 15 Desktop archive parts, remained byte-identical.
-- Homepage, Workspace, Academy, Forum, localization, added Workspace modules, release manifest, API health, and public status returned HTTPS 200. API health remained `ready`; the API binary, environment, Nginx configuration, and PostgreSQL were unchanged.
-- Website candidate SHA-256: `96E291EC39BB1B0FDB93FD068CF5DE2B98251766F9E02480146E7EEECC424A4E` (73 files). Full 0.5.0 release acceptance remains open.
+## ASTAT BLACK OPS — SPECTRE selected application metadata · 2026-12-23
 
-# 2026-12-02 — Native Desktop email-field localization
+Локальный анализ PCAP/PCAP-NG дополнен извлечением первого DNS question, HTTP method/Host и TLS ClientHello SNI только из доступного префикса пакета. Payload и другие HTTP-заголовки не сохраняются; TCP-потоки не собираются. Smoke покрывает DNS в обоих форматах, HTTP Host и TLS SNI. Остальные ограничения SPECTRE сохранены.
 
-- Runtime review found the native WinUI sign-in, registration, and recovery form still used the English `Email` placeholder. The existing Russian-label check covered only the separate Startup Gateway. Updated the native form to `Электронная почта` and added a smoke regression guard.
-- Release solution build succeeded with 0 warnings and 0 errors; all Desktop Smoke checks passed. Candidate package `artifacts/AstatRadon-0.5.0-win-x64-candidate-codex8.zip`: 185,782,926 bytes, SHA-256 `FF678BFB27E3BCCDBED9F2E51E7DE459AF2FDEE2751081DB6E9FF9E841908246`; ZIP has 965 entries and no PDB symbols. Website publication is pending.
+## ASTAT BLACK OPS — Планирование реагирования в Operation Workflow · 2026-12-23
 
+Руководитель операции может добавить четыре зависимые и аудируемые задачи: подтвердить полномочия и границы, сохранить происхождение доступных сведений, подготовить варианты сдерживания/восстановления и получить независимое одобрение. Шаблон только организует планирование: он не изолирует системы, не блокирует индикаторы и не выполняет ответные действия.
+
+## ASTAT BLACK OPS — Red Team Simulator tabletop · 2026-12-23
+
+Desktop now provides a local tabletop scenario with three synthetic MITRE ATT&CK events (T1566, T1078, and T1059), manual discussion findings, and explicit limits. It runs no commands, sends no network traffic, and does not inspect real telemetry. The isolated dynamic lab remains unimplemented.
+
+## ASTAT BLACK OPS — Credential Security Lab training sample · 2026-12-23
+
+Added one local PBKDF2-SHA256 phrase-verification exercise using a fixed synthetic fixture. The input accepts no arbitrary hash and is cleared after use. Bilingual BLACK OPS and project descriptions now state the exercise's exact limits.
+
+## ASTAT BLACK OPS — Web Attack Simulator · 2026-12-23
+
+Added deterministic in-memory teaching models for SQL Injection, XSS, SSRF, IDOR, and CSRF. Each uses fixed synthetic probes and compares vulnerable and protected behavior without network requests or execution of SQL, HTML, or scripts. Bilingual project descriptions identify the module as partial.
+
+## ASTAT BLACK OPS — CT observation to surface inventory · 2026-12-23
+
+Attack Surface Analyzer can now promote a selected name from a passive, exact-scope Certificate Transparency result into the operation's manual inventory. The entry retains the search scope, observation time, and crt.sh record link, and is labelled a low-confidence lead; it does not claim that a host is current, reachable, or owned by the operation. Existing server checks for operation membership, active status, exact scope, permission, and audit remain authoritative.
+
+Network Recon adds passive PTR reverse-DNS lookup for a public IP exactly listed in an active operation's authorized scope. The server audits the lookup and labels PTR data as a DNS association, not proof of ownership or attribution.
+
+Black Vault now binds declared material SHA-256 to attachment bytes: when a material supplies a digest, the server rejects an attachment with a different digest before storing encrypted data or adding custody history.
+
+## ASTAT BLACK OPS — Capability revocation serialization — 2026-12-23
+
+Closed a TOCTOU race between BLACK OPS authorization and Owner capability revocation. A protected request now holds shared locks on access, account, and MFA records until its response completes. Revocation waits for already-authorized work; requests waiting on revocation re-evaluate permission and are denied after the revocation commits. Added a deterministic PostgreSQL integration test for the race and hardened transaction/connection cleanup. Bilingual BLACK OPS repository and website source descriptions now state the ordering guarantee. Full PostgreSQL integration, Release build, ServerChecks, Desktop Smoke, and all 78 Website/site-tool regressions passed. Full independent IDOR/BOLA route matrix remains open.
+
+## ASTAT BLACK OPS — Cross-operation object isolation regression coverage — 2026-12-23
+
+Expanded PostgreSQL integration coverage with 13 negative cross-operation checks over task mutations and dependencies, material discussion/custody/encrypted attachments/review, matrix links, and approval decisions. The test fixture includes an existing encrypted attachment and verifies that denied operations preserve foreign records. The full integration suite passes; the broader IDOR/BOLA route matrix remains open.
+
+## ASTAT BLACK OPS — Cross-operation IDOR checks — 2026-12-23
+
+PostgreSQL integration now verifies that an operation A member cannot rebind task or material UUIDs created in operation B; the task mutation returns 403 and material discussion lookup returns 404. Full IDOR/BOLA route-matrix coverage remains open. A deterministic capability-revocation race regression now confirms a waiting task mutation receives 403 after revocation commits and leaves the task unchanged. GitHub Quality [#1356](https://github.com/AstatRadon/AstatRadon/actions/runs/51236893947) passed Windows Release/security/Smoke/legal/Website checks and PostgreSQL integration, including the cross-operation ID tests.
+
+## ASTAT BLACK OPS — Atomic role and capability checks — 2026-12-23
+
+BLACK OPS role access, MFA, account eligibility, and the requested module permission are now evaluated in one PostgreSQL query. ServerChecks inspect all 41 BLACK OPS operation routes and the combined guard. RU/EN public pages and repository docs now describe the existing passive, exact-scope `UseTools` integrations and their operation-history entries accurately.
+## ASTAT BLACK OPS — Target Matrix interactive graph — 2026-12-23
+
+Desktop now renders Target Matrix entities and directed relations as a selectable graph. Node and edge colors distinguish user-entered fact, hypothesis and lead classifications; selecting a node shows its summary, confidence and source reference. Rendering is capped at 60 nodes while the complete textual records remain below the graph. The public RU/EN descriptions disclose that the classifications are not automatic verification or enrichment.
+
+## ASTAT BLACK OPS — Intelligence Transfer discussion — 2026-12-23
+
+Added member-scoped comments for operation materials. The API enforces current membership and separate read/write capabilities, locks the operation, rejects closed operations, and appends the comment with an audit event that omits its text. Desktop exposes the discussion feed and composer. Public RU/EN status now distinguishes discussion from evidence custody and accurately describes the encrypted attachment and remaining limits. The portable x64 archive contains 821 entries, one launcher and a startup manifest, no PDB files; SHA-256 is `5BE156B98800E3718E05F4BA17C298D6DF48652C0E4A204B9C881C138C19F034`.
+
+## ASTAT BLACK OPS — Black Vault custody tamper detection · 2026-12-23
+
+Each new Black Vault custody event now requires successful verification of the full existing material chain while holding a per-material lock. Corrupted history blocks download, rekey, or review from adding another event. PostgreSQL integration deliberately tampers with a prior event and verifies a 503, `verified=false`, and no appended event. The API integration harness now passes UTF-8 SQL through temporary files for reliable Windows execution. Full Release build, ServerChecks, Desktop Smoke, and the PostgreSQL tamper scenario passed. Verification currently scans the full chain for each append (O(n)).
+
+The PostgreSQL test now also runs four concurrent downloads and verifies each file response plus custody-chain validity and event ordering. The full integration suite passes with exit code 0. The portable x64 package is 149,713,684 bytes with SHA-256 `9AD0A4D994A91D51116DD232393CC993DEACDB572F7B80819201884267BB0BE4`; it has 821 entries, one launcher, and a startup manifest.
+
+RU/EN public module descriptions and all 12 Website regressions were updated to describe this fail-closed behavior.
+## ASTAT BLACK OPS — keyboard navigation · 2026-12-23
+
+Added localized skip-to-content links and a visible focus treatment to the Russian and English BLACK OPS landing and announcement pages. The main landmark is programmatically focusable so keyboard users can bypass repeated navigation. Website regressions cover all four pages. Full device, keyboard traversal, and screen-reader acceptance remain open.
+
+## ASTAT BLACK OPS — Black Vault Desktop key controls · 2026-12-23
+
+Added a Desktop key-usage view with active/configured key IDs and per-key attachment counts. Operation leads can request per-file re-encryption under the active key after entering an auditable reason; the server continues to enforce permissions and verifies the stored digest. Updated the bilingual BLACK OPS module description.
+
+## ASTAT BLACK OPS — Black Vault key ring · 2026-12-23
+
+Black Vault attachments now store a key ID. The API encrypts new files with the configured active key and decrypts existing files with their retained key ID. Existing single-key configuration remains mapped to `legacy-v1`; an operator note documents the safe overlap configuration and explicitly leaves bulk re-encryption/retirement open. PostgreSQL integration now starts with an active and historical key and verifies the active ID on upload.
+
+## ASTAT BLACK OPS — Black Vault custody events · 2026-12-23
+
+Attachment and download events now extend the material SHA-256 custody chain with the actor, verified digest and byte count. Added a startup migration that expands the allowed custody actions on existing databases. Appends serialize by locking the material row before reading the chain tail. PostgreSQL integration checks verify the complete submission, attachment, download, and review sequence.
+
+## ASTAT BLACK OPS — Black Vault Desktop attachments · 2026-12-23
+
+Desktop material cards now expose attachment upload and download through the encrypted API. Upload is limited client-side and server-side to 1.5 MiB; download verifies the server digest locally before opening a save picker. The API audit logs attachment retrieval without logging file contents.
+
+## ASTAT BLACK OPS — Black Vault encrypted attachment API · 2026-12-22
+
+Added member-scoped upload and download routes for a single file per operation material. The server verifies SHA-256 and stores the file and filename as AES-256-GCM ciphertext under a separate 32-byte key; uploads and successful downloads are audited. Files are limited to 1.5 MiB. Server key provisioning remains open.
+
+## ASTAT BLACK OPS — Black Vault encryption foundation · 2026-12-22
+
+Added a separately keyed AES-256-GCM primitive for future server-side Black Vault files, with per-payload nonce, authentication tag, and material-ID-bound associated data. Automated checks cover valid round trip and rejection of tampered bytes, material substitution, malformed keys, and incorrect key length. No file upload/storage/download is exposed yet.
+
+## ASTAT BLACK OPS — Scoped operation communications · 2026-12-22
+
+Added four operation-isolated message rooms: general, intelligence, coordination, and reporting. Reading and sending require current membership and a separate Communicate capability. The server limits messages to 4,000 characters, returns the latest 100 per room, serializes writes against operation closure, and audits room, message ID, and character count without storing message content in audit metadata. Desktop provides the room selector and feed. Module 18 remains partial; no real-time delivery, attachments, or moderation workflow is claimed.
+
+## ASTAT BLACK OPS — Operation report versions · 2026-12-22
+
+Added server-side operation report versioning. Leads can save generated Markdown snapshots with monotonically increasing versions, server-computed SHA-256, author, timestamp, and reason; members can inspect and export the latest 20. Version creation is audited and serialized, and nonmembers are denied access. Hashes do not certify report completeness or evidence custody.
+
+## ASTAT BLACK OPS — Operation task sequencing · 2026-12-22
+
+Added operation-scoped task prerequisites with cycle and duplicate rejection, task-list/report visibility, and a server gate that prevents work from starting until all prerequisites are completed. Dependency changes are written to operation audit history. Route inventory now covers 86 Community and 112 Program routes.
+
+## ASTAT BLACK OPS — Current approval lifecycle · 2026-12-22
+
+Operation activation now requires the latest independent approval to be approved. A newer rejection invalidates older approval for activation. The server serializes approval requests by locking the operation row and permits only one pending review at a time. Added PostgreSQL integration checks for pending-request collision, stale approval rejection, and a fresh approval path.
+
+## ASTAT BLACK OPS — Operation closure task gate · 2026-12-22
+
+The API now blocks operation closure while any task is open or in progress. Leads can close the operation after every task is completed or cancelled. The gate runs under the operation lock and is covered by PostgreSQL integration checks. RU/EN BLACK OPS descriptions explain the condition; the overall Operation Center remains partial.
+
+## ASTAT BLACK OPS — Task deadlines in operation reports · 2026-12-22
+
+Operation Report now includes each task's UTC deadline in the local Markdown export and labels missing deadlines as not set. This keeps the report aligned with the task list and operation audit. RU/EN BLACK OPS catalogs and website source describe the exported deadline data; module status remains partial.
+
+## ASTAT BLACK OPS — Separate account capabilities · 2026-12-22
+
+Added distinct server-enforced BLACK OPS capabilities for operation/member management, material read/submit/review, matrix and attack-surface read/edit, tasks, approvals, and `UseTools`. Owner-only grants/revokes require step-up password/MFA, eligible membership, and a reason; the server audits before/after arrays and revokes target sessions. Membership revocation clears all capabilities. Desktop provides per-capability management. No executable BLACK OPS tools or use-event auditing have been implemented. Local Release build and ServerChecks passed; PostgreSQL integration is unavailable in this checkout. RU/EN site source and public docs updated; deployed `dist/` and live services were not changed. Desktop Smoke, all 65 Website regressions, ServerChecks, and `git diff --check` passed. The portable x64 package was built and its 543 Desktop manifest hashes were verified. PostgreSQL integration was unavailable locally. Live services were not changed.
+
+## ASTAT BLACK OPS — Authenticode validation · 2026-12-22
+
+Desktop File Inspector now verifies Authenticode using the Windows trust provider, local policy and locally available certificate chain. It does not retrieve certificates over the network and explicitly reports that revocation status was not checked. File inspection remains local, bounded, and non-executing; module 09 is still partial. Release build, ServerChecks, Desktop Smoke (unsupported content and a locally installed signed application), and Website regressions passed. Live services were not changed.
+
+## ASTAT BLACK OPS — FIRST EPSS lookup · 2026-12-22
+
+Added bounded, exact-CVE FIRST EPSS lookups to the API and Desktop Threat Intelligence catalog. The API accepts 1–20 syntactically valid CVE IDs, caches results, and rejects redirects, oversized responses, and malformed queries. Desktop shows EPSS probability and percentile with the source date, and states that EPSS is not severity or proof that a CVE affects an observed asset. Vulnerability Hunter remains partial: product/version applicability matching is not implemented.
+
+## ASTAT BLACK OPS — Target Matrix first increment · 2026-12-22
+
+Added operation-scoped entities and directed links with explicit fact/hypothesis/lead labels, confidence, and source context. Server authorization keeps graph data within operation membership, requires both link endpoints to belong to the same operation, blocks writes to closed operations, and records changes in operation history. Desktop provides the first graph view and entry forms. Claims are not automatically verified or enriched. Local build, security checks, Desktop Smoke, Website regressions, and the 101-route inventory pass; Portable x64 archive built (149,661,086 bytes; SHA-256 `0480002094A7756EC3CB5B82926DE547DAB9EC255598A9A043109C3AA11BF925`). PostgreSQL integration CI is pending.
+
+## ASTAT BLACK OPS — Intelligence Transfer metadata records · 2026-12-22
+
+Operation members can add text-based material records with a source label/reference, summary, confidence, classification, and optional SHA-256. Operation leads accept or reject pending records with a reason; submitters cannot self-review. Server authorization, operation membership, validation, audit records, and the Desktop flow are implemented. The feature does not upload files or fetch references. Release build, ServerChecks, Desktop Smoke, all 66 Website regressions, and route inventory (86 Community / 98 Program) pass locally. Portable x64 archive built (149,655,721 bytes; SHA-256 `5EB175E78145B951B87EA8BDC7172A228BEE97F759D0BB1D56146FACF453CEA5`). GitHub Quality run [#1217](https://github.com/AstatRadon/AstatRadon/actions/runs/51059662196) passed Windows and full PostgreSQL integration.
+
+## ASTAT BLACK OPS — Operation Center dual review · 2026-12-22
+
+Added operation-scoped approval requests. A lead can request a reasoned review only while an operation is a draft; a different non-lead operation member can approve or reject it with a recorded reason. The lead cannot decide their own request. Draft-to-active is rejected until an approval exists, and request, decision, and status changes are stored in the operation audit transaction. Desktop displays requests and reviewer actions. Release build, ServerChecks, Desktop Smoke, route inventory (86 Community / 95 Program), and website regression checks passed locally. GitHub Quality run [#1214](https://github.com/AstatRadon/AstatRadon/actions/runs/51056045692) passed Windows Release/regression and PostgreSQL integration, including the independent approval gate; portable x64 archive built (149,655,264 bytes; SHA-256 `B0EA4866F4CA54D174EE5371DBB6C651881962001F0766C7DDAA540F4DF9A358`); the public description reflects the tested local source.
+
+## ASTAT BLACK OPS — Operation Center tasks · 2026-12-22
+
+Added protected, operation-scoped task listing and lead-only task creation. A lead may assign a task only to an existing operation member; members see tasks only within operations they belong to. The lead or assignee can move a task through allowed states while the operation remains open. Creation and status changes are recorded in operation audit history. Desktop shows task lists and provides task creation and lead/assignee status controls. Approval workflows remain planned. The Russian and English module catalogues and root README now reflect this partial status. GitHub Quality run [#1208](https://github.com/AstatRadon/AstatRadon/actions/runs/51051583494) passed Windows and PostgreSQL integration checks. No deployment was made.
+
+## ASTAT BLACK OPS — Owner access management in Desktop · 2026-12-22
+
+Added the Owner-only native Desktop view for BLACK OPS membership. Owners can search accounts, review current grant state and MFA status, provide a recorded reason, complete password and MFA step-up, and inspect grant/revoke history. The server remains authoritative, account administration role stays separate, and the server revokes target sessions after a membership change.
+
+Verification: Release solution build, Desktop Smoke, and ServerChecks passed. PostgreSQL positive-path integration was not run because this checkout has no isolated local PostgreSQL test service or data directory.
+
+## ASTAT BLACK OPS — current access status on public pages · 2026-12-22
+
+Updated the Russian and English BLACK OPS pages to state precisely that Owner-only membership management is implemented while the private workspace, operational permissions, rooms, and tools remain in development. Website regression suite: 65/65 passed.
+
+## ASTAT BLACK OPS — защищённое членство, серверная основа · 2026-12-22
+
+Добавлены отдельное состояние членства BLACK OPS, аудит назначений/отзывов, Owner-only API с MFA и повторной аутентификацией, отзыв целевых сессий и серверный fail-closed authorization helper. Общая административная роль аккаунта не меняется. UI, позитивные PostgreSQL-сценарии и операции BLACK OPS остаются в работе.
+
+## ASTAT BLACK OPS — публичное объявление эксперимента · 2026-12-22
+
+Подготовлены русская и английская документация, каталог всех 25 модулей с фактическими статусами, открытые страницы `/black-ops/` и `/black-ops/en/`, а также ссылка на главной странице. Добавлены description, canonical, Open Graph, Schema.org, sitemap и robots. Закрытая роль, операции и новые модули явно обозначены как не реализованные. Исходник сайта подготовлен для review; текущий опубликованный `dist` не изменялся.
+
+## Desktop administration user directory
+
+The native Desktop admin user directory now uses the server's paginated search API, with state and dynamic role filters, sort field and direction, selectable page size, total counts, and previous/next navigation. Results are shown in a compact directory table while keeping the existing account detail and moderation actions. Server-side capability checks remain authoritative.
+
+Verification: Desktop Smoke and ServerChecks passed; full Release build passed. GitHub Actions run 51009724281 passed Windows and PostgreSQL checks. x64 portable package details are recorded in `IMPLEMENTATION_STATUS.md`.
+
+## Server Security Policies
+
+Added a permission-gated Security Policies view to the native Desktop and Website Control Center. Administrators with `ManageSecurity` can review effective API and authentication rate limits, protected authentication routes, MFA encryption readiness, and Owner identity configuration. The server returns no key material and marks this snapshot as non-cacheable.
+
+## Administration integration fixture corrections
+
+Corrected the Owner-only Roadmap probe to use a valid category, ensuring it reaches the authorization check. The PostgreSQL test cleanup now removes role-audit rows for fixture actors/targets before deleting their accounts, respecting the audit foreign key.
+
+Verification: GitHub Actions run 50391110736 passed PostgreSQL authorization integration and all Windows release/regression checks.
+
+## Migration and authorization CI reliability
+
+The API now skips ordinary database readiness reads when invoked solely to apply schema migrations, avoiding misleading degraded-startup errors on a fresh test database. PostgreSQL integration checks accept additive growth in the professional-status catalog while still requiring its core catalogs and protected Owner metadata. Unconfigured Owner assignments no longer inherit permissions from the persisted role catalog. The unauthenticated write matrix now uses valid payloads and existing target fixtures for account notes, custom roles/statuses, appeal reviews, roadmap categories, community policies, forum topics, and a complete Academy catalog with server-only answer indexes so it measures the authentication boundary rather than rejecting malformed input first. Route inventory now resolves the dynamic forum fixture ID while preserving one-to-one endpoint coverage. Configured Owner settings verification supplies the required step-up password. Updated a Website regression fixture to match the current Control Center asset version.
+
+## Moderation notifications
+
+Warnings, account restrictions, chat restrictions, removals and session revocations now appear in the affected user's account notification center in Website and Desktop. The sanction, audit event and notification are saved together.
+
+## Nexus role filters
+
+Website and Desktop now load the community role filter options from the authenticated shared API catalog. Custom roles can be selected in channel history and search, while the existing grouped filters remain available.
+
+## Community channel role policies
+
+The Control Center now loads channel publication choices from the shared role and professional-status catalogs. Custom roles and professional statuses can be selected without a fixed role list; the server validates every saved choice and prevents channel policies from granting Owner access.
+
+## Administrative improvements
+
+Version 0.5.0 advances shared account administration, moderation, professional status management, and audit workflows across Website, API, and native Desktop. Sensitive operations remain subject to server-side authorization and audit recording.
+
+- Added a correctly shaped unauthenticated moderation-appeal probe so the integration suite reaches authentication instead of stopping at request validation.
+
+- Added the authenticated professional-status catalog to the PostgreSQL route authorization matrix; CI had exposed its missing classification.
+- Updated the ServerChecks source guard to match the explicit `HashSet<string>` fallback used by the RBAC implementation.
+- Updated the source guard for critical role assignment to include the server's materialized `.ToArray()` result.
+- Updated the comprehensive integration suite's Community route count to 86 after matching every route to one explicit auth classification.
+- Updated the same suite's Program endpoint count to the verified 78 method/path routes.
+- Corrected the delegated role integration probe: official news publishing is Owner-only, so ContentManager must be denied despite content-management capabilities.
+- Replaced the stale exact professional-status count with an explicit assertion for all 14 statuses required by the administration specification.
+- Normalized line endings in the RBAC source guard so it behaves consistently on Linux and Windows CI runners.
+- Updated custom-role integration probes to provide required step-up proof and call the actual POST role-deletion route.
+- Added step-up proof to successful role-assignment integration probes, matching the API's critical-action requirement.
+- Added step-up proof to the invalid custom-role priority probe so it reaches the priority rule rather than correctly stopping at reauthentication.
+- Narrowed the role-audit integration read to its unique fixture reason before verifying the actor, target, action, and reason.
+- Updated the audit filter to select role-change events for the target account, matching the endpoint's action and free-text filters.
+- Verified role-change audit persistence directly against the isolated database to avoid coupling the mutation test to audit-list pagination.
+
+## Desktop Community Settings
+
+Desktop now includes channel publication controls for administrators. The page uses the server role and professional-status catalogs and follows the same access rules as the Website Control Center.
+
+## Desktop settings sections
+
+Desktop settings now have dedicated navigation for account security, local storage, API integrations, and release updates. Owner-only platform administration displays the live public platform configuration, while official contacts have a separate protected editor. Existing backend permissions and reauthentication remain in force.
+
+## ASTAT BLACK OPS — отдельное объявление · 2026-12-22
+
+Добавлены отдельные RU/EN страницы объявления эксперимента с NewsArticle structured data, переводом, ссылками и индексированием в sitemap. Закрытые функции остаются обозначены как план.
+
+## ASTAT BLACK OPS — предпросмотр и stylesheet fix · 2026-12-22
+
+Визуальная проверка локальных RU/EN исходников выявила неверную относительную ссылку на BLACK OPS CSS в английской странице анонса. Исправлен путь; regression test теперь проверяет обе stylesheet-ссылки. Обе страницы и оба анонса повторно проверены в изолированном предпросмотре.
+
+## 2026-12-22 · BLACK OPS offline Exploit Laboratory exercise · 0.5.0 experiment
+
+- Academy CTF now includes a synthetic, offline-only software-version applicability exercise. It uses no real vendor or CVE, runs no code, and contacts no network target; the answer and XP are server-validated.
+- The Russian and English BLACK OPS module catalogues mark Exploit Laboratory as partial and state that virtual machines, snapshots, and restore are still unavailable.
+- Verification: full Release build passed with 0 warnings/errors; ServerChecks, Desktop Smoke, and all 11 Website/tool regressions passed. PostgreSQL integration could not start because this checkout has no `.tools/services/local-pg.xml`.
+
+## 2026-12-22 · BLACK OPS Reverse Engineering Lab · 0.5.0 experiment
+
+- Desktop File Inspector now performs local, bounded static review of PE/ELF headers, architecture, section names, PE imported library names, ELF dynamic libraries, and up to 40 initial printable strings for files up to 16 MiB. No binary is executed or uploaded.
+- Authenticode trust is not established: the report only notes whether a PE certificate table is present. Signature validation, deeper metadata extraction, disassembly, and additional formats remain unavailable. RU/EN BLACK OPS catalogues and documentation mark the module partial.
+- Verification: full Release solution build (0 warnings/errors), ServerChecks, Desktop Smoke (including synthetic PE/ELF and malformed-header fixtures), and 11 Website/tool regressions passed. PostgreSQL integration could not start because this checkout has no `.tools/services/local-pg.xml`.
+
+## ASTAT BLACK OPS — Operation-scoped NVD CPE review · 2026-12-23
+
+A manually inventoried technology asset with an exact CPE 2.3 can now be checked against NIST NVD from its operation card. Desktop shows the bounded response and lets an authorized member submit a source-attributed summary as a hypothesis material. The result explicitly requires analyst validation and does not claim that a vulnerable configuration is installed. Inventory of installed software and managed confirmed findings remain open.
+
+
+## BLACK OPS mobile overflow fix · 2026-12-23
+
+The four RU/EN BLACK OPS landing and announcement pages now load the updated stylesheet cache key. Long section headings wrap safely on narrow viewports. Live checks at 320×720 and 375×812 CSS pixels show no horizontal overflow; keyboard skip-link navigation reaches and focuses the main landmark. All 12 Website regression scripts passed. Screen-reader testing and the overall BLACK OPS implementation remain open. Published as a reversible static-only site release; API and database were unchanged.
+
+
+## BLACK OPS Black Vault download cleanup · 2026-12-23
+
+Black Vault downloads clear decrypted name and content byte buffers in a `finally` block. Release build (0 warnings/errors), ServerChecks, Desktop Smoke, API integration script syntax and diff check passed. The portable x64 package is 149,713,606 bytes with SHA-256 `2F8F661147DC2363A4E41616CF22D6E92C0D129E49A75F3718BDDD8AB0419F4A`; it has 821 entries, one launcher, and a startup manifest.
+
+
+## BLACK OPS attachment key inventory · 2026-12-23
+
+Operation material lists now show each attached file's non-secret encryption-key ID in the API and Desktop. The bilingual module 19 status was updated on GitHub and the main site; only static website content was published. Release build (0 warnings/errors), ServerChecks, Desktop Smoke, API test syntax, all 12 Website regressions, and diff checks passed. Portable x64 ZIP: 149,713,648 bytes; SHA-256 6C25D12CFFE2276930AC08AF22A1609FF18D21CA5C924CAE60B185C2CC0B4BED; 821 entries, one launcher, startup manifest, no PDB files. API/database unchanged; CI pending.
+## ASTAT BLACK OPS — evidence-intake workflow template · 2026-12-23
+
+Added an operation-scoped template that creates four tasks in order: scope confirmation, source provenance, copy/checksum verification, and independent review. Creation is atomic, lead-only, serialized on the operation, and audited at task and dependency granularity. Desktop now offers the template. The public RU/EN catalogues disclose that additional checklist templates remain unimplemented. Release build, ServerChecks, Desktop Smoke, all 15 Website regressions, route inventory (86 Community / 125 Program), and full PostgreSQL integration passed. The portable x64 package contains 821 entries, one launcher, a startup manifest, and no PDB files; SHA-256 is `24D4075F639585F64D1B1826655461E63EE864052DAB2B7FDF4D043B65F03AD0`.
+
+## ASTAT BLACK OPS — локальный экспорт цепочки Black Vault · 2026-12-23
+
+В Desktop добавлен экспорт событий цепочки хранения выбранного материала в JSON: порядок событий и ответ сервера о проверке сохраняются вместе с ID операции и материала. Интерфейс и файл прямо поясняют, что экспорт не подписан сервером и не является независимым форензик-заключением. Регрессионные проверки Smoke и сайта прошли; Release build прошёл без предупреждений и ошибок. Portable x64 package: portable ZIP (149,725,628 bytes; SHA-256 `58A6569D8BB04E64C2840CFF380CD0366F2611590389D756A460799B086AD0C1`; 821 entries, manifest present, no PDB).
+
+## ASTAT BLACK OPS — экспорт локальной временной шкалы Digital Forensics · 2026-12-23
+
+В разделе Investigations добавлен экспорт введённых исследователем событий в JSON. В отчёте отдельно сохраняются введённая временная метка события и локальное время сохранения заметки, хронологическая сортировка и описание/ссылка на источник. Файл предупреждает, что время и источники не проверены независимо и экспорт не подписан. Release-сборка прошла без предупреждений и ошибок; Smoke и полный набор Website/site-tool regressions прошли. Portable x64: `AstatRadon-0.5.0-blackops-forensic-timeline-export-win-x64.zip`, 149,727,253 байта, SHA-256 `4CE44029BD1040DE0B574B11F64817AA9404EF867ACDDF1098A902DEB879E2B0`, 821 запись, manifest присутствует, PDB нет. Серверные данные не затрагивались.
+
+
+## ASTAT BLACK OPS — VirusTotal SHA-256 in IOC Hunter · 2026-12-23
+
+Added a scope-bound VirusTotal v3 hash lookup requiring active operation membership, UseTools, explicit external-query confirmation, and exact hash membership in scope. The API key remains server-side; only provider-reported file type, reputation and bounded analysis counts are displayed, with explicit caveats that results do not prove infection or attribution. No successful lookup with a real key was performed. Release build, ServerChecks, Desktop Smoke, all Website/site-tool checks and public disclosure checks pass. Portable x64 package: 149,728,104 bytes, SHA-256 F275D5738EDE62E91BDF042BB6C3D815DCFA2D45626D15B1845C54E7DCC806E3, 821 entries, manifest and Desktop executable present, no PDB.
+## 0.5.0 — BLACK OPS Credential Security Lab (partial)
+
+- Added a protected Desktop-only local assessment for a user's own password using length and limited obvious-pattern checks.
+- The password field is cleared after the assessment. No breach-corpus lookup, entropy estimate, or remote request is performed. A six-control policy self-assessment is manual and not technically verified; training hashes remain unimplemented.
+- Added a bounded, local metadata-only password-storage review. The schema rejects password/hash/digest fields and reports short/reused salts, plaintext labels and missing/non-positive cost parameters without exposing salt values.
+
+## ASTAT BLACK OPS — Scoped DNS observations in Attack Surface Analyzer · 2026-12-23
+
+Passive DNS responses for exact in-scope domains can now be explicitly saved to the operation inventory as low-confidence leads, retaining bounded answers, observation time, and source. Import remains a separate user action and does not authorize active testing.
+
+## ASTAT BLACK OPS — фильтры ролей и профессиональных статусов · 2026-12-23
+
+Workspace now builds role and professional-status filters from the server catalogs instead of stale local role groups and the single hard-coded Analyst status. The backend validates both filter types against current catalog records; unknown values are rejected. Existing grouped API filters remain supported for compatibility. Website and API-served Workspace scripts are synchronized.
+
+## BLACK OPS — Operation tabletop summary save · CI result
+
+GitHub Quality [#1405](https://github.com/AstatRadon/AstatRadon/actions/runs/51298248284) passed both Windows release/regression and PostgreSQL community authorization integration jobs for commit `730933fcfe00cdaeb6accafb80503ccb4685bffb`.
+
+## ASTAT BLACK OPS — фильтр по профессиональным статусам · 2026-12-23
+
+Поиск и история Nexus теперь поддерживают фильтр по актуальному профессиональному статусу автора. Сервер сверяет ключ статуса с каталогом и отклоняет отсутствующие значения. Добавлена PostgreSQL-интеграционная проверка назначения статуса, выборки по нему и отказа для неизвестного статуса.
+
+## ASTAT BLACK OPS — фильтры Nexus в Desktop · 2026-12-23
+
+Desktop Nexus now loads role and professional-status filters from the same server catalogs as Workspace. Fixed administrative role groups and the special Analyst-only option have been removed from the client.
+
+## ASTAT BLACK OPS — ASTAT HYDRA synthetic defensive graph · 2026-12-23
+
+Expanded the local tabletop into an ASTAT HYDRA defensive model. It builds a deterministic directed chain from the three synthetic ATT&CK discussion steps and ranks only manually marked, unconfirmed detection gaps ahead of unreviewed items. Observed controls remain follow-up evidence; out-of-scope steps are excluded from priorities. The Desktop displays the graph and ordered discussion priorities. No real systems, telemetry, vulnerabilities, commands, or network activity are assessed. HYDRA remains partial: multi-scenario editing, real operation data integration, consequence modelling, and risk scoring are not implemented. Tests and portable package verification are in progress.
+ Release solution build completed with 0 warnings/errors; Desktop Smoke, ServerChecks, all 78 Website/site-tool regressions, and `git diff --check` passed. No PostgreSQL integration test applies to this local-only change.
+
+
+## ASTAT BLACK OPS — ASTAT NEMESIS response coordination · 2026-12-23
+
+Added a lead-only `nemesis_response_coordination_v1` server task template with five sequential dependency-linked tasks and an audit record for each task/edge. It covers exact owned/managed asset and authority, evidence context, human-reviewed containment options, a separate scoped approval, and recovery/handoff review. Desktop exposes it only to operation leads. The workflow records and coordinates decisions but does not isolate hosts, block indicators, collect endpoint data, launch commands, or send external data automatically. NEMESIS remains partial: no managed infrastructure connector, approval-bound execution, response automation, or notification/CERT transport exists. Release build, full regression suite, portable x64 package verification, and GitHub CI are in progress.
+ Release solution build completed with 0 warnings/errors; Desktop Smoke and ServerChecks passed; all 78 Website/site-tool regressions and API integration-script syntax checks passed. The PostgreSQL integration test is included in GitHub CI.
+
+
+## Public status audit · 2026-12-23
+
+Corrected the BLACK OPS public catalog to reflect on-demand Certificate Transparency in ASTAT SHADOW and clarified that ‘Partial’ means only listed capabilities are present. README history now describes current BLACK OPS access and experimental modules accurately, including the limited HYDRA, CERBERUS, and NEMESIS implementations. No capability or deployment changed.
+
+
+## ASTAT BLACK OPS — просмотр серверных версий Operation Report · 2026-12-23
+
+В истории серверных версий добавлен просмотр Markdown прямо в отдельном прокручиваемом диалоге Desktop; текст можно выделять. Возможность использует уже проверенную сервером историю из последних 20 версий, не меняет неизменяемые снимки и не обходит проверку SHA-256. Экспорт сохранён отдельно.
+## ASTAT BLACK OPS — ASTAT CERBERUS guest-only monitoring · 2026-12-23
+
+Добавлен ограниченный гостевой наблюдатель в профиль Windows Sandbox: до 512 процессов, до 256 файлов верхнего уровня в каждой из четырёх папок и четыре ключа Run/RunOnce; до 5 минут или 10 000 событий. Запуск копии требует точного ввода `RUN` внутри Sandbox. Отчёт остаётся внутри гостя и удаляется при закрытии. Непрерывный полный монитор и VM snapshots отсутствуют.
+
+## ASTAT BLACK OPS — CERBERUS Sandbox availability disclosure · 2026-12-23
+
+Desktop checks for `WindowsSandbox.exe` and warns when the current computer cannot open the profile; a profile can still be prepared for another compatible computer. On the checked Windows 10 Pro 22H2 build 19045, the executable is absent and DISM does not recognize `Containers-DisposableClientVM`, so no local end-to-end Sandbox run is claimed. Full continuous monitoring and VM snapshots remain open.
+
+## ASTAT BLACK OPS — ASTAT Terminal: локальная read-only консоль · 2026-12-23
+
+В BLACK OPS добавлена локальная консоль для одной выбранной лабораторной папки. Набор фиксирован: `help`, `pwd`, `ls`, просмотр UTF-8-файла до 64 КиБ и SHA-256 файла до 100 МиБ. Shell, запуск процессов, изменение файлов, сеть и удалённые серверы не поддерживаются; выход из выбранной области и переходы по ссылкам отвергаются. Журнал в памяти текущей страницы хранит до 100 команд и размер вывода, но не содержимое.
+
+## ASTAT BLACK OPS — ASTAT Terminal: серверная проверка перед командами · 2026-12-23
+
+Каждая поддерживаемая команда теперь требует повторной серверной проверки `UseTools`, активного членства и состояния операции. Проверка удерживает shared row lock операции и участника до аудита; закрытие операции и отзыв доступа не могут проскочить между проверкой и записью события. Серверный журнал хранит только ключ команды и SHA-256 отпечаток выбранной папки; путь, аргументы, файлы и локальный вывод остаются на устройстве. Документация прямо отмечает, что сервер пока не проверяет связь локальной папки с текстовым scope операции.
+
+## 2026-12-23 · ASTAT Terminal: конкурентный отзыв UseTools
+
+PostgreSQL-интеграция проверяет ожидание запроса во время транзакции отзыва разрешения, ответ 403 после commit и отсутствие новой успешной записи аудита. Полный API-интеграционный набор прошёл; live site не публиковался.
+
+## 2026-12-23 · Target Matrix: изоляция review сущностей
+
+PostgreSQL-интеграция проверяет, что участник операции A не может принять ожидающую review-сущность операции B через URL операции A: сервер возвращает 403, состояние сущности не меняется. Полный API-интеграционный набор прошёл; live site не публиковался.
+
+## 2026-12-23 · Attack Surface: cross-operation object binding
+
+An exact-version technology CPE owned by operation A is tested through operation B's URL by a lead belonging to both operations. Patch, revision-history, and NVD lookup requests return 403, while the record remains unchanged and no revision is created. The full PostgreSQL API integration suite passed. Live site unchanged.
+
+## ASTAT SPECTRE — PCAP filter catalog correction · 2026-12-23
+
+Documented the existing local protocol, IP-address, and port filters consistently in both public GitHub catalogs and added regression coverage.
+
+## ASTAT BLACK OPS — ASTAT HYDRA local scenario editor · 2026-12-23
+
+Desktop can edit, import, and save bounded local synthetic tabletop scenarios as JSON. The JSON is never executed; scenarios are not synchronized to operation data.
+## ASTAT SPECTRE — ограниченная сборка TCP-потоков · 2026-12-24
+
+SPECTRE теперь локально собирает непрерывный префикс TCP для анализа DNS-over-TCP, HTTP method/Host и TLS ClientHello SNI. Память ограничена 256 потоками и 16 КиБ на поток; при пропуске последовательности разбор потока прекращается, повторы и перекрывающиеся сегменты игнорируются. Байты payload не сохраняются после анализа и не показываются. Добавлены Smoke-сценарии разделённого HTTP-запроса в classic PCAP и PCAP-NG, повтора сегмента и разрыва последовательности. Полная Release-сборка: 0 предупреждений и ошибок; Desktop Smoke, ServerChecks и все 12 site-tool проверок прошли.
+## ASTAT BLACK OPS — Структурированный результат Tool Engine · 2026-12-24
+
+Добавлен JSON-экспорт результата Arsenal: операция, время выполнения, длина текстового поля и результат. Исходный ввод не экспортируется. Во время запуска показывается индикатор активности без выдуманной процентной оценки.
+
+## ASTAT BLACK OPS — история исходящих передач · 2026-12-25
+
+Desktop показывает состояние последних 200 передач в доступные участнику операции. При достижении предела выводится предупреждение. Полная приёмка Intelligence Transfer остаётся открытой. Рабочий сайт не обновлялся.
+
+## ASTAT BLACK OPS — страницы истории передач · 2026-12-25
+
+История передач доступна постранично по 200 записей в Desktop и API. Добавлены проверки смещения и пустой страницы. Передачи фильтруются по текущему членству. Рабочий сайт не обновлялся.
+
+## ASTAT BLACK OPS — проверка версий отчёта
+
+Desktop поясняет конфликт версий и отказ проверки SHA-256. При конфликте требуется заново сформировать отчёт и проверить данные перед сохранением. Полнота отчёта требует отдельной проверки.
+
+## ASTAT BLACK OPS — сохранение черновика при конфликте
+
+При конфликте серверных версий Desktop предлагает локальный экспорт сформированного черновика. Автоматическая перезапись исключена. Для новой серверной версии нужно заново сформировать отчёт.
+
+## ASTAT BLACK OPS — история операций
+
+API выдаёт события страницами по ID. Desktop поддерживает просмотр предыдущих событий и собирает до 5000 событий для отчёта с предупреждением об ограничении.
+
+## ASTAT BLACK OPS — проверка резервных копий
+
+Добавлена отдельная проверка SHA-256, расшифровки age и формата PostgreSQL без подключения к базе. Тест восстановления проверяет отказ для изменённого архива. Проверка не заменяет восстановление в изолированную базу.
+
+## ASTAT BLACK OPS — публикация резервной копии
+
+При ошибке записи контрольной суммы удаляется созданная текущим запуском ссылка на архив и незавершённый манифест. Существующие файлы не перезаписываются.
+
+## ASTAT BLACK OPS — изолированное восстановление
+
+Добавлен скрипт восстановления только в новую базу с именем astat_verify_. Перед созданием проверяется архив, восстановление выполняется одной транзакцией. Существующие базы не заменяются. При сбое новая база остаётся для проверки.
+
+
+## ASTAT BLACK OPS — история связи
+
+Добавлена постраничная загрузка предыдущих сообщений комнаты с проверкой доступа к операции. Клиент загружает историю по запросу. Добавлены проверки курсора в интеграционный тест.
+
+
+## ASTAT BLACK OPS — связь в отчёте
+
+Отчёт операции включает сообщения четырёх комнат с постраничной загрузкой до 5000 на комнату. Недоступные и потенциально усечённые истории помечаются.
+
+
+## ASTAT BLACK OPS — формат отчётов
+
+Поля записей экранируются при выводе в Markdown, чтобы текст материалов и сообщений не создавал новые разделы или ссылки. Добавлены проверки управляющих символов и разметки.
+
+
+## ASTAT BLACK OPS — ссылки на связи
+
+Связи матрицы получили идентификаторы для ссылок в выводах отчёта. Сервер проверяет принадлежность связи текущей операции. Добавлен тест формата ссылки.
+
+
+## ASTAT BLACK OPS — проверка связей в отчёте
+
+Экспорт матрицы включает статус независимой проверки связи, время, идентификатор проверяющего и причину. Эти данные отражают запись сервера.
+
+
+## ASTAT BLACK OPS — проверка сущностей в отчёте
+
+Экспорт матрицы включает статус независимой проверки сущности, время, ID проверяющего и причину.
+
+
+## ASTAT BLACK OPS — происхождение материалов
+
+Отчёт показывает связанный актив и доступные метаданные исходной передачи. Причины проверки и хранения экранируются при экспорте.
+
+
+## ASTAT BLACK OPS — передачи в отчёте
+
+Отчёт включает доступную историю исходящих передач и решения проверки, до 1000 записей на материал. Ограничения доступа и ошибки загрузки отмечаются.
+
+
+## ASTAT BLACK OPS — страницы материалов отчёта
+
+Отчёт загружает материалы по курсору до 5000 записей и отмечает возможное усечение.
+
+
+## ASTAT BLACK OPS — страницы задач отчёта
+
+Добавлена постраничная выдача задач с сохранением прежнего запроса. Отчёт загружает до 5000 задач и отмечает возможное усечение. Добавлены проверки смещения.
+
+
+## ASTAT BLACK OPS — инвентарь в отчёте
+
+Добавлена постраничная выдача инвентаря поверхности для отчётов до 5000 записей с отметкой возможного усечения. Прежняя выдача до 500 записей сохранена.
+
+
+## ASTAT BLACK OPS — страницы матрицы отчёта
+
+Добавлена постраничная выдача сущностей и связей. Отчёт собирает до 5000 записей каждого типа с отметкой возможного усечения. Прежняя выдача сохранена.
+
+
+## ASTAT BLACK OPS — страницы согласований отчёта
+
+Отчёт загружает до 5000 согласований по страницам и отмечает возможное усечение. Прежняя выдача согласований сохранена.
+
+
+## ASTAT BLACK OPS — состояние выполнения Arsenal
+
+Исправлена обработка запоздавших уведомлений о ходе операции в модели интерфейса. После завершения результат и состояние сохраняются согласованно.
+
+## 2026-12-26 · BLACK OPS Report Availability
+
+Отчёт отмечает недоступные разделы и сохраняет успешно загруженные страницы.
+
+## ASTAT BLACK OPS — сохранение черновика отчёта
+
+При временной недоступности истории серверных версий сохраняется возможность локального экспорта. Ошибки доступа останавливают действие.
+
+## ASTAT BLACK OPS — временная линия отчёта
+
+Добавлена хронологическая сводка доступных записей с UTC и ссылками на источники. Записи без корректной даты пропускаются.
+
+## ASTAT BLACK OPS — проверка временной линии
+
+Выделена обработка дат и идентификаторов временной линии. Добавлен тест сортировки UTC и пропуска некорректных записей.
+
+## ASTAT BLACK OPS — ограничения выгрузки
+
+Отчёт перечисляет разделы, достигшие лимита, и отдельно сообщает об ошибках загрузки.
+
+## ASTAT BLACK OPS — повторная проверка NEMESIS
+
+Добавлена запись результата ручной проверки решения в локальный план. Импортированные результаты требуют повторного подтверждения.
+
+## ASTAT BLACK OPS — передача проверки NEMESIS
+
+Результат проверки включается в сводку передачи с проверкой серверного лимита 4000 символов. Перед отправкой повторно сверяется содержимое.
+
+## ASTAT BLACK OPS — публичное описание проверки NEMESIS
+
+Обновлены RU/EN страницы и документация. Добавлена проверка раскрытия ручной повторной проверки и лимита передачи.
+
+## ASTAT BLACK OPS — сравнение DNS SHADOW
+
+При сравнении снимков отдельно отображаются сохранённые коды DNS, включая отсутствие кода в старых снимках.
+
+## ASTAT BLACK OPS — согласованность DNS SHADOW
+
+Сравнение отклоняет несовместимые коды DNS при одинаковом хеше и недопустимые коды. Старые снимки без кода поддерживаются.

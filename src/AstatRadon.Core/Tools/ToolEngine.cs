@@ -26,19 +26,19 @@ public static partial class ToolEngine
 
 	private static readonly UTF8Encoding Utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-	public static IReadOnlyList<ToolOperation> Operations { get; } = Array.AsReadOnly(new ToolOperation[42]
+	public static IReadOnlyList<ToolOperation> Operations { get; } = Array.AsReadOnly(new ToolOperation[44]
 	{
 		new ToolOperation("recon.dns", "Разведка", "DNS: адреса домена"),
 		new ToolOperation("recon.ip", "Разведка", "Разбор IP-адреса"),
 		new ToolOperation("recon.email", "Разведка", "Проверка формата email"),
 		new ToolOperation("recon.phone", "Разведка", "Нормализация телефона"),
 		new ToolOperation("recon.username", "Разведка", "Проверка имени пользователя"),
-		new ToolOperation("network.interfaces", "Анализ", "Сетевые интерфейсы"),
+		new ToolOperation("network.interfaces", "Анализ", "Сетевые интерфейсы", RequiresInput: false),
 		new ToolOperation("security.http-headers", "Анализ", "HTTP-заголовки безопасности"),
 		new ToolOperation("security.tls-certificate", "Анализ", "TLS-сертификат"),
-		new ToolOperation("uuid", "Практика", "UUID"),
+		new ToolOperation("uuid", "Практика", "UUID", RequiresInput: false),
 		new ToolOperation("bytes", "Практика", "Случайные байты (длина во вводе)"),
-		new ToolOperation("sample.json", "Практика", "Тестовый JSON"),
+		new ToolOperation("sample.json", "Практика", "Тестовый JSON", RequiresInput: false),
 		new ToolOperation("sha256", "Анализ", "SHA-256"),
 		new ToolOperation("sha512", "Анализ", "SHA-512"),
 		new ToolOperation("sha1", "Анализ", "SHA-1 · устаревший"),
@@ -60,6 +60,8 @@ public static partial class ToolEngine
 		new ToolOperation("decimal.binary", "Кодинг", "Decimal → Binary"),
 		new ToolOperation("decimal.hex", "Кодинг", "Decimal → Hex"),
 		new ToolOperation("code.template", "Кодинг", "Шаблон кода (язык во вводе)"),
+		new ToolOperation("csv.json", "Кодинг", "CSV → JSON"),
+        new ToolOperation("json.csv", "Кодинг", "JSON → CSV"),
 		new ToolOperation("json.pretty", "Кодинг", "JSON Pretty Print"),
 		new ToolOperation("json.minify", "Кодинг", "JSON Minify"),
 		new ToolOperation("json.validate", "Кодинг", "JSON Validation"),
@@ -72,12 +74,84 @@ public static partial class ToolEngine
 		new ToolOperation("lower", "Кодинг", "Нижний регистр")
 	});
 
+	public static ToolInputValidationResult ValidateInput(string operation, string? input, CancellationToken cancellation = default)
+	{
+		cancellation.ThrowIfCancellationRequested();
+		ToolOperation? definition = Operations.FirstOrDefault(item => item.Id == operation);
+		if (definition is null) return ToolInputValidationResult.Invalid("Инструмент отсутствует в общем каталоге.");
+		if (input is null) return ToolInputValidationResult.Invalid("Введите данные для выбранного инструмента.");
+		if (input.Length > Math.Min(MaxInput, definition.MaximumInputCharacters))
+			return ToolInputValidationResult.Invalid($"Ввод превышает лимит {Math.Min(MaxInput, definition.MaximumInputCharacters):N0} символов.");
+		if (definition.RequiresInput && string.IsNullOrWhiteSpace(input))
+			return ToolInputValidationResult.Invalid("Введите данные для выбранного инструмента.");
+
+		try
+		{
+			switch (operation)
+			{
+				case "json.csv":
+                    try { _ = CsvTable.FromJson(input, cancellation); }
+                    catch (Exception ex) when (ex is FormatException or JsonException) { return ToolInputValidationResult.Invalid(ex.Message); }
+                    break;
+                case "csv.json":
+                    try { _ = CsvTable.ToJson(input, cancellation); }
+                    catch (FormatException ex) { return ToolInputValidationResult.Invalid(ex.Message); }
+                    break;
+                case "bytes":
+					if (string.IsNullOrWhiteSpace(input)) break;
+					int length = int.Parse(input, NumberStyles.Integer, CultureInfo.InvariantCulture);
+					if (length is < 1 or > 65536) return ToolInputValidationResult.Invalid("Укажите длину от 1 до 65 536 байт.");
+					break;
+				case "base64.decode": _ = Convert.FromBase64String(input); break;
+				case "hex.decode": _ = Convert.FromHexString(input); break;
+				case "binary.decimal": _ = ParseBinary(input); break;
+				case "decimal.binary":
+				case "decimal.hex": _ = ParseNumber(input); break;
+				case "json.pretty":
+				case "json.minify":
+				case "json.validate":
+				case "json.sort": _ = JsonDocument.Parse(input); break;
+				case "json.unescape":
+					using (JsonDocument document = JsonDocument.Parse(input))
+						if (document.RootElement.ValueKind != JsonValueKind.String)
+							return ToolInputValidationResult.Invalid("Ожидается JSON-строка.");
+					break;
+				case "xml.pretty":
+				case "xml.validate": _ = XDocument.Parse(input, LoadOptions.None); break;
+			}
+		}
+		catch (Exception exception) when (exception is FormatException or OverflowException or System.Text.Json.JsonException or XmlException)
+		{
+			return ToolInputValidationResult.Invalid(exception switch
+			{
+				System.Text.Json.JsonException => "Проверьте синтаксис JSON.",
+				XmlException => "Проверьте синтаксис XML.",
+				_ when operation == "bytes" => "Длина должна быть целым числом от 1 до 65 536.",
+				_ when operation == "binary.decimal" => "Введите только двоичные цифры 0 и 1.",
+				_ when operation is "decimal.binary" or "decimal.hex" => "Введите целое десятичное число в допустимом диапазоне.",
+				_ when operation == "hex.decode" => "Введите корректную Hex-строку чётной длины.",
+				_ => "Введите корректную строку Base64."
+			});
+		}
+		cancellation.ThrowIfCancellationRequested();
+		return ToolInputValidationResult.Valid;
+	}
+
 	public static string Execute(string operation, string input, CancellationToken cancellation = default(CancellationToken))
 	{
-		ArgumentNullException.ThrowIfNull(input, "input");
-		if (input.Length > 2000000)
+		ToolInputValidationResult validation = ValidateInput(operation, input, cancellation);
+		if (!validation.IsValid)
 		{
-			throw new ArgumentException("Ввод превышает лимит 2 000 000 символов.");
+			if (operation is "json.pretty" or "json.minify" or "json.validate" or "json.sort")
+				using (JsonDocument.Parse(input)) { }
+			if (operation is "xml.pretty" or "xml.validate")
+				_ = XDocument.Parse(input, LoadOptions.None);
+			if (operation == "base64.decode") _ = Convert.FromBase64String(input);
+			if (operation == "hex.decode") _ = Convert.FromHexString(input);
+			if (operation == "binary.decimal") _ = ParseBinary(input);
+			if (operation is "decimal.binary" or "decimal.hex") _ = ParseNumber(input);
+			if (operation == "bytes") _ = ParseLength(input);
+			throw new ArgumentException(validation.Message, nameof(input));
 		}
 		cancellation.ThrowIfCancellationRequested();
 		byte[] bytes = Utf8.GetBytes(input);
@@ -122,7 +196,9 @@ public static partial class ToolEngine
 			"sha512" => Convert.ToHexString(SHA512.HashData(bytes)), 
 			"sha1" => Convert.ToHexString(SHA1.HashData(bytes)), 
 			"md5" => Convert.ToHexString(MD5.HashData(bytes)), 
-			"json.pretty" => Json(input, pretty: true, sorted: false), 
+			"csv.json" => CsvTable.ToJson(input, cancellation),
+            "json.csv" => CsvTable.FromJson(input, cancellation),
+			"json.pretty" => Json(input, pretty: true, sorted: false),
 			"json.minify" => Json(input, pretty: false, sorted: false), 
 			"json.sort" => Json(input, pretty: true, sorted: true), 
 			"json.validate" => ValidateJson(input), 
@@ -136,6 +212,16 @@ public static partial class ToolEngine
 		};
 		cancellation.ThrowIfCancellationRequested();
 		return result;
+	}
+
+	public static ToolExecutionResult ExecuteStructured(string operation, string input, CancellationToken cancellation = default)
+	{
+		ArgumentNullException.ThrowIfNull(operation);
+		ArgumentNullException.ThrowIfNull(input);
+		var startedAt = DateTimeOffset.UtcNow;
+		var result = Execute(operation, input, cancellation);
+		cancellation.ThrowIfCancellationRequested();
+		return ToolExecutionResult.FromResult(operation, input.Length, result, startedAt);
 	}
 
 	private static int ParseLength(string text)
@@ -239,12 +325,8 @@ public static partial class ToolEngine
 			}
 			return node?.DeepClone();
 		}
-		JsonObject sorted = new JsonObject();
-		foreach (KeyValuePair<string, JsonNode?> property in source.OrderBy(p => p.Key, StringComparer.Ordinal))
-		{
-			sorted[property.Key] = Sort(property.Value);
-		}
-		return sorted;
+		return new JsonObject(from p in source.OrderBy((KeyValuePair<string, JsonNode?> p) => p.Key, StringComparer.Ordinal)
+			select KeyValuePair.Create(p.Key, Sort(p.Value)));
 	}
 
 	private static string ValidateJson(string text)
@@ -283,11 +365,15 @@ public static partial class ToolEngine
 				description = i.Description,
 				type = i.NetworkInterfaceType.ToString(),
 				status = i.OperationalStatus.ToString(),
+				ipv4 = ReadInterfaceProperties(() => iPProperties.GetIPv4Properties() is { } p ? new { index = p.Index, mtu = p.Mtu, forwardingEnabled = (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) ? (bool?)p.IsForwardingEnabled : null } : null),
+				ipv6 = ReadInterfaceProperties(() => iPProperties.GetIPv6Properties() is { } p ? new { index = p.Index, mtu = p.Mtu } : null),
+				dnsEnabled = OperatingSystem.IsWindows() || OperatingSystem.IsLinux() ? (bool?)iPProperties.IsDnsEnabled : null,
 				speedBitsPerSecond = ((i.Speed >= 0) ? new long?(i.Speed) : ((long?)null)),
 				addresses = iPProperties.UnicastAddresses.Select((UnicastIPAddressInformation a) => new
 				{
 					address = a.Address.ToString(),
 					family = a.Address.AddressFamily.ToString(),
+					networkPrefix = ReadInterfaceProperties(() => NetworkPrefix.Calculate(a.Address, a.PrefixLength)),
 					prefixLength = a.PrefixLength
 				}).ToArray(),
 				gateways = iPProperties.GatewayAddresses.Select((GatewayIPAddressInformation g) => g.Address.ToString()).ToArray(),
@@ -299,63 +385,40 @@ public static partial class ToolEngine
 		});
 	}
 
+	private static object? ReadInterfaceProperties<T>(Func<T?> read) where T : class
+	{
+		try { return read(); }
+		catch (NetworkInformationException) { return null; }
+		catch (NotSupportedException) { return null; }
+	}
 	private static string AnalyzeIp(string input)
 	{
 		if (!IPAddress.TryParse(input.Trim(), out IPAddress? address) || address is null)
 		{
 			throw new FormatException("Введите корректный IPv4 или IPv6 адрес.");
 		}
-		byte[] addressBytes = address.GetAddressBytes();
-		int num;
-		if (address.AddressFamily == AddressFamily.InterNetwork)
-		{
-			if (addressBytes[0] == 10)
-			{
-				goto IL_0062;
-			}
-			if (addressBytes[0] == 172)
-			{
-				byte b = addressBytes[1];
-				if (b >= 16 && b <= 31)
-				{
-					goto IL_0062;
-				}
-			}
-			num = ((addressBytes[0] == 192 && addressBytes[1] == 168) ? 1 : 0);
-		}
-		else
-		{
-			num = 0;
-		}
-		goto IL_0066;
-		IL_0062:
-		num = 1;
-		goto IL_0066;
-		IL_0066:
-		bool flag = (byte)num != 0;
-		return JsonSerializer.Serialize(new
-		{
-			address = address.ToString(),
-			family = address.AddressFamily.ToString(),
-			isLoopback = IPAddress.IsLoopback(address),
-			isPrivateOrUniqueLocal = (flag || address.IsIPv6UniqueLocal),
-			isLinkLocal = address.IsIPv6LinkLocal,
-			notice = "Локальный разбор адреса; геолокация и владелец сети не определяются."
-		}, new JsonSerializerOptions
-		{
-			WriteIndented = true
-		});
-	}
-
+        var result = NetworkAddressClassification.Classify(address);
+        return JsonSerializer.Serialize(new
+        {
+            address = result.Address,
+            family = result.Family,
+            isLoopback = result.Loopback,
+            isPrivateOrUniqueLocal = result.PrivateOrUniqueLocal,
+            isLinkLocal = result.LinkLocal,
+            isMulticast = result.Multicast,
+            notice = "Локальный разбор адреса; геолокация и владелец сети не определяются."
+        }, new JsonSerializerOptions { WriteIndented = true });
+    }
 	private static string AnalyzeEmail(string input)
 	{
 		string text = input.Trim();
 		bool flag = MailAddress.TryCreate(text, out MailAddress? result) && result is not null && result.Address.Equals(text, StringComparison.OrdinalIgnoreCase) && text.Length <= 254;
+		string? domain = flag ? result!.Host : null;
 		return JsonSerializer.Serialize(new
 		{
 			input = text,
 			formatValid = flag,
-			domain = (flag && result is not null ? result.Host : null),
+			domain,
 			notice = "Проверен только синтаксис; существование ящика или его владельца это не подтверждает."
 		}, new JsonSerializerOptions
 		{

@@ -1,0 +1,83 @@
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+const { spawn } = require('node:child_process');
+const root = path.resolve(__dirname, '../src');
+const browser = [process.env.ASTAT_BROWSER, 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && fs.existsSync(p));
+if (!browser) throw Error('Set ASTAT_BROWSER to a Chromium executable');
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'astat-browser-'));
+const server = http.createServer((req, res) => {
+  const pathname = new URL(req.url, 'http://localhost').pathname;
+  const file = path.resolve(root, '.' + decodeURIComponent(pathname), pathname.endsWith('/') ? 'index.html' : '');
+  if (!file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404).end(); return; }
+    res.setHeader('Content-Type', ({'.html':'text/html; charset=utf-8','.css':'text/css','.svg':'image/svg+xml'})[path.extname(file)] || 'application/octet-stream');
+    res.end(data);
+  });
+});
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+function assert(value, message) { if (!value) throw Error(message); }
+(async () => {
+  let child, socket;
+  try {
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    child = spawn(browser, ['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir=' + profile,'about:blank'], {stdio:'ignore'});
+    const portFile = path.join(profile, 'DevToolsActivePort');
+    for (let i=0; i<150 && !fs.existsSync(portFile); i++) await delay(100);
+    const port = fs.readFileSync(portFile,'utf8').split(/\r?\n/)[0];
+    const pages = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
+    socket = new WebSocket(pages.find(p => p.type === 'page').webSocketDebuggerUrl);
+    await new Promise((resolve,reject) => { socket.onopen=resolve; socket.onerror=reject; });
+    let id=0; const pending=new Map();
+    socket.onmessage = event => {
+      const msg=JSON.parse(event.data), item=pending.get(msg.id);
+      if (item) { pending.delete(msg.id); clearTimeout(item.timer); msg.error ? item.reject(Error(msg.error.message)) : item.resolve(msg.result); }
+    };
+    function send(method, params={}) {
+      return new Promise((resolve,reject) => {
+        const n=++id, timer=setTimeout(() => {pending.delete(n); reject(Error(method + ' timeout'));}, 15000);
+        pending.set(n,{resolve,reject,timer}); socket.send(JSON.stringify({id:n,method,params}));
+      });
+    }
+    await send('Page.enable');
+    for (const width of [320, 768, 1280, 1920]) for (const locale of ['', 'en/']) {
+      await send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:false});
+      await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+      const url='http://127.0.0.1:' + server.address().port + '/black-ops/' + locale;
+      await send('Page.navigate',{url});
+      let result;
+      for (let i=0;i<100;i++) {
+        const response=await send('Runtime.evaluate',{expression:`(() => {
+          if (location.href !== ${JSON.stringify(url)} || document.readyState !== 'complete') return null;
+          const skip=document.querySelector('.bo-skipLink'), main=document.querySelector('main');
+          const section=document.querySelector('#modules');
+          const grid=section?.querySelector('.bo-moduleGrid');
+          const cards=[...section.querySelectorAll('.bo-module')];
+          const bounds=grid?.getBoundingClientRect();
+          const sectionBounds=section.getBoundingClientRect();
+          const cardWidths=cards.map(card=>card.getBoundingClientRect().width);
+          const animation=getComputedStyle(document.querySelector('.bo-network path')).animationName;
+          return {cardCount:cards.length,minCardWidth:Math.min(...cardWidths),
+            gridWidth:bounds?.width,sectionWidth:sectionBounds.width,width:document.documentElement.scrollWidth, viewport:innerWidth, main:main?.id, skip:skip?.getAttribute('href'), animation, headings:document.querySelectorAll('h1').length};
+        })()`,returnByValue:true});
+        result=response.result.value; if(result) break; await delay(100);
+      }
+      assert(result && result.width <= result.viewport, 'Horizontal overflow: ' + JSON.stringify(result));
+      assert(result.main==='main' && result.skip==='#main' && result.headings===1, 'Landmark failure');
+      assert(result.cardCount===25 && result.gridWidth>result.sectionWidth*0.8, 'Module grid is too narrow: ' + JSON.stringify(result));
+      assert(result.minCardWidth>=Math.min(250,width*0.8), 'Module cards are compressed: ' + JSON.stringify(result));
+      assert(result.animation==='none' , 'Reduced motion ignored');
+      await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+      await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+      const focus=await send('Runtime.evaluate',{expression:"document.activeElement?.className",returnByValue:true});
+      assert(focus.result.value==='bo-skipLink','First keyboard focus must be skip link');
+      console.log('PASS',width,locale || 'ru');
+    }
+  } finally {
+    socket?.close(); child?.kill(); server.close();
+    if(child) await new Promise(resolve => { if(child.exitCode!==null || child.signalCode!==null) resolve(); else {child.once('exit',resolve);setTimeout(resolve,3000).unref();} });
+    try { fs.rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200}); } catch {}
+  }
+})().catch(err => {console.error(err);process.exitCode=1;});
