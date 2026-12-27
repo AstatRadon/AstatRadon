@@ -23,12 +23,16 @@ for (const [language, html] of [['Russian', ruPage], ['English', enPage]]) {
   assert.equal((html.match(/class="bo-module"/g) || []).length, 25, `${language} page must describe all 25 modules`);
   assert.match(html, /CVE/);
   assert.match(html, /authorized|разрешён/i);
-  assert.match(html, /not yet implemented|ещё не реализованы/i);
+  assert.match(html, /PRIVATE FEATURES PARTIALLY AVAILABLE|ЗАКРЫТЫЕ ФУНКЦИИ ДОСТУПНЫ ЧАСТИЧНО/);
   assert.match(html, /class="bo-titleWide"/);
   assert.match(html, /class="bo-titleNarrow"/);
   assert.doesNotMatch(html, /password\s*=|api[_-]?key\s*=|BEGIN (?:RSA |OPENSSH )?PRIVATE KEY/i);
 }
 
+assert.match(ruPage, /ЗАКРЫТЫЕ ФУНКЦИИ ДОСТУПНЫ ЧАСТИЧНО/);
+assert.match(enPage, /PRIVATE FEATURES PARTIALLY AVAILABLE/);
+assert.doesNotMatch(ruPage, /ЗАКРЫТЫЕ ФУНКЦИИ ЕЩЁ НЕ РЕАЛИЗОВАНЫ/);
+assert.doesNotMatch(enPage, /PRIVATE FEATURES NOT YET IMPLEMENTED/);
 assert.equal((moduleCatalog.match(/^\| \d{2} \|/gm) || []).length, 25, 'GitHub module catalog must contain exactly 25 entries');
 const moduleNames = [...moduleCatalog.matchAll(/^\| \d{2} \| ([^|]+) \|/gm)].map(match => match[1].trim());
 for (const name of moduleNames) {
