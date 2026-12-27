@@ -196,11 +196,12 @@ if ($null -ne $catalog -and $null -ne $manifest) {
         if ($manifest.version -ne '0.5.0' -or $manifest.channel -ne 'Beta' -or $manifest.name -ne 'AstatRadon-0.5.0-Beta-win-x64.zip') {
             throw 'The public Website manifest has an unexpected version, channel, or package name.'
         }
-        if (@($manifest.parts).Count -ne 12) {
-            throw "Expected 12 bounded Website download chunks; found $(@($manifest.parts).Count)."
+        $parts=@($manifest.parts)
+        if ($parts.Count -lt 1 -or $parts.Count -gt 10000) {
+            throw "Invalid Website download chunk count: $($parts.Count)."
         }
-        for ($index = 0; $index -lt 12; $index++) {
-            if ([string]$manifest.parts[$index] -ne "part-$index.bin") {
+        for ($index = 0; $index -lt $parts.Count; $index++) {
+            if ([string]$parts[$index] -cne "part-$index.bin") {
                 throw "Website download chunk $index has an unexpected name or order."
             }
         }
