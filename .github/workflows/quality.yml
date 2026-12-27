@@ -158,6 +158,10 @@ jobs:
         shell: pwsh
         run: ./scripts/Test-BlackOpsSiteCandidate.Tests.ps1
 
+      - name: Verify bilingual legal release gate
+        shell: pwsh
+        run: ./scripts/Test-PublicLegalGate.ps1
+
       - name: Verify public trust pages
         run: |
           node sites/astatradon/tools/test-download-details.cjs

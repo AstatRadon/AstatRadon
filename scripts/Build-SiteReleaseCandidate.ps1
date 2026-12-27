@@ -20,6 +20,12 @@ foreach($legalPage in @(@{Name='terms';Key='Terms'},@{Name='privacy';Key='Privac
     try { $null=Assert-ApprovedPublicLegalHtml -Document $legalPage.Key -Html $legalHtml -ExpectedVersion ([string]$legalVersions[$legalPage.Key]) }
     catch { throw "A public release candidate was not created. $($_.Exception.Message)" }
 }
+foreach($legalPage in @(@{Name='terms';Key='Terms'},@{Name='privacy';Key='Privacy'})){
+    $legalPath=Join-Path $source "$($legalPage.Name)/en/index.html"
+    if(!(Test-Path -LiteralPath $legalPath -PathType Leaf)){throw "Approved English legal page is required."}
+    $legalHtml=Get-Content -LiteralPath $legalPath -Raw
+    $null=Assert-ApprovedPublicLegalHtml -Document $legalPage.Key -Html $legalHtml -ExpectedVersion ([string]$legalVersions[$legalPage.Key]) -Language en
+}
 $candidateSuffix=if([string]::IsNullOrWhiteSpace($CandidateLabel)){''}else{"-$CandidateLabel"}
 $candidateParent=if([IO.Path]::IsPathRooted($CandidateRoot)){[IO.Path]::GetFullPath($CandidateRoot)}else{[IO.Path]::GetFullPath((Join-Path $root $CandidateRoot))}
 New-Item -ItemType Directory -Path $candidateParent -Force|Out-Null

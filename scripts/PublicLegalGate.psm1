@@ -1,9 +1,10 @@
-﻿function Assert-ApprovedPublicLegalHtml {
+function Assert-ApprovedPublicLegalHtml {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][ValidateSet('Terms', 'Privacy')][string]$Document,
         [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Html,
-        [Parameter(Mandatory = $true)][string]$ExpectedVersion
+        [Parameter(Mandatory = $true)][string]$ExpectedVersion,
+        [ValidateSet('ru','en')][string]$Language = 'ru'
     )
 
     if ([string]::IsNullOrWhiteSpace($Html) -or [string]::IsNullOrWhiteSpace($ExpectedVersion) -or
@@ -12,7 +13,8 @@
         throw "$Document page or registration version is still marked as unapproved."
     }
 
-    $versionPattern = 'Версия\s+' + [regex]::Escape($ExpectedVersion) + '(?:\s|<)'
+    $versionLabel = if ($Language -eq 'en') { 'Version' } else { 'Версия' }
+    $versionPattern = $versionLabel + '\s+' + [regex]::Escape($ExpectedVersion) + '(?:\s|<)'
     if ($Html -notmatch $versionPattern) {
         throw "$Document page does not display its exact registration version."
     }
