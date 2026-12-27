@@ -199,3 +199,4 @@ Operation Report warns when methodology and limitations are empty before saving.
 - SPECTRE compares aggregate protocol counts for captures with matching link types and filters. Differences are absolute counts and do not establish an incident.
 - The read-only public site check covers both BLACK OPS languages and announcements. The latest observed public check returned HTTP 404 for /terms/ and /privacy/; deployment requires separate authorization.
 
+Evidence Vault verification validates the expected SHA-256, checks cancellation before decryption and before returning, and clears temporary protected buffers.

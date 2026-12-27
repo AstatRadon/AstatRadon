@@ -78,6 +78,9 @@ public static class EvidenceVaultStore
         string expectedSha256,
         CancellationToken cancellationToken = default)
     {
+        if (expectedSha256 is null || expectedSha256.Length != 64 || !expectedSha256.All(Uri.IsHexDigit))
+            throw new ArgumentException("Ожидается SHA-256 из 64 шестнадцатеричных символов.", nameof(expectedSha256));
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Проверка зашифрованного Evidence Vault требует Windows DPAPI.");
         await using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, ChunkBytes, useAsync: true);
         var header = new byte[Magic.Length + 32];
@@ -101,7 +104,11 @@ public static class EvidenceVaultStore
                 }
                 if (length < 1 || length > MaxProtectedChunkBytes) throw new InvalidDataException("Размер блока зашифрованной копии некорректен.");
                 await source.ReadExactlyAsync(ciphertext.AsMemory(0, length), cancellationToken);
-                var plain = ProtectedData.Unprotect(ciphertext.AsSpan(0, length).ToArray(), entropy, DataProtectionScope.CurrentUser);
+                cancellationToken.ThrowIfCancellationRequested();
+                var protectedChunk = ciphertext.AsSpan(0, length).ToArray();
+                byte[] plain;
+                try { plain = ProtectedData.Unprotect(protectedChunk, entropy, DataProtectionScope.CurrentUser); }
+                finally { CryptographicOperations.ZeroMemory(protectedChunk); }
                 try
                 {
                     if (plain.Length is < 1 or > ChunkBytes) throw new InvalidDataException("Размер расшифрованного блока некорректен.");
@@ -112,6 +119,7 @@ public static class EvidenceVaultStore
                 finally { CryptographicOperations.ZeroMemory(plain); }
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             var actual = Convert.ToHexString(hash.GetHashAndReset());
             var match = CryptographicOperations.FixedTimeEquals(Convert.FromHexString(actual), Convert.FromHexString(expectedSha256));
             return (match, total, actual, match ? "Совпадает" : "SHA-256 не совпадает с записью расследования.");

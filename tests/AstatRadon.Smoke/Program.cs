@@ -4142,6 +4142,18 @@ try
         Check(savedEvidence.Size == evidenceBytes.Length && savedEvidence.Sha256 == Convert.ToHexString(SHA256.HashData(evidenceBytes)) && EvidenceVaultStore.IsEncryptedCopy(evidenceEncrypted), "Evidence Vault encrypts local copies with DPAPI and records the source SHA-256");
         var encryptedFileBytes = await File.ReadAllBytesAsync(evidenceEncrypted);
         Check(encryptedFileBytes.AsSpan().IndexOf(evidenceBytes) < 0, "Evidence Vault files do not contain the plaintext source bytes");
+        bool invalidDigestRejected = false;
+        try { await EvidenceVaultStore.VerifyEncryptedCopyAsync(evidenceEncrypted, "invalid"); }
+        catch (ArgumentException) { invalidDigestRejected = true; }
+        Check(invalidDigestRejected, "Evidence Vault rejects invalid expected SHA-256");
+        using (var canceledVerification = new CancellationTokenSource())
+        {
+            canceledVerification.Cancel();
+            bool canceled = false;
+            try { await EvidenceVaultStore.VerifyEncryptedCopyAsync(evidenceEncrypted, savedEvidence.Sha256, canceledVerification.Token); }
+            catch (OperationCanceledException) { canceled = true; }
+            Check(canceled, "Evidence Vault honors cancellation before reading");
+        }
         var verifiedEvidence = await EvidenceVaultStore.VerifyEncryptedCopyAsync(evidenceEncrypted, savedEvidence.Sha256);
         Check(verifiedEvidence.Match && verifiedEvidence.Size == evidenceBytes.Length, "Evidence Vault verifies encrypted content without writing plaintext copies");
         var emptyEvidence = Path.Combine(directory.FullName, "empty.bin");
