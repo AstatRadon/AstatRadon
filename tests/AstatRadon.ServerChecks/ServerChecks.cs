@@ -165,6 +165,10 @@ internal static class ServerChecks
         Console.WriteLine("PASS Desktop and startup Gateway use the hardened account transport");
         var serverSource = Path.GetFullPath(Path.Combine(sourceRoot, "AstatRadon.Server"));
         var programSource = File.ReadAllText(Path.Combine(serverSource, "Program.cs"));
+        if (!programSource.Contains("session_refresh_history WHERE created_at<now()-interval '30 days'", StringComparison.Ordinal) ||
+            !programSource.Contains("account_login_history WHERE created_at<now()-interval '30 days'", StringComparison.Ordinal))
+            throw new InvalidOperationException("Security history cleanup must use the 30-day retention period.");
+        Console.WriteLine("PASS 30-day security history cleanup policy");
         var custodySource = File.ReadAllText(Path.Combine(serverSource, "Security", "BlackVaultCustody.cs"));
         var migrationStart = programSource.IndexOf("if (args.Contains(\"--migrate\"))", StringComparison.Ordinal);
         var migrationEnd = migrationStart < 0 ? -1 : programSource.IndexOf("if (configuredOwnerId is Guid ownerId)", migrationStart, StringComparison.Ordinal);

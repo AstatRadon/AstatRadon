@@ -3818,3 +3818,7 @@ Portable CI проверяет структуру ZIP и отклоняет ба
 ## Проверка частей выпуска
 
 Кандидат сайта проверяет порядок, размеры и общий SHA-256 частей архива до упаковки. Регрессионный тест проверяет корректные части, повреждение, недопустимый путь и размер.
+
+## Security history retention · 2026-12-27
+
+Login and refresh-history cleanup now uses 30 days. Backup and infrastructure-log rotation remain unverified. Production is unchanged.

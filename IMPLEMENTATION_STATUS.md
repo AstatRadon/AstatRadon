@@ -2852,3 +2852,7 @@ Operation Center и отчёты используют курсор задач, �
 ## Проверка сетки BLACK OPS в браузере
 
 Проверка Chromium измеряет ширину сетки и карточек всех 25 модулей на экранах 320, 768, 1280 и 1920 пикселей для RU/EN. Все восемь проверок прошли локально.
+
+## Security history retention · 2026-12-27
+
+Login and refresh-history cleanup now uses 30 days. Backup and infrastructure-log rotation remain unverified. Production is unchanged.
