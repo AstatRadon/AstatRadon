@@ -7576,7 +7576,7 @@ try {
                                         status.Text = "CPE актива изменился. Обновите список и повторите проверку.";
                                         return;
                                     }
-                                    var rows = lookup.TryGetProperty("results", out var resultRows) && resultRows.ValueKind == JsonValueKind.Array ? resultRows.EnumerateArray().ToArray() : Array.Empty<JsonElement>();
+                                    var rows = lookup.TryGetProperty("results", out var resultRows) && resultRows.ValueKind == JsonValueKind.Array ? VulnerabilityReviewOrder.Sort(resultRows.EnumerateArray()) : Array.Empty<JsonElement>();
                                     var total = lookup.TryGetProperty("totalResults", out var totalValue) && totalValue.TryGetInt32(out var parsedTotal) ? parsedTotal : rows.Length;
                                     var report = new StringBuilder();
                                     report.AppendLine($"NIST NVD · точный CPE: {cpe}");
@@ -7585,6 +7585,7 @@ try {
                                     report.AppendLine(epssStatus == "ready" ? "FIRST EPSS: вероятности рассчитаны для CVE из показанной выборки; это контекст приоритизации, а не подтверждение уязвимости." : "FIRST EPSS: источник недоступен для этой проверки.");
                                     var kevStatus = lookup.TryGetProperty("cisaKevStatus", out var kevStatusValue) ? kevStatusValue.GetString() : "unavailable";
                                     report.AppendLine(kevStatus == "ready" ? "CISA KEV: совпадение означает, что CVE есть в каталоге известных эксплуатируемых уязвимостей; отсутствие в каталоге не доказывает безопасность." : kevStatus == "not_applicable" ? "CISA KEV: проверка не требовалась — NVD не вернул CVE ID." : "CISA KEV: каталог недоступен для этой проверки.");
+                                    report.AppendLine("Порядок просмотра: CISA KEV, затем EPSS и CVSS. Неизвестные значения идут после известных.");
                                     report.AppendLine("Совпадение CPE не подтверждает, что уязвимость присутствует в конкретной установке. Сверьте конфигурацию и условия применимости вручную.");
                                     foreach (var item in rows)
                                     {

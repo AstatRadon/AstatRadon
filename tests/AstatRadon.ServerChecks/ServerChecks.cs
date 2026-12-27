@@ -676,6 +676,12 @@ internal static class ServerChecks
         using (var malformedAssessment = JsonDocument.Parse("""{"metrics":{"cvssMetricV31":[{"cvssData":{"baseScore":1,"vectorString":"bad vector"}}]}}"""))
             if (NvdCvss.ReadAssessment(malformedAssessment.RootElement).Vector is not null)
                 throw new InvalidOperationException("Malformed CVSS vector was accepted.");
+        using (var findings = JsonDocument.Parse("""[{"id":"CVE-C","score":10},{"id":"CVE-A","isKnownExploited":true,"epss":0.1},{"id":"CVE-B","isKnownExploited":false,"epss":0.9},{"id":"CVE-D","isKnownExploited":false,"epss":0.2}]"""))
+        {
+            var ordered = AstatRadon.Core.Tools.VulnerabilityReviewOrder.Sort(findings.RootElement.EnumerateArray());
+            if (string.Join(",", ordered.Select(x => x.GetProperty("id").GetString())) != "CVE-A,CVE-B,CVE-D,CVE-C")
+                throw new InvalidOperationException("Vulnerability review priority mismatch.");
+        }
         Console.WriteLine("PASS NVD CVSS version, primary metric and v2 severity mapping");
         foreach (var (total, size, expected) in new[] { (0, 12, 0), (12, 12, 0), (13, 12, 1), (42, 12, 30), (8, 8, 0), (20, 8, 12) })
             if (NvdResultWindow.StartIndex(total, size) != expected)
