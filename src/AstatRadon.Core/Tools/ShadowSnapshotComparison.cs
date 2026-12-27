@@ -162,8 +162,16 @@ public static class ShadowSnapshotComparison
 
     public static bool VerifyDnsHash(int status, IEnumerable<string> records, string expectedHash)
     {
-        if (status is < 0 or > 15 || expectedHash.Length != 64) return false;
-        var canonical = status.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n" + string.Join("\n", records);
+        if (status is < 0 or > 15 || expectedHash is null || expectedHash.Length != 64 ||
+            !expectedHash.All(Uri.IsHexDigit) || records is null) return false;
+        var bounded = new List<string>();
+        foreach (var record in records)
+        {
+            if (bounded.Count >= 50 || string.IsNullOrWhiteSpace(record) || record.Length > 1024 ||
+                record.Any(char.IsControl)) return false;
+            bounded.Add(record);
+        }
+        var canonical = status.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n" + string.Join("\n", bounded);
         var actual = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(canonical)));
         return string.Equals(actual, expectedHash, StringComparison.OrdinalIgnoreCase);
     }
