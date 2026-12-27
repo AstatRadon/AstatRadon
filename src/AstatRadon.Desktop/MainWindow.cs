@@ -5257,7 +5257,16 @@ try {
                 Text = hydra.Edges.Count == 0 ? "Связи не заданы." : "Связи сценария: " + string.Join(" · ", hydra.Edges.Select(edge => edge.FromTechniqueId + " → " + edge.ToTechniqueId)),
                 Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true
             });
-            var priorityText = hydra.Priorities.Count == 0
+            foreach (var node in hydra.Priorities.Where(n => n.Finding == RedTeamTabletopFinding.NotObserved))
+            {
+                var affected = HydraScenarioPlanner.GetAffectedReviews(hydra, node.TechniqueId);
+                hydraGraph.Children.Add(new TextBlock
+                {
+                    Text = affected.Count == 0 ? $"{node.TechniqueId} · связанных последующих проверок нет." :
+                        $"{node.TechniqueId} · повторно обсудить связанные проверки: {string.Join(", ", affected)}.",
+                    Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap
+                });
+            }            var priorityText = hydra.Priorities.Count == 0
                 ? "Нет неразобранных пунктов tabletop."
                 : "Приоритет обсуждения: " + string.Join(" → ", hydra.Priorities.Select(node => node.TechniqueId));
             tabletopResult.Text = $"Наблюдалось: {result.Observed} · не подтверждено: {result.NotObserved} · вне области: {result.OutOfScope} · не оценено: {result.NotReviewed}. {priorityText} Все связи синтетические; реальная телеметрия и состояние инфраструктуры не проверялись.";

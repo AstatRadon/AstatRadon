@@ -17,6 +17,23 @@ public sealed record HydraScenarioAssessment(
 /// <summary>Builds a deterministic defensive graph from the fixed synthetic tabletop; it never models a real target.</summary>
 public static class HydraScenarioPlanner
 {
+    /// <summary>Finds downstream discussion items affected by a manually identified control gap.</summary>
+    public static IReadOnlyList<string> GetAffectedReviews(HydraScenarioAssessment assessment, string techniqueId)
+    {
+        ArgumentNullException.ThrowIfNull(assessment);
+        ArgumentException.ThrowIfNullOrWhiteSpace(techniqueId);
+        if (!assessment.Nodes.Any(n => n.TechniqueId == techniqueId))
+            throw new ArgumentException("Шаг отсутствует в сценарии.", nameof(techniqueId));
+        var visited = new HashSet<string>(StringComparer.Ordinal) { techniqueId };
+        var queue = new Queue<string>();
+        queue.Enqueue(techniqueId);
+        while (queue.TryDequeue(out var current))
+            foreach (var edge in assessment.Edges.Where(e => e.FromTechniqueId == current))
+                if (visited.Add(edge.ToTechniqueId)) queue.Enqueue(edge.ToTechniqueId);
+        visited.Remove(techniqueId);
+        return assessment.Nodes.Where(n => visited.Contains(n.TechniqueId) && n.Finding != RedTeamTabletopFinding.OutOfScope)
+            .Select(n => n.TechniqueId).Order(StringComparer.Ordinal).ToArray();
+    }
     public static string CreateReviewSummary(HydraScenarioDefinition definition, IReadOnlyList<RedTeamTabletopFinding> findings)
     {
         var validated = HydraScenarioDefinition.Validate(definition);

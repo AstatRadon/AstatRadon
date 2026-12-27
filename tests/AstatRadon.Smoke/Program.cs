@@ -2546,6 +2546,12 @@ catch (ArgumentException) { }
 Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { RecoveryVerified = true, EvidenceReference = "fixture:evidence" }]).Contains("Готово к отдельному решению"), "NEMESIS keeps execution subject to separate human decision");
 var branchedHydra = customHydraDefinition with { Links = [new(customHydraDefinition.Steps[1].TechniqueId, customHydraDefinition.Steps[0].TechniqueId)] };
 var branchedAssessment = HydraScenarioPlanner.Assess(branchedHydra, Enumerable.Repeat(RedTeamTabletopFinding.NotReviewed, branchedHydra.Steps.Count).ToArray());
+Check(HydraScenarioPlanner.GetAffectedReviews(branchedAssessment, branchedHydra.Steps[1].TechniqueId)
+    .SequenceEqual([branchedHydra.Steps[0].TechniqueId]) &&
+    HydraScenarioPlanner.GetAffectedReviews(branchedAssessment, branchedHydra.Steps[0].TechniqueId).Count == 0,
+    "HYDRA downstream review list respects directed links");
+try { HydraScenarioPlanner.GetAffectedReviews(branchedAssessment, "unknown"); throw new InvalidOperationException("Unknown node accepted."); }
+catch (ArgumentException) { }
 Check(branchedAssessment.Edges.Count == 1 && branchedAssessment.Edges[0].FromTechniqueId == customHydraDefinition.Steps[1].TechniqueId,
     "HYDRA uses explicit scenario links");
 try
