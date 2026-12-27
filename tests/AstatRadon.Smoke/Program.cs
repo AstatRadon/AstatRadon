@@ -1444,6 +1444,21 @@ bool invalidSession = false;
 try { await ToolExecutionSession.RunAsync("hex.decode", "not hex"); }
 catch (ArgumentException) { invalidSession = true; }
 Check(invalidSession, "Tool execution session rejects invalid parameters");
+var recipeFixture = new TransformationRecipe(1, ["base64.decode", "json.pretty"]);
+var recipeResult = LocalTransformationRecipe.Execute(LocalTransformationRecipe.Import(LocalTransformationRecipe.Export(recipeFixture)),
+    Convert.ToBase64String(Encoding.UTF8.GetBytes("{\"ok\":true}")));
+Check(recipeResult.Steps.Count == 2 && recipeResult.Output.Contains('\n') &&
+    recipeResult.Steps[0].OutputCharacters == recipeResult.Steps[1].InputCharacters, "Local recipes execute ordered transformations");
+try { LocalTransformationRecipe.Execute(new(1, ["recon.dns"]), "example.com"); throw new InvalidOperationException("Network step accepted."); }
+catch (ArgumentException) { }
+try { LocalTransformationRecipe.Execute(new(1, ["base64.decode", "json.pretty"]), "bm90IGpzb24="); throw new InvalidOperationException("Invalid intermediate accepted."); }
+catch (ArgumentException) { }
+using (var recipeCancellation = new CancellationTokenSource())
+{
+    recipeCancellation.Cancel();
+    try { LocalTransformationRecipe.Execute(recipeFixture, "", recipeCancellation.Token); throw new InvalidOperationException("Cancellation ignored."); }
+    catch (OperationCanceledException) { }
+}
 var structuredResult = ToolEngine.ExecuteStructured("base64.encode", "input-secret-canary");
 var structuredJson = JsonSerializer.Serialize(structuredResult);
 var specializedArsenalResult = ToolExecutionResult.FromResult("dns.lookup", 23, "DNS response", DateTimeOffset.UtcNow.AddSeconds(-1));

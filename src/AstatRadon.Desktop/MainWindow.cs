@@ -3229,6 +3229,21 @@ public sealed class MainWindow : Window
             if (file is null) return;
             await FileIO.WriteTextAsync(file, JsonSerializer.Serialize(latestStructuredResult, new JsonSerializerOptions { WriteIndented = true })); status.Text = "Структурированный результат сохранён локально; исходный ввод не включён.";
         }));
+        resultActions.Children.Add(Button("Цепочка преобразований…", async () =>
+        {
+            var json = await Prompt("JSON рецепта · schemaVersion и steps", """{"schemaVersion":1,"steps":["base64.decode","json.pretty"]}""");
+            if (json is null) return;
+            try
+            {
+                var recipe = LocalTransformationRecipe.Import(json);
+                var source = input.Text;
+                var result = await Task.Run(() => LocalTransformationRecipe.Execute(recipe, source));
+                output.Text = result.Output;
+                latestStructuredResult = ToolExecutionResult.FromResult("text.recipe", source.Length, result.Output, DateTimeOffset.UtcNow);
+                status.Text = $"Выполнено шагов · {result.Steps.Count}. Результат доступен для экспорта.";
+            }
+            catch (Exception ex) { status.Text = "Рецепт не выполнен · " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("В расследование", async () =>
         {
             if (string.IsNullOrWhiteSpace(output.Text)) { status.Text = "Сначала получите результат инструмента."; return; }
