@@ -947,6 +947,11 @@ $probe$;
     $heldList=Invoke-RestMethod ($base+"black-ops/operations/$operationId/retention-reviews") -SkipCertificateCheck -Headers $outsiderHeaders
     if(@($heldList.items|Where-Object{$_.materialId -eq $materialId}).Count -ne 0){throw 'Held material appeared in due reviews.'}
     if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='material_retention_updated'") -ne '2'){throw 'Retention changes were not audited.'}
+    $staleEditBody=@{reviewDueAt='2020-01-02T00:00:00Z';legalHold=$true;reason='Stale schedule edit';expectedUpdatedAt=$dueRetention.updatedAt}|ConvertTo-Json -Compress
+    $staleEdit=Invoke-WebRequest $retentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $staleEditBody
+    Assert-Status $staleEdit 409 'Stale retention edits rejected even when hold remains enabled'
+    $afterStale=Invoke-RestMethod $retentionUrl -SkipCertificateCheck -Headers $outsiderHeaders
+    if(!$afterStale.legalHold -or $afterStale.updatedAt -ne $held.updatedAt){throw 'Stale retention edit changed policy.'}
     $unconfirmedRelease=Invoke-WebRequest $retentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $retentionBody
     Assert-Status $unconfirmedRelease 409 'Legal hold release requires confirmation'
     $stillHeld=Invoke-RestMethod $retentionUrl -SkipCertificateCheck -Headers $outsiderHeaders
