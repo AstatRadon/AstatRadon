@@ -24,7 +24,7 @@ public static class ToolExecutionSession
     {
         cancellation.ThrowIfCancellationRequested();
         progress?.Report(new(ToolRunStage.Validating, "Проверка входных данных"));
-        var validation = ToolEngine.ValidateInput(operation, input);
+        var validation = ToolEngine.ValidateInput(operation, input, cancellation);
         if (!validation.IsValid) throw new ArgumentException(validation.Message, nameof(input));
         cancellation.ThrowIfCancellationRequested();
         progress?.Report(new(ToolRunStage.Running, "Выполнение операции"));

@@ -1509,6 +1509,18 @@ Check(ToolEngine.Operations.All(op => ToolInputGuides.For(op) is { MaximumCharac
       guide.Required == op.RequiresInput && !string.IsNullOrWhiteSpace(guide.Description)) &&
       ToolInputGuides.For(ToolEngine.Operations.Single(op => op.Id == "hex.decode")).Example == "48656C6C6F",
     "Every registered tool exposes a bounded input guide and specific formats include examples");
+
+using (var validationCancellation = new CancellationTokenSource())
+{
+    validationCancellation.Cancel();
+    foreach (var operation in new[] { "csv.json", "json.csv", "json.pretty", "uuid" })
+    {
+        bool cancelled = false;
+        try { ToolEngine.ValidateInput(operation, "{}", validationCancellation.Token); }
+        catch (OperationCanceledException) { cancelled = true; }
+        Check(cancelled, $"Validation honors cancellation for {operation}");
+    }
+}
 var stages = new List<ToolRunStage>();
 var sessionResult = await ToolExecutionSession.RunAsync("hex.encode", "A", new InlineProgress<ToolRunProgress>(p => stages.Add(p.Stage)));
 Check(sessionResult.Result == "41" && stages.SequenceEqual(new[] { ToolRunStage.Validating, ToolRunStage.Running, ToolRunStage.Completed }),

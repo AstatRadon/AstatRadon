@@ -74,8 +74,9 @@ public static partial class ToolEngine
 		new ToolOperation("lower", "Кодинг", "Нижний регистр")
 	});
 
-	public static ToolInputValidationResult ValidateInput(string operation, string? input)
+	public static ToolInputValidationResult ValidateInput(string operation, string? input, CancellationToken cancellation = default)
 	{
+		cancellation.ThrowIfCancellationRequested();
 		ToolOperation? definition = Operations.FirstOrDefault(item => item.Id == operation);
 		if (definition is null) return ToolInputValidationResult.Invalid("Инструмент отсутствует в общем каталоге.");
 		if (input is null) return ToolInputValidationResult.Invalid("Введите данные для выбранного инструмента.");
@@ -89,11 +90,11 @@ public static partial class ToolEngine
 			switch (operation)
 			{
 				case "json.csv":
-                    try { _ = CsvTable.FromJson(input); }
+                    try { _ = CsvTable.FromJson(input, cancellation); }
                     catch (Exception ex) when (ex is FormatException or JsonException) { return ToolInputValidationResult.Invalid(ex.Message); }
                     break;
                 case "csv.json":
-                    try { _ = CsvTable.ToJson(input); }
+                    try { _ = CsvTable.ToJson(input, cancellation); }
                     catch (FormatException ex) { return ToolInputValidationResult.Invalid(ex.Message); }
                     break;
                 case "bytes":
@@ -132,12 +133,13 @@ public static partial class ToolEngine
 				_ => "Введите корректную строку Base64."
 			});
 		}
+		cancellation.ThrowIfCancellationRequested();
 		return ToolInputValidationResult.Valid;
 	}
 
 	public static string Execute(string operation, string input, CancellationToken cancellation = default(CancellationToken))
 	{
-		ToolInputValidationResult validation = ValidateInput(operation, input);
+		ToolInputValidationResult validation = ValidateInput(operation, input, cancellation);
 		if (!validation.IsValid)
 		{
 			if (operation is "json.pretty" or "json.minify" or "json.validate" or "json.sort")

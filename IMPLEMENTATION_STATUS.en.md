@@ -228,3 +228,5 @@ BLACK OPS task reassignment notifies eligible operation members with ManageTasks
 Marking BLACK OPS notifications read rechecks current permissions and operation membership.
 
 Task creation and reassignment notifications include the task title and check recipient access.
+
+Arsenal input validation observes cancellation and passes it to CSV parsing.
