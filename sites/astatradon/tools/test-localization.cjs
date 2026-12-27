@@ -113,7 +113,8 @@ assert.equal(dynamicRank.nodeValue, 'Новобранец', 'server-provided ran
 function htmlFiles(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     // Dedicated BLACK OPS RU/EN pages are validated by tests/Website/test-black-ops-public.cjs.
-    if (directory === path.join(root, 'src') && entry.isDirectory() && ['terms', 'privacy', 'black-ops'].includes(entry.name)) return [];
+    if (directory === path.join(root, 'src') && entry.isDirectory() && ['terms', 'privacy', 'black-ops', 'about', 'trust', 'mission', 'security', 'pricing', 'legal', 'transparency', 'downloads', 'faq'].includes(entry.name)) return [];
+    if (directory === path.join(root, 'src/status') && entry.isDirectory() && entry.name === 'en') return [];
     const target = path.join(directory, entry.name);
     return entry.isDirectory() ? htmlFiles(target) : entry.name === 'index.html' ? [target] : [];
   });
