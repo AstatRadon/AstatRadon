@@ -210,3 +210,5 @@ Desktop SHA-256 comparison now uses the shared Arsenal cancellation and progress
 SHA-256 verification reports bytes read and supports cancellation.
 
 Forensic timeline imports reject duplicate JSON fields regardless of case.
+
+Vulnerability snapshot imports reject duplicate JSON fields.

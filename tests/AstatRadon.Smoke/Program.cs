@@ -403,6 +403,17 @@ using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
         "Custody verification checks independently recorded terminal hashes");
 }
 
+var snapshotOperation = Guid.NewGuid();
+var snapshotAsset = Guid.NewGuid();
+var snapshotJson = JsonSerializer.Serialize(new VulnerabilitySnapshotFile.Snapshot(1, snapshotOperation, snapshotAsset, "cpe:test", DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(Array.Empty<object>())));
+Check(VulnerabilitySnapshotFile.Read(Encoding.UTF8.GetBytes(snapshotJson), snapshotOperation, snapshotAsset, "cpe:test").Version == 1, "Valid vulnerability snapshot imports");
+var ambiguousSnapshot = snapshotJson.Replace(""Version":1", ""Version":1,"version":2", StringComparison.Ordinal);
+try
+{
+    VulnerabilitySnapshotFile.Read(Encoding.UTF8.GetBytes(ambiguousSnapshot), snapshotOperation, snapshotAsset, "cpe:test");
+    throw new InvalidOperationException("Duplicate snapshot field accepted.");
+}
+catch (InvalidDataException) { }
 var integrityFixture = Encoding.UTF8.GetBytes("forensic fixture");
 var integrityHash = Convert.ToHexString(SHA256.HashData(integrityFixture));
 using (var integrityStream = new MemoryStream(integrityFixture))
