@@ -8527,7 +8527,9 @@ try {
                                 var parentNames = graphTasks.Where(parent => dependencies[id].Contains(TaskGraphId(parent)!.Value)).Select(parent => TaskGraphText(parent, "title"));
                                 var childNames = graphTasks.Where(child => dependencies[TaskGraphId(child)!.Value].Contains(id)).Select(child => TaskGraphText(child, "title"));
                                 var state = stateById[id];
-                                var impact = $"Незавершённых последующих задач · {OperationWorkflowAnalysis.CountDownstream(analysisTasks, id)}\n";
+                                var downstream = OperationWorkflowAnalysis.DownstreamTasks(analysisTasks, id);
+                                var affected = downstream.Select(child => byId.TryGetValue(child, out var item) ? TaskGraphText(item, "title") : child.ToString());
+                                var impact = $"Незавершённых последующих задач · {downstream.Count}\nЗатронутые задачи · {string.Join(", ", affected.Take(20).DefaultIfEmpty("нет"))}{(downstream.Count > 20 ? " …" : "")}\n";
                                 var blockers = state.Blocking.Select(parent => byId.TryGetValue(parent, out var item) ? TaskGraphText(item, "title") : parent.ToString());
                                 var unresolvedChain = OperationWorkflowAnalysis.UnresolvedPrerequisites(analysisTasks, id)
                                     .Select(parent => byId.TryGetValue(parent, out var item) ? TaskGraphText(item, "title") : parent.ToString());

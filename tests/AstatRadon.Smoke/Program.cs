@@ -134,6 +134,11 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
         new(b, "open", [a], false, null), new(c, "open", [a], false, null),
         new(Guid.Empty, "open", [b, c], false, null)];
     Check(OperationWorkflowAnalysis.CountDownstream(diamond, a) == 3, "Workflow counts shared descendants once");
+    var affected = OperationWorkflowAnalysis.DownstreamTasks(diamond, a);
+    Check(affected.Count == 3 && affected.Distinct().Count() == 3 && affected[^1] == Guid.Empty,
+        "Workflow lists affected tasks breadth-first without duplicates");
+    Check(OperationWorkflowAnalysis.DownstreamTasks(tasks, a).SequenceEqual(new[] { b, c }),
+        "Workflow returns affected tasks in dependency order");
     Check(OperationWorkflowAnalysis.UnresolvedPrerequisites(diamond, Guid.Empty).SequenceEqual(new[] { a, b, c }),
         "Workflow orders unresolved prerequisites and deduplicates shared ancestors");
     Check(OperationWorkflowAnalysis.UnresolvedPrerequisites(tasks, c).SequenceEqual(new[] { b }),

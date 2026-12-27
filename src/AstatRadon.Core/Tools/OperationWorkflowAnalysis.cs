@@ -6,8 +6,8 @@ public sealed record WorkflowAnalysis(IReadOnlyList<WorkflowTaskState> Tasks, IR
 
 public static class OperationWorkflowAnalysis
 {
-    // Compute impact only for the selected task. Shared descendants count once.
-    public static int CountDownstream(IReadOnlyList<WorkflowTask> tasks, Guid root)
+    // Return affected unfinished tasks once, including through completed intermediate nodes.
+    public static IReadOnlyList<Guid> DownstreamTasks(IReadOnlyList<WorkflowTask> tasks, Guid root)
     {
         ArgumentNullException.ThrowIfNull(tasks);
         var byId = tasks.ToDictionary(t => t.Id);
@@ -17,17 +17,18 @@ public static class OperationWorkflowAnalysis
             foreach (var parent in task.Prerequisites.Distinct())
                 if (children.TryGetValue(parent, out var list)) list.Add(task.Id);
         var seen = new HashSet<Guid> { root };
-        var pending = new Stack<Guid>(children[root]);
-        int count = 0;
-        while (pending.TryPop(out var child))
+        var pending = new Queue<Guid>(children[root].Order());
+        var result = new List<Guid>();
+        while (pending.TryDequeue(out var child))
         {
             if (!seen.Add(child)) continue;
-            if (byId[child].Status is "open" or "in_progress") count++;
-            foreach (var next in children[child]) pending.Push(next);
+            if (byId[child].Status is "open" or "in_progress") result.Add(child);
+            foreach (var next in children[child].Order()) pending.Enqueue(next);
         }
-        return count;
+        return result;
     }
 
+    public static int CountDownstream(IReadOnlyList<WorkflowTask> tasks, Guid root) => DownstreamTasks(tasks, root).Count;
     // Collect unresolved prerequisites in dependency order. Missing IDs remain explicit.
     public static IReadOnlyList<Guid> UnresolvedPrerequisites(IReadOnlyList<WorkflowTask> tasks, Guid root)
     {
