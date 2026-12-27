@@ -1544,8 +1544,10 @@ try { await ToolExecutionSession.RunAsync("hex.decode", "not hex"); }
 catch (ArgumentException) { invalidSession = true; }
 Check(invalidSession, "Tool execution session rejects invalid parameters");
 var recipeFixture = new TransformationRecipe(1, ["base64.decode", "json.pretty"]);
+var recipeProgress = new List<TransformationProgress>();
 var recipeResult = LocalTransformationRecipe.Execute(LocalTransformationRecipe.Import(LocalTransformationRecipe.Export(recipeFixture)),
-    Convert.ToBase64String(Encoding.UTF8.GetBytes("{\"ok\":true}")));
+    Convert.ToBase64String(Encoding.UTF8.GetBytes("{\"ok\":true}")), progress: new InlineProgress<TransformationProgress>(recipeProgress.Add));
+Check(recipeProgress.Select(p => p.CompletedSteps).SequenceEqual(new[] { 1, 2 }) && recipeProgress.All(p => p.TotalSteps == 2), "Recipe reports completed steps");
 Check(recipeResult.Steps.Count == 2 && recipeResult.Output.Contains('\n') &&
     recipeResult.Steps[0].OutputCharacters == recipeResult.Steps[1].InputCharacters, "Local recipes execute ordered transformations");
 try { LocalTransformationRecipe.Execute(new(1, ["recon.dns"]), "example.com"); throw new InvalidOperationException("Network step accepted."); }

@@ -3292,7 +3292,12 @@ public sealed class MainWindow : Window
                 var recipe = new TransformationRecipe(1, steps.ToArray());
                 var source = input.Text;
                 var started = DateTimeOffset.UtcNow;
-                var result = await Task.Run(() => LocalTransformationRecipe.Execute(recipe, source, cancellation.Token), cancellation.Token);
+                var progress = new Progress<TransformationProgress>(step =>
+                {
+                    if (ReferenceEquals(activeRun, cancellation) && !cancellation.IsCancellationRequested)
+                        runIndicator.Text = $"Шаги {step.CompletedSteps}/{step.TotalSteps} · {step.OperationId}";
+                });
+                var result = await Task.Run(() => LocalTransformationRecipe.Execute(recipe, source, cancellation.Token, progress), cancellation.Token);
                 cancellation.Token.ThrowIfCancellationRequested();
                 output.Text = result.Output;
                 latestStructuredResult = ToolExecutionResult.FromResult("text.recipe", source.Length, result.Output, started);

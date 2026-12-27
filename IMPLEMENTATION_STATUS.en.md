@@ -230,3 +230,5 @@ Marking BLACK OPS notifications read rechecks current permissions and operation 
 Task creation and reassignment notifications include the task title and check recipient access.
 
 Arsenal input validation observes cancellation and passes it to CSV parsing.
+
+Recipe execution reports completed steps and propagates cancellation into input validation.

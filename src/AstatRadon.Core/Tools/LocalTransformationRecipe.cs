@@ -7,6 +7,7 @@ namespace AstatRadon.Core.Tools;
 public sealed record TransformationRecipe(int SchemaVersion, string[] Steps);
 public sealed record TransformationStepResult(string OperationId, int InputCharacters, int OutputCharacters);
 public sealed record TransformationRecipeResult(string Output, IReadOnlyList<TransformationStepResult> Steps);
+public sealed record TransformationProgress(int CompletedSteps, int TotalSteps, string OperationId);
 
 /// <summary>Runs a bounded sequence of local text transformations without network or filesystem access.</summary>
 public static class LocalTransformationRecipe
@@ -57,7 +58,7 @@ public static class LocalTransformationRecipe
     }
 
     public static TransformationRecipeResult Execute(TransformationRecipe recipe, string input,
-        CancellationToken cancellation = default)
+        CancellationToken cancellation = default, IProgress<TransformationProgress>? progress = null)
     {
         Validate(recipe);
         ArgumentNullException.ThrowIfNull(input);
@@ -67,12 +68,13 @@ public static class LocalTransformationRecipe
         foreach (var step in recipe.Steps)
         {
             cancellation.ThrowIfCancellationRequested();
-            var validation = ToolEngine.ValidateInput(step, current);
+            var validation = ToolEngine.ValidateInput(step, current, cancellation);
             if (!validation.IsValid) throw new ArgumentException($"Шаг {results.Count + 1} ({step}) · {validation.Message}");
             var next = ToolEngine.Execute(step, current, cancellation);
             if (next.Length > ToolEngine.MaxInput) throw new ArgumentException($"Результат шага {results.Count + 1} превышает лимит.");
             results.Add(new(step, current.Length, next.Length));
             current = next;
+            progress?.Report(new(results.Count, recipe.Steps.Length, step));
         }
         cancellation.ThrowIfCancellationRequested();
         return new(current, results);
