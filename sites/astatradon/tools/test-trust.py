@@ -48,3 +48,10 @@ for lang in ("", "en/"):
  assert p.canonical==[url] and {"ru","en"} <= set(p.lang) and url in urls
 assert facts["documentation"]=="https://astatradon.online/docs/"
 print("Bilingual technical documentation verified")
+
+for slug in ("terms","privacy"):
+ for lang in ("","en/"):
+  p=Page()
+  p.feed((root/slug/lang/"index.html").read_text(encoding="utf-8-sig"))
+  assert p.canonical==["https://astatradon.online/"+slug+"/"+lang] and {"ru","en"} <= set(p.lang)
+print("Bilingual legal navigation verified")
