@@ -446,6 +446,11 @@ Check(normalizedReferences.SequenceEqual(new[] { "EVENT|42" }) &&
     ReportCitationValidator.GetFindingCoverage("[EVENT 0042]", ["EVENT|42"]).ReferencedCount == 1,
     "Report citations normalize numeric event identifiers consistently");
 var incompleteCitations = ReportCitationValidator.Validate(["[EVENT 42\n[TASK unfinished", "[ENTITY"], []);
+var literalCitation = ReportMarkdown.Inline("[TASK invalid]");
+Check(ReportCitationValidator.FindMalformedReportReferences(literalCitation).Count == 0 &&
+      ReportCitationValidator.ExtractReferences(ReportMarkdown.Inline("[EVENT 42]")).Count == 0 &&
+      ReportCitationValidator.ExtractReferences(@"\\[EVENT 42]").Contains("EVENT|42"),
+    "Report citations ignore escaped Markdown labels and respect escaped backslashes");
 Check(incompleteCitations.Malformed.Count == 3 && incompleteCitations.Unknown.Count == 0,
     "Report citations detect missing closing brackets across lines");
 

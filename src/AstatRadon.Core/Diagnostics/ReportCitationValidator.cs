@@ -12,6 +12,14 @@ public static class ReportCitationValidator
     private static readonly Regex CitationStart = new(@"\[(MATERIAL|TASK|ENTITY|LINK|ASSET|APPROVAL|EVENT)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
+    // Markdown-escaped brackets are literal labels, not citations.
+    private static bool IsEscaped(string text, int position)
+    {
+        int slashes = 0;
+        while (position > 0 && text[--position] == '\\') slashes++;
+        return (slashes & 1) != 0;
+    }
+
     // Normalize IDs before matching so equivalent numeric and GUID spellings agree.
     private static string? Reference(string kind, string id)
     {
@@ -37,6 +45,7 @@ public static class ReportCitationValidator
             bool found = false;
             foreach (Match match in Citation.Matches(line))
             {
+                if (IsEscaped(line, match.Index)) continue;
                 var kind = match.Groups[1].Value.ToUpperInvariant();
                 var raw = match.Groups[2].Value;
                 var id = raw.Trim();
@@ -58,6 +67,7 @@ public static class ReportCitationValidator
         var references = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (Match match in Citation.Matches(content))
         {
+            if (IsEscaped(content, match.Index)) continue;
             var kind = match.Groups[1].Value.ToUpperInvariant();
             var raw = match.Groups[2].Value;
             if (raw.Length == 0 || !char.IsWhiteSpace(raw[0])) continue;
@@ -137,6 +147,7 @@ public static class ReportCitationValidator
         var cited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (Match match in Citation.Matches(findings))
         {
+            if (IsEscaped(findings, match.Index)) continue;
             var kind = match.Groups[1].Value.ToUpperInvariant();
             var raw = match.Groups[2].Value;
             if (raw.Length == 0 || !char.IsWhiteSpace(raw[0])) continue;
@@ -173,6 +184,7 @@ public static class ReportCitationValidator
             // Report incomplete citations as well as closed citations with invalid IDs.
             foreach (Match start in CitationStart.Matches(section))
             {
+                if (IsEscaped(section, start.Index)) continue;
                 var end = start.Index + start.Length;
                 while (end < section.Length && section[end] != ']' && section[end] != '[' &&
                        section[end] != '\r' && section[end] != '\n') end++;
@@ -181,6 +193,7 @@ public static class ReportCitationValidator
             }
             foreach (Match match in Citation.Matches(section))
             {
+                if (IsEscaped(section, match.Index)) continue;
                 var kind = match.Groups[1].Value.ToUpperInvariant();
                 var raw = match.Groups[2].Value;
                 var id = raw.Trim();

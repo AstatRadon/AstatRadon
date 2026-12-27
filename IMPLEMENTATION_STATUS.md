@@ -2889,3 +2889,8 @@ Core Release build passed; regression tests cover multibyte overflow.
 
 Material review warnings and counts now include summary, findings and limitations.
 Core Release build passed. Automated regression coverage was extended.
+
+## Operation Report · escaped labels
+
+Citation validation ignores Markdown-escaped opening brackets and respects
+escaped backslashes. Core Release build passed; regression coverage added.
