@@ -2933,7 +2933,7 @@ app.MapPost("/account/admin/black-ops/access", async (HttpContext ctx, BlackOper
     await using (var current = new NpgsqlCommand("""
         INSERT INTO astatradon.black_ops_access(account,role_key,enabled,granted_by,granted_at,changed_at,reason,permissions)
         VALUES($1,'BlackOperationsSpecialist',$2,$3,now(),now(),$4,'{}')
-        ON CONFLICT(account) DO UPDATE SET enabled=EXCLUDED.enabled,
+        ON CONFLICT(account) DO UPDATE SET role_key=EXCLUDED.role_key,enabled=EXCLUDED.enabled,
             permissions='{}',
             granted_by=CASE WHEN EXCLUDED.enabled THEN EXCLUDED.granted_by ELSE astatradon.black_ops_access.granted_by END,
             granted_at=CASE WHEN EXCLUDED.enabled THEN now() ELSE astatradon.black_ops_access.granted_at END,
