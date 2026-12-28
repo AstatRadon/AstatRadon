@@ -40,6 +40,15 @@ psql -v ON_ERROR_STOP=1 -d "$source_db" -c "CREATE SCHEMA astatradon;
   CREATE TABLE astatradon.black_ops_operations(id uuid PRIMARY KEY);
   CREATE TABLE astatradon.black_ops_operation_members(operation uuid, account uuid);
   CREATE TABLE astatradon.black_ops_operation_materials(operation uuid);"
+psql -v ON_ERROR_STOP=1 -d "$source_db" -c "INSERT INTO astatradon.black_ops_operation_members VALUES (gen_random_uuid(),gen_random_uuid());"
+python3 scripts/Backup-Postgres.py --database "$source_db" --recipient "$recipient" --identity "$tmp/identity" --output "$tmp/orphan.age"
+orphan_restore="astat_verify_orphan_$$_$RANDOM"
+if bash scripts/Restore-PostgresVerification.sh "$tmp/orphan.age" "$tmp/identity" "$orphan_restore"; then
+  echo "Orphaned membership was unexpectedly accepted" >&2
+  exit 1
+fi
+dropdb --if-exists -- "$orphan_restore"
+psql -v ON_ERROR_STOP=1 -d "$source_db" -c "DELETE FROM astatradon.black_ops_operation_members;"
 python3 scripts/Backup-Postgres.py --database "$source_db" --recipient "$recipient" --identity "$tmp/identity" --output "$tmp/backup.age"
 (cd "$tmp" && sha256sum -c backup.age.sha256)
 python3 scripts/Verify-PostgresBackup.py --archive "$tmp/backup.age" --identity "$tmp/identity"

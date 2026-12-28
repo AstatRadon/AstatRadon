@@ -39,7 +39,7 @@ BEGIN
       RAISE EXCEPTION 'Missing required AstatRadon table: %', required;
     END IF;
   END LOOP;
-  IF EXISTS (SELECT 1 FROM astatradon.sessions s LEFT JOIN astatradon.accounts a ON a.id=s.account WHERE a.id IS NULL)
+  IF EXISTS (SELECT 1 FROM astatradon.sessions s LEFT JOIN astatradon.accounts a ON a.id=s.account WHERE s.account IS NOT NULL AND a.id IS NULL)
      OR EXISTS (SELECT 1 FROM astatradon.black_ops_operation_members m
        LEFT JOIN astatradon.black_ops_operations o ON o.id=m.operation
        LEFT JOIN astatradon.accounts a ON a.id=m.account WHERE o.id IS NULL OR a.id IS NULL)
