@@ -9001,6 +9001,27 @@ try {
                                     }));
                                 }
                             }
+                            var priorityEditor = new ComboBox { RequestedTheme = ElementTheme.Dark, Header = "Приоритет задачи", MinWidth = 160 };
+                            foreach (var option in new[] { 1, 2, 3 })
+                                priorityEditor.Items.Add(new ComboBoxItem { Content = TaskDeadlineAssessment.PriorityLabel(option), Tag = option });
+                            priorityEditor.SelectedIndex = taskPriority is >= 1 and <= 3 ? taskPriority - 1 : -1;
+                            var priorityReason = new TextBox { Header = "Причина изменения приоритета", PlaceholderText = "Минимум 8 символов", MaxLength = 500 };
+                            taskRows.Children.Add(priorityEditor);
+                            taskRows.Children.Add(priorityReason);
+                            taskRows.Children.Add(Button("Сохранить приоритет", async () =>
+                            {
+                                if (priorityEditor.SelectedItem is not ComboBoxItem option || option.Tag is not int priority ||
+                                    priorityReason.Text.Trim().Length < 8)
+                                { status.Text = "Выберите приоритет и укажите причину не короче 8 символов."; return; }
+                                try
+                                {
+                                    await account.SetBlackOperationsTaskPriorityAsync(operation.Id, assignTaskId, priority,
+                                        priorityReason.Text.Trim(), task.GetProperty("updatedAt").GetDateTimeOffset());
+                                    status.Text = "Приоритет изменён, причина записана в истории.";
+                                    await LoadOperations();
+                                }
+                                catch (Exception ex) { status.Text = "Не удалось изменить приоритет: " + Explain(ex); }
+                            }));
                             var currentDueAt = task.TryGetProperty("dueAt", out var editableDueValue) && editableDueValue.TryGetDateTimeOffset(out var editableDue)
                                 ? editableDue.ToUniversalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) : "";
                             var dueDateEditor = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Срок UTC (пусто — очистить)", PlaceholderText = "ГГГГ-ММ-ДД ЧЧ:ММ", MaxLength = 16, Text = currentDueAt };

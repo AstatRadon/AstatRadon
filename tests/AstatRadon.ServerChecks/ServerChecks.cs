@@ -386,6 +386,13 @@ internal static class ServerChecks
             !taskAssigneeRoute.Contains("black_ops_operation_closed", StringComparison.Ordinal) ||
             !taskAssigneeRoute.Contains("'task_assigned'", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS task reassignment must require ManageTasks and operation lead membership, validate the new assignee, reject closed operations, and audit the change.");
+        var priorityStart = programSource.IndexOf("/tasks/{taskId:guid}/priority", StringComparison.Ordinal);
+        var priorityEnd = priorityStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/black-ops/operations\",", priorityStart, StringComparison.Ordinal);
+        var priorityRoute = priorityEnd > priorityStart ? programSource[priorityStart..priorityEnd] : "";
+        foreach (var required in new[] { "ManageTasks", "member_role='lead'", "FOR UPDATE OF o,t", "ExpectedUpdatedAt", "request.Priority is < 1 or > 3", "'task_priority_changed'", "black_ops_task_priority_unchanged" })
+            if (!priorityRoute.Contains(required, StringComparison.Ordinal))
+                throw new InvalidOperationException("Task priority changes must be authorized, version checked, validated and audited.");
+        Console.WriteLine("PASS BLACK OPS task priority change safeguards");
         if (!programSource.Contains("ALTER TABLE astatradon.black_ops_operation_tasks ADD COLUMN IF NOT EXISTS due_at timestamptz", StringComparison.Ordinal) ||
             !programSource.Contains("t.due_at", StringComparison.Ordinal) ||
             !programSource.Contains("request.DueAt?.UtcDateTime", StringComparison.Ordinal) ||

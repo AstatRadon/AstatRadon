@@ -1206,6 +1206,19 @@ $probe$;
     Assert-Status $dueDateCleared 200 'BLACK OPS lead can clear a task deadline with a reason'
     $dueDateAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_due_date_changed' AND detail LIKE 'Task ${taskId} deadline changed from%'")
     if($dueDateAuditCount -ne 2){throw "Deadline update and clearing should each be audited; found $dueDateAuditCount."}
+    $priorityTasks=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/tasks") -SkipCertificateCheck -Headers $otherHeaders)
+    $priorityVersion=($priorityTasks|Where-Object{$_.id -eq $taskId}).updatedAt
+    $oldPriority=($priorityTasks|Where-Object{$_.id -eq $taskId}).priority
+    $newPriority=if($oldPriority -eq 1){2}else{1}
+    $priorityBody=@{priority=$newPriority;reason='Adjust priority after review';expectedUpdatedAt=$priorityVersion}|ConvertTo-Json -Compress
+    $deniedPriority=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/priority") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $priorityBody
+    Assert-Status $deniedPriority 403 'Assigned member cannot change task priority'
+    $updatedPriority=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/priority") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $priorityBody
+    Assert-Status $updatedPriority 200 'Lead can change task priority'
+    $stalePriority=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/priority") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $priorityBody
+    Assert-Status $stalePriority 409 'Stale priority change rejected'
+    $priorityAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_priority_changed' AND detail LIKE 'Task $taskId priority changed from%'")
+    if($priorityAuditCount -ne 1){throw 'Priority change must be audited once.'}
     function Get-FixtureTaskVersion($id) {
         $items=(Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -SkipCertificateCheck -Headers $otherHeaders).Content | ConvertFrom-Json -DateKind String
         $version=($items|Where-Object{$_.id -eq $id}).updatedAt
