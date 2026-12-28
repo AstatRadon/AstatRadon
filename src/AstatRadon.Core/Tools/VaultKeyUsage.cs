@@ -1,0 +1,40 @@
+using System.Text.Json;
+
+namespace AstatRadon.Core.Tools;
+
+public sealed record VaultKeyEntry(string KeyId, bool Configured, bool Active, int FileCount);
+
+public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEntry> Keys)
+{
+    public static VaultKeyUsage Parse(JsonElement root)
+    {
+        static bool ValidId(string? id) => id is { Length: >= 1 and <= 32 } &&
+            id.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("activeKeyId", out var activeNode) ||
+            activeNode.ValueKind != JsonValueKind.String || !ValidId(activeNode.GetString()) ||
+            !root.TryGetProperty("keys", out var keys) || keys.ValueKind != JsonValueKind.Array || keys.GetArrayLength() > 1024)
+            throw new InvalidDataException("Некорректная сводка ключей Black Vault.");
+        var activeId = activeNode.GetString()!;
+        var entries = new List<VaultKeyEntry>();
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in keys.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("keyId", out var id) ||
+                id.ValueKind != JsonValueKind.String || !ValidId(id.GetString()) || !ids.Add(id.GetString()!) ||
+                !item.TryGetProperty("configured", out var configured) || configured.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
+                !item.TryGetProperty("active", out var active) || active.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
+                !item.TryGetProperty("fileCount", out var count) || count.ValueKind != JsonValueKind.Number ||
+                !count.TryGetInt32(out int n) || n < 0 ||
+                active.GetBoolean() != (id.GetString() == activeId) || (active.GetBoolean() && !configured.GetBoolean()))
+                throw new InvalidDataException("Некорректная запись использования ключа.");
+            entries.Add(new(id.GetString()!, configured.GetBoolean(), active.GetBoolean(), n));
+        }
+        if (!ids.Contains(activeId)) throw new InvalidDataException("Активный ключ отсутствует в сводке.");
+        return new(activeId, entries);
+    }
+
+    // A zero live count cannot establish that backups no longer need this key.
+    public string RetirementStatus(VaultKeyEntry key) => key.Active ? "Активный ключ" :
+        key.FileCount > 0 ? "Есть файлы с этим ключом" :
+        "Нет ссылок в текущей базе. Проверьте резервные копии перед выводом ключа.";
+}

@@ -5798,15 +5798,11 @@ try {
         {
             try
             {
-                var usage = await account.GetBlackVaultKeyUsageAsync();
-                var lines = new List<string> { $"Активный ID: {usage.GetProperty("activeKeyId").GetString()}" };
-                foreach (var key in usage.GetProperty("keys").EnumerateArray())
+                var usage = AstatRadon.Core.Tools.VaultKeyUsage.Parse(await account.GetBlackVaultKeyUsageAsync());
+                var lines = new List<string> { $"Активный ID: {usage.ActiveKeyId}" };
+                foreach (var key in usage.Keys)
                 {
-                    var keyId = key.GetProperty("keyId").GetString() ?? "—";
-                    var configured = key.GetProperty("configured").GetBoolean();
-                    var active = key.GetProperty("active").GetBoolean();
-                    var count = key.GetProperty("fileCount").GetInt32();
-                    lines.Add($"{keyId} · {(active ? "активный" : "сохранённый ключ")} · {(configured ? "настроен" : "НЕТ В КОНФИГУРАЦИИ")} · файлов: {count}");
+                    lines.Add($"{key.KeyId} · {(key.Active ? "активный" : "сохранённый ключ")} · {(key.Configured ? "настроен" : "НЕТ В КОНФИГУРАЦИИ")} · файлов: {key.FileCount}\n{usage.RetirementStatus(key)}");
                 }
                 var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Использование ключей Black Vault", Content = new TextBlock { Text = string.Join("\n", lines), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
                 await dialog.ShowAsync();

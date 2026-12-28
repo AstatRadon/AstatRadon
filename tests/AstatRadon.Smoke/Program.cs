@@ -4482,6 +4482,13 @@ finally
 {
     var indices = new List<int>();
     var intervals = new List<TimeSpan>();
+    using var keyUsageJson = System.Text.Json.JsonDocument.Parse("""{"activeKeyId":"new","keys":[{"keyId":"new","configured":true,"active":true,"fileCount":2},{"keyId":"old","configured":true,"active":false,"fileCount":0}]}""");
+    var usage = VaultKeyUsage.Parse(keyUsageJson.RootElement);
+    Check(usage.Keys.Count == 2 && usage.RetirementStatus(usage.Keys[1]).Contains("резервные копии"),
+        "Black Vault key usage does not treat zero live references as retirement approval");
+    using var invalidUsage = System.Text.Json.JsonDocument.Parse("""{"activeKeyId":"new","keys":[{"keyId":"new","configured":false,"active":true,"fileCount":0}]}""");
+    try { VaultKeyUsage.Parse(invalidUsage.RootElement); throw new Exception("Invalid key usage accepted"); }
+    catch (InvalidDataException) { }
     using var receiptJson = System.Text.Json.JsonDocument.Parse(
         """{"observedAt":"2026-12-28T12:00:00Z","changeKind":"unchanged","contentHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""");
     Check(ShadowObservationReceipt.Parse(receiptJson.RootElement).ContentHash == new string('A', 64),
