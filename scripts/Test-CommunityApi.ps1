@@ -995,7 +995,8 @@ $probe$;
     if($visibleTransfers.Count -ne 1 -or $visibleTransfers[0].destinationMaterial -ne $destinationMaterialId -or $visibleTransfers[0].reviewStatus -ne 'pending'){throw 'Outgoing transfer history did not return the destination review state.'}
     $cursorTransfers=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/transfers?cursor=true") -SkipCertificateCheck -Headers $otherHeaders)
     if($cursorTransfers.Count -ne 1 -or $cursorTransfers[0].destinationMaterial -ne $destinationMaterialId){throw 'Transfer cursor first page mismatch.'}
-    $afterTransfer=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/transfers?cursor=true&afterId=$destinationMaterialId") -SkipCertificateCheck -Headers $otherHeaders)
+    $afterTransferResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/transfers?cursor=true&afterId=$destinationMaterialId") -SkipCertificateCheck -Headers $otherHeaders
+    $afterTransfer=@($afterTransferResponse.Content | ConvertFrom-Json)
     if($afterTransfer.Count -ne 0){throw 'Transfer cursor did not resume.'}
     $mixedTransfer=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/transfers?cursor=true&offset=0") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
     Assert-Status $mixedTransfer 400 'Mixed transfer pagination rejected'
