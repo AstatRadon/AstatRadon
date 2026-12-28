@@ -11,6 +11,27 @@ spec.loader.exec_module(rotation)
 
 
 class RotationTests(unittest.TestCase):
+    def test_invalid_later_archive_preserves_entire_set(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for index, name in enumerate(("first.age", "invalid.age", "newest.age")):
+                path = root / name
+                path.write_bytes(b"fixture")
+                path.with_name(name + ".sha256").write_text("fixture")
+                import os
+                os.utime(path, (100 + index, 100 + index))
+            identity = root / "identity"
+            identity.write_text("fixture")
+
+            def verify(path, _identity):
+                if path.name == "invalid.age":
+                    raise ValueError("invalid")
+
+            with patch("sys.argv", ["rotate", "--directory", temp, "--identity", str(identity), "--apply"]), patch.object(rotation.verifier, "verify", side_effect=verify):
+                with self.assertRaises(ValueError):
+                    rotation.main()
+            self.assertEqual(len(list(root.glob("*.age"))), 3)
+
     def test_only_complete_regular_pairs_are_candidates(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

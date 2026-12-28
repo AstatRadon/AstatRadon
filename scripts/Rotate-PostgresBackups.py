@@ -39,10 +39,14 @@ def main():
     if newest is None:
         return
     verifier.verify(newest, args.identity)
+    removable = []
     for path in expired:
         if path == newest:
             continue
         verifier.verify(path, args.identity)
+        removable.append(path)
+    # Verify the entire deletion set before changing any files.
+    for path in removable:
         print(("Remove " if args.apply else "Would remove ") + path.name)
         if args.apply:
             path.unlink()
