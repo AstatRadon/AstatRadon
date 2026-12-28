@@ -38,6 +38,61 @@ public static class ForensicIntegrityBatch
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
 
+    public static (DateTimeOffset CheckedAtUtc, IReadOnlyList<IntegrityBatchResult> Records) Parse(ReadOnlyMemory<byte> bytes)
+    {
+        if (bytes.Length is < 1 or > 1_048_576) throw new ArgumentException("Некорректный размер отчёта.");
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(bytes, new System.Text.Json.JsonDocumentOptions { MaxDepth = 8 });
+            var root = document.RootElement;
+            static void Fields(System.Text.Json.JsonElement obj, params string[] expected)
+            {
+                if (obj.ValueKind != System.Text.Json.JsonValueKind.Object) throw new ArgumentException("Ожидается объект.");
+                var names = obj.EnumerateObject().Select(p => p.Name).ToArray();
+                if (names.Length != expected.Length || names.Distinct(StringComparer.Ordinal).Count() != names.Length ||
+                    names.Except(expected, StringComparer.Ordinal).Any()) throw new ArgumentException("Некорректные поля.");
+            }
+            Fields(root, "format", "checkedAtUtc", "records", "limitation");
+            if (root.GetProperty("format").GetString() != "astatradon-integrity-batch-v1" ||
+                !root.GetProperty("checkedAtUtc").TryGetDateTimeOffset(out var time) ||
+                root.GetProperty("limitation").ValueKind != System.Text.Json.JsonValueKind.String)
+                throw new ArgumentException("Некорректный формат отчёта.");
+            var records = root.GetProperty("records");
+            if (records.ValueKind != System.Text.Json.JsonValueKind.Array || records.GetArrayLength() is < 1 or > MaximumFiles)
+                throw new ArgumentException("Некорректное число записей.");
+            var results = new List<IntegrityBatchResult>();
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            long total = 0;
+            foreach (var record in records.EnumerateArray())
+            {
+                IntegrityBatchResult item;
+                if (record.ValueKind == System.Text.Json.JsonValueKind.Object && record.TryGetProperty("error", out _))
+                {
+                    Fields(record, "fileName", "error");
+                    var name = record.GetProperty("fileName").GetString() ?? "";
+                    if (record.GetProperty("error").GetString() != "comparison_failed") throw new ArgumentException("Некорректная ошибка.");
+                    item = new(name, null, "comparison_failed");
+                }
+                else
+                {
+                    var parsed = ForensicIntegrityManifest.Parse(System.Text.Encoding.UTF8.GetBytes(record.GetRawText()));
+                    if (parsed.CheckedAtUtc != time.ToUniversalTime()) throw new ArgumentException("Время записи не совпадает.");
+                    item = new(parsed.FileName, parsed.Result, null);
+                    total += parsed.Result.BytesRead;
+                    if (total > MaximumTotalBytes) throw new ArgumentException("Превышен общий лимит.");
+                }
+                if (string.IsNullOrWhiteSpace(item.Name) || item.Name.Length > 255 || item.Name.Any(char.IsControl) ||
+                    item.Name.Contains('/') || item.Name.Contains('\\') || item.Name is "." or ".." || !names.Add(item.Name))
+                    throw new ArgumentException("Некорректное или повторяющееся имя.");
+                results.Add(item);
+            }
+            return (time.ToUniversalTime(), results);
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or FormatException or OverflowException or KeyNotFoundException)
+        {
+            throw new ArgumentException("Некорректный пакетный отчёт.", ex);
+        }
+    }
     public static async Task<IReadOnlyList<IntegrityBatchResult>> CompareAsync(
         IEnumerable<IntegrityBatchItem> items, CancellationToken cancellation = default)
     {

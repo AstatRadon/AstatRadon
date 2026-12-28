@@ -3597,7 +3597,7 @@ public sealed class MainWindow : Window
             ["Domain Analysis"] = [("Анализ DNS", "dns.lookup", "Установлено · системный DNS"), ("Поиск домена RDAP", "rdap.lookup", "Установлено · RDAP"), ("Поиск сертификатов", "cert.search", "Установлено · Certificate Transparency"), ("Проверка HTTPS/TLS", "source.verify", "Установлено · публичный хост")],
             ["IP and ASN Analysis"] = [("Маршруты публичного IP", "ripe.ip", "Установлено · RIPEstat"), ("Обзор ASN", "ripe.asn", "Установлено · RIPEstat")],
             ["Web Security"] = [("Анализ HTTP · разрешённый домен", "http.inspect", "Установлено · с разрешением"), ("Заголовки безопасности", "headers.inspect", "Установлено · ручной ввод"), ("Анализ TLS · разрешённый домен", "tls.inspect", "Установлено · с разрешением"), ("Анализ Cookie", "cookies.inspect", "Установлено · ручной ввод"), ("Анализ URL", "url.inspect", "Установлено"), ("Проверка конфигурации сайта", "web.audit", "Установлено · с разрешением")],
-            ["Digital Forensics"] = [("Сравнение SHA-256 с эталоном", "forensic.compare", "Установлено · локально"), ("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("CERBERUS · профиль изолированной лаборатории", "cerberus.prepare", "Экспериментально · Windows Sandbox"), ("CERBERUS · импорт наблюдений", "cerberus.report", "Установлено · локально"), ("Метаданные · JPEG / PNG", "file.exif", "Установлено"), ("Анализ PCAP · локально", "pcap.analyze", "Частично · PCAP и PCAP-NG"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
+            ["Digital Forensics"] = [("Сравнение SHA-256 с эталоном", "forensic.compare", "Установлено · локально"), ("Проверка отчёта целостности", "forensic.report", "Установлено · локально"), ("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("CERBERUS · профиль изолированной лаборатории", "cerberus.prepare", "Экспериментально · Windows Sandbox"), ("CERBERUS · импорт наблюдений", "cerberus.report", "Установлено · локально"), ("Метаданные · JPEG / PNG", "file.exif", "Установлено"), ("Анализ PCAP · локально", "pcap.analyze", "Частично · PCAP и PCAP-NG"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
             ["File Analysis"] = [("Метаданные файла", "file.inspect", "Установлено · локально"), ("SHA-256 файла", "file.hash", "Установлено · локально"), ("Сигнатура файла", "file.signature", "Установлено · локально"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("CERBERUS · изолированная лаборатория", "cerberus.prepare", "Экспериментально · Windows Sandbox"), ("EXIF JPEG", "file.exif", "Установлено · локально")],
             ["Log Analysis"] = [("Локальный анализ журнала", "logs.file", "Установлено · только локально")],
             ["Text Analysis"] = [("Анализ текста", "analyze", "Установлено · локально"), ("Проверка регулярного выражения", "regex.test", "Установлено · локально"), ("Кодировка UTF-8", "utf8", "Установлено · локально")],
@@ -3916,6 +3916,39 @@ public sealed class MainWindow : Window
             status.Text = "Выполняется… Максимальное время — 2 минуты.";
             try
             {
+            if (entry.Item2 == "forensic.report")
+                {
+                    var picker = new FileOpenPicker();
+                    picker.FileTypeFilter.Add(".json");
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var file = await picker.PickSingleFileAsync();
+                    if (file is null) return;
+                    using var stream = await file.OpenStreamForReadAsync();
+                    using var memory = new MemoryStream();
+                    var buffer = new byte[8192];
+                    while (true)
+                    {
+                        var count = await stream.ReadAsync(buffer.AsMemory(0, Math.Min(buffer.Length, 1_048_577 - (int)memory.Length)), runToken);
+                        if (count == 0) break;
+                        memory.Write(buffer, 0, count);
+                        if (memory.Length > 1_048_576) throw new ArgumentException("Отчёт превышает 1 МиБ.");
+                    }
+                    var bytes = memory.ToArray();
+                    using var json = System.Text.Json.JsonDocument.Parse(bytes, new System.Text.Json.JsonDocumentOptions { MaxDepth = 8 });
+                    if (json.RootElement.TryGetProperty("format", out var format) && format.GetString() == "astatradon-integrity-batch-v1")
+                    {
+                        var parsed = ForensicIntegrityBatch.Parse(bytes);
+                        output.Text = $"Пакетный отчёт · {parsed.CheckedAtUtc:O}\n" + string.Join("\n", parsed.Records.Select(r =>
+                            r.Comparison is { } c ? $"{r.Name} · {(c.Matches ? "совпадает" : "расхождение")} · {c.ActualSha256}" : $"{r.Name} · ошибка"));
+                    }
+                    else
+                    {
+                        var parsed = ForensicIntegrityManifest.Parse(bytes);
+                        output.Text = $"{parsed.FileName} · {parsed.CheckedAtUtc:O}\nSHA-256: {parsed.Result.ActualSha256}\nСовпадает: {parsed.Result.Matches}";
+                    }
+                    output.Text += "\nПроверена структура отчёта. Исходные файлы и происхождение отчёта не проверены.";
+                    return;
+                }
             if (entry.Item2 == "forensic.compare")
                 {
                     var mode = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка целостности", Content = "Проверить несколько файлов с отдельными эталонами SHA-256?", PrimaryButtonText = "Пакетная", SecondaryButtonText = "Один файл", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };

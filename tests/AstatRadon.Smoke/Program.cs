@@ -576,6 +576,16 @@ var forensicBatchResults = await ForensicIntegrityBatch.CompareAsync([
 Check(forensicBatchResults.Count == 4 && forensicBatchResults[0].Comparison?.Matches == true &&
       forensicBatchResults[1].Comparison?.Matches == false && forensicBatchResults[2].Error is not null && forensicBatchResults[3].Error is not null,
     "Forensic batch preserves per-file matches, mismatches and errors");
+var batchJsonBytes = Encoding.UTF8.GetBytes(ForensicIntegrityBatch.Export(forensicBatchResults, DateTimeOffset.UnixEpoch));
+var parsedBatch = ForensicIntegrityBatch.Parse(batchJsonBytes);
+Check(parsedBatch.Records.Count == 4 && parsedBatch.Records[0].Comparison?.Matches == true &&
+      parsedBatch.Records[2].Error == "comparison_failed", "Batch integrity report round trips");
+var tamperedBatch = Encoding.UTF8.GetString(batchJsonBytes).Replace("\"matches\": true", "\"matches\": false");
+try { ForensicIntegrityBatch.Parse(Encoding.UTF8.GetBytes(tamperedBatch)); throw new Exception("Tampered report accepted."); }
+catch (ArgumentException) { }
+var duplicateBatch = Encoding.UTF8.GetString(batchJsonBytes).Replace("\"format\":", "\"format\":\"duplicate\", \"format\":");
+try { ForensicIntegrityBatch.Parse(Encoding.UTF8.GetBytes(duplicateBatch)); throw new Exception("Duplicate field accepted."); }
+catch (ArgumentException) { }
 using (var batchExport = System.Text.Json.JsonDocument.Parse(ForensicIntegrityBatch.Export(forensicBatchResults, DateTimeOffset.UnixEpoch)))
 {
     var records = batchExport.RootElement.GetProperty("records");
