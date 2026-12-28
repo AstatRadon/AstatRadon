@@ -61,7 +61,7 @@ for (const [label, html, skipText] of [
 ]) {
   if (!html.includes(`class="bo-skipLink" href="#main">${skipText}</a>`)) throw new Error(`${label} is missing its localized keyboard skip link`);
   if (!html.includes('<main id="main" tabindex="-1">')) throw new Error(`${label} does not provide a focusable main landmark`);
-  if (!html.includes('black-ops.css?v=20261227-module-grid-r1')) throw new Error(`${label} is missing the current responsive stylesheet version`);
+  if (!html.includes('black-ops.css?v=20261228-module-grid-r2')) throw new Error(`${label} is missing the current responsive stylesheet version`);
 }
 if (!css.includes('.bo-skipLink:focus{left:8px}') || !css.includes('.blackOpsPage :focus-visible{outline:3px solid #ffb36b')) throw new Error('BLACK OPS pages are missing visible keyboard focus styling');
 if (!css.includes('.bo-section h2{overflow-wrap:anywhere}')) throw new Error('BLACK OPS section headings can overflow narrow mobile viewports');
