@@ -27,6 +27,19 @@ fi
 [[ $(psql -At -d postgres -c "SELECT count(*) FROM pg_database WHERE datname='$empty_restore'") == 1 ]]
 dropdb -- "$empty_restore"
 psql -v ON_ERROR_STOP=1 -d "$source_db" -c "CREATE TABLE evidence(id integer PRIMARY KEY, value text); INSERT INTO evidence VALUES (1,'fixture');"
+python3 scripts/Backup-Postgres.py --database "$source_db" --recipient "$recipient" --identity "$tmp/identity" --output "$tmp/unrelated.age"
+unrelated_restore="astat_verify_unrelated_$$_$RANDOM"
+if bash scripts/Restore-PostgresVerification.sh "$tmp/unrelated.age" "$tmp/identity" "$unrelated_restore"; then
+  echo "Unrelated database was unexpectedly accepted" >&2
+  exit 1
+fi
+dropdb --if-exists -- "$unrelated_restore"
+psql -v ON_ERROR_STOP=1 -d "$source_db" -c "CREATE SCHEMA astatradon;
+  CREATE TABLE astatradon.accounts(id uuid PRIMARY KEY);
+  CREATE TABLE astatradon.sessions(account uuid);
+  CREATE TABLE astatradon.black_ops_operations(id uuid PRIMARY KEY);
+  CREATE TABLE astatradon.black_ops_operation_members(operation uuid, account uuid);
+  CREATE TABLE astatradon.black_ops_operation_materials(operation uuid);"
 python3 scripts/Backup-Postgres.py --database "$source_db" --recipient "$recipient" --identity "$tmp/identity" --output "$tmp/backup.age"
 (cd "$tmp" && sha256sum -c backup.age.sha256)
 python3 scripts/Verify-PostgresBackup.py --archive "$tmp/backup.age" --identity "$tmp/identity"

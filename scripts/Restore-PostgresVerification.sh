@@ -17,7 +17,7 @@ if ! age --decrypt --identity "$identity" "$archive" | pg_restore --exit-on-erro
   echo "Restore failed. The newly created database remains for inspection: $database" >&2
   exit 1
 fi
-# A syntactically valid but empty dump is not a useful verification restore.
+# Verify the application schema and core references in the isolated restore.
 if ! psql -v ON_ERROR_STOP=1 --dbname "$database" <<'SQL'
 DO $$
 BEGIN
@@ -27,6 +27,25 @@ BEGIN
       AND table_type = 'BASE TABLE'
   ) THEN
     RAISE EXCEPTION 'Restored database has no user tables';
+  END IF;
+END;
+$$;
+DO $$
+DECLARE required text;
+BEGIN
+  FOREACH required IN ARRAY ARRAY['accounts','sessions','black_ops_operations',
+    'black_ops_operation_members','black_ops_operation_materials'] LOOP
+    IF to_regclass(format('astatradon.%I', required)) IS NULL THEN
+      RAISE EXCEPTION 'Missing required AstatRadon table: %', required;
+    END IF;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM astatradon.sessions s LEFT JOIN astatradon.accounts a ON a.id=s.account WHERE a.id IS NULL)
+     OR EXISTS (SELECT 1 FROM astatradon.black_ops_operation_members m
+       LEFT JOIN astatradon.black_ops_operations o ON o.id=m.operation
+       LEFT JOIN astatradon.accounts a ON a.id=m.account WHERE o.id IS NULL OR a.id IS NULL)
+     OR EXISTS (SELECT 1 FROM astatradon.black_ops_operation_materials m
+       LEFT JOIN astatradon.black_ops_operations o ON o.id=m.operation WHERE o.id IS NULL) THEN
+    RAISE EXCEPTION 'Restored AstatRadon core references are inconsistent';
   END IF;
 END;
 $$;
