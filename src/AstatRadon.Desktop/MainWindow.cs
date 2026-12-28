@@ -3934,6 +3934,16 @@ public sealed class MainWindow : Window
                     });
                     var comparison = await ForensicIntegrityComparison.CompareAsync(stream, expected, runToken, progress);
                     output.Text = $"Проверка целостности · {file.Name}\nБайт: {comparison.BytesRead}\nОжидаемый SHA-256: {comparison.ExpectedSha256}\nВычисленный SHA-256: {comparison.ActualSha256}\nСовпадает: {(comparison.Matches ? "да" : "нет")}\nИсточник ожидаемого хеша независимо не проверен.";
+                    var exportChoice = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка целостности", Content = "Сохранить локальный JSON-отчёт с именем файла и контрольными суммами? Отчёт не подписан.", PrimaryButtonText = "Сохранить", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                    if (await exportChoice.ShowAsync() == ContentDialogResult.Primary)
+                    {
+                        var json = ForensicIntegrityManifest.Export(file.Name, comparison, DateTimeOffset.UtcNow);
+                        var save = new FileSavePicker { SuggestedFileName = "astat-integrity-check" };
+                        save.FileTypeChoices.Add("JSON", [".json"]);
+                        InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                        var destination = await save.PickSaveFileAsync();
+                        if (destination is not null) await FileIO.WriteTextAsync(destination, json);
+                    }
                 }
                 else if (entry.Item2 == "password.generate")
                 {

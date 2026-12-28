@@ -563,6 +563,17 @@ using (var integrityStream = new MemoryStream(integrityFixture))
 {
     var match = await ForensicIntegrityComparison.CompareAsync(integrityStream, integrityHash.ToLowerInvariant());
     Check(match.Matches && match.BytesRead == integrityFixture.Length, "Forensics compares local SHA-256 with reference");
+    using (var manifest = System.Text.Json.JsonDocument.Parse(ForensicIntegrityManifest.Export("fixture.txt", match, DateTimeOffset.UnixEpoch)))
+    {
+        Check(manifest.RootElement.GetProperty("matches").GetBoolean() &&
+              manifest.RootElement.GetProperty("actualSha256").GetString() == integrityHash &&
+              manifest.RootElement.GetProperty("fileName").GetString() == "fixture.txt",
+            "Forensics exports a local unsigned integrity record");
+    }
+    try { ForensicIntegrityManifest.Export("../fixture.txt", match, DateTimeOffset.UnixEpoch); throw new InvalidOperationException("Path accepted."); }
+    catch (ArgumentException) { }
+    try { ForensicIntegrityManifest.Export("fixture.txt", match with { Matches = false }, DateTimeOffset.UnixEpoch); throw new InvalidOperationException("Inconsistent result accepted."); }
+    catch (ArgumentException) { }
     using var cancelled = new CancellationTokenSource();
     cancelled.Cancel();
     try { await ForensicIntegrityComparison.CompareAsync(integrityStream, integrityHash, cancelled.Token); throw new InvalidOperationException("Cancellation ignored."); }
