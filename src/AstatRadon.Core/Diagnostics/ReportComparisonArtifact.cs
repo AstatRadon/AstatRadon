@@ -21,7 +21,9 @@ public static class ReportComparisonArtifact
             if (!UniqueJsonFields.AreUnique(root)) return false;
             if (root.GetProperty("format").GetString() != "astatradon-report-comparison-v1" ||
                 root.GetProperty("operationId").GetGuid() != operationId ||
-                !root.GetProperty("comparedAtUtc").TryGetDateTimeOffset(out _)) return false;
+                !root.GetProperty("comparedAtUtc").TryGetDateTimeOffset(out var comparedAt) ||
+                comparedAt.Offset != TimeSpan.Zero ||
+                !HasUtcDesignator(root.GetProperty("comparedAtUtc").GetString())) return false;
             static bool Matches(JsonElement e, int version, string? hash) =>
                 e.GetProperty("version").GetInt32() == version &&
                 string.Equals(e.GetProperty("sha256").GetString(), hash, StringComparison.OrdinalIgnoreCase);
@@ -37,4 +39,8 @@ public static class ReportComparisonArtifact
             return false;
         }
     }
+
+    private static bool HasUtcDesignator(string? timestamp) =>
+        timestamp is not null && (timestamp.EndsWith("Z", StringComparison.Ordinal) ||
+                                  timestamp.EndsWith("+00:00", StringComparison.Ordinal));
 }

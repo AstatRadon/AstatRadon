@@ -262,6 +262,16 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
     });
     bool VerifyArtifact(string value) => ReportComparisonArtifact.Verify(value, id, 1, before, HashReport(before), 2, after, HashReport(after));
     Check(VerifyArtifact(artifact), "Report comparison artifact verifies against source versions");
+    var utcTimestamp = System.Text.Json.Nodes.JsonNode.Parse(artifact)!["comparedAtUtc"]!.GetValue<string>();
+    var withoutOffset = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
+    withoutOffset["comparedAtUtc"] = utcTimestamp[..^6];
+    Check(!VerifyArtifact(withoutOffset.ToJsonString()), "Report comparison rejects timestamps without an offset");
+    var nonUtc = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
+    nonUtc["comparedAtUtc"] = "2026-12-28T12:00:00+02:00";
+    Check(!VerifyArtifact(nonUtc.ToJsonString()), "Report comparison rejects non-UTC timestamps");
+    var zulu = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
+    zulu["comparedAtUtc"] = "2026-12-28T12:00:00Z";
+    Check(VerifyArtifact(zulu.ToJsonString()), "Report comparison accepts explicit UTC timestamps");
     Check(!VerifyArtifact(artifact.Replace("\"Added\":[\"x\"]", "\"Added\":[\"y\"]")), "Report comparison rejects altered changes");
     Check(!ReportComparisonArtifact.Verify(artifact, Guid.NewGuid(), 1, before, HashReport(before), 2, after, HashReport(after)), "Report comparison rejects another operation");
     Check(!VerifyArtifact("{"), "Report comparison rejects malformed JSON");
