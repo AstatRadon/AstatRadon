@@ -75,7 +75,8 @@ The example units in `docs/systemd/` run a daily, read-only review of the
 30-day backup retention target. They are templates and are not installed by
 the build. The service deliberately omits `--apply`. It validates encrypted
 archives using the same verifier as manual review and reports candidates to
-the system journal.
+the system journal. A second read-only invocation reports expired archive
+candidates after verification. Both invocations must succeed.
 
 Before an authorized installation, confirm the dedicated service account,
 paths, permissions and availability of Python, age and pg_restore. The

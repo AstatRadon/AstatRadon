@@ -11,6 +11,17 @@ spec.loader.exec_module(rotation)
 
 
 class RotationTests(unittest.TestCase):
+    def test_scheduled_review_is_read_only(self):
+        root = Path(__file__).resolve().parents[1]
+        service = (root / "docs/systemd/astatradon-backup-retention.service").read_text()
+        timer = (root / "docs/systemd/astatradon-backup-retention.timer").read_text()
+        commands = [line for line in service.splitlines() if line.startswith("ExecStart=")]
+        self.assertEqual(len(commands), 2)
+        self.assertTrue(any("--check-health" in line for line in commands))
+        self.assertTrue(all("--apply" not in line for line in commands))
+        self.assertIn("ReadOnlyPaths=/var/backups/astatradon", service)
+        self.assertIn("OnCalendar=daily", timer)
+
     def test_changed_archive_or_manifest_aborts_before_deletion(self):
         import os
         for changed in ("old.age", "old.age.sha256", "new.age"):
