@@ -3003,6 +3003,11 @@ app.MapPost("/account/admin/black-ops/permissions", async (HttpContext ctx, Blac
     }
     var reauth=await AdminReauthentication.VerifyAsync(connection,tx,actor.Value.Id,request.ReauthPassword,request.ReauthTotpCode,hasher,cfg["Security:TotpEncryptionKey"],ct);
     if(AdminReauthentication.FailureResult(reauth) is IResult failure)return failure;
+    // Match the access grant lock order: account before access.
+    await using(var accountLock=new NpgsqlCommand("SELECT id FROM astatradon.accounts WHERE id=$1 FOR SHARE",connection,tx)) {
+        Add(accountLock,request.AccountId);
+        if(await accountLock.ExecuteScalarAsync(ct) is not Guid)return Results.NotFound();
+    }
     string[] before; bool enabled;
     await using(var current=new NpgsqlCommand("SELECT enabled,permissions FROM astatradon.black_ops_access WHERE account=$1 FOR UPDATE",connection,tx)) {
         Add(current,request.AccountId); await using var reader=await current.ExecuteReaderAsync(ct);
