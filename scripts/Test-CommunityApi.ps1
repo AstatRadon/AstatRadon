@@ -590,6 +590,13 @@ $probe$;
     $foreignBytes=[Text.Encoding]::UTF8.GetBytes('encrypted foreign-operation attachment')
     $secondMaterialFile=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/materials/$secondMaterialId/file") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{fileName='foreign-fixture.txt';contentBase64=[Convert]::ToBase64String($foreignBytes);sha256=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($foreignBytes))}|ConvertTo-Json -Compress)
     Assert-Status $secondMaterialFile 201 'BLACK OPS lead can attach a file to the second isolation fixture material'
+    $foreignRetentionUrl=$base+"black-ops/operations/$operationId/materials/$secondMaterialId/retention"
+    $foreignRetentionRead=Invoke-WebRequest $foreignRetentionUrl -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    Assert-Status $foreignRetentionRead 403 'A lead cannot read retention for a foreign material through the current operation'
+    $foreignRetentionWrite=Invoke-WebRequest $foreignRetentionUrl -Method Put -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reviewDueAt='2027-01-15T12:00:00Z';legalHold=$true;reason='Cross-operation retention binding probe'}|ConvertTo-Json -Compress)
+    Assert-Status $foreignRetentionWrite 403 'A lead cannot change retention for a foreign material through the current operation'
+    if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_material_retention WHERE material='$secondMaterialId'") -ne '0'){throw 'Cross-operation retention probe changed the foreign material.'}
+    Write-Output 'PASS cross-operation retention reads and writes leave foreign material unchanged'
     foreach($foreignRead in @(
         @{Path="materials/$secondMaterialId/comments";Label='comments'},
         @{Path="materials/$secondMaterialId/custody";Label='custody'},
