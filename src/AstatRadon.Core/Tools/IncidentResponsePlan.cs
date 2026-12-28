@@ -170,7 +170,7 @@ public static class IncidentResponsePlan
         {
             if (document.Decision is null || review.ReviewedAtUtc == default ||
                 review.Outcome is not ("confirmed" or "reconsider" or "escalate") ||
-                string.IsNullOrWhiteSpace(review.Notes) || review.Notes.Trim().Length > 300)
+                string.IsNullOrWhiteSpace(review.Notes) || review.Notes.Trim().Length > 300 || HasControlCharacters(review.Notes))
                 throw new ArgumentException("Для записи проверки нужны решение, дата, результат и пояснение до 300 символов.");
         }
     }
@@ -212,19 +212,21 @@ public static class IncidentResponsePlan
             .ThenBy(item => item.OptionIndex).ToArray();
     }
 
+    // Keep manually entered fields on a single line when exported to a report.
+    private static bool HasControlCharacters(string value) => value.Any(char.IsControl);
     public static string Summarize(string incident, IReadOnlyList<ResponseOption> options, ResponseDecision? decision = null)
     {
         ArgumentNullException.ThrowIfNull(options);
-        if (string.IsNullOrWhiteSpace(incident) || incident.Trim().Length > 120 || options.Count is < 1 or > 8)
+        if (string.IsNullOrWhiteSpace(incident) || incident.Trim().Length > 120 || HasControlCharacters(incident) || options.Count is < 1 or > 8)
             throw new ArgumentException("Укажите название инцидента и от 1 до 8 вариантов.");
         var priorities = Prioritize(options);
         var lines = new List<string> { "NEMESIS · " + incident.Trim() };
         foreach (var option in options)
         {
             if (option is null || new[] { option.Asset, option.OwnershipBasis, option.Action, option.Impact, option.Rollback, option.Owner }
-                .Any(value => string.IsNullOrWhiteSpace(value) || value.Trim().Length > 300))
+                .Any(value => string.IsNullOrWhiteSpace(value) || value.Trim().Length > 300 || HasControlCharacters(value)))
                 throw new ArgumentException("Для каждого варианта заполните объект, основание, действие, влияние, откат и ответственного (до 300 символов).");
-            if (option.EvidenceReference is { } evidence && (string.IsNullOrWhiteSpace(evidence) || evidence.Trim().Length > 300))
+            if (option.EvidenceReference is { } evidence && (string.IsNullOrWhiteSpace(evidence) || evidence.Trim().Length > 300 || HasControlCharacters(evidence)))
                 throw new ArgumentException("Ссылка на доказательство должна содержать до 300 символов.");
             var readiness = !option.Authorized ? "Нет подтверждения полномочий" :
                 !option.RecoveryVerified ? "Восстановление не проверено" :
@@ -239,7 +241,7 @@ public static class IncidentResponsePlan
             if (decision.OptionIndex < 0 || decision.OptionIndex >= options.Count ||
                 !options[decision.OptionIndex].Authorized || !options[decision.OptionIndex].RecoveryVerified ||
                 string.IsNullOrWhiteSpace(options[decision.OptionIndex].EvidenceReference) ||
-                string.IsNullOrWhiteSpace(decision.Rationale) || decision.Rationale.Trim().Length > 300)
+                string.IsNullOrWhiteSpace(decision.Rationale) || decision.Rationale.Trim().Length > 300 || HasControlCharacters(decision.Rationale))
                 throw new ArgumentException("Для решения выберите вариант с подтверждёнными полномочиями, восстановлением и ссылкой на доказательство. Укажите основание до 300 символов.", nameof(decision));
             if (decision.ReviewAtUtc is { } review && review == default) throw new ArgumentException("Укажите корректный срок проверки.", nameof(decision));
             lines.Add($"Ручной выбор: №{decision.OptionIndex + 1}. Основание: {decision.Rationale.Trim()}. Повторная проверка UTC: {decision.ReviewAtUtc?.ToUniversalTime().ToString("O") ?? "не назначена"}");

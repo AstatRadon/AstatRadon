@@ -2771,6 +2771,17 @@ var invalidEvidenceRejected = false;
 try { _ = IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { EvidenceReference = new string('x', 301) }]); }
 catch (ArgumentException) { invalidEvidenceRejected = true; }
 Check(invalidEvidenceRejected, "NEMESIS bounds evidence references");
+foreach (var invalid in new[] {
+    new IncidentResponseDocument(1, "Injected\nheading", [linkedResponse]),
+    new IncidentResponseDocument(1, "Fixture incident", [linkedResponse with { Action = "Action\r\nheading" }]),
+    new IncidentResponseDocument(1, "Fixture incident", [linkedResponse with { EvidenceReference = "Source\tvalue" }])
+})
+{
+    bool rejected = false;
+    try { _ = IncidentResponsePlan.Export(invalid); }
+    catch (ArgumentException) { rejected = true; }
+    Check(rejected, "NEMESIS rejects control characters in exported fields");
+}
 var responseDocument = new IncidentResponseDocument(1, "Fixture incident", [responseOption]);
 bool duplicatePlanRejected = false;
 try { _ = IncidentResponsePlan.Import("""{"schemaVersion":1,"SchemaVersion":1,"incident":"test","options":[]}"""); }
