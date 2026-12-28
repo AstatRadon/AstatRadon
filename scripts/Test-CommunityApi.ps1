@@ -564,6 +564,21 @@ $probe$;
     if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_entities WHERE operation='$secondOperationId' AND id='$foreignEntityOneId' AND review_status='pending' AND reviewed_by IS NULL") -ne '1'){throw 'Cross-operation entity review probe changed a foreign operation entity.'}
     $crossOperationLink=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix/links") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{fromEntity=$foreignEntityOneId;toEntity=$foreignEntityTwoId;relation='related-to';explanation='Cross-operation matrix entity binding probe.';classification='hypothesis';confidence=1}|ConvertTo-Json -Compress)
     Assert-Status $crossOperationLink 403 'A member cannot link matrix entities from another operation'
+    $localEntityResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix/entities") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{label='Local isolation entity';kind='domain';summary='Entity belonging only to operation A.';classification='lead';confidence=1;sourceReference='fixture:local-entity'}|ConvertTo-Json -Compress)
+    Assert-Status $localEntityResponse 201 'Create a local entity for mixed-operation link checks'
+    $localEntityId=[string]($localEntityResponse.Content|ConvertFrom-Json).id
+    foreach($endpoints in @(
+        @{fromEntity=$localEntityId;toEntity=$foreignEntityOneId},
+        @{fromEntity=$foreignEntityOneId;toEntity=$localEntityId}
+    )){
+        $mixedLink=@{fromEntity=$endpoints.fromEntity;toEntity=$endpoints.toEntity;relation='related-to';explanation='Mixed operation endpoint binding check.';classification='lead';confidence=1}|ConvertTo-Json -Compress
+        $mixedResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix/links") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $mixedLink
+        Assert-Status $mixedResponse 403 'Neither endpoint of a matrix link may belong to another operation'
+    }
+    if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_entity_links WHERE operation='$operationId' AND (from_entity='$localEntityId' OR to_entity='$localEntityId')") -ne '0' -or
+       (Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_entity_links WHERE operation='$secondOperationId' AND (from_entity='$localEntityId' OR to_entity='$localEntityId')") -ne '0'){
+        throw 'Mixed-operation link probe persisted a cross-operation relationship.'
+    }
     if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_entity_links WHERE operation='$operationId' AND from_entity IN ('$foreignEntityOneId','$foreignEntityTwoId')") -ne '0'){throw 'Cross-operation matrix link probe created a link in operation A.'}
     Write-Output 'PASS cross-operation matrix entities cannot be linked through another operation URL'
     $secondApprovalResponse=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/approvals") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='Isolated second-operation approval binding fixture'}|ConvertTo-Json -Compress)
@@ -1073,7 +1088,7 @@ $probe$;
     $matrixActions=(@($matrixHistory|ForEach-Object{$_.action}) -join ','); $matrixEntityAuditCount=[regex]::Matches($matrixActions,'matrix_entity_added').Count; $matrixLinkAuditCount=[regex]::Matches($matrixActions,'matrix_link_added').Count
     $matrixReviewAuditCount=[regex]::Matches($matrixActions,'matrix_entity_reviewed').Count
     $matrixLinkReviewAuditCount=[regex]::Matches($matrixActions,'matrix_link_reviewed').Count
-    if($matrixEntityAuditCount -ne 2 -or $matrixLinkAuditCount -ne 1 -or $matrixReviewAuditCount -ne 1 -or $matrixLinkReviewAuditCount -ne 1){throw "Target Matrix writes and independent review were not recorded in operation history (entity=$matrixEntityAuditCount, link=$matrixLinkAuditCount, entity review=$matrixReviewAuditCount, link review=$matrixLinkReviewAuditCount; actions=$matrixActions)."}
+    if($matrixEntityAuditCount -ne 3 -or $matrixLinkAuditCount -ne 1 -or $matrixReviewAuditCount -ne 1 -or $matrixLinkReviewAuditCount -ne 1){throw "Target Matrix writes and independent review were not recorded in operation history (entity=$matrixEntityAuditCount, link=$matrixLinkAuditCount, entity review=$matrixReviewAuditCount, link review=$matrixLinkReviewAuditCount; actions=$matrixActions)."}
     $outOfScopeAsset=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{assetType='domain';identifier='outside.example';details='A target deliberately outside the operation scope.';scopeReference='outside.example';classification='hypothesis';confidence=1;sourceReference='fixture:out-of-scope'}|ConvertTo-Json -Compress)
     Assert-Status $outOfScopeAsset 403 'BLACK OPS rejects an inventory item outside the declared authorized scope'
     $partialScopeAsset=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{assetType='domain';identifier='partial.example';details='A partial scope match must not grant inventory access.';scopeReference='Loopback test container';classification='hypothesis';confidence=1;sourceReference='fixture:partial-scope'}|ConvertTo-Json -Compress)
