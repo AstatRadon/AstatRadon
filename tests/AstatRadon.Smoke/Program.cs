@@ -1125,6 +1125,18 @@ var splitRequest = Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nHost: split.exampl
 var splitPart1 = splitRequest[..20]; var splitPart2 = splitRequest[20..];
 var splitFrame1 = BuildEthernetTcpFrame(splitPart1, 80, 90_000);
 var splitFrame2 = BuildEthernetTcpFrame(splitPart2, 80, 90_000u + (uint)splitPart1.Length);
+var middlePart = splitRequest[10..20];
+var middleFrame = BuildEthernetTcpFrame(middlePart, 80, 90_010);
+var firstTen = BuildEthernetTcpFrame(splitRequest[..10], 80, 90_000);
+var reordered = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, firstTen, splitFrame2, splitFrame2, middleFrame)));
+var reorderedNg = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([firstTen, splitFrame2, middleFrame])));
+var badPending = splitPart2.ToArray(); badPending[0] ^= 1;
+var conflictingPending = BuildEthernetTcpFrame(badPending, 80, 90_020);
+var rejectedReorder = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, firstTen, splitFrame2, conflictingPending, middleFrame)));
+Check(reordered.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }) &&
+      reorderedNg.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }) &&
+      rejectedReorder.ApplicationMetadata.Count == 0,
+    "Offline TCP assembly handles bounded reordering and rejects conflicting pending segments");
 var splitTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, splitFrame2)));
 var splitTcpPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([splitFrame1, splitFrame2])));
 var retransmittedTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, splitFrame1, splitFrame2)));

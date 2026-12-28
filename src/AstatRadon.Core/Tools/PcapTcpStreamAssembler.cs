@@ -9,6 +9,7 @@ internal sealed class PcapTcpStreamAssembler
     private const int MaximumStreams = 256;
     private const int MaximumBytesPerStream = 16 * 1024;
     private const int MaximumBlockedStreams = 256;
+    private const int MaximumPendingSegments = 8;
     private readonly Dictionary<Flow, StreamState> _streams = [];
     private readonly HashSet<Flow> _blocked = [];
     private bool _saturated;
@@ -39,10 +40,19 @@ internal sealed class PcapTcpStreamAssembler
         var dataSequence = unchecked(sequence + (syn ? 1u : 0u));
         if (!payload.IsEmpty)
         {
+            if (!state.AgreesWithPending(dataSequence, payload))
+            {
+                Block(flow);
+                return true;
+            }
             var delta = unchecked((int)(dataSequence - state.NextSequence));
             if (delta > 0)
             {
-                Block(flow);
+                // Captures can arrive out of order. Buffer only a small bounded
+                // window and reject conflicting segments instead of guessing.
+                if (delta > MaximumBytesPerStream || payload.Length > MaximumBytesPerStream - delta ||
+                    !state.Queue(dataSequence, payload))
+                    Block(flow);
                 return true;
             }
             // Accept an overlapping retransmission only when its captured bytes agree.
@@ -74,6 +84,30 @@ internal sealed class PcapTcpStreamAssembler
                 foreach (var value in remaining) state.Bytes.Add(value);
                 state.NextSequence = unchecked(state.NextSequence + (uint)remaining.Length);
                 metadata = PcapApplicationHeaderAnalyzer.AnalyzeTcpPayload(sourcePort, destinationPort, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(state.Bytes));
+                while (metadata is null && state.Pending.Count > 0)
+                {
+                    var index = state.Pending.FindIndex(p => unchecked((int)(p.Sequence - state.NextSequence)) <= 0);
+                    if (index < 0) break;
+                    var pending = state.Pending[index];
+                    state.Pending.RemoveAt(index);
+                    var behind = -(long)unchecked((int)(pending.Sequence - state.NextSequence));
+                    if (behind > state.Bytes.Count || pending.Bytes.Length > MaximumBytesPerStream)
+                    {
+                        Block(flow);
+                        return true;
+                    }
+                    var shared = (int)Math.Min(behind, pending.Bytes.Length);
+                    var offset = state.Bytes.Count - (int)behind;
+                    if (!System.Runtime.InteropServices.CollectionsMarshal.AsSpan(state.Bytes).Slice(offset, shared).SequenceEqual(pending.Bytes.AsSpan(0, shared)) ||
+                        state.Bytes.Count + pending.Bytes.Length - shared > MaximumBytesPerStream)
+                    {
+                        Block(flow);
+                        return true;
+                    }
+                    state.Bytes.AddRange(pending.Bytes.AsSpan(shared).ToArray());
+                    state.NextSequence = unchecked(state.NextSequence + (uint)(pending.Bytes.Length - shared));
+                    metadata = PcapApplicationHeaderAnalyzer.AnalyzeTcpPayload(sourcePort, destinationPort, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(state.Bytes));
+                }
                 if (metadata is not null) _streams.Remove(flow);
             }
         }
@@ -169,5 +203,32 @@ internal sealed class PcapTcpStreamAssembler
     }
 
     private readonly record struct Flow(string Source, ushort SourcePort, string Destination, ushort DestinationPort);
-    private sealed class StreamState { public uint NextSequence { get; set; } public List<byte> Bytes { get; } = new(MaximumBytesPerStream); }
+    private sealed class StreamState
+    {
+        public uint NextSequence { get; set; }
+        public List<byte> Bytes { get; } = new(MaximumBytesPerStream);
+        public List<(uint Sequence, byte[] Bytes)> Pending { get; } = [];
+
+        public bool Queue(uint sequence, ReadOnlySpan<byte> payload)
+        {
+            foreach (var segment in Pending)
+                if (sequence == segment.Sequence && payload.SequenceEqual(segment.Bytes)) return true;
+            if (Pending.Count >= MaximumPendingSegments) return false;
+            Pending.Add((sequence, payload.ToArray()));
+            return true;
+        }
+
+        public bool AgreesWithPending(uint sequence, ReadOnlySpan<byte> payload)
+        {
+            foreach (var segment in Pending)
+            {
+                var delta = (long)unchecked((int)(sequence - segment.Sequence));
+                var start = Math.Max(0L, delta);
+                var end = Math.Min(segment.Bytes.Length, delta + payload.Length);
+                if (end > start && !segment.Bytes.AsSpan((int)start, (int)(end - start))
+                    .SequenceEqual(payload.Slice((int)(start - delta), (int)(end - start)))) return false;
+            }
+            return true;
+        }
+    }
 }
