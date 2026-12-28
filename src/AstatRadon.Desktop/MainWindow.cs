@@ -7648,7 +7648,8 @@ try {
                                 foreach (var hypothesis in hypotheses)
                                 {
                                     reviewPanel.Children.Add(new TextBlock { Text = hypothesis.Text, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextBody) });
-                                    var choice = new ComboBox { Header = "Ручная оценка", MinWidth = 240 };
+                                    var choice = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas),
+                                        Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ручная оценка", MinWidth = 240 };
                                     choice.Items.Add("Не проверено");
                                     choice.Items.Add("Подтверждено проверяющим");
                                     choice.Items.Add("Отклонено проверяющим");
