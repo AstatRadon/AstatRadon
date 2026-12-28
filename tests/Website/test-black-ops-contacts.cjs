@@ -9,7 +9,7 @@ async function run(lang, settings, fail = false) {
   const document = { documentElement:{lang}, getElementById:()=>list,
     createElement:()=>({children:[],append(x){this.children.push(x)}}) };
   await vm.runInNewContext(source.replace('if(typeof document!==\'undefined\')loadBlackOpsContacts();','loadBlackOpsContacts();'),
-    {document,URL,AbortSignal,fetch:async()=>({ok:!fail,json:async()=>settings})});
+    {document,URL,AbortSignal,encodeURIComponent,fetch:async()=>({ok:!fail,json:async()=>settings})});
   return list;
 }
 (async()=>{
@@ -19,11 +19,13 @@ async function run(lang, settings, fail = false) {
   assert.equal(valid.children[1].children[0].href,'https://github.com/AstatRadon/AstatRadon');
   const empty=await run('ru',{supportEmail:'bad\n@example.org',officialGitHubUrl:'https://github.com.evil.example/a/b'});
   assert.match(empty.textContent,/не опубликованы/);
+  const injection=await run('en',{supportEmail:'help?subject=unexpected@example.org'});
+  assert.equal(injection.children[0].children[0].href,'mailto:help%3Fsubject%3Dunexpected@example.org');
   assert.match((await run('en',{},true)).textContent,/temporarily unavailable/);
   for(const file of ['index.html','en/index.html']){
     const html=fs.readFileSync(path.join(root,file),'utf8');
     assert.match(html,/id="black-ops-contacts"/);
-    assert.match(html,/src="\/black-ops\/contacts.js"/);
+    assert.match(html,/src="\/black-ops\/contacts\.js\?v=20261228-r2"/);
   }
   console.log('PASS BLACK OPS official contacts, invalid links and unavailable settings');
 })().catch(error=>{console.error(error);process.exitCode=1});

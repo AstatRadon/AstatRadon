@@ -7,8 +7,8 @@ async function loadBlackOpsContacts(){
     const response=await fetch('/platform/settings',{cache:'no-store',signal:AbortSignal.timeout(8000)});
     if(!response.ok)throw Error();
     const settings=await response.json(), entries=[];
-    if(typeof settings.supportEmail==='string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.supportEmail))
-      entries.push([en?'Support email':'Почта поддержки','mailto:'+settings.supportEmail]);
+    if(typeof settings.supportEmail==='string' && settings.supportEmail.length<=254 && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(settings.supportEmail))
+      entries.push([en?'Support email':'Почта поддержки','mailto:'+encodeURIComponent(settings.supportEmail).replace('%40','@')]);
     for(const [label,value,kind] of [[en?'Official website':'Официальный сайт',settings.officialWebsiteUrl,'website'],['GitHub',settings.officialGitHubUrl,'github']]){
       const url=officialContactUrl(value,kind);
       if(url)entries.push([label+' · '+url.hostname,url.href]);
