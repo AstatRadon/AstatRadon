@@ -4498,6 +4498,9 @@ finally
     using var invalidUsage = System.Text.Json.JsonDocument.Parse("""{"activeKeyId":"new","keys":[{"keyId":"new","configured":false,"active":true,"fileCount":0}]}""");
     try { VaultKeyUsage.Parse(invalidUsage.RootElement); throw new Exception("Invalid key usage accepted"); }
     catch (InvalidDataException) { }
+    using var duplicateUsage = System.Text.Json.JsonDocument.Parse("""{"activeKeyId":"new","keys":[{"keyId":"new","configured":true,"active":true,"fileCount":0,"FileCount":2}]}""");
+    try { VaultKeyUsage.Parse(duplicateUsage.RootElement); throw new Exception("Duplicate key usage field accepted"); }
+    catch (InvalidDataException) { }
     using var receiptJson = System.Text.Json.JsonDocument.Parse(
         """{"observedAt":"2026-12-28T12:00:00Z","changeKind":"unchanged","contentHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""");
     Check(ShadowObservationReceipt.Parse(receiptJson.RootElement).ContentHash == new string('A', 64),

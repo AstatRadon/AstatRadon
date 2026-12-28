@@ -26,7 +26,8 @@ public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEnt
     {
         static bool ValidId(string? id) => id is { Length: >= 1 and <= 32 } &&
             id.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
-        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("activeKeyId", out var activeNode) ||
+        if (root.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root) ||
+            !root.TryGetProperty("activeKeyId", out var activeNode) ||
             activeNode.ValueKind != JsonValueKind.String || !ValidId(activeNode.GetString()) ||
             !root.TryGetProperty("keys", out var keys) || keys.ValueKind != JsonValueKind.Array || keys.GetArrayLength() > 1024)
             throw new InvalidDataException("Некорректная сводка ключей Black Vault.");
