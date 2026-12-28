@@ -6183,16 +6183,12 @@ try {
                             var transferJson = Text(item, "sourceTransfer", "");
                             if (!string.IsNullOrEmpty(transferJson))
                             {
-                                try
+                                if (AstatRadon.Core.Diagnostics.ReportTransferMetadata.Parse(transferJson) is { } transfer)
                                 {
-                                    using var transferDocument = JsonDocument.Parse(transferJson);
-                                    var transfer = transferDocument.RootElement;
-                                    var sourceOperation = transfer.TryGetProperty("operationId", out var opId) ? opId.ToString() : "—";
-                                    var sourceMaterial = transfer.TryGetProperty("materialId", out var matId) ? matId.ToString() : "—";
-                                    report.AppendLine($"  - Исходная операция: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(sourceOperation)} · материал: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(sourceMaterial)}");
-                                    report.AppendLine($"  - Причина передачи: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(transfer, "reason"))}");
+                                    report.AppendLine($"  - Исходная операция: {transfer.OperationId:D} · материал: {transfer.MaterialId:D}");
+                                    report.AppendLine($"  - Причина передачи: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(transfer.Reason)}");
                                 }
-                                catch (JsonException) { report.AppendLine("  - Метаданные исходной передачи недоступны."); }
+                                else report.AppendLine("  - Метаданные исходной передачи недоступны.");
                             }
                             if (item.TryGetProperty("transferred", out var transferred) && transferred.ValueKind == JsonValueKind.True)
                                 report.AppendLine("  - Материал получен через передачу между операциями.");

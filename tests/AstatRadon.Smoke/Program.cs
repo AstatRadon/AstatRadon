@@ -325,6 +325,17 @@ using (var reviewTimeline = System.Text.Json.JsonDocument.Parse("""[{"id":"00000
     Check(entries.Length == 3 && entries[2].Kind == "MATERIAL_REVIEW" && entries[2].Label == "accepted",
         "Report timeline includes recorded reviews and skips undecided materials");
 }
+{
+    var operation = Guid.NewGuid();
+    var material = Guid.NewGuid();
+    var valid = System.Text.Json.JsonSerializer.Serialize(new { operationId = operation, materialId = material, reason = "Review" });
+    Check(ReportTransferMetadata.Parse(valid) is { } transfer && transfer.OperationId == operation &&
+          transfer.MaterialId == material && transfer.Reason == "Review", "Report transfer metadata preserves source identifiers");
+    Check(ReportTransferMetadata.Parse("[]") is null && ReportTransferMetadata.Parse("{") is null &&
+          ReportTransferMetadata.Parse("{\"operationId\":1}") is null &&
+          ReportTransferMetadata.Parse(new string('x', 16385)) is null,
+        "Report transfer metadata rejects malformed and oversized records");
+}
 Check(ReportContentIntegrity.Verify(reportText, reportHash.ToLowerInvariant()) &&
     !ReportContentIntegrity.Verify(reportText + "!", reportHash) &&
     !ReportContentIntegrity.Verify(reportText, reportHash[..62]) &&
