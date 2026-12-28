@@ -305,6 +305,9 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
     var roomEntry = ReportTimeline.ReadRoomMessages(messageFixture.RootElement.EnumerateArray(), "coordination").Single();
     Check(roomEntry.Kind == "MESSAGE" && roomEntry.Id == "12" && roomEntry.Label == "coordination",
         "Report timeline includes room metadata without message content");
+    using var invalidDates = JsonDocument.Parse("""[{"id":1,"createdAt":"2026-01-01T10:00:00Z"},{"id":2,"createdAt":"2026-01-01T10:00:00"},{"id":0,"createdAt":"2026-01-01T10:00:00Z"},{"id":3,"createdAt":null},null]""");
+    Check(ReportTimeline.CountInvalidDatedRecords(invalidDates.RootElement.EnumerateArray(), "EVENT", "createdAt", "action", true) == 3,
+        "Report timeline counts malformed dated records without counting optional missing events");
     var original = new ReportTimelineEntry(t, "TASK", "a", "first");
     var conflicting = new ReportTimelineEntry(t, "TASK", "b", "second");
     var result = ReportTimeline.Reconcile([original, original, conflicting, conflicting with { Label = "changed" },

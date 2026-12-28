@@ -6278,6 +6278,7 @@ try {
                         report.AppendLine("## Тактическая связь");
                         report.AppendLine("Сообщения комнат приведены отдельно в хронологическом порядке. Доступ определяется текущим членством.");
                         var messageTimeline = new List<AstatRadon.Core.Diagnostics.ReportTimelineEntry>();
+                        var invalidTimeline = new List<string>();
                         foreach (var room in new[] { "general", "intelligence", "coordination", "reporting" })
                         {
                             report.AppendLine($"### {room}");
@@ -6301,6 +6302,8 @@ try {
                                 }
                             }
                             catch (Exception) { unavailable = true; }
+                            int invalidMessages = AstatRadon.Core.Diagnostics.ReportTimeline.CountInvalidDatedRecords(messages, "MESSAGE", "createdAt", "room", true);
+                            if (invalidMessages > 0) invalidTimeline.Add($"MESSAGE {room}: {invalidMessages}");
                             messageTimeline.AddRange(AstatRadon.Core.Diagnostics.ReportTimeline.ReadRoomMessages(messages, room));
                             if (messages.Count == 0 && !unavailable) report.AppendLine("Сообщений нет.");
                             foreach (var message in messages.OrderBy(m => m.GetProperty("id").GetInt64()))
@@ -6478,8 +6481,13 @@ try {
                         report.AppendLine();
                         report.AppendLine("## Сводная временная линия");
                         var timeline = new List<AstatRadon.Core.Diagnostics.ReportTimelineEntry>();
-                        void AddTimeline(IEnumerable<JsonElement> items, string kind, string timeKey, string labelKey, bool numeric = false) =>
-                            timeline.AddRange(AstatRadon.Core.Diagnostics.ReportTimeline.Read(items, kind, timeKey, labelKey, numeric));
+                        void AddTimeline(IEnumerable<JsonElement> items, string kind, string timeKey, string labelKey, bool numeric = false)
+                        {
+                            var records = items.ToArray();
+                            int invalid = AstatRadon.Core.Diagnostics.ReportTimeline.CountInvalidDatedRecords(records, kind, timeKey, labelKey, numeric);
+                            if (invalid > 0) invalidTimeline.Add($"{kind}: {invalid}");
+                            timeline.AddRange(AstatRadon.Core.Diagnostics.ReportTimeline.Read(records, kind, timeKey, labelKey, numeric));
+                        }
                         AddTimeline(materials, "MATERIAL", "submittedAt", "title");
                         AddTimeline(materials, "MATERIAL_REVIEW", "reviewedAt", "reviewStatus");
                         AddTimeline(tasks, "TASK", "createdAt", "title");
@@ -6492,6 +6500,8 @@ try {
                         AddTimeline(history, "EVENT", "createdAt", "action", true);
                         timeline.AddRange(messageTimeline);
                         report.AppendLine("По времени создания, запроса и доступных решений, UTC. Отсутствующие и некорректные даты пропущены. Остальные события изменения приведены в журнале.");
+                        foreach (var invalid in invalidTimeline)
+                            report.AppendLine($"Некорректные даты или ID, записи пропущены · {invalid}.");
                         var reconciledTimeline = AstatRadon.Core.Diagnostics.ReportTimeline.Reconcile(timeline);
                         foreach (var conflict in reconciledTimeline.Conflicts)
                             report.AppendLine($"Конфликт записей {conflict} · исключено до проверки.");

@@ -36,6 +36,20 @@ public static class ReportTimeline
             char.IsAsciiDigit(value[^5]) && char.IsAsciiDigit(value[^4]) &&
             char.IsAsciiDigit(value[^2]) && char.IsAsciiDigit(value[^1]);
     }
+    // Count records with a present timestamp that cannot be represented safely.
+    // Missing timestamps are normal for optional events such as unreviewed materials.
+    public static int CountInvalidDatedRecords(IEnumerable<JsonElement> items, string kind, string timeKey, string labelKey, bool numeric = false)
+    {
+        int invalid = 0;
+        foreach (var item in items)
+        {
+            if (item.ValueKind != JsonValueKind.Object) { invalid++; continue; }
+            if (!item.TryGetProperty(timeKey, out var time) || time.ValueKind == JsonValueKind.Null) continue;
+            if (!Read(new[] { item }, kind, timeKey, labelKey, numeric).Any()) invalid++;
+        }
+        return invalid;
+    }
+
     public sealed record Reconciliation(IReadOnlyList<ReportTimelineEntry> Entries, IReadOnlyList<string> Conflicts);
 
     // Repeated identical records collapse. Conflicting records are excluded from the timeline.
