@@ -13,6 +13,7 @@ $legalVersionSource=Get-Content -LiteralPath (Join-Path $root 'src/AstatRadon.Co
 $legalVersionMatches=[regex]::Matches($legalVersionSource,'public const string (Terms|Privacy) = "([^"]+)";')
 $legalVersions=@{}
 foreach($match in $legalVersionMatches){$legalVersions[$match.Groups[1].Value]=$match.Groups[2].Value}
+Assert-LegalApprovalRecord -RecordPath (Join-Path $root 'docs/legal-approval.json') -SourceRoot $source -Versions $legalVersions
 foreach($legalPage in @(@{Name='terms';Key='Terms'},@{Name='privacy';Key='Privacy'})){
     $legalPath=Join-Path $source "$($legalPage.Name)/index.html"
     if(!$legalVersions.ContainsKey($legalPage.Key) -or !(Test-Path -LiteralPath $legalPath -PathType Leaf)){throw "Approved $($legalPage.Name) page and registration version are required before building a public candidate."}
