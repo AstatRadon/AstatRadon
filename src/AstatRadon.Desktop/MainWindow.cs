@@ -6592,6 +6592,8 @@ try {
                             break;
                         }
                         var coverage = AstatRadon.Core.Diagnostics.ReportCitationValidator.GetFindingCoverage(findingsInput.Text, knownCitations);
+                        var unreferencedFindingLines = AstatRadon.Core.Diagnostics.ReportCitationValidator.FindUnreferencedFindingLines(
+                            findingsInput.Text, knownCitations);
                         var materialReviews = AstatRadon.Core.Diagnostics.ReportCitationValidator.GetCitedMaterialReviews(
                             string.Join("\n", summaryInput.Text, findingsInput.Text, limitationsInput.Text), materials);
                         report.AppendLine("## Проверка цитируемых материалов");
@@ -6600,6 +6602,12 @@ try {
                         report.AppendLine();
                         report.AppendLine("## Ссылки выводов на записи");
                         report.AppendLine($"Записей в выгрузке: {coverage.KnownCount}; упомянуто в выводах: {coverage.ReferencedCount}.");
+                        if (unreferencedFindingLines.Count > 0)
+                        {
+                            report.AppendLine($"Строки выводов без ссылки на запись выгрузки (до 50): {string.Join(", ", unreferencedFindingLines.Take(50))}.");
+                            if (unreferencedFindingLines.Count > 50)
+                                report.AppendLine($"Ещё строк: {unreferencedFindingLines.Count - 50}.");
+                        }
                         report.AppendLine("Отсутствие ссылки не означает, что запись не изучалась. Ссылки не подтверждают достоверность выводов.");
                         if (coverage.Unreferenced.Count > 0)
                         {
