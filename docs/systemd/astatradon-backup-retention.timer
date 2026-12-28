@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily AstatRadon backup retention review
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+Unit=astatradon-backup-retention.service
+
+[Install]
+WantedBy=timers.target

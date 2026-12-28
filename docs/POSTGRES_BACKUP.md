@@ -68,3 +68,22 @@ to inspect the proposed actions without changing logs. Confirm effective
 rotation and disk use after an authorized deployment. Age checks run during
 rotation and do not guarantee deletion at an exact time. System journal,
 hosting, application and backup retention require separate verification.
+
+### Daily retention review on Linux
+
+The example units in `docs/systemd/` run a daily, read-only review of the
+30-day backup retention target. They are templates and are not installed by
+the build. The service deliberately omits `--apply`. It validates encrypted
+archives using the same verifier as manual review and reports candidates to
+the system journal.
+
+Before an authorized installation, confirm the dedicated service account,
+paths, permissions and availability of Python, age and pg_restore. The
+identity must be readable by the service account and kept outside the backup
+directory. Adjust paths to match the host. Review the unit with
+`systemd-analyze verify` and run the service manually in an isolated
+environment. Review its journal and timer status after installation.
+
+Deletion remains a separate operator action after reviewing candidates.
+The newest archive is always retained. Off-site copies and journal retention
+require separate configuration and verification.
