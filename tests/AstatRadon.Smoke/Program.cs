@@ -2910,6 +2910,14 @@ catch (ArgumentException) { }
 Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { RecoveryVerified = true, EvidenceReference = "fixture:evidence" }]).Contains("Готово к отдельному решению"), "NEMESIS keeps execution subject to separate human decision");
 var branchedHydra = customHydraDefinition with { Links = [new(customHydraDefinition.Steps[1].TechniqueId, customHydraDefinition.Steps[0].TechniqueId)] };
 var branchedAssessment = HydraScenarioPlanner.Assess(branchedHydra, Enumerable.Repeat(RedTeamTabletopFinding.NotReviewed, branchedHydra.Steps.Count).ToArray());
+var hydraFindings = Enumerable.Repeat(RedTeamTabletopFinding.Observed, branchedHydra.Steps.Count).ToArray();
+var hydraReview = HydraReviewFile.Export(branchedHydra, hydraFindings);
+Check(HydraReviewFile.Import(hydraReview, branchedHydra).SequenceEqual(hydraFindings),
+    "HYDRA review preserves manual findings for the same scenario");
+try { HydraReviewFile.Import(hydraReview, branchedHydra with { Name = "Changed scenario" }); throw new InvalidOperationException("Mismatched review accepted."); }
+catch (ArgumentException) { }
+try { HydraReviewFile.Import(hydraReview.Replace("Observed", "Unknown"), branchedHydra); throw new InvalidOperationException("Unknown finding accepted."); }
+catch (ArgumentException) { }
 Check(HydraScenarioPlanner.GetAffectedReviews(branchedAssessment, branchedHydra.Steps[1].TechniqueId)
     .SequenceEqual([branchedHydra.Steps[0].TechniqueId]) &&
     HydraScenarioPlanner.GetAffectedReviews(branchedAssessment, branchedHydra.Steps[0].TechniqueId).Count == 0,

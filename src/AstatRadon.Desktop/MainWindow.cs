@@ -5380,6 +5380,45 @@ try {
         body.Children.Add(hydraScenarioActions);
         body.Children.Add(hydraScenarioStatus);
         body.Children.Add(tabletopStepsPanel);
+        var hydraReviewActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        hydraReviewActions.Children.Add(Button("Сохранить отметки HYDRA", async () =>
+        {
+            try
+            {
+                var findings = tabletopFindings.Select(item => item.SelectedItem is ComboBoxItem selected && selected.Tag is RedTeamTabletopFinding value ? value : RedTeamTabletopFinding.NotReviewed).ToArray();
+                var json = HydraReviewFile.Export(hydraDefinition, findings);
+                var picker = new FileSavePicker { SuggestedFileName = "astatradon-hydra-review" };
+                picker.FileTypeChoices.Add("JSON", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return;
+                await FileIO.WriteTextAsync(file, json);
+                hydraScenarioStatus.Text = "Отметки сохранены локально вместе с отпечатком сценария.";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            { hydraScenarioStatus.Text = "Не удалось сохранить отметки: " + ex.Message; }
+        }));
+        hydraReviewActions.Children.Add(Button("Загрузить отметки HYDRA", async () =>
+        {
+            var picker = new FileOpenPicker();
+            picker.FileTypeFilter.Add(".json");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var file = await picker.PickSingleFileAsync();
+            if (file is null) return;
+            try
+            {
+                if (new FileInfo(file.Path).Length > 16384) throw new ArgumentException("Файл оценки HYDRA слишком большой.");
+                var findings = HydraReviewFile.Import(await File.ReadAllTextAsync(file.Path), hydraDefinition);
+                for (int i = 0; i < findings.Count; i++)
+                    tabletopFindings[i].SelectedItem = tabletopFindings[i].Items.OfType<ComboBoxItem>().First(item => Equals(item.Tag, findings[i]));
+                tabletopResult.Visibility = Visibility.Collapsed;
+                hydraGraph.Visibility = Visibility.Collapsed;
+                hydraScenarioStatus.Text = "Отметки загружены для текущего сценария.";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            { hydraScenarioStatus.Text = "Не удалось загрузить отметки: " + ex.Message; }
+        }));
+        body.Children.Add(hydraReviewActions);
         void RenderHydraSteps()
         {
             tabletopStepsPanel.Children.Clear();
