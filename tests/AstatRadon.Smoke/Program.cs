@@ -3014,6 +3014,16 @@ using (var clippedJson = JsonDocument.Parse(clippedBrief[(clippedBrief.IndexOf('
     Check(clippedJson.RootElement[0].GetProperty("truncatedFields").EnumerateArray().Select(x => x.GetString()).SequenceEqual(["summary"]),
         "Tactical review identifies clipped evidence fields");
 var tacticalReviewResponseCheck = TacticalReviewResponseValidator.Validate(tacticalReviewResponse, [tacticalReviewAllowedId]);
+using (var reviewedExport = JsonDocument.Parse(TacticalReviewReport.Create(tacticalReviewResponse, [tacticalReviewAllowedId],
+    DateTimeOffset.UnixEpoch, [TacticalReviewReport.Disposition.NeedsEvidence])))
+    Check(reviewedExport.RootElement.GetProperty("humanReview")[0].GetProperty("disposition").GetString() == "NeedsEvidence",
+        "Tactical review exports explicit human disposition");
+try
+{
+    TacticalReviewReport.Create(tacticalReviewResponse, [tacticalReviewAllowedId], DateTimeOffset.UnixEpoch, []);
+    throw new InvalidOperationException("Incomplete human review accepted.");
+}
+catch (ArgumentException) { }
 using (var tacticalExport = System.Text.Json.JsonDocument.Parse(TacticalReviewReport.Create(tacticalReviewResponse, [tacticalReviewAllowedId], DateTimeOffset.UnixEpoch)))
 {
     var root = tacticalExport.RootElement;

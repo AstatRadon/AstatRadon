@@ -7643,7 +7643,29 @@ try {
                             var resultDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка структуры", Content = new ScrollViewer { MaxHeight = 440, Content = new TextBlock { Text = string.Join("\n\n", details), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextBody) } }, PrimaryButtonText = "Экспорт JSON", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
                             if (await resultDialog.ShowAsync() == ContentDialogResult.Primary)
                             {
-                                var json = TacticalReviewReport.Create(answer.Text, selectedIds, DateTimeOffset.UtcNow);
+                                var reviewPanel = new StackPanel { Spacing = 8 };
+                                var reviewChoices = new List<ComboBox>();
+                                foreach (var hypothesis in hypotheses)
+                                {
+                                    reviewPanel.Children.Add(new TextBlock { Text = hypothesis.Text, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextBody) });
+                                    var choice = new ComboBox { Header = "Ручная оценка", MinWidth = 240 };
+                                    choice.Items.Add("Не проверено");
+                                    choice.Items.Add("Подтверждено проверяющим");
+                                    choice.Items.Add("Отклонено проверяющим");
+                                    choice.Items.Add("Нужны доказательства");
+                                    choice.SelectedIndex = 0;
+                                    reviewChoices.Add(choice);
+                                    reviewPanel.Children.Add(choice);
+                                }
+                                if (reviewChoices.Count > 0)
+                                {
+                                    var reviewDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Ручная оценка гипотез",
+                                        Content = new ScrollViewer { MaxHeight = 420, Content = reviewPanel },
+                                        PrimaryButtonText = "Экспорт JSON", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                                    if (await reviewDialog.ShowAsync() != ContentDialogResult.Primary) return;
+                                }
+                                var decisions = reviewChoices.Select(choice => (TacticalReviewReport.Disposition)choice.SelectedIndex).ToArray();
+                                var json = TacticalReviewReport.Create(answer.Text, selectedIds, DateTimeOffset.UtcNow, decisions);
                                 var picker = new FileSavePicker { SuggestedFileName = "astat-tactical-review" };
                                 picker.FileTypeChoices.Add("JSON", [".json"]);
                                 InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
