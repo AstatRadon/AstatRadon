@@ -119,3 +119,22 @@ for (const html of [ru, en]) {
       !/black-ops\.css\?v=/.test(html)) throw new Error("Module grid or stylesheet version missing");
 }
 console.log("PASS full-width module grid and versioned stylesheet in both languages");
+
+// Compare the actual cards, not just their count, across both translations.
+function moduleInventory(html) {
+  const cards = [...html.matchAll(/<article class="bo-module">([\s\S]*?)<\/article>/g)];
+  return cards.map(([, card], index) => {
+    const number = card.match(/<small>(\d+)<\/small>/)?.[1];
+    const status = card.match(/class="bo-status (bo-[a-z]+)"/)?.[1];
+    const title = card.match(/<h3>([^<]+)<\/h3>/)?.[1];
+    if (number !== String(index + 1).padStart(2, '0') ||
+        !['bo-partial', 'bo-planned'].includes(status) || !title)
+      throw new Error(`Invalid BLACK OPS module card at position ${index + 1}`);
+    return { number, status, title };
+  });
+}
+const ruInventory = moduleInventory(ru);
+const enInventory = moduleInventory(en);
+if (ruInventory.length !== 25 || JSON.stringify(ruInventory) !== JSON.stringify(enInventory))
+  throw new Error("BLACK OPS module names, order and implementation status must match in RU and EN");
+console.log("PASS matching BLACK OPS module inventory in RU and EN");

@@ -2936,3 +2936,6 @@ before conversion. Local candidate packaging and rejection tests passed.
 
 Проверки Black Vault дополнены случаями отсутствующих nonce, tag и ciphertext.
 Серверные проверки прошли.
+
+Проверка публичного каталога подтверждает совпадение 25 названий, порядка
+и статусов модулей RU/EN.
