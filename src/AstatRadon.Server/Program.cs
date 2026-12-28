@@ -2931,7 +2931,7 @@ app.MapPost("/account/admin/black-ops/access", async (HttpContext ctx, BlackOper
         INSERT INTO astatradon.black_ops_access(account,role_key,enabled,granted_by,granted_at,changed_at,reason,permissions)
         VALUES($1,'BlackOperationsSpecialist',$2,$3,now(),now(),$4,'{}')
         ON CONFLICT(account) DO UPDATE SET enabled=EXCLUDED.enabled,
-            permissions=CASE WHEN EXCLUDED.enabled THEN astatradon.black_ops_access.permissions ELSE '{}' END,
+            permissions='{}',
             granted_by=CASE WHEN EXCLUDED.enabled THEN EXCLUDED.granted_by ELSE astatradon.black_ops_access.granted_by END,
             granted_at=CASE WHEN EXCLUDED.enabled THEN now() ELSE astatradon.black_ops_access.granted_at END,
             changed_at=now(),reason=EXCLUDED.reason
@@ -2943,7 +2943,7 @@ app.MapPost("/account/admin/black-ops/access", async (HttpContext ctx, BlackOper
         INSERT INTO astatradon.black_ops_access_audit(account,actor,role_key,enabled,reason,revoked_sessions,permissions_before,permissions_after)
         VALUES($1,$2,'BlackOperationsSpecialist',$3,$4,$5,$6,$7)
         """, connection, transaction)) {
-        Add(audit, request.AccountId, actor.Value.Id, request.Enabled, reason, revokedSessions, currentPermissions, request.Enabled ? currentPermissions : Array.Empty<string>());
+        Add(audit, request.AccountId, actor.Value.Id, request.Enabled, reason, revokedSessions, currentPermissions, Array.Empty<string>());
         await audit.ExecuteNonQueryAsync(ct);
     }
     await using (var adminAudit = new NpgsqlCommand("""
