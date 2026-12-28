@@ -11,7 +11,8 @@ public static class ReportComparisonArtifact
     public static bool Verify(string json, Guid operationId, int beforeVersion, string before,
         string? beforeHash, int afterVersion, string after, string? afterHash)
     {
-        if (json.Length > MaximumBytes || Encoding.UTF8.GetByteCount(json) > MaximumBytes ||
+        if (operationId == Guid.Empty || beforeVersion < 1 || afterVersion <= beforeVersion ||
+            json.Length > MaximumBytes || Encoding.UTF8.GetByteCount(json) > MaximumBytes ||
             !ReportContentIntegrity.Verify(before, beforeHash) ||
             !ReportContentIntegrity.Verify(after, afterHash)) return false;
         try

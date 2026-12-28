@@ -281,6 +281,10 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
     Check(VerifyArtifact(zulu.ToJsonString()), "Report comparison accepts explicit UTC timestamps");
     Check(!VerifyArtifact(artifact.Replace("\"Added\":[\"x\"]", "\"Added\":[\"y\"]")), "Report comparison rejects altered changes");
     Check(!ReportComparisonArtifact.Verify(artifact, Guid.NewGuid(), 1, before, HashReport(before), 2, after, HashReport(after)), "Report comparison rejects another operation");
+    Check(!ReportComparisonArtifact.Verify(artifact, Guid.Empty, 1, before, HashReport(before), 2, after, HashReport(after)) &&
+          !ReportComparisonArtifact.Verify(artifact, id, 0, before, HashReport(before), 2, after, HashReport(after)) &&
+          !ReportComparisonArtifact.Verify(artifact, id, 2, after, HashReport(after), 1, before, HashReport(before)),
+        "Report comparison requires an operation and ascending positive versions");
     Check(!VerifyArtifact("{"), "Report comparison rejects malformed JSON");
     Check(!VerifyArtifact(artifact + new string('\u3000', 2_700_000)),
         "Report comparison enforces the UTF-8 byte limit");
