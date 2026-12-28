@@ -1333,9 +1333,30 @@ $probe$;
     Assert-Status $templateNonLead 403 'BLACK OPS task templates are lead-only'
     $templateInvalid=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"unknown"}'
     Assert-Status $templateInvalid 400 'BLACK OPS task templates reject unknown identifiers'
+    function Assert-FixtureMandatoryReview($tasks, [int]$index, [string]$name) {
+        $ids = @($tasks | ForEach-Object { "'$($_.id)'::uuid" }) -join ','
+        $count = [int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE operation='$operationId' AND id IN ($ids) AND requires_independent_review")
+        $selected = [int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE operation='$operationId' AND id='$($tasks[$index].id)' AND requires_independent_review")
+        if ($count -ne 1 -or $selected -ne 1) { throw "Invalid mandatory review in $name." }
+    }
+    function Complete-FixtureTemplate($tasks) {
+        $review = $tasks[-1]
+        $assignment = Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($review.id)/assignee") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$outsiderFixtureId;expectedUpdatedAt=(Get-FixtureTaskVersion $($review.id));reason='Assign independent fixture reviewer'}|ConvertTo-Json -Compress)
+        Assert-Status $assignment 200 'Assign template independent reviewer'
+        foreach ($task in $tasks) {
+            $headersForTask = if ($task.id -eq $review.id) { $outsiderHeaders } else { $otherHeaders }
+            foreach ($state in @('in_progress','done')) {
+                $body = @{status=$state;reason='Complete isolated template fixture'}
+                if ($task.id -eq $review.id -and $state -eq 'done') { $body.reviewDecision='approved' }
+                $result = Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($task.id)/status") -Method Post -SkipCertificateCheck -Headers $headersForTask -ContentType 'application/json' -Body ($body|ConvertTo-Json -Compress)
+                Assert-Status $result 200 'Complete template task with independent approval'
+            }
+        }
+    }
     $templateResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"evidence_intake_v1"}'
     Assert-Status $templateResponse 201 'BLACK OPS lead can create the evidence intake workflow template'
     $templateTasks=@(($templateResponse.Content|ConvertFrom-Json).tasks)
+    Assert-FixtureMandatoryReview $templateTasks 3 'intake'
     if($templateTasks.Count -ne 4 -or @($templateTasks[0].dependsOn).Count -ne 0){throw 'Evidence intake template must return four tasks beginning with an unblocked task.'}
     for($templateIndex=1;$templateIndex -lt $templateTasks.Count;$templateIndex++){
         if(@($templateTasks[$templateIndex].dependsOn).Count -ne 1 -or $templateTasks[$templateIndex].dependsOn[0] -ne $templateTasks[$templateIndex-1].id){throw "Evidence intake template dependency chain is invalid at step $($templateIndex+1)."}
@@ -1374,14 +1395,12 @@ $probe$;
     if($templateEdgeCount -ne 3){throw "Evidence intake template should persist its three exact sequential edges; found $templateEdgeCount."}
     $templateAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND ((action='task_created' AND detail LIKE 'Template evidence_intake_v1%') OR (action='task_dependency_added' AND detail LIKE 'Template evidence_intake_v1%'))")
     if($templateAuditCount -ne 7){throw "Evidence intake template should produce seven audit events; found $templateAuditCount."}
-    foreach($templateTask in $templateTasks){
-        $templateTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($templateTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated evidence intake template integration fixture'}|ConvertTo-Json -Compress)
-        Assert-Status $templateTaskCancelled 200 'BLACK OPS lead can resolve a template task in the integration fixture'
-    }
+    Complete-FixtureTemplate $templateTasks
     Write-Output 'PASS BLACK OPS evidence intake template persists four tasks, a three-edge dependency chain, seven audit events and lead-only controls'
     $vulnerabilityTemplateResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"vulnerability_triage_v1"}'
     Assert-Status $vulnerabilityTemplateResponse 201 'BLACK OPS lead can create the exact-CPE vulnerability triage template'
     $vulnerabilityTemplateTasks=@(($vulnerabilityTemplateResponse.Content|ConvertFrom-Json).tasks)
+    Assert-FixtureMandatoryReview $vulnerabilityTemplateTasks 4 'vulnerability'
     if($vulnerabilityTemplateTasks.Count -ne 5 -or @($vulnerabilityTemplateTasks[0].dependsOn).Count -ne 0){throw 'Vulnerability triage template must return five tasks beginning with an unblocked task.'}
     for($vulnerabilityIndex=1;$vulnerabilityIndex -lt $vulnerabilityTemplateTasks.Count;$vulnerabilityIndex++){
         if(@($vulnerabilityTemplateTasks[$vulnerabilityIndex].dependsOn).Count -ne 1 -or $vulnerabilityTemplateTasks[$vulnerabilityIndex].dependsOn[0] -ne $vulnerabilityTemplateTasks[$vulnerabilityIndex-1].id){throw "Vulnerability triage dependency chain is invalid at step $($vulnerabilityIndex+1)."}
@@ -1391,14 +1410,12 @@ $probe$;
     $vulnerabilityAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND ((action='task_created' AND detail LIKE 'Template vulnerability_triage_v1%') OR (action='task_dependency_added' AND detail LIKE 'Template vulnerability_triage_v1%'))")
     if($vulnerabilityEdgeCount -ne 4 -or $vulnerabilityAuditCount -ne 9){throw "Vulnerability triage template expected four sequential edges and nine audit events; found $vulnerabilityEdgeCount edges and $vulnerabilityAuditCount events."}
     if(@($vulnerabilityTemplateTasks|Where-Object{$_.description -match 'does not confirm|не подтверждает|не доказывает'}).Count -lt 1){throw 'Vulnerability triage must explicitly distinguish NVD applicability matches from confirmation of an affected installation.'}
-    foreach($vulnerabilityTask in $vulnerabilityTemplateTasks){
-        $vulnerabilityTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($vulnerabilityTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated vulnerability triage template integration fixture'}|ConvertTo-Json -Compress)
-        Assert-Status $vulnerabilityTaskCancelled 200 'BLACK OPS lead can resolve a vulnerability triage task in the integration fixture'
-    }
+    Complete-FixtureTemplate $vulnerabilityTemplateTasks
     Write-Output 'PASS exact-CPE vulnerability triage template creates five bounded sequential tasks, four dependency edges, nine audit events, and a manual applicability review'
     $responseTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"incident_response_planning_v1"}'
     Assert-Status $responseTemplate 201 'BLACK OPS lead can create the incident response planning template'
     $responseTemplateTasks=@(($responseTemplate.Content|ConvertFrom-Json).tasks)
+    Assert-FixtureMandatoryReview $responseTemplateTasks 3 'response'
     if($responseTemplateTasks.Count -ne 4 -or @($responseTemplateTasks[0].dependsOn).Count -ne 0){throw 'Incident response planning template must return four tasks beginning with an unblocked task.'}
     for($responseIndex=1;$responseIndex -lt $responseTemplateTasks.Count;$responseIndex++){
         if(@($responseTemplateTasks[$responseIndex].dependsOn).Count -ne 1 -or $responseTemplateTasks[$responseIndex].dependsOn[0] -ne $responseTemplateTasks[$responseIndex-1].id){throw "Incident response planning dependency chain is invalid at step $($responseIndex+1)."}
@@ -1408,14 +1425,12 @@ $probe$;
     $responseAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND ((action='task_created' AND detail LIKE 'Template incident_response_planning_v1%') OR (action='task_dependency_added' AND detail LIKE 'Template incident_response_planning_v1%'))")
     if($responseEdgeCount -ne 3 -or $responseAuditCount -ne 7){throw "Response planning template expected three sequential edges and seven audit events; found $responseEdgeCount edges and $responseAuditCount events."}
     if(@($responseTemplateTasks|Where-Object{$_.description -match 'ничего не изолирует|does not isolate|не даёт разрешения|does not authorize'}).Count -lt 1){throw 'Incident response planning must disclose that it does not execute containment or grant authority.'}
-    foreach($responseTask in $responseTemplateTasks){
-        $responseTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($responseTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated response planning template integration fixture'}|ConvertTo-Json -Compress)
-        Assert-Status $responseTaskCancelled 200 'BLACK OPS lead can resolve a response planning task in the integration fixture'
-    }
+    Complete-FixtureTemplate $responseTemplateTasks
     Write-Output 'PASS incident response planning template creates four bounded tasks, three dependency edges and seven audit events without performing containment'
     $nemesisTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"nemesis_response_coordination_v1"}'
     Assert-Status $nemesisTemplate 201 'BLACK OPS lead can create the NEMESIS response coordination template'
     $nemesisTasks=@(($nemesisTemplate.Content|ConvertFrom-Json).tasks)
+    Assert-FixtureMandatoryReview $nemesisTasks 3 'nemesis'
     if($nemesisTasks.Count -ne 5 -or @($nemesisTasks[0].dependsOn).Count -ne 0){throw 'NEMESIS coordination must return five tasks beginning with an unblocked task.'}
     for($nemesisIndex=1;$nemesisIndex -lt $nemesisTasks.Count;$nemesisIndex++){
         if(@($nemesisTasks[$nemesisIndex].dependsOn).Count -ne 1 -or $nemesisTasks[$nemesisIndex].dependsOn[0] -ne $nemesisTasks[$nemesisIndex-1].id){throw "NEMESIS dependency chain is invalid at step $($nemesisIndex+1)."}
@@ -1457,6 +1472,7 @@ $probe$;
     $forensicTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"forensic_acquisition_v1"}'
     Assert-Status $forensicTemplate 201 'BLACK OPS lead can create the forensic acquisition template'
     $forensicTemplateTasks=@(($forensicTemplate.Content|ConvertFrom-Json).tasks)
+    Assert-FixtureMandatoryReview $forensicTemplateTasks 4 'forensic'
     if($forensicTemplateTasks.Count -ne 5 -or @($forensicTemplateTasks[0].dependsOn).Count -ne 0){throw 'Forensic acquisition template must return five tasks beginning with an unblocked task.'}
     for($forensicIndex=1;$forensicIndex -lt $forensicTemplateTasks.Count;$forensicIndex++){
         if(@($forensicTemplateTasks[$forensicIndex].dependsOn).Count -ne 1 -or $forensicTemplateTasks[$forensicIndex].dependsOn[0] -ne $forensicTemplateTasks[$forensicIndex-1].id){throw "Forensic acquisition dependency chain is invalid at step $($forensicIndex+1)."}
@@ -1466,14 +1482,12 @@ $probe$;
     $forensicAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND ((action='task_created' AND detail LIKE 'Template forensic_acquisition_v1%') OR (action='task_dependency_added' AND detail LIKE 'Template forensic_acquisition_v1%'))")
     if($forensicEdgeCount -ne 4 -or $forensicAuditCount -ne 9){throw "Forensic acquisition template expected four sequential edges and nine audit events; found $forensicEdgeCount edges and $forensicAuditCount events."}
     if(@($forensicTemplateTasks|Where-Object{$_.description -match 'SHA-256|не подтверждает происхождение|does not establish provenance|не выполняет сбор с устройств|does not acquire device data'}).Count -lt 2){throw 'Forensic acquisition must record original/copy integrity, its provenance limitation, and no device acquisition.'}
-    foreach($forensicTask in $forensicTemplateTasks){
-        $forensicTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($forensicTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated forensic acquisition template integration fixture'}|ConvertTo-Json -Compress)
-        Assert-Status $forensicTaskCancelled 200 'BLACK OPS lead can resolve a forensic acquisition task in the integration fixture'
-    }
+    Complete-FixtureTemplate $forensicTemplateTasks
     Write-Output 'PASS forensic acquisition template creates five bounded tasks, four dependency edges and nine audit events with provenance limits'
     $malwareTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"malware_static_triage_v1"}'
     Assert-Status $malwareTemplate 201 'BLACK OPS lead can create the malware static triage template'
     $malwareTemplateTasks=@(($malwareTemplate.Content|ConvertFrom-Json).tasks)
+    Assert-FixtureMandatoryReview $malwareTemplateTasks 4 'malware'
     if($malwareTemplateTasks.Count -ne 5 -or @($malwareTemplateTasks[0].dependsOn).Count -ne 0){throw 'Malware static triage template must return five tasks beginning with an unblocked task.'}
     for($malwareIndex=1;$malwareIndex -lt $malwareTemplateTasks.Count;$malwareIndex++){
         if(@($malwareTemplateTasks[$malwareIndex].dependsOn).Count -ne 1 -or $malwareTemplateTasks[$malwareIndex].dependsOn[0] -ne $malwareTemplateTasks[$malwareIndex-1].id){throw "Malware static triage dependency chain is invalid at step $($malwareIndex+1)."}
@@ -1484,16 +1498,14 @@ $probe$;
     if($malwareEdgeCount -ne 4 -or $malwareAuditCount -ne 9){throw "Malware static triage expected four sequential edges and nine audit events; found $malwareEdgeCount edges and $malwareAuditCount events."}
     $malwareDescriptions=(@($malwareTemplateTasks|ForEach-Object{$_.description}) -join ' ')
     if($malwareDescriptions -notmatch 'не запускать файл|does not execute|не исполняет образец' -or $malwareDescriptions -notmatch 'не передавать его внешним сервисам|external services' -or $malwareDescriptions -notmatch 'не подтверждает вредоносность|does not confirm maliciousness'){throw 'Malware static triage must preserve non-execution, external-sharing, and detection-limit disclosures.'}
-    foreach($malwareTask in $malwareTemplateTasks){
-        $malwareTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($malwareTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated malware static triage template integration fixture'}|ConvertTo-Json -Compress)
-        Assert-Status $malwareTaskCancelled 200 'BLACK OPS lead can resolve a malware static triage task in the integration fixture'
-    }
+    Complete-FixtureTemplate $malwareTemplateTasks
     Write-Output 'PASS malware static triage template creates five bounded tasks, four dependency edges and nine audit events without sample execution'
     $mixedTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipHttpErrorCheck -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"division_handoff_v1","steps":[{"title":"Unexpected"}]}'
     Assert-Status $mixedTemplate 400 'Built-in workflow rejects conflicting custom steps'
     $divisionTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"division_handoff_v1"}'
     Assert-Status $divisionTemplate 201 'BLACK OPS lead can create the division handoff workflow'
     $divisionTasks=@(($divisionTemplate.Content|ConvertFrom-Json).tasks)
+    Assert-FixtureMandatoryReview $divisionTasks 2 'division'
     if($divisionTasks.Count -ne 7 -or @($divisionTasks[0].dependsOn).Count -ne 0){throw 'Division workflow must begin with an unblocked task and contain seven steps.'}
     for($divisionIndex=1;$divisionIndex -lt $divisionTasks.Count;$divisionIndex++){
         if(@($divisionTasks[$divisionIndex].dependsOn).Count -ne 1 -or $divisionTasks[$divisionIndex].dependsOn[0] -ne $divisionTasks[$divisionIndex-1].id){throw "Division dependency invalid at step $($divisionIndex+1)."}
@@ -1555,6 +1567,7 @@ $probe$;
     $handoffTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"responsible_handoff_v1"}'
     Assert-Status $handoffTemplate 201 'BLACK OPS lead can create the responsible incident handoff template'
     $handoffTasks=@(($handoffTemplate.Content|ConvertFrom-Json).tasks)
+    Assert-FixtureMandatoryReview $handoffTasks 4 'handoff'
     if($handoffTasks.Count -ne 5 -or @($handoffTasks[0].dependsOn).Count -ne 0){throw 'Responsible handoff must return five tasks beginning with an unblocked task.'}
     for($handoffIndex=1;$handoffIndex -lt $handoffTasks.Count;$handoffIndex++){
         if(@($handoffTasks[$handoffIndex].dependsOn).Count -ne 1 -or $handoffTasks[$handoffIndex].dependsOn[0] -ne $handoffTasks[$handoffIndex-1].id){throw "Responsible handoff dependency chain is invalid at step $($handoffIndex+1)."}
@@ -1565,10 +1578,7 @@ $probe$;
     if($handoffEdgeCount -ne 4 -or $handoffAuditCount -ne 9){throw "Responsible handoff expected four sequential edges and nine audit events; found $handoffEdgeCount edges and $handoffAuditCount events."}
     $handoffDescriptions=(@($handoffTasks|ForEach-Object{$_.description}) -join ' ')
     if($handoffDescriptions -notmatch 'сам никому ничего не отправляет|does not send anything' -or $handoffDescriptions -notmatch 'ненужные персональные данные|unnecessary personal data' -or $handoffDescriptions -notmatch 'внешняя отправка выполняются отдельно|external transmission is separate'){throw 'Responsible handoff must disclose no automatic sending, privacy minimization, and separate external transmission.'}
-    foreach($handoffTask in $handoffTasks){
-        $handoffTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($handoffTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated responsible handoff template integration fixture'}|ConvertTo-Json -Compress)
-        Assert-Status $handoffTaskCancelled 200 'BLACK OPS lead can resolve a responsible handoff task in the integration fixture'
-    }
+    Complete-FixtureTemplate $handoffTasks
     Write-Output 'PASS responsible incident handoff creates five bounded tasks, four dependency edges and nine audit events without automatic external sending'
     $reportContent="[MATERIAL $materialId] Operation report fixture`n`nRevision one; report versioning integration probe."
     $reportReason='Save first immutable operation report snapshot'
