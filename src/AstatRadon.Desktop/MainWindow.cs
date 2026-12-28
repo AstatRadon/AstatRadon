@@ -6234,20 +6234,29 @@ try {
                             if (item.TryGetProperty("id", out var transferMaterialId) && transferMaterialId.TryGetGuid(out var transferMaterial))
                             {
                                 int offset = 0;
+                                Guid? transferCursor = null;
+                                var transferIds = new HashSet<Guid>();
                                 bool more = true;
                                 try
                                 {
                                     while (more && offset < 1000)
                                     {
-                                        var page = await account.GetBlackOperationsMaterialTransfersAsync(operation.Id, transferMaterial, offset);
+                                        var page = await account.GetBlackOperationsMaterialTransferCursorAsync(operation.Id, transferMaterial, transferCursor);
                                         foreach (var transfer in page)
                                         {
+                                            if (!transfer.TryGetProperty("destinationMaterial", out var id) || !id.TryGetGuid(out var transferId) || !transferIds.Add(transferId))
+                                            {
+                                                report.AppendLine("  - История передач неполна из-за изменения выборки.");
+                                                more = false;
+                                                break;
+                                            }
                                             report.AppendLine($"  - Передача в операцию {Text(transfer, "destinationOperation")} · материал {Text(transfer, "destinationMaterial")} · {Timestamp(transfer, "createdAt")}");
                                             report.AppendLine($"    - Причина: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(transfer, "reason"))}");
                                             report.AppendLine($"    - Проверка: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(transfer, "reviewStatus"))} · {Timestamp(transfer, "reviewedAt")} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(transfer, "reviewReason"))}");
                                         }
                                         offset += page.Count;
-                                        more = page.Count == 200;
+                                        if (more) more = page.Count == 200;
+                                        if (page.Count > 0) transferCursor = page[^1].GetProperty("destinationMaterial").GetGuid();
                                     }
                                     if (more) report.AppendLine("  - История передач ограничена 1000 записями.");
                                 }
@@ -6926,18 +6935,26 @@ try {
                                 {
                                     var panel = new StackPanel { Spacing = 8 };
                                     int offset = 0;
+                                    Guid? transferCursor = null;
+                                    var transferIds = new HashSet<Guid>();
                                     var more = new Button { Content = "Загрузить ещё" };
                                     async Task LoadTransferPage()
                                     {
-                                        var transfers = await account.GetBlackOperationsMaterialTransfersAsync(operation.Id, materialId, offset);
+                                        var transfers = await account.GetBlackOperationsMaterialTransferCursorAsync(operation.Id, materialId, transferCursor);
                                         if (offset == 0 && transfers.Count == 0)
                                             panel.Children.Add(new TextBlock { Text = "Нет передач в доступные вам операции.", TextWrapping = TextWrapping.Wrap });
                                         foreach (var transfer in transfers)
                                         {
+                                            if (!transfer.TryGetProperty("destinationMaterial", out var id) || !id.TryGetGuid(out var transferId) || !transferIds.Add(transferId))
+                                            {
+                                                more.Visibility = Visibility.Collapsed;
+                                                throw new InvalidDataException("История передач изменилась. Откройте её повторно.");
+                                            }
                                             string Field(string key) => transfer.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "—" : "—";
                                             panel.Children.Add(new TextBlock { Text = $"Операция {Field("destinationOperation")} · материал {Field("destinationMaterial")}\nРешение: {Field("reviewStatus")} · передано: {Field("createdAt")}\nПричина передачи: {Field("reason")}\nПричина решения: {Field("reviewReason")} · время: {Field("reviewedAt")}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) });
                                         }
                                         offset += transfers.Count;
+                                        if (transfers.Count > 0) transferCursor = transfers[^1].GetProperty("destinationMaterial").GetGuid();
                                         more.Visibility = transfers.Count == 200 ? Visibility.Visible : Visibility.Collapsed;
                                     }
                                     more.Click += async (_, _) =>

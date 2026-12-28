@@ -3573,6 +3573,15 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
     int offset = 0;
     if (ctx.Request.Query.ContainsKey("offset") && (!int.TryParse(ctx.Request.Query["offset"], out offset) || offset < 0 || offset > 1000000))
         return Results.BadRequest(new { error = "invalid_transfer_offset" });
+    bool cursorPaging = ctx.Request.Query["cursor"] == "true";
+    Guid? afterId = null;
+    if (cursorPaging && ctx.Request.Query.ContainsKey("offset")) return Results.BadRequest(new { error = "invalid_transfer_cursor" });
+    if (ctx.Request.Query.TryGetValue("afterId", out var cursor))
+    {
+        if (!cursorPaging || cursor.Count != 1 || !Guid.TryParse(cursor, out var parsed) || parsed == Guid.Empty)
+            return Results.BadRequest(new { error = "invalid_transfer_cursor" });
+        afterId = parsed;
+    }
     var actor = await SignedInAccountId(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
     if (!await BlackOperationsPermissions.HasAsync(db, ctx, actor.Value, "ReadMaterials", ct)) return Results.StatusCode(403);
@@ -3587,14 +3596,28 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
         Add(membership, operationId, materialId, actor.Value);
         if (await membership.ExecuteScalarAsync(ct) is null) return Results.StatusCode(403);
     }
+    if (afterId is Guid anchor)
+    {
+        await using var check = new NpgsqlCommand("""
+            SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_material_transfers t
+            JOIN astatradon.black_ops_operation_members member ON member.operation=t.destination_operation AND member.account=$3
+            WHERE t.source_operation=$1 AND t.source_material=$2 AND t.destination_material=$4)
+            """, connection, transaction);
+        Add(check, operationId, materialId, actor.Value, anchor);
+        if (await check.ExecuteScalarAsync(ct) is not true) return Results.Conflict(new { error = "transfer_cursor_expired" });
+    }
     await using var command = new NpgsqlCommand("""
         SELECT t.destination_operation,t.destination_material,t.reason,t.created_at,m.review_status,m.review_reason,m.reviewed_at
         FROM astatradon.black_ops_material_transfers t
         JOIN astatradon.black_ops_operation_members member ON member.operation=t.destination_operation AND member.account=$3
         JOIN astatradon.black_ops_operation_materials m ON m.id=t.destination_material AND m.operation=t.destination_operation
-        WHERE t.source_operation=$1 AND t.source_material=$2 ORDER BY t.created_at DESC,t.destination_material DESC LIMIT 200 OFFSET $4
+        WHERE t.source_operation=$1 AND t.source_material=$2 AND ($5::uuid IS NULL OR (t.created_at,t.destination_material) <
+          (SELECT anchor.created_at,anchor.destination_material FROM astatradon.black_ops_material_transfers anchor
+           WHERE anchor.source_operation=$1 AND anchor.source_material=$2 AND anchor.destination_material=$5))
+        ORDER BY t.created_at DESC,t.destination_material DESC LIMIT 200 OFFSET $4
         """, connection, transaction);
     Add(command, operationId, materialId, actor.Value, offset);
+    command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Uuid, Value=(object?)afterId ?? DBNull.Value });
     var rows = new List<object>();
     await using (var reader = await command.ExecuteReaderAsync(ct))
         while (await reader.ReadAsync(ct))

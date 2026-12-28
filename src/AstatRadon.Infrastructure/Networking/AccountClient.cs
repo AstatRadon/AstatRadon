@@ -659,6 +659,15 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 
+    public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsMaterialTransferCursorAsync(Guid operationId, Guid materialId, Guid? afterId = null, CancellationToken ct = default)
+    {
+        if (afterId == Guid.Empty) throw new ArgumentException("Invalid transfer cursor.", nameof(afterId));
+        var cursor = afterId.HasValue ? $"&afterId={afterId:D}" : "";
+        using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get,
+            $"black-ops/operations/{operationId:D}/materials/{materialId:D}/transfers?cursor=true{cursor}", null, ct);
+        return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+    }
+
 	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsMaterialTransfersAsync(Guid operationId, Guid materialId, int offset = 0, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/materials/{materialId:D}/transfers?offset={offset}", null, ct);
