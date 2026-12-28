@@ -227,6 +227,10 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     Check(CustomWorkflowDefinition.Validate([valid[0], valid[1] with { Title = "", Priority = 9 }]).Count == 2,
         "Custom workflow validation identifies step errors");
     Check(CustomWorkflowDefinition.IsValid(valid), "Custom workflow accepts ordered review steps");
+    Check(!CustomWorkflowDefinition.IsValid([valid[0] with { Title = "Bad\0title" }, valid[1]]) &&
+          !CustomWorkflowDefinition.IsValid([valid[0] with { Description = "Bad\u001bdescription" }, valid[1]]) &&
+          CustomWorkflowDefinition.IsValid([valid[0] with { Description = "First line\nSecond line" }, valid[1]]),
+        "Custom workflow rejects control characters while preserving multiline descriptions");
     Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { DependsOn = [1] }]),
         "Custom workflow rejects cyclic dependencies");
     Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { DependsOn = [0, 0] }]),

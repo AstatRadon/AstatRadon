@@ -53,8 +53,12 @@ public static class CustomWorkflowDefinition
             if (step is null) { errors.Add(prefix + "пустой шаг."); continue; }
             if (string.IsNullOrWhiteSpace(step.Title) || step.Title.Trim().Length is < 3 or > 160)
                 errors.Add(prefix + "название должно содержать 3–160 символов.");
+            else if (step.Title.Any(char.IsControl))
+                errors.Add(prefix + "название не должно содержать управляющие символы.");
             if (string.IsNullOrWhiteSpace(step.Description) || step.Description.Trim().Length is < 8 or > 2000)
                 errors.Add(prefix + "описание должно содержать 8–2000 символов.");
+            else if (step.Description.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')))
+                errors.Add(prefix + "описание содержит недопустимые управляющие символы.");
             if (step.Priority is < 1 or > 3) errors.Add(prefix + "выберите приоритет.");
             if (step.DependsOn is null || step.DependsOn.Any(parent => parent < 0 || parent >= i) ||
                 step.DependsOn.Distinct().Count() != step.DependsOn.Length)
