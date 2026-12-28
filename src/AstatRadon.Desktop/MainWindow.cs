@@ -3964,6 +3964,31 @@ public sealed class MainWindow : Window
                     {
                         var parsed = ForensicIntegrityManifest.Parse(bytes);
                         output.Text = $"{parsed.FileName} · {parsed.CheckedAtUtc:O}\nSHA-256: {parsed.Result.ActualSha256}\nСовпадает: {parsed.Result.Matches}";
+                        var recheck = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сверка с файлом", Content = "Выбрать исходный файл для повторного вычисления SHA-256?", PrimaryButtonText = "Выбрать", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                        if (await recheck.ShowAsync() == ContentDialogResult.Primary)
+                        {
+                            var single = new FileOpenPicker();
+                            single.FileTypeFilter.Add("*");
+                            InitializeWithWindow.Initialize(single, WindowNative.GetWindowHandle(this));
+                            var original = await single.PickSingleFileAsync();
+                            if (original is not null)
+                            {
+                                if (!string.Equals(original.Name, parsed.FileName, StringComparison.OrdinalIgnoreCase))
+                                    output.Text += "\nИмя файла отличается от отчёта.";
+                                else
+                                {
+                                    var checks = await ForensicIntegrityBatch.RecheckAsync(
+                                        [new IntegrityBatchResult(parsed.FileName, parsed.Result, null)],
+                                        [new IntegrityBatchItem(original.Name, "", () => original.OpenStreamForReadAsync())], runToken);
+                                    output.Text += checks[0].Status switch
+                                    {
+                                        "matches_report" => "\nПовторная сверка файла совпадает с отчётом.",
+                                        "differs_from_report" => "\nФайл отличается от отчёта.",
+                                        _ => "\nНе удалось прочитать файл."
+                                    };
+                                }
+                            }
+                        }
                     }
                     output.Text += "\nПроверена структура отчёта. Происхождение отчёта не подтверждено.";
                     return;
