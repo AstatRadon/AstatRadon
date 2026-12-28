@@ -145,6 +145,11 @@ Check(TaskDeadlineAssessment.Evaluate("open", deadlineNow, deadlineNow) == TaskD
 var deadlineTasks = new[] { ("later", (DateTimeOffset?)deadlineNow.AddDays(3), "open"),
     ("finished", (DateTimeOffset?)deadlineNow.AddDays(-2), "done"), ("late", (DateTimeOffset?)deadlineNow.AddDays(-1), "open"),
     ("soon", (DateTimeOffset?)deadlineNow.AddHours(1), "open"), ("none", (DateTimeOffset?)null, "open") };
+Check(TaskDeadlineAssessment.MatchesFilter("open", deadlineNow.AddHours(-1), 1, "open", 1, true, deadlineNow) &&
+      !TaskDeadlineAssessment.MatchesFilter("done", deadlineNow.AddHours(-1), 1, null, null, true, deadlineNow) &&
+      !TaskDeadlineAssessment.MatchesFilter("open", null, 2, null, 1, false, deadlineNow) &&
+      !TaskDeadlineAssessment.MatchesFilter("open", null, 1, "in_progress", null, false, deadlineNow),
+    "Task filters combine status, priority and overdue state");
 var deadlineSummaryTest = TaskDeadlineAssessment.Summarize(deadlineTasks, t => t.Item3, t => t.Item2, deadlineNow);
 Check(deadlineSummaryTest.Overdue == 1 && deadlineSummaryTest.Finished == 1 &&
       deadlineSummaryTest.Unscheduled == 1 && TaskDeadlineAssessment.PriorityLabel(1) == "Высокий" &&

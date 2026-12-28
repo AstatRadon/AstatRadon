@@ -8920,6 +8920,40 @@ try {
                             if (item.TryGetProperty("id", out var id) && id.TryGetGuid(out var key) && taskPanels.TryGetValue(key, out var panel))
                                 taskList.Children.Add(panel);
                     }
+                    var statusFilter = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Статус" };
+                    foreach (var option in new[] { ("Все", ""), ("Открыта", "open"), ("В работе", "in_progress"), ("Готово", "done"), ("Отменена", "cancelled") })
+                        statusFilter.Items.Add(new ComboBoxItem { Content = option.Item1, Tag = option.Item2 });
+                    statusFilter.SelectedIndex = 0;
+                    var priorityFilter = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Приоритет" };
+                    priorityFilter.Items.Add(new ComboBoxItem { Content = "Все", Tag = 0 });
+                    foreach (var option in new[] { 1, 2, 3 })
+                        priorityFilter.Items.Add(new ComboBoxItem { Content = TaskDeadlineAssessment.PriorityLabel(option), Tag = option });
+                    priorityFilter.SelectedIndex = 0;
+                    var overdueFilter = new CheckBox { Content = "Только просроченные" };
+                    var filterCount = new TextBlock { TextWrapping = TextWrapping.Wrap };
+                    taskRows.Children.Insert(1, statusFilter);
+                    taskRows.Children.Insert(2, priorityFilter);
+                    taskRows.Children.Insert(3, overdueFilter);
+                    taskRows.Children.Insert(4, filterCount);
+                    void ApplyTaskFilter()
+                    {
+                        var state = (statusFilter.SelectedItem as ComboBoxItem)?.Tag as string;
+                        var priority = (priorityFilter.SelectedItem as ComboBoxItem)?.Tag as int? ?? 0;
+                        int visible = 0;
+                        foreach (var item in tasks)
+                        {
+                            if (!item.TryGetProperty("id", out var id) || !id.TryGetGuid(out var key) || !taskPanels.TryGetValue(key, out var panel)) continue;
+                            bool show = TaskDeadlineAssessment.MatchesFilter(ReadTaskStatus(item), ReadTaskDue(item), ReadTaskPriority(item),
+                                string.IsNullOrEmpty(state) ? null : state, priority == 0 ? null : priority, overdueFilter.IsChecked == true, nowForDeadlines);
+                            panel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+                            if (show) visible++;
+                        }
+                        filterCount.Text = $"Показано {visible} из {tasks.Count} загруженных задач";
+                    }
+                    statusFilter.SelectionChanged += (_, _) => ApplyTaskFilter();
+                    priorityFilter.SelectionChanged += (_, _) => ApplyTaskFilter();
+                    overdueFilter.Checked += (_, _) => ApplyTaskFilter();
+                    overdueFilter.Unchecked += (_, _) => ApplyTaskFilter();
                     foreach (var task in tasks)
                     {
                         var currentTaskPanel = new StackPanel { Spacing = 4 };
@@ -9006,9 +9040,9 @@ try {
                                 priorityEditor.Items.Add(new ComboBoxItem { Content = TaskDeadlineAssessment.PriorityLabel(option), Tag = option });
                             priorityEditor.SelectedIndex = taskPriority is >= 1 and <= 3 ? taskPriority - 1 : -1;
                             var priorityReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина изменения приоритета", PlaceholderText = "Минимум 8 символов", MaxLength = 500 };
-                            taskRows.Children.Add(priorityEditor);
-                            taskRows.Children.Add(priorityReason);
-                            taskRows.Children.Add(Button("Сохранить приоритет", async () =>
+                            currentTaskPanel.Children.Add(priorityEditor);
+                            currentTaskPanel.Children.Add(priorityReason);
+                            currentTaskPanel.Children.Add(Button("Сохранить приоритет", async () =>
                             {
                                 if (priorityEditor.SelectedItem is not ComboBoxItem option || option.Tag is not int priority ||
                                     priorityReason.Text.Trim().Length < 8)
@@ -9026,9 +9060,9 @@ try {
                                 ? editableDue.ToUniversalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) : "";
                             var dueDateEditor = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Срок UTC (пусто — очистить)", PlaceholderText = "ГГГГ-ММ-ДД ЧЧ:ММ", MaxLength = 16, Text = currentDueAt };
                             var dueDateReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина изменения срока", PlaceholderText = "Минимум 8 символов", MaxLength = 500 };
-                            taskRows.Children.Add(dueDateEditor);
-                            taskRows.Children.Add(dueDateReason);
-                            taskRows.Children.Add(Button("Сохранить срок", async () =>
+                            currentTaskPanel.Children.Add(dueDateEditor);
+                            currentTaskPanel.Children.Add(dueDateReason);
+                            currentTaskPanel.Children.Add(Button("Сохранить срок", async () =>
                             {
                                 if (dueDateReason.Text.Trim().Length < 8) { status.Text = "Укажите причину не короче 8 символов."; return; }
                                 DateTimeOffset? nextDueAt = null;
@@ -9059,9 +9093,9 @@ try {
                             }
                             assigneeSelector.SelectedIndex = selectedAssigneeIndex;
                             var reassignmentReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Причина, минимум 8 символов", MaxLength = 500 };
-                            taskRows.Children.Add(assigneeSelector);
-                            taskRows.Children.Add(reassignmentReason);
-                            taskRows.Children.Add(Button("Сохранить исполнителя", async () =>
+                            currentTaskPanel.Children.Add(assigneeSelector);
+                            currentTaskPanel.Children.Add(reassignmentReason);
+                            currentTaskPanel.Children.Add(Button("Сохранить исполнителя", async () =>
                             {
                                 if (assigneeSelector.SelectedItem is not ComboBoxItem chosenAssignee || reassignmentReason.Text.Trim().Length < 8)
                                 { status.Text = "Выберите исполнителя и укажите причину не короче 8 символов."; return; }
@@ -9082,9 +9116,9 @@ try {
                             var decisionPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Решение независимой проверки", Visibility = requiresReviewDecision ? Visibility.Visible : Visibility.Collapsed };
                             decisionPicker.Items.Add(new ComboBoxItem { Content = "Одобрено", Tag = "approved" });
                             decisionPicker.Items.Add(new ComboBoxItem { Content = "Отклонено", Tag = "rejected" });
-                            if (requiresReviewDecision) taskRows.Children.Add(decisionPicker);
+                            if (requiresReviewDecision) currentTaskPanel.Children.Add(decisionPicker);
                             if (requiresReviewDecision && task.TryGetProperty("reviewDecision", out var decisionValue) && decisionValue.ValueKind == JsonValueKind.String)
-                                taskRows.Children.Add(new TextBlock { Text = "Решение REVIEW · " + (decisionValue.GetString() == "approved" ? "Одобрено" : "Отклонено") });
+                                currentTaskPanel.Children.Add(new TextBlock { Text = "Решение REVIEW · " + (decisionValue.GetString() == "approved" ? "Одобрено" : "Отклонено") });
                             var taskTransitions = taskState switch
                             {
                                 "open" => new[] { ("in_progress", "В работе"), ("cancelled", "Отменена") },
@@ -9099,9 +9133,9 @@ try {
                             {
                                 taskNextStatus.SelectedIndex = 0;
                                 var taskStatusReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Причина, минимум 8 символов", MaxLength = 500 };
-                                taskRows.Children.Add(taskNextStatus);
-                                taskRows.Children.Add(taskStatusReason);
-                                taskRows.Children.Add(Button("Обновить статус задачи", async () =>
+                                currentTaskPanel.Children.Add(taskNextStatus);
+                                currentTaskPanel.Children.Add(taskStatusReason);
+                                currentTaskPanel.Children.Add(Button("Обновить статус задачи", async () =>
                                 {
                                     if (taskNextStatus.SelectedItem is not ComboBoxItem selectedTaskStatus || selectedTaskStatus.Tag is not string taskStatusKey || taskStatusReason.Text.Trim().Length < 8)
                                     { status.Text = "Выберите статус и укажите причину не короче 8 символов."; return; }
@@ -9119,6 +9153,7 @@ try {
                             }
                         }
                     }
+                    ApplyTaskFilter();
                 }
                 catch (Exception ex) { taskRows.Children.Add(new TextBlock { Text = "Задачи недоступны: " + Explain(ex), Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap }); }
                 row.Children.Add(new TextBlock { Text = "Задачи операции", Foreground = Brush(UiTokens.Accent), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });

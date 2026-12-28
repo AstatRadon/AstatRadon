@@ -6,6 +6,13 @@ public static class TaskDeadlineAssessment
 {
     public sealed record Summary(int Overdue, int DueSoon, int Scheduled, int Unscheduled, int Finished);
 
+    public static bool MatchesFilter(string status, DateTimeOffset? dueAt, int priority,
+        string? statusFilter, int? priorityFilter, bool overdueOnly, DateTimeOffset now)
+    {
+        if (statusFilter is not null && status != statusFilter) return false;
+        if (priorityFilter is not null && priority != priorityFilter) return false;
+        return !overdueOnly || Evaluate(status, dueAt, now) == TaskDeadlineState.Overdue;
+    }
     public static string PriorityLabel(int priority) => priority switch
     {
         1 => "Высокий",
