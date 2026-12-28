@@ -3916,8 +3916,32 @@ public sealed class MainWindow : Window
             status.Text = "Выполняется… Максимальное время — 2 минуты.";
             try
             {
-                if (entry.Item2 == "forensic.compare")
+            if (entry.Item2 == "forensic.compare")
                 {
+                    var mode = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка целостности", Content = "Проверить несколько файлов с отдельными эталонами SHA-256?", PrimaryButtonText = "Пакетная", SecondaryButtonText = "Один файл", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                    var choice = await mode.ShowAsync();
+                    if (choice == ContentDialogResult.None) return;
+                    if (choice == ContentDialogResult.Primary)
+                    {
+                        var multi = new FileOpenPicker();
+                        multi.FileTypeFilter.Add("*");
+                        InitializeWithWindow.Initialize(multi, WindowNative.GetWindowHandle(this));
+                        var files = await multi.PickMultipleFilesAsync();
+                        if (files.Count == 0) return;
+                        if (files.Count > ForensicIntegrityBatch.MaximumFiles) throw new ArgumentException("Выберите до 100 файлов.");
+                        var batch = new List<IntegrityBatchItem>();
+                        foreach (var selectedFile in files)
+                        {
+                            var hash = await Prompt($"Эталон SHA-256 для {selectedFile.Name}");
+                            if (hash is null) return;
+                            batch.Add(new(selectedFile.Name, hash, () => selectedFile.OpenStreamForReadAsync()));
+                        }
+                        var results = await ForensicIntegrityBatch.CompareAsync(batch, runToken);
+                        output.Text = string.Join("\n\n", results.Select(item => item.Comparison is { } c
+                            ? $"{item.Name} · {(c.Matches ? "совпадает" : "расхождение")}\nБайт: {c.BytesRead}\nSHA-256: {c.ActualSha256}\nЭталон: {c.ExpectedSha256}"
+                            : $"{item.Name} · ошибка: {item.Error}"));
+                        return;
+                    }
                     var expected = await Prompt("Ожидаемый SHA-256 из независимого источника");
                     if (expected is null) return;
                     var picker = new FileOpenPicker();

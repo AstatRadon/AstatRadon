@@ -559,6 +559,22 @@ try
 catch (InvalidDataException) { }
 var integrityFixture = Encoding.UTF8.GetBytes("forensic fixture");
 var integrityHash = Convert.ToHexString(SHA256.HashData(integrityFixture));
+var forensicBatchResults = await ForensicIntegrityBatch.CompareAsync([
+    new("match.txt", integrityHash, () => Task.FromResult<Stream>(new MemoryStream(integrityFixture))),
+    new("different.txt", new string('0', 64), () => Task.FromResult<Stream>(new MemoryStream(integrityFixture))),
+    new("invalid.txt", "invalid", () => Task.FromResult<Stream>(new MemoryStream(integrityFixture)))
+]);
+Check(forensicBatchResults.Count == 3 && forensicBatchResults[0].Comparison?.Matches == true &&
+      forensicBatchResults[1].Comparison?.Matches == false && forensicBatchResults[2].Error is not null,
+    "Forensic batch preserves per-file matches, mismatches and errors");
+try
+{
+    await ForensicIntegrityBatch.CompareAsync([
+        new("a", integrityHash, () => Task.FromResult<Stream>(new MemoryStream())),
+        new("A", integrityHash, () => Task.FromResult<Stream>(new MemoryStream()))]);
+    throw new InvalidOperationException("Duplicate batch names accepted.");
+}
+catch (ArgumentException) { }
 using (var integrityStream = new MemoryStream(integrityFixture))
 {
     var match = await ForensicIntegrityComparison.CompareAsync(integrityStream, integrityHash.ToLowerInvariant());
