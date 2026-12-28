@@ -11,6 +11,29 @@ spec.loader.exec_module(rotation)
 
 
 class RotationTests(unittest.TestCase):
+    def test_changed_archive_or_manifest_aborts_before_deletion(self):
+        import os
+        for changed in ("old.age", "old.age.sha256", "new.age"):
+            with self.subTest(changed=changed), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                for name, stamp in (("old.age", 100), ("new.age", 200)):
+                    path = root / name
+                    path.write_bytes(b"fixture")
+                    path.with_name(name + ".sha256").write_text("fixture")
+                    os.utime(path, (stamp, stamp))
+                identity = root / "identity"
+                identity.write_text("fixture")
+
+                def verify(path, _identity):
+                    if path.name == "old.age":
+                        (root / changed).write_bytes(b"changed content")
+
+                with patch("sys.argv", ["rotate", "--directory", temp, "--identity", str(identity), "--apply"]), patch.object(rotation.verifier, "verify", side_effect=verify):
+                    with self.assertRaises(ValueError):
+                        rotation.main()
+                self.assertTrue((root / "old.age").exists())
+                self.assertTrue((root / "new.age").exists())
+
     def test_health_requires_recent_verified_archive_and_never_deletes(self):
         import os
         with tempfile.TemporaryDirectory() as temp:
@@ -22,6 +45,7 @@ class RotationTests(unittest.TestCase):
                 self.assertEqual(rotation.main(), 1)
             archive = root / "backup.age"
             archive.write_bytes(b"fixture")
+            archive.with_name(archive.name + ".sha256").write_text("fixture")
             now = time.time()
             with patch.object(rotation.verifier, "verify") as verify:
                 for age, expected in ((3600, 0), (49 * 3600, 1), (-60, 1)):

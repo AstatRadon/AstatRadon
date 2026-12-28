@@ -22,6 +22,18 @@ def candidates(directory, cutoff):
     return sorted(result, key=lambda p: p.stat().st_mtime)
 
 
+def snapshot(path):
+    """Identify a regular file before and after verification."""
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"Not a regular file: {path.name}")
+    stat = path.stat()
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
+
+
+def pair_snapshot(path):
+    return snapshot(path), snapshot(path.with_name(path.name + ".sha256"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", type=Path, required=True)
@@ -45,7 +57,10 @@ def main():
             print("No encrypted backups found", file=sys.stderr)
             return 1
         return 0
+    newest_snapshot = pair_snapshot(newest)
     verifier.verify(newest, args.identity)
+    if pair_snapshot(newest) != newest_snapshot:
+        raise ValueError("Newest backup changed during verification")
     if args.check_health:
         age = time.time() - newest.stat().st_mtime
         if age < 0 or age > 48 * 3600:
@@ -57,10 +72,17 @@ def main():
     for path in expired:
         if path == newest:
             continue
+        before = pair_snapshot(path)
         verifier.verify(path, args.identity)
-        removable.append(path)
+        if pair_snapshot(path) != before:
+            raise ValueError(f"Backup changed during verification: {path.name}")
+        removable.append((path, before))
     # Verify the entire deletion set before changing any files.
-    for path in removable:
+    if pair_snapshot(newest) != newest_snapshot or any(pair_snapshot(path) != before for path, before in removable):
+        raise ValueError("Backup set changed during verification")
+    for path, before in removable:
+        if pair_snapshot(path) != before:
+            raise ValueError(f"Backup changed before removal: {path.name}")
         print(("Remove " if args.apply else "Would remove ") + path.name)
         if args.apply:
             path.unlink()
