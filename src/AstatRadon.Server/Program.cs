@@ -3328,10 +3328,12 @@ app.MapGet("/black-ops/operations/{operationId:guid}/retention-reviews",async(Gu
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
     if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"ReadMaterials",ct))return Results.StatusCode(403);
     if(afterTime.HasValue!=afterId.HasValue || afterId==Guid.Empty)return Results.BadRequest(new{error="invalid_retention_cursor"});
-    await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){
+    await using var connection=await db.OpenConnectionAsync(ct);
+    await using var snapshot=await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead,ct);
+    await using(var member=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)",connection,snapshot)){
         Add(member,operationId,actor.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);
     }
-    await using var query=db.CreateCommand("""
+    await using var query=new NpgsqlCommand("""
         SELECT m.id,m.title,r.review_due_at,r.reason
         FROM astatradon.black_ops_material_retention r
         JOIN astatradon.black_ops_operation_materials m ON m.id=r.material
@@ -3339,11 +3341,11 @@ app.MapGet("/black-ops/operations/{operationId:guid}/retention-reviews",async(Gu
         WHERE m.operation=$1 AND NOT r.legal_hold AND r.review_due_at<=now()
           AND ($3::timestamptz IS NULL OR (r.review_due_at,m.id)>($3::timestamptz,$4::uuid))
         ORDER BY r.review_due_at,m.id LIMIT 301
-        """);
+        """,connection,snapshot);
     Add(query,operationId,actor.Value,(object?)afterTime?.ToUniversalTime()??DBNull.Value,(object?)afterId??DBNull.Value);await using var reader=await query.ExecuteReaderAsync(ct);
     var items=new List<object>();while(await reader.ReadAsync(ct))items.Add(new{materialId=reader.GetGuid(0),title=reader.GetString(1),reviewDueAt=reader.GetFieldValue<DateTimeOffset>(2),reason=reader.GetString(3)});
     await reader.DisposeAsync();
-    await using var missing=db.CreateCommand("""
+    await using var missing=new NpgsqlCommand("""
         SELECT count(*) FILTER (WHERE r.material IS NULL),
                count(*) FILTER (WHERE r.legal_hold),
                count(*) FILTER (WHERE NOT r.legal_hold AND r.review_due_at<=now()),
@@ -3352,12 +3354,14 @@ app.MapGet("/black-ops/operations/{operationId:guid}/retention-reviews",async(Gu
         JOIN astatradon.black_ops_operation_members member ON member.operation=m.operation AND member.account=$2
         LEFT JOIN astatradon.black_ops_material_retention r ON r.material=m.id
         WHERE m.operation=$1
-        """);
+        """,connection,snapshot);
     Add(missing,operationId,actor.Value);
     await using var counts=await missing.ExecuteReaderAsync(ct);
     await counts.ReadAsync(ct);
     var unconfigured=counts.GetInt64(0);var held=counts.GetInt64(1);
     var due=counts.GetInt64(2);var scheduled=counts.GetInt64(3);
+    await counts.DisposeAsync();
+    await snapshot.CommitAsync(ct);
     ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{items=items.Take(300),truncated=items.Count>300,unconfigured,held,due,scheduled});
 });
 app.MapGet("/black-ops/operations/{operationId:guid}/retention-unconfigured",async(Guid operationId,Guid? afterId,HttpContext ctx,CancellationToken ct)=>{
