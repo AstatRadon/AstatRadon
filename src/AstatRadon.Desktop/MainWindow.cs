@@ -7432,8 +7432,20 @@ try {
                             foreach (var hypothesis in hypotheses)
                                 details.Add($"Гипотеза для ручной проверки · {hypothesis.Text}\nВыбранные ссылки: {string.Join(", ", hypothesis.SelectedReferences)}\nНеизвестные ссылки: {string.Join(", ", hypothesis.UnknownReferences)}");
                             details.Add("Эта проверка не подтверждает истинность ответа. Проверьте каждое утверждение по исходным материалам.");
-                            var resultDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка структуры", Content = new TextBlock { Text = string.Join("\n\n", details), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextBody) }, CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
-                            await resultDialog.ShowAsync();
+                            var resultDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка структуры", Content = new ScrollViewer { MaxHeight = 440, Content = new TextBlock { Text = string.Join("\n\n", details), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextBody) } }, PrimaryButtonText = "Экспорт JSON", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                            if (await resultDialog.ShowAsync() == ContentDialogResult.Primary)
+                            {
+                                var json = TacticalReviewReport.Create(answer.Text, selectedIds, DateTimeOffset.UtcNow);
+                                var picker = new FileSavePicker { SuggestedFileName = "astat-tactical-review" };
+                                picker.FileTypeChoices.Add("JSON", [".json"]);
+                                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                var file = await picker.PickSaveFileAsync();
+                                if (file is not null)
+                                {
+                                    await FileIO.WriteTextAsync(file, json);
+                                    status.Text = "Локальный отчёт проверки сохранён. Он содержит вставленный ответ и выбранные ID.";
+                                }
+                            }
                         }
                         catch (ArgumentException ex) { status.Text = ex.Message; }
                         catch (Exception ex) { status.Text = "Не удалось проверить структуру: " + Explain(ex); }

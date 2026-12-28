@@ -2881,6 +2881,16 @@ using (var clippedJson = JsonDocument.Parse(clippedBrief[(clippedBrief.IndexOf('
     Check(clippedJson.RootElement[0].GetProperty("truncatedFields").EnumerateArray().Select(x => x.GetString()).SequenceEqual(["summary"]),
         "Tactical review identifies clipped evidence fields");
 var tacticalReviewResponseCheck = TacticalReviewResponseValidator.Validate(tacticalReviewResponse, [tacticalReviewAllowedId]);
+using (var tacticalExport = System.Text.Json.JsonDocument.Parse(TacticalReviewReport.Create(tacticalReviewResponse, [tacticalReviewAllowedId], DateTimeOffset.UnixEpoch)))
+{
+    var root = tacticalExport.RootElement;
+    Check(root.GetProperty("schemaVersion").GetInt32() == 1 &&
+          root.GetProperty("response").GetString() == tacticalReviewResponse &&
+          root.GetProperty("selectedRecordIds")[0].GetGuid() == tacticalReviewAllowedId &&
+          root.GetProperty("structuralCheck").GetProperty("IsStructurallyComplete").GetBoolean() &&
+          root.GetProperty("reviewedAtUtc").GetDateTimeOffset() == DateTimeOffset.UnixEpoch,
+        "Tactical review export preserves exact response, selected IDs, time and structural check");
+}
 var headingsOnly = TacticalReviewResponseValidator.Validate(
     "## Record review\n## Potential contradictions\n## Evidence limitations\n## Reviewable hypotheses\n## Human checks", [tacticalReviewAllowedId]);
 Check(!headingsOnly.IsStructurallyComplete && headingsOnly.MissingSections.Length == 5,
