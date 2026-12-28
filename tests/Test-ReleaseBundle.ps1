@@ -13,9 +13,12 @@ function Assert-SafeZipEntries($archive) {
     foreach ($entry in $archive.Entries) {
         $name = $entry.FullName
         $segments = $name.TrimEnd('/').Split('/')
+        $unixType = ($entry.ExternalAttributes -shr 16) -band 0xF000
         if ([string]::IsNullOrWhiteSpace($name) -or $name.Contains('\') -or
             $name.StartsWith('/') -or $name.Contains(':') -or
-            ($segments | Where-Object { $_ -in '', '.', '..' }) -or !$names.Add($name)) {
+            $unixType -eq 0xA000 -or
+            ($segments | Where-Object { $_ -in '', '.', '..' -or $_ -match '[\x00-\x1f<>:"|?*]|[. ]$|^(?i:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)' }) -or
+            !$names.Add($name.TrimEnd('/'))) {
             throw "Unsafe or duplicate archive entry: $name"
         }
     }
