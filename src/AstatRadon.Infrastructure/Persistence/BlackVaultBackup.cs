@@ -57,6 +57,9 @@ public static class BlackVaultBackup
 
     public static (Guid Operation, Guid Material, string FileName, byte[] Content, string Sha256) Open(byte[] archive, string password)
     {
+        ArgumentNullException.ThrowIfNull(archive);
+        ArgumentNullException.ThrowIfNull(password);
+        if (password.Length < 12) throw new ArgumentException("Backup password must contain at least 12 characters.", nameof(password));
         if (archive.Length > MaximumArchiveBytes) throw new InvalidDataException("Backup exceeds size limit.");
         var envelope = JsonSerializer.Deserialize<Envelope>(archive) ?? throw new InvalidDataException("Invalid backup.");
         if (envelope.Version != 1 || envelope.Salt is not { Length: 16 } || envelope.Nonce is not { Length: 12 } ||

@@ -724,6 +724,8 @@ var vaultDigest = Convert.ToHexString(SHA256.HashData(vaultFixture));
 var vaultOperation = Guid.NewGuid();
 var vaultMaterial = Guid.NewGuid();
 var vaultBackup = BlackVaultBackup.Create(vaultOperation, vaultMaterial, "fixture.txt", vaultFixture, vaultDigest, "long test password");
+try { BlackVaultBackup.Open(vaultBackup, "short"); throw new InvalidOperationException("Short backup password accepted."); }
+catch (ArgumentException) { }
 foreach (var unsafeName in new[] { "../fixture.txt", "folder\\fixture.txt", "C:fixture.txt", "bad?.txt", "..", "trailing.", "CON.txt", "lpt1.log", "COM¹.dat", "NUL", "CONOUT$" })
 {
     bool rejectedName = false;
