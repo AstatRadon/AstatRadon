@@ -116,6 +116,28 @@ public static class IncidentResponsePlan
         {
             using var parsed = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 8 });
             RejectDuplicateProperties(parsed.RootElement);
+            // JSON timestamps must carry an offset. Otherwise deserialization depends
+            // on the local machine's time zone.
+            if (parsed.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var section in parsed.RootElement.EnumerateObject())
+                {
+                    bool decision = section.Name.Equals("decision", StringComparison.OrdinalIgnoreCase);
+                    bool review = section.Name.Equals("review", StringComparison.OrdinalIgnoreCase);
+                    if ((!decision && !review) || section.Value.ValueKind != JsonValueKind.Object) continue;
+                    foreach (var field in section.Value.EnumerateObject())
+                    {
+                        bool timestamp = decision && field.Name.Equals("reviewAtUtc", StringComparison.OrdinalIgnoreCase)
+                            || review && field.Name.Equals("reviewedAtUtc", StringComparison.OrdinalIgnoreCase);
+                        if (!timestamp || field.Value.ValueKind == JsonValueKind.Null && decision) continue;
+                        if (field.Value.ValueKind != JsonValueKind.String)
+                            throw new ArgumentException("Дата проверки должна содержать часовой пояс.");
+                        _ = ParseReviewTime(field.Value.GetString() ?? "");
+                        if (string.IsNullOrWhiteSpace(field.Value.GetString()))
+                            throw new ArgumentException("Дата проверки должна содержать часовой пояс.");
+                    }
+                }
+            }
             var document = JsonSerializer.Deserialize<IncidentResponseDocument>(json, JsonOptions)
                 ?? throw new ArgumentException("Пустой план.");
             ValidateDocument(document);

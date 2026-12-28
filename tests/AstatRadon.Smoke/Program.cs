@@ -2776,6 +2776,22 @@ bool duplicatePlanRejected = false;
 try { _ = IncidentResponsePlan.Import("""{"schemaVersion":1,"SchemaVersion":1,"incident":"test","options":[]}"""); }
 catch (ArgumentException) { duplicatePlanRejected = true; }
 Check(duplicatePlanRejected, "NEMESIS rejects duplicate JSON properties regardless of case");
+var datedPlan = new IncidentResponseDocument(1, "Fixture incident",
+    [linkedResponse with { RecoveryVerified = true }],
+    new ResponseDecision(0, "Manual choice", DateTimeOffset.Parse("2026-12-28T12:00:00Z")),
+    new ResponseReview(DateTimeOffset.Parse("2026-12-28T12:30:00Z"), "confirmed", "Reviewed evidence"));
+var datedJson = IncidentResponsePlan.Export(datedPlan);
+Check(IncidentResponsePlan.Import(datedJson).Review is not null, "NEMESIS accepts zoned review timestamps");
+foreach (var field in new[] { "reviewAtUtc", "reviewedAtUtc" })
+{
+    var node = System.Text.Json.Nodes.JsonNode.Parse(datedJson)!;
+    var section = field == "reviewAtUtc" ? "decision" : "review";
+    node[section]![field] = "2026-12-28T12:00:00";
+    bool rejected = false;
+    try { _ = IncidentResponsePlan.Import(node.ToJsonString()); }
+    catch (ArgumentException) { rejected = true; }
+    Check(rejected, "NEMESIS rejects unzoned imported " + field);
+}
 var responseRoundTrip = IncidentResponsePlan.Import(IncidentResponsePlan.Export(responseDocument));
 Check(responseRoundTrip.Incident == responseDocument.Incident && responseRoundTrip.Options.SequenceEqual(responseDocument.Options),
     "NEMESIS local plan JSON round-trips");
