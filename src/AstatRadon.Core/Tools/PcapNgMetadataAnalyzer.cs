@@ -203,7 +203,7 @@ public static class PcapNgMetadataAnalyzer
         else if (matchesFilter)
         {
             summaryPacketCount++;
-            if (timestamp is not null) timeline.Add(timestamp.Value);
+            if (timestamp is not null) timeline.Add(timestamp.Value, packet.Value.Protocol);
             protocols[packet.Value.Protocol] = protocols.GetValueOrDefault(packet.Value.Protocol) + 1;
             foreach (var endpoint in packet.Value.Endpoints)
                 if (endpoints.Count < MaximumUniqueEndpoints || endpoints.ContainsKey(endpoint))

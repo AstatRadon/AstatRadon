@@ -3397,6 +3397,22 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось экспортировать хронологию: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("Экспорт протоколов по времени (CSV)", async () =>
+        {
+            if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте захват."; return; }
+            try
+            {
+                var csv = PcapTrafficTimeline.ExportProtocolCsv(report.TrafficTimeline);
+                var picker = new FileSavePicker { SuggestedFileName = "astatradon-spectre-protocol-timeline" };
+                picker.FileTypeChoices.Add("CSV", [".csv"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return;
+                await FileIO.WriteTextAsync(file, csv);
+                status.Text = "Хронология протоколов сохранена локально. " + (report.TrafficTimelineTruncated ? "Сводка ограничена 1440 минутами." : "");
+            }
+            catch (Exception ex) { status.Text = "Не удалось экспортировать хронологию протоколов: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Оценить признаки SPECTRE", async () =>
         {
             if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте захват."; return; }

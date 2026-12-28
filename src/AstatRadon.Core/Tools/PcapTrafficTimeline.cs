@@ -1,22 +1,33 @@
 namespace AstatRadon.Core.Tools;
 
-public sealed record PcapTrafficMinute(DateTimeOffset MinuteUtc, int Packets);
+public sealed record PcapTrafficMinute(DateTimeOffset MinuteUtc, int Packets)
+{
+    public IReadOnlyDictionary<string, int> Protocols { get; init; } = new Dictionary<string, int>();
+}
 
 /// <summary>Counts matching classified packets in UTC minute buckets, with bounded memory.</summary>
 public sealed class PcapTrafficTimeline
 {
     public const int MaximumBuckets = 1440;
     private readonly Dictionary<long, int> buckets = new();
+    private readonly Dictionary<(long Minute, string Protocol), int> protocols = new();
+    private static readonly HashSet<string> SupportedProtocols = new(StringComparer.Ordinal)
+        { "TCP", "UDP", "ICMPv4", "ICMPv6", "IPv4", "IPv6", "Other" };
     public bool Truncated { get; private set; }
 
-    public void Add(DateTimeOffset timestamp)
+    public void Add(DateTimeOffset timestamp, string? protocol = null)
     {
         var minute = timestamp.ToUnixTimeSeconds() / 60;
         // Unix seconds may be negative when PCAP-NG applies an interface offset.
         if (timestamp.ToUnixTimeSeconds() < 0 && timestamp.ToUnixTimeSeconds() % 60 != 0) minute--;
         if (buckets.TryGetValue(minute, out var count)) buckets[minute] = count + 1;
         else if (buckets.Count < MaximumBuckets) buckets.Add(minute, 1);
-        else Truncated = true;
+        else { Truncated = true; return; }
+        if (protocol is not null)
+        {
+            var key = (minute, SupportedProtocols.Contains(protocol) ? protocol : "Other");
+            protocols[key] = protocols.GetValueOrDefault(key) + 1;
+        }
     }
 
     public sealed record TrafficBurst(DateTimeOffset MinuteUtc, int Packets, double Baseline, double Ratio);
@@ -51,6 +62,28 @@ public sealed class PcapTrafficTimeline
         return csv.ToString();
     }
 
+    public static string ExportProtocolCsv(IReadOnlyList<PcapTrafficMinute> minutes)
+    {
+        ArgumentNullException.ThrowIfNull(minutes);
+        if (minutes.Count > MaximumBuckets) throw new ArgumentException("Слишком много минут.", nameof(minutes));
+        var csv = new System.Text.StringBuilder("minute_utc,protocol,packets\n");
+        foreach (var minute in minutes.OrderBy(x => x.MinuteUtc))
+        {
+            if (minute.Packets < 0 || minute.Protocols.Any(p => !SupportedProtocols.Contains(p.Key) || p.Value < 0) ||
+                minute.Protocols.Sum(p => (long)p.Value) > minute.Packets)
+                throw new ArgumentException("Некорректная сводка протоколов.", nameof(minutes));
+            foreach (var protocol in minute.Protocols.OrderBy(p => p.Key, StringComparer.Ordinal))
+                csv.Append(minute.MinuteUtc.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture))
+                    .Append(',').Append(protocol.Key).Append(',')
+                    .Append(protocol.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
+        }
+        return csv.ToString();
+    }
+
     public IReadOnlyList<PcapTrafficMinute> Snapshot() => buckets.OrderBy(x => x.Key)
-        .Select(x => new PcapTrafficMinute(DateTimeOffset.FromUnixTimeSeconds(x.Key * 60), x.Value)).ToArray();
+        .Select(x => new PcapTrafficMinute(DateTimeOffset.FromUnixTimeSeconds(x.Key * 60), x.Value)
+        {
+            Protocols = SupportedProtocols.Where(p => protocols.ContainsKey((x.Key, p)))
+                .ToDictionary(p => p, p => protocols[(x.Key, p)], StringComparer.Ordinal)
+        }).ToArray();
 }

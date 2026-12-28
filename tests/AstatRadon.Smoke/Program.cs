@@ -374,6 +374,25 @@ using (var alteredReport = new MemoryStream(Encoding.UTF8.GetBytes(reportText + 
 using (var oversizedReport = new MemoryStream(new byte[1_000_001]))
     Check(!await ReportContentIntegrity.VerifyExportAsync(oversizedReport, reportHash), "Export verification bounds streamed bytes");
 
+var protocolTimeline = new PcapTrafficTimeline();
+protocolTimeline.Add(DateTimeOffset.UnixEpoch, "TCP");
+protocolTimeline.Add(DateTimeOffset.UnixEpoch.AddSeconds(5), "UDP");
+protocolTimeline.Add(DateTimeOffset.UnixEpoch, "IP protocol 99");
+protocolTimeline.Add(DateTimeOffset.UnixEpoch.AddMinutes(1), "TCP");
+var protocolMinutes = protocolTimeline.Snapshot();
+Check(protocolMinutes.Count == 2 && protocolMinutes[0].Packets == 3 &&
+      protocolMinutes[0].Protocols.GetValueOrDefault("TCP") == 1 &&
+      protocolMinutes[0].Protocols.GetValueOrDefault("UDP") == 1 &&
+      protocolMinutes[0].Protocols.GetValueOrDefault("Other") == 1 &&
+      PcapTrafficTimeline.ExportProtocolCsv(protocolMinutes).Contains("1970-01-01T00:01:00Z,TCP,1"),
+    "SPECTRE exports bounded per-protocol minute counts without arbitrary CSV fields");
+try
+{
+    PcapTrafficTimeline.ExportProtocolCsv([new(DateTimeOffset.UnixEpoch, 1)
+        { Protocols = new Dictionary<string, int> { ["=formula"] = 1 } }]);
+    throw new Exception("Unsafe protocol accepted");
+}
+catch (ArgumentException) { }
 var bursts = PcapTrafficTimeline.FindBursts([
     new(DateTimeOffset.UnixEpoch, 10), new(DateTimeOffset.UnixEpoch.AddMinutes(1), 12),
     new(DateTimeOffset.UnixEpoch.AddMinutes(2), 120)]);
