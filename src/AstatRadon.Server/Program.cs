@@ -3344,14 +3344,21 @@ app.MapGet("/black-ops/operations/{operationId:guid}/retention-reviews",async(Gu
     var items=new List<object>();while(await reader.ReadAsync(ct))items.Add(new{materialId=reader.GetGuid(0),title=reader.GetString(1),reviewDueAt=reader.GetFieldValue<DateTimeOffset>(2),reason=reader.GetString(3)});
     await reader.DisposeAsync();
     await using var missing=db.CreateCommand("""
-        SELECT count(*) FROM astatradon.black_ops_operation_materials m
+        SELECT count(*) FILTER (WHERE r.material IS NULL),
+               count(*) FILTER (WHERE r.legal_hold),
+               count(*) FILTER (WHERE NOT r.legal_hold AND r.review_due_at<=now()),
+               count(*) FILTER (WHERE NOT r.legal_hold AND r.review_due_at>now())
+        FROM astatradon.black_ops_operation_materials m
         JOIN astatradon.black_ops_operation_members member ON member.operation=m.operation AND member.account=$2
         LEFT JOIN astatradon.black_ops_material_retention r ON r.material=m.id
-        WHERE m.operation=$1 AND r.material IS NULL
+        WHERE m.operation=$1
         """);
     Add(missing,operationId,actor.Value);
-    var unconfigured=Convert.ToInt64(await missing.ExecuteScalarAsync(ct));
-    ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{items=items.Take(300),truncated=items.Count>300,unconfigured});
+    await using var counts=await missing.ExecuteReaderAsync(ct);
+    await counts.ReadAsync(ct);
+    var unconfigured=counts.GetInt64(0);var held=counts.GetInt64(1);
+    var due=counts.GetInt64(2);var scheduled=counts.GetInt64(3);
+    ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{items=items.Take(300),truncated=items.Count>300,unconfigured,held,due,scheduled});
 });
 app.MapGet("/black-ops/operations/{operationId:guid}/retention-unconfigured",async(Guid operationId,Guid? afterId,HttpContext ctx,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);

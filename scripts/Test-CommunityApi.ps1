@@ -943,6 +943,8 @@ $probe$;
     Assert-Status $savedRetention 200 'Lead schedules retention review'
     $coverage=Invoke-RestMethod ($base+"black-ops/operations/$operationId/retention-reviews") -SkipCertificateCheck -Headers $outsiderHeaders
     if($null -eq $coverage.unconfigured -or $coverage.unconfigured -lt 0){throw 'Retention coverage count missing.'}
+    if($null -eq $coverage.held -or $null -eq $coverage.due -or $null -eq $coverage.scheduled -or
+       $coverage.held -lt 0 -or $coverage.due -lt 1 -or $coverage.scheduled -lt 0){throw 'Retention status counts missing or invalid.'}
     $missingUrl=$base+"black-ops/operations/$operationId/retention-unconfigured"
     $missingBefore=Invoke-RestMethod $missingUrl -SkipCertificateCheck -Headers $outsiderHeaders
     if(@($missingBefore.items|Where-Object{$_.materialId -eq $materialId}).Count -ne 0){throw 'Configured material listed as missing.'}
@@ -970,6 +972,7 @@ $probe$;
     $held=Invoke-RestMethod $retentionUrl -SkipCertificateCheck -Headers $outsiderHeaders
     if(!$held.legalHold -or $held.reviewDue){throw 'Retention hold not reflected.'}
     $heldList=Invoke-RestMethod ($base+"black-ops/operations/$operationId/retention-reviews") -SkipCertificateCheck -Headers $outsiderHeaders
+    if($heldList.held -ne ($coverage.held+1) -or $heldList.due -ne ($coverage.due-1)){throw 'Retention counts did not reflect hold.'}
     if(@($heldList.items|Where-Object{$_.materialId -eq $materialId}).Count -ne 0){throw 'Held material appeared in due reviews.'}
     if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='material_retention_updated'") -ne '2'){throw 'Retention changes were not audited.'}
     $staleEditBody=@{reviewDueAt='2020-01-02T00:00:00Z';legalHold=$true;reason='Stale schedule edit';expectedUpdatedAt=$dueRetention.updatedAt}|ConvertTo-Json -Compress

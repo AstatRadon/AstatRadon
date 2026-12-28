@@ -6983,7 +6983,12 @@ try {
                                 var reviews = await account.GetBlackVaultDueReviewsAsync(operation.Id, afterTime, afterId);
                                 var entries = reviews.GetProperty("items").EnumerateArray().ToArray();
                                 if (afterId is null && reviews.TryGetProperty("unconfigured", out var missing))
+                                {
                                     message.Text = $"Материалов без плана пересмотра: {missing.GetInt64():N0}.";
+                                    if (reviews.TryGetProperty("held", out var held) && reviews.TryGetProperty("due", out var due) &&
+                                        reviews.TryGetProperty("scheduled", out var scheduled))
+                                        message.Text += $"\nНа удержании: {held.GetInt64():N0} · срок наступил: {due.GetInt64():N0} · запланировано: {scheduled.GetInt64():N0}.";
+                                }
 
                                 foreach (var entry in entries)
                                     panel.Children.Add(new TextBlock { Text = $"{entry.GetProperty("title").GetString()} · {entry.GetProperty("materialId").GetGuid():D}\n{entry.GetProperty("reviewDueAt").GetDateTimeOffset().ToLocalTime():g} · {entry.GetProperty("reason").GetString()}", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
