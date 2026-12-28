@@ -43,6 +43,17 @@ roles and application encryption keys separately from approved secret storage.
 Do not connect a production application to the drill database. Retention and
 deletion require an operator policy and are not performed by these helpers.
 
+## Retention review
+
+The owner selected a 30-day target for technical logs and backup archives.
+Review encrypted archive rotation without deleting files using
+`python3 scripts/Rotate-PostgresBackups.py --directory /secure/backups --identity /secure/backup-identity.txt`.
+The helper verifies the newest archive and every expired candidate before
+proposing removal. It preserves the newest archive even when older than 30 days.
+The operator may add `--apply` after reviewing the proposed removals.
+This helper does not schedule itself or manage off-site copies. Verify actual
+rotation, restore capability and retention at every storage location separately.
+
 ## Nginx log retention
 
 The candidate configuration in `docs/nginx/astatradon-logrotate.conf` rotates

@@ -18,3 +18,5 @@
 *.sqlite
 *.sqlite-*
 *.log
+__pycache__/
+*.py[cod]
