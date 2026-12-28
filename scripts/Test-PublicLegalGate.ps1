@@ -10,6 +10,12 @@ foreach ($language in @('ru','en')) {
             catch { $rejected=$true }
             if (!$rejected) { throw "Invalid $document ($language) accepted." }
         }
+        foreach ($version in @('', '../1.0', '1.0-draft', ('a' * 65))) {
+            $rejected=$false
+            try { $null=Assert-ApprovedPublicLegalHtml -Document $document -Language $language -Html "<p>$label $version</p>" -ExpectedVersion $version }
+            catch { $rejected=$true }
+            if (!$rejected) { throw "Invalid legal version accepted." }
+        }
     }
 }
 Write-Output 'PASS bilingual legal approval checks'

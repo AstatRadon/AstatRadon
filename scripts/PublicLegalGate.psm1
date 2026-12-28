@@ -8,6 +8,7 @@ function Assert-ApprovedPublicLegalHtml {
     )
 
     if ([string]::IsNullOrWhiteSpace($Html) -or [string]::IsNullOrWhiteSpace($ExpectedVersion) -or
+        $ExpectedVersion -cnotmatch '^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$' -or
         $ExpectedVersion -match '(?i)draft' -or
         $Html -match '(?i)черновик|не\s+утвержд[её]н|не\s+действует|draft') {
         throw "$Document page or registration version is still marked as unapproved."
