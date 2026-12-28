@@ -7,6 +7,7 @@ public sealed record ShadowObservationReceipt(DateTimeOffset ObservedAt, string 
     public static ShadowObservationReceipt Parse(JsonElement result)
     {
         if (result.ValueKind != JsonValueKind.Object ||
+            !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(result) ||
             !result.TryGetProperty("observedAt", out var time) || time.ValueKind != JsonValueKind.String ||
             !time.TryGetDateTimeOffset(out var observed) ||
             !result.TryGetProperty("contentHash", out var hash) || hash.ValueKind != JsonValueKind.String ||

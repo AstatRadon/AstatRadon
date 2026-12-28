@@ -4508,6 +4508,10 @@ finally
     using var invalidReceipt = System.Text.Json.JsonDocument.Parse("""{"observedAt":"2026-12-28T12:00:00Z","changeKind":"unchanged","contentHash":"invalid"}""");
     try { ShadowObservationReceipt.Parse(invalidReceipt.RootElement); throw new Exception("Invalid receipt accepted"); }
     catch (InvalidDataException) { }
+    using var duplicateReceipt = System.Text.Json.JsonDocument.Parse(
+        """{"observedAt":"2026-12-28T12:00:00Z","changeKind":"unchanged","ChangeKind":"changed","contentHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""");
+    try { ShadowObservationReceipt.Parse(duplicateReceipt.RootElement); throw new Exception("Duplicate receipt field accepted"); }
+    catch (InvalidDataException) { }
     await ShadowObservationSeries.RunAsync((index, token) =>
     {
         indices.Add(index);
