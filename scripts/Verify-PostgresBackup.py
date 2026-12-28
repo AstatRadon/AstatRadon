@@ -12,6 +12,8 @@ import sys
 
 def verify(archive: Path, identity: Path) -> None:
     checksum = archive.with_name(archive.name + ".sha256")
+    if archive.is_symlink() or checksum.is_symlink() or not archive.is_file() or not checksum.is_file():
+        raise ValueError("Archive and checksum must be regular files, not symbolic links")
     with checksum.open("r", encoding="ascii") as stream:
         manifest = stream.read(1024)
         if stream.read(1):

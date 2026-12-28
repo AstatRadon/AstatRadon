@@ -9,9 +9,27 @@ import sys
 spec = importlib.util.spec_from_file_location("backup", Path(__file__).with_name("Backup-Postgres.py"))
 backup = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(backup)
+verify_spec = importlib.util.spec_from_file_location("verify", Path(__file__).with_name("Verify-PostgresBackup.py"))
+verifier = importlib.util.module_from_spec(verify_spec)
+verify_spec.loader.exec_module(verifier)
 
 
 class BackupPublicationTests(unittest.TestCase):
+    def test_verifier_rejects_nonregular_inputs_before_decryption(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "backup.age"
+            manifest = root / "backup.age.sha256"
+            identity = root / "identity"
+            with patch.object(verifier.subprocess, "Popen") as process:
+                with self.assertRaises(ValueError):
+                    verifier.verify(archive, identity)
+                archive.write_bytes(b"fixture")
+                manifest.mkdir()
+                with self.assertRaises(ValueError):
+                    verifier.verify(archive, identity)
+                process.assert_not_called()
+
     def test_invalid_archive_names_are_rejected_before_pipeline(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
