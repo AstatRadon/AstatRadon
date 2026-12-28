@@ -433,7 +433,7 @@ $probe$;
     }
     Write-Output "PASS all $($adminWriteRoutes.Count) administrative write routes require an active session"
     $headers=@{Authorization='Bearer '+$access}
-    $foreignAccessHistory=Invoke-WebRequest ($base+"account/admin/black-ops/access-history/$fixtureId?beforeId=1") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    $foreignAccessHistory=Invoke-WebRequest ($base+"account/admin/black-ops/access-history/${fixtureId}?beforeId=1") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $foreignAccessHistory 403 'Non-owner cannot page BLACK OPS access history'
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
     $outsiderHeaders=@{Authorization='Bearer '+$outsiderAccess}
