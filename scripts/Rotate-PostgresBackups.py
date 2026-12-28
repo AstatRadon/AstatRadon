@@ -3,7 +3,7 @@
 import argparse
 import importlib.util
 from pathlib import Path
-import stat
+import sys
 import time
 
 spec = importlib.util.spec_from_file_location("verify_backup", Path(__file__).with_name("Verify-PostgresBackup.py"))
@@ -27,7 +27,11 @@ def main():
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--identity", type=Path, required=True)
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--check-health", action="store_true",
+                        help="Report missing or stale backups as a failure (maximum age 48 hours)")
     args = parser.parse_args()
+    if args.check_health and args.apply:
+        parser.error("Health checks cannot delete backups")
     directory = args.directory.resolve(strict=True)
     if not directory.is_dir() or directory == Path(directory.anchor) or not args.identity.is_file():
         parser.error("Use a dedicated backup directory and an existing identity file")
@@ -37,8 +41,18 @@ def main():
     all_archives = [p for p in directory.glob("*.age") if p.is_file() and not p.is_symlink()]
     newest = max(all_archives, key=lambda p: p.stat().st_mtime, default=None)
     if newest is None:
-        return
+        if args.check_health:
+            print("No encrypted backups found", file=sys.stderr)
+            return 1
+        return 0
     verifier.verify(newest, args.identity)
+    if args.check_health:
+        age = time.time() - newest.stat().st_mtime
+        if age < 0 or age > 48 * 3600:
+            print("Newest backup timestamp is in the future or older than 48 hours", file=sys.stderr)
+            return 1
+        print("Newest encrypted backup verified and within 48 hours")
+        return 0
     removable = []
     for path in expired:
         if path == newest:
@@ -51,7 +65,8 @@ def main():
         if args.apply:
             path.unlink()
             path.with_name(path.name + ".sha256").unlink()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

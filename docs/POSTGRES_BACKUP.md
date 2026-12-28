@@ -87,3 +87,8 @@ environment. Review its journal and timer status after installation.
 Deletion remains a separate operator action after reviewing candidates.
 The newest archive is always retained. Off-site copies and journal retention
 require separate configuration and verification.
+
+The service also fails when no backup exists, the newest verified archive is
+older than 48 hours, or its timestamp is in the future. This threshold assumes
+daily backups. Adjust the script if the backup schedule differs. Health checks
+cannot be combined with deletion.

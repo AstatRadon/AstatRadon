@@ -11,6 +11,29 @@ spec.loader.exec_module(rotation)
 
 
 class RotationTests(unittest.TestCase):
+    def test_health_requires_recent_verified_archive_and_never_deletes(self):
+        import os
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            identity = root / "identity"
+            identity.write_text("fixture")
+            args = ["rotate", "--directory", temp, "--identity", str(identity), "--check-health"]
+            with patch("sys.argv", args):
+                self.assertEqual(rotation.main(), 1)
+            archive = root / "backup.age"
+            archive.write_bytes(b"fixture")
+            now = time.time()
+            with patch.object(rotation.verifier, "verify") as verify:
+                for age, expected in ((3600, 0), (49 * 3600, 1), (-60, 1)):
+                    os.utime(archive, (now - age, now - age))
+                    with patch("sys.argv", args), patch.object(rotation.time, "time", return_value=now):
+                        self.assertEqual(rotation.main(), expected)
+                    self.assertTrue(archive.exists())
+                self.assertEqual(verify.call_count, 3)
+            with patch("sys.argv", args + ["--apply"]):
+                with self.assertRaises(SystemExit):
+                    rotation.main()
+
     def test_retention_preserves_recent_and_newest(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
