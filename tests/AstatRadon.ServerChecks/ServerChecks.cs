@@ -528,6 +528,7 @@ internal static class ServerChecks
             !programSource.Contains("'BlackOperationsSpecialist','Специалист BLACK OPS','Black Operations Specialist','BOS','#C1121F','black-ops-insignia',ARRAY['AccessBlackOperations'],true,false", StringComparison.Ordinal) ||
             !blackOpsAuthorizationSource.Contains("role.is_system AND NOT role.assignable", StringComparison.Ordinal) ||
             !programSource.Contains("INSERT INTO astatradon.black_ops_access(account,role_key,enabled,granted_by", StringComparison.Ordinal) ||
+            !programSource.Contains("ON CONFLICT(account) DO UPDATE SET role_key=EXCLUDED.role_key,enabled=EXCLUDED.enabled", StringComparison.Ordinal) ||
             !blackOpsAuthorizationSource.Contains("state.blocked OR state.suspended_until>now()", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS runtime authorization must require the protected specialist role, its scoped permission, active membership, enabled MFA, and an eligible account state.");
         Console.WriteLine("PASS BLACK OPS uses the protected, non-admin specialist role with a server-checked functional permission");
