@@ -27,7 +27,7 @@ public static class LocalTransformationRecipe
         WriteIndented = true
     };
 
-    public static IReadOnlyCollection<string> SupportedSteps => Allowed.ToArray();
+    public static IReadOnlyCollection<string> SupportedSteps => Allowed.Order(StringComparer.Ordinal).ToArray();
 
     public static TransformationRecipe Import(string json)
     {
@@ -35,6 +35,12 @@ public static class LocalTransformationRecipe
         if (json.Length > 8192) throw new ArgumentException("Рецепт превышает лимит 8192 символов.");
         try
         {
+            using var parsed = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 4 });
+            if (parsed.RootElement.ValueKind != JsonValueKind.Object)
+                throw new ArgumentException("Ожидается объект JSON рецепта.");
+            var fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var property in parsed.RootElement.EnumerateObject())
+                if (!fields.Add(property.Name)) throw new ArgumentException("Повторяющееся поле JSON рецепта.");
             var recipe = JsonSerializer.Deserialize<TransformationRecipe>(json, Options)
                 ?? throw new ArgumentException("Пустой рецепт.");
             Validate(recipe);

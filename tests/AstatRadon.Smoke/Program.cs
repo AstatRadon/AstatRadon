@@ -1635,6 +1635,16 @@ try { await ToolExecutionSession.RunAsync("hex.decode", "not hex"); }
 catch (ArgumentException) { invalidSession = true; }
 Check(invalidSession, "Tool execution session rejects invalid parameters");
 var recipeFixture = new TransformationRecipe(1, ["base64.decode", "json.pretty"]);
+foreach (var invalidRecipe in new[] {
+    "{\"schemaVersion\":1,\"schemaVersion\":1,\"steps\":[\"trim\"]}",
+    "{\"schemaVersion\":1,\"SchemaVersion\":1,\"steps\":[\"trim\"]}",
+    "[1,\"trim\"]"
+})
+{
+    bool rejected = false;
+    try { LocalTransformationRecipe.Import(invalidRecipe); } catch (ArgumentException) { rejected = true; }
+    Check(rejected, "Local recipe rejects ambiguous JSON");
+}
 var recipeProgress = new List<TransformationProgress>();
 var recipeResult = LocalTransformationRecipe.Execute(LocalTransformationRecipe.Import(LocalTransformationRecipe.Export(recipeFixture)),
     Convert.ToBase64String(Encoding.UTF8.GetBytes("{\"ok\":true}")), progress: new InlineProgress<TransformationProgress>(recipeProgress.Add));

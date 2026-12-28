@@ -2965,3 +2965,7 @@ before conversion. Local candidate packaging and rejection tests passed.
 ## BLACK OPS · курсор задач
 
 API отклоняет пустые и повторяющиеся курсоры задач. Добавлены проверки запросов.
+
+## BLACK OPS · импорт локальных цепочек
+
+Импорт отклоняет повторяющиеся поля JSON. Список доступных шагов упорядочен.
