@@ -8903,6 +8903,12 @@ try {
                     DateTimeOffset? ReadTaskDue(JsonElement item) => item.TryGetProperty("dueAt", out var due) && due.ValueKind == JsonValueKind.String && due.TryGetDateTimeOffset(out var at) ? at : null;
                     int ReadTaskPriority(JsonElement item) => item.TryGetProperty("priority", out var priority) && priority.TryGetInt32(out var value) ? value : 2;
                     var orderedTasks = TaskDeadlineAssessment.Order(tasks, ReadTaskStatus, ReadTaskDue, ReadTaskPriority, nowForDeadlines);
+                    var deadlineSummary = TaskDeadlineAssessment.Summarize(tasks, ReadTaskStatus, ReadTaskDue, nowForDeadlines);
+                    taskRows.Children.Insert(0, new TextBlock
+                    {
+                        Text = $"Загруженные задачи · просрочено {deadlineSummary.Overdue} · в ближайшие 24 ч {deadlineSummary.DueSoon} · без срока {deadlineSummary.Unscheduled} · завершено или отменено {deadlineSummary.Finished}{(tasksMayBeIncomplete ? " · выборка неполна" : "")}",
+                        Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap
+                    });
                     // Each task is placed in its own panel so the order can change without rebuilding its controls.
                     var taskPanels = new Dictionary<Guid, StackPanel>();
                     deadlineOrder.Checked += (_, _) => ReorderTaskPanels(orderedTasks);
@@ -8937,7 +8943,7 @@ try {
                                 Text = deadlineState == TaskDeadlineState.Overdue ? "Срок истёк" : "Срок в ближайшие 24 часа",
                                 Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap
                             });
-                        currentTaskPanel.Children.Add(new TextBlock { Text = $"{taskTitle} · {taskState} · приоритет {taskPriority}{(string.IsNullOrWhiteSpace(assignee) ? "" : " · " + assignee)}{dueLabel}\n{taskDescription}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        currentTaskPanel.Children.Add(new TextBlock { Text = $"{taskTitle} · {taskState} · приоритет {TaskDeadlineAssessment.PriorityLabel(taskPriority)}{(string.IsNullOrWhiteSpace(assignee) ? "" : " · " + assignee)}{dueLabel}\n{taskDescription}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
                         if (task.TryGetProperty("dependsOn", out var prerequisitesValue) && prerequisitesValue.ValueKind == JsonValueKind.Array && prerequisitesValue.GetArrayLength() > 0)
                         {
                             var prerequisiteNames = prerequisitesValue.EnumerateArray().Where(x => x.TryGetGuid(out _)).Select(x => tasks.FirstOrDefault(candidate => candidate.TryGetProperty("id", out var candidateId) && candidateId.TryGetGuid(out var candidateGuid) && candidateGuid == x.GetGuid())).Select(candidate => candidate.ValueKind == JsonValueKind.Object && candidate.TryGetProperty("title", out var candidateTitle) ? candidateTitle.GetString() ?? "Задача" : "Удалённая задача");

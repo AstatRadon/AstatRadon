@@ -4,6 +4,28 @@ public enum TaskDeadlineState { Unscheduled, Finished, Overdue, DueSoon, Schedul
 
 public static class TaskDeadlineAssessment
 {
+    public sealed record Summary(int Overdue, int DueSoon, int Scheduled, int Unscheduled, int Finished);
+
+    public static string PriorityLabel(int priority) => priority switch
+    {
+        1 => "Высокий",
+        2 => "Обычный",
+        3 => "Низкий",
+        _ => "Неизвестный"
+    };
+
+    public static Summary Summarize<T>(IEnumerable<T> tasks, Func<T, string> status,
+        Func<T, DateTimeOffset?> dueAt, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(tasks);
+        ArgumentNullException.ThrowIfNull(status);
+        ArgumentNullException.ThrowIfNull(dueAt);
+        var counts = new int[5];
+        foreach (var task in tasks) counts[(int)Evaluate(status(task), dueAt(task), now)]++;
+        return new(counts[(int)TaskDeadlineState.Overdue], counts[(int)TaskDeadlineState.DueSoon],
+            counts[(int)TaskDeadlineState.Scheduled], counts[(int)TaskDeadlineState.Unscheduled],
+            counts[(int)TaskDeadlineState.Finished]);
+    }
     public static IReadOnlyList<T> Order<T>(IEnumerable<T> tasks, Func<T, string> status,
         Func<T, DateTimeOffset?> dueAt, Func<T, int> priority, DateTimeOffset now)
     {

@@ -145,6 +145,10 @@ Check(TaskDeadlineAssessment.Evaluate("open", deadlineNow, deadlineNow) == TaskD
 var deadlineTasks = new[] { ("later", (DateTimeOffset?)deadlineNow.AddDays(3), "open"),
     ("finished", (DateTimeOffset?)deadlineNow.AddDays(-2), "done"), ("late", (DateTimeOffset?)deadlineNow.AddDays(-1), "open"),
     ("soon", (DateTimeOffset?)deadlineNow.AddHours(1), "open"), ("none", (DateTimeOffset?)null, "open") };
+var deadlineSummaryTest = TaskDeadlineAssessment.Summarize(deadlineTasks, t => t.Item3, t => t.Item2, deadlineNow);
+Check(deadlineSummaryTest.Overdue == 1 && deadlineSummaryTest.Finished == 1 &&
+      deadlineSummaryTest.Unscheduled == 1 && TaskDeadlineAssessment.PriorityLabel(1) == "Высокий" &&
+      TaskDeadlineAssessment.PriorityLabel(99) == "Неизвестный", "Deadline summary and priority labels");
 Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ => 2, deadlineNow)
     .Select(t => t.Item1).SequenceEqual(["late", "soon", "later", "none", "finished"]),
     "Task deadline ordering keeps finished tasks last");
