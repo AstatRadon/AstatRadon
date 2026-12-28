@@ -27,7 +27,9 @@ public static class ReportContentIntegrity
 
     public static bool Verify(string content, string? expectedSha256)
     {
-        if (expectedSha256 is null || expectedSha256.Length != 64) return false;
+        // Report comparisons accept at most this many characters. Reject oversized
+        // inputs before allocating a UTF-8 copy for hashing.
+        if (content is null || content.Length > 250000 || expectedSha256 is null || expectedSha256.Length != 64) return false;
         byte[] expected;
         try { expected = Convert.FromHexString(expectedSha256); }
         catch (FormatException) { return false; }

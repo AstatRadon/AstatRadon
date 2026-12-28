@@ -2908,3 +2908,7 @@ reference checks remain authoritative. Windows Desktop Release build passed.
 
 The static candidate verifier rejects case-insensitive duplicate JSON properties
 before conversion. Local candidate packaging and rejection tests passed.
+
+## ASTAT BLACK OPS — размер проверяемого отчёта
+
+Проверка SHA-256 отклоняет текст длиннее лимита сравнения в 250 000 символов до выделения буфера UTF-8. Добавлена проверка граничного размера.

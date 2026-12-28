@@ -331,6 +331,15 @@ Check(ReportContentIntegrity.Verify(reportText, reportHash.ToLowerInvariant()) &
     !ReportContentIntegrity.Verify(reportText, reportHash + "00") &&
     !ReportContentIntegrity.Verify(reportText, new string('Z', 64)) &&
     !ReportContentIntegrity.Verify(reportText, null), "Report content integrity validates UTF-8 and rejects tampering");
+{
+    var maximum = new string('я', 250000);
+    var maximumHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(maximum)));
+    var oversized = maximum + "я";
+    var oversizedHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(oversized)));
+    Check(ReportContentIntegrity.Verify(maximum, maximumHash) &&
+          !ReportContentIntegrity.Verify(oversized, oversizedHash),
+        "Report integrity enforces the comparison size limit before hashing");
+}
 
 using (var exportedReport = new MemoryStream(Encoding.UTF8.GetBytes(reportText)))
     Check(await ReportContentIntegrity.VerifyExportAsync(exportedReport, reportHash), "Export verification checks exact UTF-8 bytes");
