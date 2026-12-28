@@ -3030,7 +3030,7 @@ app.MapGet("/account/admin/black-ops/access-history/{accountId:guid}", async (Gu
     if (actor.Value.Role != "Owner" || ownerAccountId != actor.Value.Id)
         return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var command = db.CreateCommand("""
-        SELECT h.role_key,h.enabled,h.reason,h.revoked_sessions,h.created_at,a.name
+        SELECT h.role_key,h.enabled,h.reason,h.revoked_sessions,h.created_at,a.name,h.permissions_before,h.permissions_after
         FROM astatradon.black_ops_access_audit h JOIN astatradon.accounts a ON a.id=h.actor
         WHERE h.account=$1 ORDER BY h.created_at DESC,h.id DESC LIMIT 100
         """);
@@ -3039,7 +3039,8 @@ app.MapGet("/account/admin/black-ops/access-history/{accountId:guid}", async (Gu
     var entries = new List<object>();
     while (await reader.ReadAsync(ct)) entries.Add(new {
         role = reader.GetString(0), enabled = reader.GetBoolean(1), reason = reader.GetString(2),
-        revokedSessions = reader.GetInt32(3), createdAt = reader.GetDateTime(4), actor = reader.GetString(5)
+        revokedSessions = reader.GetInt32(3), createdAt = reader.GetDateTime(4), actor = reader.GetString(5),
+        permissionsBefore = reader.GetFieldValue<string[]>(6), permissionsAfter = reader.GetFieldValue<string[]>(7)
     });
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(entries);

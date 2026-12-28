@@ -9552,11 +9552,20 @@ try {
                             var history = await account.GetBlackOperationsAccessHistoryAsync(user.AccountId);
                             foreach (var item in history)
                             {
-                                var action = item.TryGetProperty("enabled", out var state) && state.GetBoolean() ? "Выдан" : "Отозван";
+                                string[] Permissions(string key) => item.TryGetProperty(key, out var array) && array.ValueKind == JsonValueKind.Array
+                                    ? array.EnumerateArray().Where(value => value.ValueKind == JsonValueKind.String).Select(value => value.GetString()!).ToArray()
+                                    : Array.Empty<string>();
+                                var before = Permissions("permissionsBefore");
+                                var after = Permissions("permissionsAfter");
+                                var added = after.Except(before, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+                                var removed = before.Except(after, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+                                var action = item.TryGetProperty("enabled", out var state) && state.GetBoolean() ? "Доступ включён" : "Доступ отключён";
                                 var actor = item.TryGetProperty("actor", out var by) ? by.GetString() : "Owner";
                                 var why = item.TryGetProperty("reason", out var whyValue) ? whyValue.GetString() : "";
                                 var when = item.TryGetProperty("createdAt", out var at) && at.TryGetDateTime(out var date) ? date.ToLocalTime().ToString("g") : "";
-                                accessRows.Children.Add(new TextBlock { Text = $"{user.UserName}: {action} · {when} · {actor} · {why}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                                var changes = (added.Length > 0 ? "\nДобавлены: " + string.Join(", ", added) : "") +
+                                    (removed.Length > 0 ? "\nУдалены: " + string.Join(", ", removed) : "");
+                                accessRows.Children.Add(new TextBlock { Text = $"{user.UserName}: {action} · {when} · {actor} · {why}{changes}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
                             }
                             if (history.Count == 0) status.Text = "История изменений для этого аккаунта пуста.";
                         }
