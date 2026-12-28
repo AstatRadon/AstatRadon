@@ -18,7 +18,25 @@ foreach ($item in @($rootItem, $manifestItem)) {
 }
 if ($manifestItem.PSIsContainer -or $manifestItem.Length -gt 16384) { throw 'Invalid manifest file.' }
 
-$manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+# ConvertFrom-Json can silently collapse duplicate names. Check the original JSON first.
+$manifestText = Get-Content -LiteralPath $manifestPath -Raw
+$jsonOptions = [System.Text.Json.JsonDocumentOptions]::new()
+$jsonOptions.MaxDepth = 8
+$parsed = [System.Text.Json.JsonDocument]::Parse([string]$manifestText, $jsonOptions)
+function Assert-UniqueJsonNames([System.Text.Json.JsonElement]$element) {
+    if ($element.ValueKind -eq [System.Text.Json.JsonValueKind]::Object) {
+        $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        foreach ($property in $element.EnumerateObject()) {
+            if (!$names.Add($property.Name)) { throw 'Duplicate JSON property.' }
+            Assert-UniqueJsonNames $property.Value
+        }
+    } elseif ($element.ValueKind -eq [System.Text.Json.JsonValueKind]::Array) {
+        foreach ($value in $element.EnumerateArray()) { Assert-UniqueJsonNames $value }
+    }
+}
+try { Assert-UniqueJsonNames $parsed.RootElement } finally { $parsed.Dispose() }
+
+$manifest = $manifestText | ConvertFrom-Json
 if ($manifest.schema -cne 'astatradon.blackops.site-candidate.v1' -or @($manifest.files).Count -ne $expected.Count) {
     throw 'Invalid BLACK OPS candidate manifest.'
 }

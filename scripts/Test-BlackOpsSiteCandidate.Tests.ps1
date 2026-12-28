@@ -22,6 +22,12 @@ try {
         if (!$rejected) { throw "Accepted invalid candidate: $caseName" }
         Write-Output "PASS $caseName"
     }
+    $validJson = Get-Content -LiteralPath $manifestPath -Raw
+    $duplicateJson = $validJson.Replace('"schema":', '"SCHEMA": "ignored", "schema":')
+    if ($duplicateJson -eq $validJson) { throw 'Duplicate-property fixture was not created.' }
+    Set-Content -LiteralPath $manifestPath -Value $duplicateJson
+    Assert-Rejected 'case-insensitive duplicate JSON property'
+    Set-Content -LiteralPath $manifestPath -Value $validJson
     $manifest.files[0].path = '../outside'
     $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath
     Assert-Rejected 'path traversal'

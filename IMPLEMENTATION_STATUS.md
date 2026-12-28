@@ -2903,3 +2903,8 @@ Core Release build passed. Added regression coverage.
 Desktop checks report size and citation syntax before offering server storage.
 Invalid drafts remain available for local export. Server authorization and
 reference checks remain authoritative. Windows Desktop Release build passed.
+
+## BLACK OPS · site manifest validation
+
+The static candidate verifier rejects case-insensitive duplicate JSON properties
+before conversion. Local candidate packaging and rejection tests passed.
