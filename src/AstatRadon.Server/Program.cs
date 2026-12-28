@@ -4318,6 +4318,8 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
     var authorization = ctx.Request.Headers.Authorization.ToString();
     if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50) return Results.Unauthorized();
     bool custom = request.TemplateId == "custom_v1";
+    if (!custom && request.Steps is { Length: > 0 })
+        return Results.BadRequest(new { error = "unexpected_custom_workflow_steps" });
     if (custom && !AstatRadon.Core.Tools.CustomWorkflowDefinition.IsValid(request.Steps))
         return Results.BadRequest(new { error = "invalid_custom_workflow" });
     var steps = request.TemplateId switch

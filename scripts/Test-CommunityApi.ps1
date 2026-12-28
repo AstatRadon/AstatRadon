@@ -1435,6 +1435,8 @@ $probe$;
         Assert-Status $malwareTaskCancelled 200 'BLACK OPS lead can resolve a malware static triage task in the integration fixture'
     }
     Write-Output 'PASS malware static triage template creates five bounded tasks, four dependency edges and nine audit events without sample execution'
+    $mixedTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipHttpErrorCheck -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"division_handoff_v1","steps":[{"title":"Unexpected"}]}'
+    Assert-Status $mixedTemplate 400 'Built-in workflow rejects conflicting custom steps'
     $divisionTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"division_handoff_v1"}'
     Assert-Status $divisionTemplate 201 'BLACK OPS lead can create the division handoff workflow'
     $divisionTasks=@(($divisionTemplate.Content|ConvertFrom-Json).tasks)
