@@ -11,6 +11,22 @@ spec.loader.exec_module(rotation)
 
 
 class RotationTests(unittest.TestCase):
+    def test_incomplete_pairs_block_review_and_apply(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            identity = root / "identity"
+            identity.write_text("fixture")
+            archive = root / "unpaired.age"
+            manifest = root / "unpaired.age.sha256"
+            for missing in ("manifest", "archive"):
+                archive.unlink(missing_ok=True)
+                manifest.unlink(missing_ok=True)
+                (archive if missing == "manifest" else manifest).write_text("fixture")
+                for mode in ([], ["--apply"], ["--check-health"]):
+                    with self.subTest(missing=missing, mode=mode), patch("sys.argv", ["rotate", "--directory", temp, "--identity", str(identity), *mode]), patch.object(rotation.verifier, "verify") as verify:
+                        self.assertEqual(rotation.main(), 1)
+                        verify.assert_not_called()
+
     def test_health_rejects_unpaired_backup_files(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

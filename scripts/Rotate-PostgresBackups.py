@@ -47,18 +47,18 @@ def main():
     directory = args.directory.resolve(strict=True)
     if not directory.is_dir() or directory == Path(directory.anchor) or not args.identity.is_file():
         parser.error("Use a dedicated backup directory and an existing identity file")
-    if args.check_health:
-        # A missing archive or manifest must not be hidden by a newer healthy pair.
-        for path in directory.glob("*.age"):
-            manifest = path.with_name(path.name + ".sha256")
-            if path.is_symlink() or not path.is_file() or manifest.is_symlink() or not manifest.is_file():
-                print("Incomplete or unsafe backup pair: " + path.name, file=sys.stderr)
-                return 1
-        for manifest in directory.glob("*.age.sha256"):
-            archive = manifest.with_name(manifest.name[:-7])
-            if not archive.is_file() or manifest.is_symlink() or not manifest.is_file():
-                print("Incomplete or unsafe backup pair: " + manifest.name, file=sys.stderr)
-                return 1
+    # A missing archive or manifest must not be hidden by a newer healthy pair,
+    # including during an apply run.
+    for path in directory.glob("*.age"):
+        manifest = path.with_name(path.name + ".sha256")
+        if path.is_symlink() or not path.is_file() or manifest.is_symlink() or not manifest.is_file():
+            print("Incomplete or unsafe backup pair: " + path.name, file=sys.stderr)
+            return 1
+    for manifest in directory.glob("*.age.sha256"):
+        archive = manifest.with_name(manifest.name[:-7])
+        if not archive.is_file() or manifest.is_symlink() or not manifest.is_file():
+            print("Incomplete or unsafe backup pair: " + manifest.name, file=sys.stderr)
+            return 1
     cutoff = time.time() - 30 * 86400
     expired = candidates(directory, cutoff)
     # Keep the newest archive even when all backups are old.
