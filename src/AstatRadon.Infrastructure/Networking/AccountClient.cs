@@ -801,6 +801,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 
     public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsTaskCursorPageAsync(Guid operationId, Guid? afterId, CancellationToken ct = default)
     {
+        if (afterId == Guid.Empty) throw new ArgumentException("Invalid task cursor.", nameof(afterId));
         var cursor = afterId is Guid id ? $"&afterId={id:D}" : "";
         using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get,
             $"black-ops/operations/{operationId:D}/tasks?cursor=true{cursor}", null, ct);

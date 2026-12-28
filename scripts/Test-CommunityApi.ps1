@@ -1304,6 +1304,10 @@ $probe$;
     Assert-Status $invalidCursor 400 'Invalid task cursor rejected'
     $expiredCursor=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks?cursor=true&afterId=$([Guid]::NewGuid())") -Method Get -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
     Assert-Status $expiredCursor 409 'Unknown task cursor rejected'
+    $emptyCursor=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks?cursor=true&afterId=00000000-0000-0000-0000-000000000000") -Method Get -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    if ($emptyCursor.StatusCode -ne 400) { throw "Empty task cursor must be rejected." }
+    $repeatedCursor=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks?cursor=true&afterId=$cursorId&afterId=$cursorId") -Method Get -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    if ($repeatedCursor.StatusCode -ne 400) { throw "Repeated task cursor must be rejected." }
     $mixedCursor=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks?cursor=true&offset=0") -Method Get -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
     Assert-Status $mixedCursor 400 'Mixed task pagination rejected'
     $taskPageResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks?offset=0") -SkipCertificateCheck -Headers $otherHeaders

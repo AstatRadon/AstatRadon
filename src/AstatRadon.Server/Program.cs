@@ -4168,7 +4168,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
     Guid? afterId = null;
     if (ctx.Request.Query.TryGetValue("afterId", out var cursor))
     {
-        if (!cursorPaging || !Guid.TryParse(cursor, out var parsedId))
+        if (!cursorPaging || cursor.Count != 1 || !Guid.TryParse(cursor, out var parsedId) || parsedId == Guid.Empty)
             return Results.BadRequest(new { error = "invalid_task_cursor" });
         afterId = parsedId;
     }
