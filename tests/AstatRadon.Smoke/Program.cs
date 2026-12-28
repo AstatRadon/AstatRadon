@@ -510,6 +510,12 @@ using (var reviewMaterials = System.Text.Json.JsonDocument.Parse($$"""[{"id":"{{
         "Report distinguishes cited material review status and missing records");
 }
 var reportCoverage = ReportCitationValidator.GetFindingCoverage($"[MATERIAL {citationId}] [MATERIAL {citationId}] [EVENT 99]", [$"MATERIAL|{citationId}", "EVENT|42"]);
+var combinedReportCoverage = ReportCitationValidator.GetSectionCoverage(
+    [$"[MATERIAL {citationId}] [EVENT 0042]", $"[MATERIAL {citationId}] [EVENT 99]", "[EVENT 42]"],
+    [$"MATERIAL|{citationId}", "EVENT|42", "EVENT|43"]);
+Check(combinedReportCoverage.KnownCount == 3 && combinedReportCoverage.ReferencedCount == 2 &&
+      combinedReportCoverage.Unreferenced.SequenceEqual(new[] { "EVENT|43" }),
+    "Report section coverage counts distinct known references across sections");
 Check(reportCoverage.KnownCount == 2 && reportCoverage.ReferencedCount == 1 && reportCoverage.Unreferenced.SequenceEqual(new[] { "EVENT|42" }),
     "Report coverage counts distinct known references only");
 var normalizedReferences = ReportCitationValidator.ExtractReferences("[EVENT 0042] [EVENT 42]");

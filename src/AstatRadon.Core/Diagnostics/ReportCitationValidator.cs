@@ -137,6 +137,21 @@ public static class ReportCitationValidator
 
     public sealed record CitationCoverage(int KnownCount, int ReferencedCount, IReadOnlyList<string> Unreferenced);
 
+    public static CitationCoverage GetSectionCoverage(IEnumerable<string> sections, IEnumerable<string> knownReferences)
+    {
+        ArgumentNullException.ThrowIfNull(sections);
+        ArgumentNullException.ThrowIfNull(knownReferences);
+        var known = new HashSet<string>(knownReferences, StringComparer.OrdinalIgnoreCase);
+        var cited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var section in sections)
+        {
+            ArgumentNullException.ThrowIfNull(section);
+            if (section.Length > 8000) throw new ArgumentException("Раздел отчёта превышает лимит.", nameof(sections));
+            cited.UnionWith(ExtractReferences(section).Where(known.Contains));
+        }
+        return new(known.Count, cited.Count, known.Except(cited, StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray());
+    }
+
     // Coverage describes references in the supplied findings only, not the truth of conclusions.
     public static CitationCoverage GetFindingCoverage(string findings, IEnumerable<string> knownReferences)
     {

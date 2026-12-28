@@ -6594,6 +6594,8 @@ try {
                         var coverage = AstatRadon.Core.Diagnostics.ReportCitationValidator.GetFindingCoverage(findingsInput.Text, knownCitations);
                         var summaryCoverage = AstatRadon.Core.Diagnostics.ReportCitationValidator.GetFindingCoverage(summaryInput.Text, knownCitations);
                         var limitationsCoverage = AstatRadon.Core.Diagnostics.ReportCitationValidator.GetFindingCoverage(limitationsInput.Text, knownCitations);
+                        var combinedCoverage = AstatRadon.Core.Diagnostics.ReportCitationValidator.GetSectionCoverage(
+                            [summaryInput.Text, findingsInput.Text, limitationsInput.Text], knownCitations);
                         var unreferencedFindingLines = AstatRadon.Core.Diagnostics.ReportCitationValidator.FindUnreferencedFindingLines(
                             findingsInput.Text, knownCitations);
                         var materialReviews = AstatRadon.Core.Diagnostics.ReportCitationValidator.GetCitedMaterialReviews(
@@ -6605,6 +6607,7 @@ try {
                         report.AppendLine("## Ссылки выводов на записи");
                         report.AppendLine($"Записей в выгрузке: {coverage.KnownCount}; упомянуто в выводах: {coverage.ReferencedCount}.");
                         report.AppendLine($"Различных записей в резюме: {summaryCoverage.ReferencedCount}; в методике и ограничениях: {limitationsCoverage.ReferencedCount}. Счётчики разделов могут пересекаться.");
+                        report.AppendLine($"Уникальных записей во всех трёх разделах: {combinedCoverage.ReferencedCount}.");
                         if (unreferencedFindingLines.Count > 0)
                         {
                             report.AppendLine($"Строки выводов без ссылки на запись выгрузки (до 50): {string.Join(", ", unreferencedFindingLines.Take(50))}.");
