@@ -2183,6 +2183,10 @@ var pngFixture = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAA
 var pngStructure = PngStructureInspector.Inspect(pngFixture);
 Check(pngStructure.Width == 1 && pngStructure.Height == 1 && pngStructure.HasEnd, "PNG structure reads dimensions and end marker");
 Check(pngStructure.StructureWarnings.Count == 0, "Valid PNG has no structural warnings");
+var pngWithMetadata = pngFixture[..^12].Concat(new byte[] { 0, 0, 0, 1, 116, 69, 88, 116, 65, 0, 0, 0, 0 }).Concat(pngFixture[^12..]).ToArray();
+var metadataLocation = PngStructureInspector.Inspect(pngWithMetadata).MetadataLocations.Single();
+Check(metadataLocation.Type == "tEXt" && metadataLocation.Offset == pngFixture.Length - 12 &&
+      metadataLocation.DataLength == 1 && !metadataLocation.CrcValid, "PNG reports metadata offsets and CRC status");
 var invalidColorPng = (byte[])pngFixture.Clone();
 invalidColorPng[25] = 7;
 Check(PngStructureInspector.Inspect(invalidColorPng).StructureWarnings.Count > 0, "PNG flags invalid color type");

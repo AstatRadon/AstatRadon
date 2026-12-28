@@ -4094,7 +4094,9 @@ public sealed class MainWindow : Window
                             if (data.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
                             {
                                 var png = PngStructureInspector.Inspect(data);
-                                output.Text = $"SHA-256: {Convert.ToHexString(SHA256.HashData(data))}\nPNG: {png.Width} × {png.Height}\nГлубина: {png.BitDepth} · тип цвета: {png.ColorType}\nБлоков: {png.ChunkCount} · ошибок CRC: {png.CrcErrors}\nМетаданные: {string.Join(", ", png.MetadataChunks)}\nIEND: {png.HasEnd} · байт после IEND: {png.TrailingBytes}\nСтруктурные предупреждения: {string.Join("; ", png.StructureWarnings)}\nСодержимое метаданных не извлекается.";
+                                var locations = string.Join("\n", png.MetadataLocations.Select(chunk =>
+                                    $"{chunk.Type} · смещение 0x{chunk.Offset:X} · {chunk.DataLength} байт · CRC {(chunk.CrcValid ? "OK" : "ошибка")}"));
+                                output.Text = $"SHA-256: {Convert.ToHexString(SHA256.HashData(data))}\nPNG: {png.Width} × {png.Height}\nГлубина: {png.BitDepth} · тип цвета: {png.ColorType}\nБлоков: {png.ChunkCount} · ошибок CRC: {png.CrcErrors}\nМетаданные: {string.Join(", ", png.MetadataChunks)}\n{locations}\nIEND: {png.HasEnd} · байт после IEND: {png.TrailingBytes}\nСтруктурные предупреждения: {string.Join("; ", png.StructureWarnings)}\nСодержимое метаданных не извлекается.";
                             }
                             else
                                 output.Text = $"SHA-256: {Convert.ToHexString(SHA256.HashData(data))}\n{JpegExifInspector.InspectJpegExif(file.Name, data)}";

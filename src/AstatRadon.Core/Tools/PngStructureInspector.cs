@@ -7,7 +7,9 @@ public sealed record PngStructure(int Width, int Height, byte BitDepth, byte Col
     int ChunkCount, int CrcErrors, IReadOnlyList<string> MetadataChunks, bool HasEnd, int TrailingBytes)
 {
     public IReadOnlyList<string> StructureWarnings { get; init; } = [];
+    public IReadOnlyList<PngMetadataChunk> MetadataLocations { get; init; } = [];
 }
+public sealed record PngMetadataChunk(string Type, int Offset, int DataLength, bool CrcValid);
 
 /// <summary>Inspects PNG container structure without decompressing or executing content.</summary>
 public static class PngStructureInspector
@@ -28,6 +30,7 @@ public static class PngStructureInspector
         bool end = false, imageData = false, imageDataEnded = false, palette = false;
         var warnings = new HashSet<string>(StringComparer.Ordinal);
         var metadata = new HashSet<string>(StringComparer.Ordinal);
+        var locations = new List<PngMetadataChunk>();
         while (position < bytes.Length)
         {
             if (++count > 10000 || bytes.Length - position < 12)
@@ -77,8 +80,13 @@ public static class PngStructureInspector
             uint crc = uint.MaxValue;
             foreach (byte b in bytes.Slice(position + 4, size + 4))
                 crc = CrcTable[(crc ^ b) & 255] ^ (crc >> 8);
-            if (~crc != BinaryPrimitives.ReadUInt32BigEndian(bytes.Slice(position + 8 + size, 4))) errors++;
-            if (type is "tEXt" or "zTXt" or "iTXt" or "eXIf" or "tIME") metadata.Add(type);
+            bool crcValid = ~crc == BinaryPrimitives.ReadUInt32BigEndian(bytes.Slice(position + 8 + size, 4));
+            if (!crcValid) errors++;
+            if (type is "tEXt" or "zTXt" or "iTXt" or "eXIf" or "tIME")
+            {
+                metadata.Add(type);
+                locations.Add(new(type, position, size, crcValid));
+            }
             position += size + 12;
             if (type == "IEND")
             {
@@ -90,6 +98,6 @@ public static class PngStructureInspector
         if (color == 3 && !palette) warnings.Add("Для индексированного цвета отсутствует PLTE.");
         if (!end) warnings.Add("IEND отсутствует.");
         return new(width, height, depth, color, count, errors, metadata.Order(StringComparer.Ordinal).ToArray(), end, bytes.Length - position)
-        { StructureWarnings = warnings.Order(StringComparer.Ordinal).ToArray() };
+        { StructureWarnings = warnings.Order(StringComparer.Ordinal).ToArray(), MetadataLocations = locations };
     }
 }
