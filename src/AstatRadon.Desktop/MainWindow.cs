@@ -6608,6 +6608,15 @@ try {
                         report.AppendLine($"Записей в выгрузке: {coverage.KnownCount}; упомянуто в выводах: {coverage.ReferencedCount}.");
                         report.AppendLine($"Различных записей в резюме: {summaryCoverage.ReferencedCount}; в методике и ограничениях: {limitationsCoverage.ReferencedCount}. Счётчики разделов могут пересекаться.");
                         report.AppendLine($"Уникальных записей во всех трёх разделах: {combinedCoverage.ReferencedCount}.");
+                        report.AppendLine($"Не упомянуто ни в одном разделе: {combinedCoverage.Unreferenced.Count}.");
+                        if (combinedCoverage.Unreferenced.Count > 0)
+                        {
+                            report.AppendLine("Записи без ссылок во всех разделах (до 50):");
+                            foreach (var reference in combinedCoverage.Unreferenced.Take(50))
+                                report.AppendLine("- " + AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(reference));
+                            if (combinedCoverage.Unreferenced.Count > 50)
+                                report.AppendLine($"Ещё записей: {combinedCoverage.Unreferenced.Count - 50}.");
+                        }
                         if (unreferencedFindingLines.Count > 0)
                         {
                             report.AppendLine($"Строки выводов без ссылки на запись выгрузки (до 50): {string.Join(", ", unreferencedFindingLines.Take(50))}.");
