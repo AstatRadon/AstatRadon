@@ -3462,10 +3462,11 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
     var digest=Convert.ToHexString(SHA256.HashData(plaintext));
     if(string.IsNullOrWhiteSpace(request.Sha256)||!string.Equals(request.Sha256.Trim(),digest,StringComparison.OrdinalIgnoreCase)){CryptographicOperations.ZeroMemory(plaintext);return Results.BadRequest(new{error="black_vault_sha256_mismatch"});}
     BlackVaultEncryption.EncryptedPayload encryptedName,encryptedContent;
+    var nameBytes=Encoding.UTF8.GetBytes(fileName!);
     try{
-        encryptedName=BlackVaultEncryption.Encrypt(Encoding.UTF8.GetBytes(fileName!),keyRing.ActiveKey.Span,materialId,"filename");
+        encryptedName=BlackVaultEncryption.Encrypt(nameBytes,keyRing.ActiveKey.Span,materialId,"filename");
         encryptedContent=BlackVaultEncryption.Encrypt(plaintext,keyRing.ActiveKey.Span,materialId,"content");
-    }finally{CryptographicOperations.ZeroMemory(plaintext);}
+    }finally{CryptographicOperations.ZeroMemory(plaintext);CryptographicOperations.ZeroMemory(nameBytes);}
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
     await using(var operationLock=new NpgsqlCommand("SELECT id FROM astatradon.black_ops_operations WHERE id=$1 AND status<>'closed' FOR UPDATE",connection,transaction)){
         Add(operationLock,operationId);
