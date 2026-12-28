@@ -11,6 +11,22 @@ spec.loader.exec_module(rotation)
 
 
 class RotationTests(unittest.TestCase):
+    def test_health_rejects_unpaired_backup_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            identity = root / "identity"
+            identity.write_text("fixture")
+            args = ["rotate", "--directory", temp, "--identity", str(identity), "--check-health"]
+            archive = root / "backup.age"
+            manifest = root / "backup.age.sha256"
+            with patch("sys.argv", args), patch.object(rotation.verifier, "verify") as verify:
+                archive.write_bytes(b"fixture")
+                self.assertEqual(rotation.main(), 1)
+                archive.unlink()
+                manifest.write_text("fixture")
+                self.assertEqual(rotation.main(), 1)
+                verify.assert_not_called()
+
     def test_scheduled_review_is_read_only(self):
         root = Path(__file__).resolve().parents[1]
         service = (root / "docs/systemd/astatradon-backup-retention.service").read_text()
