@@ -53,6 +53,10 @@ try {
         $legalHtml = Get-ZipEntryText $website $legalPage.Path
         try { $null=Assert-ApprovedPublicLegalHtml -Document $legalPage.Key -Html $legalHtml -ExpectedVersion ([string]$legalVersions[$legalPage.Key]) }
         catch { throw "Website release contains unapproved or mismatched legal copy at $($legalPage.Path): $($_.Exception.Message)" }
+        $englishPath = $legalPage.Path.Replace('/index.html', '/en/index.html')
+        $englishHtml = Get-ZipEntryText $website $englishPath
+        try { $null=Assert-ApprovedPublicLegalHtml -Document $legalPage.Key -Html $englishHtml -ExpectedVersion ([string]$legalVersions[$legalPage.Key]) -Language en }
+        catch { throw "Website release contains unapproved or mismatched legal copy at $englishPath" }
     }
 
     $release = Get-ZipEntryText $website 'download/release.json' | ConvertFrom-Json
