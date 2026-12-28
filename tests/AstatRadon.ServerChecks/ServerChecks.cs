@@ -2031,14 +2031,22 @@ internal static class ServerChecks
             ("Device Trust login", new[] { "/auth/device/login", "/AUTH/DEVICE/LOGIN/", "/auth/device/%6cogin" }, "/auth/device/login")
         })
         {
+            // Earlier authentication tests may have exhausted this route's bucket.
+            // Give each route family a fresh limiter while retaining the same limit.
+            await using var deviceHost = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+                builder.UseContentRoot(Path.Combine(sourceRoot, "AstatRadon.Server"))
+                    .UseSetting("ConnectionStrings:Accounts", "")
+                    .UseSetting("PublicOrigin", "https://status-check.test")
+                    .UseSetting("AuthenticationRateLimit:RequestsPerMinute", "3"));
+            using var deviceHttp = deviceHost.CreateClient(new() { BaseAddress = new Uri("https://status-check.test") });
             foreach (var path in paths)
             {
-                using var allowedDeviceAttempt = await http.PostAsync(path,
+                using var allowedDeviceAttempt = await deviceHttp.PostAsync(path,
                     new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
                 if (allowedDeviceAttempt.StatusCode != HttpStatusCode.ServiceUnavailable)
                     throw new InvalidOperationException($"{label} route variant {path} did not reach the protected endpoint: {allowedDeviceAttempt.StatusCode}");
             }
-            using var throttledDeviceAttempt = await http.PostAsync(canonicalPath,
+            using var throttledDeviceAttempt = await deviceHttp.PostAsync(canonicalPath,
                 new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
             if (throttledDeviceAttempt.StatusCode != HttpStatusCode.TooManyRequests)
                 throw new InvalidOperationException($"{label} endpoint did not enforce the configured limit across route variants: {throttledDeviceAttempt.StatusCode}");
