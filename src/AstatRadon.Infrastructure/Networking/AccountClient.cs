@@ -384,6 +384,15 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+    public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsAccessHistoryPageAsync(Guid accountId, long? beforeId, CancellationToken ct = default)
+    {
+        if (beforeId is <= 0) throw new ArgumentOutOfRangeException(nameof(beforeId));
+        var cursor = beforeId.HasValue ? $"?beforeId={beforeId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : "";
+        using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get,
+            $"account/admin/black-ops/access-history/{accountId:D}{cursor}", null, ct);
+        return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+    }
+
 	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsAccessHistoryAsync(Guid accountId, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get,

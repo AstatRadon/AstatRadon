@@ -9549,7 +9549,15 @@ try {
                     {
                         try
                         {
-                            var history = await account.GetBlackOperationsAccessHistoryAsync(user.AccountId);
+                            var historyPanel = new StackPanel { Spacing = 6 };
+                            var historyEntries = new StackPanel { Spacing = 6 };
+                            historyPanel.Children.Add(historyEntries);
+                            accessRows.Children.Add(historyPanel);
+                            long? beforeId = null;
+                            var moreHistory = new Button { Content = "Загрузить более ранние записи" };
+                            async Task LoadHistory()
+                            {
+                            var history = await account.GetBlackOperationsAccessHistoryPageAsync(user.AccountId, beforeId);
                             foreach (var item in history)
                             {
                                 string[] Permissions(string key) => item.TryGetProperty(key, out var array) && array.ValueKind == JsonValueKind.Array
@@ -9565,9 +9573,21 @@ try {
                                 var when = item.TryGetProperty("createdAt", out var at) && at.TryGetDateTime(out var date) ? date.ToLocalTime().ToString("g") : "";
                                 var changes = (added.Length > 0 ? "\nДобавлены: " + string.Join(", ", added) : "") +
                                     (removed.Length > 0 ? "\nУдалены: " + string.Join(", ", removed) : "");
-                                accessRows.Children.Add(new TextBlock { Text = $"{user.UserName}: {action} · {when} · {actor} · {why}{changes}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                                historyEntries.Children.Add(new TextBlock { Text = $"{user.UserName}: {action} · {when} · {actor} · {why}{changes}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
                             }
-                            if (history.Count == 0) status.Text = "История изменений для этого аккаунта пуста.";
+                            if (history.Count == 0 && beforeId is null) status.Text = "История изменений для этого аккаунта пуста.";
+                            if (history.Count > 0) beforeId = history[^1].GetProperty("id").GetInt64();
+                            moreHistory.Visibility = history.Count == 100 ? Visibility.Visible : Visibility.Collapsed;
+                            }
+                            moreHistory.Click += async (_, _) =>
+                            {
+                                moreHistory.IsEnabled = false;
+                                try { await LoadHistory(); }
+                                catch (Exception ex) { status.Text = "История недоступна: " + Explain(ex); }
+                                finally { moreHistory.IsEnabled = true; }
+                            };
+                            await LoadHistory();
+                            historyPanel.Children.Add(moreHistory);
                         }
                         catch (Exception ex) { status.Text = "История недоступна: " + Explain(ex); }
                     }));
