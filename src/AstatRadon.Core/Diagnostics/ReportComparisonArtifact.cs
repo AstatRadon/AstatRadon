@@ -19,14 +19,16 @@ public static class ReportComparisonArtifact
         {
             using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 32 });
             var root = doc.RootElement;
-            if (!UniqueJsonFields.AreUnique(root)) return false;
+            if (!UniqueJsonFields.AreUnique(root) ||
+                !HasFields(root, "format", "operationId", "comparedAtUtc", "before", "after", "UsedSingleRangeFallback", "Changes"))
+                return false;
             if (root.GetProperty("format").GetString() != "astatradon-report-comparison-v1" ||
                 root.GetProperty("operationId").GetGuid() != operationId ||
                 !root.GetProperty("comparedAtUtc").TryGetDateTimeOffset(out var comparedAt) ||
                 comparedAt.Offset != TimeSpan.Zero ||
                 !HasUtcDesignator(root.GetProperty("comparedAtUtc").GetString())) return false;
             static bool Matches(JsonElement e, int version, string? hash) =>
-                e.GetProperty("version").GetInt32() == version &&
+                HasFields(e, "version", "sha256") && e.GetProperty("version").GetInt32() == version &&
                 string.Equals(e.GetProperty("sha256").GetString(), hash, StringComparison.OrdinalIgnoreCase);
             if (!Matches(root.GetProperty("before"), beforeVersion, beforeHash) ||
                 !Matches(root.GetProperty("after"), afterVersion, afterHash)) return false;
@@ -39,6 +41,13 @@ public static class ReportComparisonArtifact
         {
             return false;
         }
+    }
+
+    private static bool HasFields(JsonElement element, params string[] fields)
+    {
+        if (element.ValueKind != JsonValueKind.Object) return false;
+        var actual = element.EnumerateObject().Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        return actual.SetEquals(fields);
     }
 
     private static bool HasUtcDesignator(string? timestamp) =>

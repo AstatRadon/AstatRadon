@@ -278,6 +278,12 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
     });
     bool VerifyArtifact(string value) => ReportComparisonArtifact.Verify(value, id, 1, before, HashReport(before), 2, after, HashReport(after));
     Check(VerifyArtifact(artifact), "Report comparison artifact verifies against source versions");
+    var extra = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
+    extra["unverifiedClaim"] = "verified";
+    Check(!VerifyArtifact(extra.ToJsonString()), "Report comparison rejects unverified top-level claims");
+    extra = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
+    extra["before"]!["unverifiedClaim"] = "verified";
+    Check(!VerifyArtifact(extra.ToJsonString()), "Report comparison rejects unverified version claims");
     var utcTimestamp = System.Text.Json.Nodes.JsonNode.Parse(artifact)!["comparedAtUtc"]!.GetValue<string>();
     var withoutOffset = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
     withoutOffset["comparedAtUtc"] = utcTimestamp[..^6];
