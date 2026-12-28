@@ -3940,6 +3940,16 @@ public sealed class MainWindow : Window
                         output.Text = string.Join("\n\n", results.Select(item => item.Comparison is { } c
                             ? $"{item.Name} · {(c.Matches ? "совпадает" : "расхождение")}\nБайт: {c.BytesRead}\nSHA-256: {c.ActualSha256}\nЭталон: {c.ExpectedSha256}"
                             : $"{item.Name} · ошибка: {item.Error}"));
+                        var exportBatch = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Пакетная проверка", Content = "Сохранить неподписанный JSON с результатами и именами файлов?", PrimaryButtonText = "Сохранить", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                        if (await exportBatch.ShowAsync() == ContentDialogResult.Primary)
+                        {
+                            var json = ForensicIntegrityBatch.Export(results, DateTimeOffset.UtcNow);
+                            var save = new FileSavePicker { SuggestedFileName = "astat-integrity-batch" };
+                            save.FileTypeChoices.Add("JSON", [".json"]);
+                            InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                            var destination = await save.PickSaveFileAsync();
+                            if (destination is not null) await FileIO.WriteTextAsync(destination, json);
+                        }
                         return;
                     }
                     var expected = await Prompt("Ожидаемый SHA-256 из независимого источника");

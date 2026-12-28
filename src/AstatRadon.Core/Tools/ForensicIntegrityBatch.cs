@@ -8,6 +8,36 @@ public static class ForensicIntegrityBatch
     public const int MaximumFiles = 100;
     public const long MaximumTotalBytes = 1024L * 1024 * 1024;
 
+    public static string Export(IReadOnlyList<IntegrityBatchResult> results, DateTimeOffset checkedAt)
+    {
+        ArgumentNullException.ThrowIfNull(results);
+        if (results.Count is < 1 or > MaximumFiles ||
+            results.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != results.Count)
+            throw new ArgumentException("Некорректный список результатов.");
+        var records = results.Select(item =>
+        {
+            if (string.IsNullOrWhiteSpace(item.Name) || item.Name.Length > 255 || item.Name.Any(char.IsControl) ||
+                item.Name.Contains('/') || item.Name.Contains('\\') || item.Name is "." or "..")
+                throw new ArgumentException("Некорректное имя файла.");
+            if (item.Comparison is { } comparison && item.Error is null)
+            {
+                using var document = System.Text.Json.JsonDocument.Parse(ForensicIntegrityManifest.Export(item.Name, comparison, checkedAt));
+                return document.RootElement.Clone();
+            }
+            if (item.Comparison is not null || string.IsNullOrWhiteSpace(item.Error))
+                throw new ArgumentException("Некорректный результат проверки.");
+            // Exception messages can contain full local paths. Do not export them.
+            return System.Text.Json.JsonSerializer.SerializeToElement(new { fileName = item.Name, error = "comparison_failed" });
+        }).ToArray();
+        return System.Text.Json.JsonSerializer.Serialize(new
+        {
+            format = "astatradon-integrity-batch-v1",
+            checkedAtUtc = checkedAt.ToUniversalTime(),
+            records,
+            limitation = "Unsigned local record. Reference provenance and chain of custody require independent verification."
+        }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+    }
+
     public static async Task<IReadOnlyList<IntegrityBatchResult>> CompareAsync(
         IEnumerable<IntegrityBatchItem> items, CancellationToken cancellation = default)
     {

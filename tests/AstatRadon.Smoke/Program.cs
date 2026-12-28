@@ -567,6 +567,14 @@ var forensicBatchResults = await ForensicIntegrityBatch.CompareAsync([
 Check(forensicBatchResults.Count == 3 && forensicBatchResults[0].Comparison?.Matches == true &&
       forensicBatchResults[1].Comparison?.Matches == false && forensicBatchResults[2].Error is not null,
     "Forensic batch preserves per-file matches, mismatches and errors");
+using (var batchExport = System.Text.Json.JsonDocument.Parse(ForensicIntegrityBatch.Export(forensicBatchResults, DateTimeOffset.UnixEpoch)))
+{
+    var records = batchExport.RootElement.GetProperty("records");
+    Check(records.GetArrayLength() == 3 && records[0].GetProperty("matches").GetBoolean() &&
+          !records[1].GetProperty("matches").GetBoolean() &&
+          records[2].GetProperty("error").GetString() == "comparison_failed",
+        "Batch export preserves comparisons and omits raw exception messages");
+}
 try
 {
     await ForensicIntegrityBatch.CompareAsync([
