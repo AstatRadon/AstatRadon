@@ -11,6 +11,30 @@ spec.loader.exec_module(rotation)
 
 
 class RotationTests(unittest.TestCase):
+    def test_retention_preserves_recent_and_newest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            now = 4_000_000
+            import os
+            for name, age in (("expired.age", 31), ("recent.age", 29), ("newest.age", 1)):
+                path = root / name
+                path.write_bytes(b"fixture")
+                path.with_name(name + ".sha256").write_text("fixture")
+                stamp = now - age * 86400
+                os.utime(path, (stamp, stamp))
+            identity = root / "identity"
+            identity.write_text("fixture")
+            args = ["rotate", "--directory", temp, "--identity", str(identity)]
+            with patch("sys.argv", args), patch.object(rotation.time, "time", return_value=now), patch.object(rotation.verifier, "verify"):
+                rotation.main()
+            self.assertTrue((root / "expired.age").exists())
+            with patch("sys.argv", args + ["--apply"]), patch.object(rotation.time, "time", return_value=now), patch.object(rotation.verifier, "verify"):
+                rotation.main()
+            self.assertFalse((root / "expired.age").exists())
+            self.assertFalse((root / "expired.age.sha256").exists())
+            self.assertTrue((root / "recent.age").exists())
+            self.assertTrue((root / "newest.age").exists())
+
     def test_invalid_later_archive_preserves_entire_set(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
