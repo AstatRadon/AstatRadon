@@ -4475,6 +4475,13 @@ finally
 {
     var indices = new List<int>();
     var intervals = new List<TimeSpan>();
+    using var receiptJson = System.Text.Json.JsonDocument.Parse(
+        """{"observedAt":"2026-12-28T12:00:00Z","changeKind":"unchanged","contentHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""");
+    Check(ShadowObservationReceipt.Parse(receiptJson.RootElement).ContentHash == new string('A', 64),
+        "SHADOW receipts normalize valid hashes");
+    using var invalidReceipt = System.Text.Json.JsonDocument.Parse("""{"observedAt":"2026-12-28T12:00:00Z","changeKind":"unchanged","contentHash":"invalid"}""");
+    try { ShadowObservationReceipt.Parse(invalidReceipt.RootElement); throw new Exception("Invalid receipt accepted"); }
+    catch (InvalidDataException) { }
     await ShadowObservationSeries.RunAsync((index, token) =>
     {
         indices.Add(index);

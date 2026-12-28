@@ -8020,9 +8020,10 @@ try {
                                     token.ThrowIfCancellationRequested();
                                     var result = await account.RecordBlackOperationsShadowDnsAsync(operation.Id, new BlackOperationsShadowDnsRequest(domain, dnsType, true), token);
                                     token.ThrowIfCancellationRequested();
-                                    var change = result.TryGetProperty("changeKind", out var kind) ? kind.GetString() : "unknown";
-                                    var hash = result.TryGetProperty("contentHash", out var hashNode) ? hashNode.GetString() : "";
-                                    var observed = result.GetProperty("observedAt").GetDateTimeOffset().ToUniversalTime();
+                                    var receipt = AstatRadon.Core.Tools.ShadowObservationReceipt.Parse(result);
+                                    var change = receipt.ChangeKind;
+                                    var hash = receipt.ContentHash;
+                                    var observed = receipt.ObservedAt;
                                     observations.Add($"{i + 1}/4 · {observed:u} · {change}\nSHA-256: {hash}");
                                     shadowOutput.Text = $"Серия DNS · {domain} · {dnsType}\n" + string.Join("\n\n", observations);
                                 }, session.Token);
@@ -8069,9 +8070,10 @@ try {
                                     token.ThrowIfCancellationRequested();
                                     var result = await account.RecordBlackOperationsShadowCertificateAsync(operation.Id, new BlackOperationsShadowCertificateRequest(domain, true), token);
                                     token.ThrowIfCancellationRequested();
-                                    var change = result.TryGetProperty("changeKind", out var kind) ? kind.GetString() : "unknown";
-                                    var hash = result.TryGetProperty("contentHash", out var hashNode) ? hashNode.GetString() : "";
-                                    var observed = result.GetProperty("observedAt").GetDateTimeOffset().ToUniversalTime();
+                                    var receipt = AstatRadon.Core.Tools.ShadowObservationReceipt.Parse(result);
+                                    var change = receipt.ChangeKind;
+                                    var hash = receipt.ContentHash;
+                                    var observed = receipt.ObservedAt;
                                     observations.Add($"{i + 1}/4 · {observed:u} · {change}\nSHA-256: {hash}");
                                     shadowOutput.Text = $"Серия CT · {domain}\n" + string.Join("\n\n", observations);
                                 }, session.Token);
