@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -35,6 +36,10 @@ def main():
     parser.add_argument("--identity", required=True, help="age identity file for verification")
     parser.add_argument("--output", required=True, type=Path, help="New encrypted archive path")
     args = parser.parse_args()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*\.age", args.output.name):
+        parser.error("Output must have a simple .age filename")
+    if args.output.is_symlink() or args.output.with_name(args.output.name + ".sha256").is_symlink():
+        parser.error("Output and checksum must not be symbolic links")
     output = args.output.resolve()
     if output.exists() or output.with_name(output.name + ".sha256").exists():
         parser.error("Output or checksum already exists")

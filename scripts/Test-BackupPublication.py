@@ -12,6 +12,21 @@ spec.loader.exec_module(backup)
 
 
 class BackupPublicationTests(unittest.TestCase):
+    def test_invalid_archive_names_are_rejected_before_pipeline(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            identity = root / "identity"
+            identity.write_text("test")
+            for name in ("bad\nname.age", "backup.sql", ".hidden.age"):
+                with self.subTest(name=name):
+                    args = ["backup", "--database", "fixture", "--recipient", "test",
+                            "--identity", str(identity), "--output", str(root / name)]
+                    with patch.object(sys, "argv", args), patch.object(backup, "pipeline") as pipeline:
+                        with self.assertRaises(SystemExit) as error:
+                            backup.main()
+                        self.assertEqual(error.exception.code, 2)
+                        pipeline.assert_not_called()
+
     def test_checksum_collision_preserves_existing_manifest_and_removes_new_archive(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
