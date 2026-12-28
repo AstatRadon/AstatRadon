@@ -4484,6 +4484,11 @@ finally
     var intervals = new List<TimeSpan>();
     using var keyUsageJson = System.Text.Json.JsonDocument.Parse("""{"activeKeyId":"new","keys":[{"keyId":"new","configured":true,"active":true,"fileCount":2},{"keyId":"old","configured":true,"active":false,"fileCount":0}]}""");
     var usage = VaultKeyUsage.Parse(keyUsageJson.RootElement);
+    using var usageExport = System.Text.Json.JsonDocument.Parse(usage.Export(DateTimeOffset.UnixEpoch));
+    Check(usageExport.RootElement.GetProperty("format").GetString() == "astatradon-black-vault-key-usage-v1" &&
+          usageExport.RootElement.GetProperty("keys").GetArrayLength() == 2 &&
+          usageExport.RootElement.GetProperty("limitation").GetString()!.Contains("backups"),
+        "Black Vault usage export includes counts and backup limitations");
     Check(usage.Keys.Count == 2 && usage.RetirementStatus(usage.Keys[1]).Contains("резервные копии"),
         "Black Vault key usage does not treat zero live references as retirement approval");
     using var invalidUsage = System.Text.Json.JsonDocument.Parse("""{"activeKeyId":"new","keys":[{"keyId":"new","configured":false,"active":true,"fileCount":0}]}""");

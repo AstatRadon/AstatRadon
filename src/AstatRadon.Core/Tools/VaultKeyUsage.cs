@@ -6,6 +6,22 @@ public sealed record VaultKeyEntry(string KeyId, bool Configured, bool Active, i
 
 public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEntry> Keys)
 {
+    public string Export(DateTimeOffset observedAt)
+    {
+        return JsonSerializer.Serialize(new
+        {
+            format = "astatradon-black-vault-key-usage-v1",
+            observedAtUtc = observedAt.ToUniversalTime(),
+            activeKeyId = ActiveKeyId,
+            keys = Keys.OrderBy(k => k.KeyId, StringComparer.Ordinal).Select(k => new
+            {
+                keyId = k.KeyId, configured = k.Configured, active = k.Active,
+                fileCount = k.FileCount, retirementStatus = RetirementStatus(k)
+            }),
+            limitation = "Counts describe the current database only. Verify backups and recovery before retiring any key."
+        }, new JsonSerializerOptions { WriteIndented = true });
+    }
+
     public static VaultKeyUsage Parse(JsonElement root)
     {
         static bool ValidId(string? id) => id is { Length: >= 1 and <= 32 } &&

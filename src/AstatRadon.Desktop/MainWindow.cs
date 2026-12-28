@@ -5804,8 +5804,16 @@ try {
                 {
                     lines.Add($"{key.KeyId} · {(key.Active ? "активный" : "сохранённый ключ")} · {(key.Configured ? "настроен" : "НЕТ В КОНФИГУРАЦИИ")} · файлов: {key.FileCount}\n{usage.RetirementStatus(key)}");
                 }
-                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Использование ключей Black Vault", Content = new TextBlock { Text = string.Join("\n", lines), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
-                await dialog.ShowAsync();
+                var observedAt = DateTimeOffset.UtcNow;
+                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Использование ключей Black Vault", Content = new TextBlock { Text = string.Join("\n", lines), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) }, PrimaryButtonText = "Сохранить JSON", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+                {
+                    var picker = new FileSavePicker { SuggestedFileName = "black-vault-key-usage" };
+                    picker.FileTypeChoices.Add("JSON", [".json"]);
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var file = await picker.PickSaveFileAsync();
+                    if (file is not null) await FileIO.WriteTextAsync(file, usage.Export(observedAt));
+                }
             }
             catch (Exception ex) { status.Text = "Сводка ключей недоступна: " + Explain(ex); }
         }));
