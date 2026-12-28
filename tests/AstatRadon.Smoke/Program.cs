@@ -467,6 +467,11 @@ Check(comparison.Protocols.Single(p => p.Protocol == "TCP").Difference == -3 &&
     comparison.Protocols.Single(p => p.Protocol == "UDP").Difference == 2 &&
     comparison.BeforePackets == 3 && comparison.AfterPackets == 2 && comparison.Limited,
     "SPECTRE compares protocol totals and flags incomplete captures");
+Check(comparison.BeforePacketsPerSecond == 1.5 && comparison.AfterPacketsPerSecond == 1,
+    "SPECTRE normalizes observed packet rates by each capture span");
+var noSpan = SpectreCaptureComparer.Compare(spectreFixture,
+    spectreFixture with { LastPacketUtc = spectreFixture.FirstPacketUtc });
+Check(noSpan.AfterPacketsPerSecond is null, "SPECTRE does not invent a rate for zero duration");
 try { _ = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { AppliedPortFilter = 443 }); throw new Exception("Mismatched filters accepted"); }
 catch (ArgumentException) { }
 try { _ = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { LinkType = "Raw IP" }); throw new Exception("Mismatched link types accepted"); }

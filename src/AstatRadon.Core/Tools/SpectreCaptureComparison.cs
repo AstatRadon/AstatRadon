@@ -6,7 +6,11 @@ public sealed record SpectreProtocolChange(string Protocol, int Before, int Afte
 }
 
 public sealed record SpectreCaptureComparison(IReadOnlyList<SpectreProtocolChange> Protocols,
-    int BeforePackets, int AfterPackets, bool Limited);
+    int BeforePackets, int AfterPackets, bool Limited)
+{
+    public double? BeforePacketsPerSecond { get; init; }
+    public double? AfterPacketsPerSecond { get; init; }
+}
 
 /// <summary>Compares aggregate protocol counts from locally analyzed captures.</summary>
 public static class SpectreCaptureComparer
@@ -31,6 +35,18 @@ public static class SpectreCaptureComparer
         return new(changes, before.SummaryPacketCount, after.SummaryPacketCount,
             before.DistinctSummaryLimitReached || after.DistinctSummaryLimitReached ||
             before.TruncatedPacketCount > 0 || after.TruncatedPacketCount > 0 ||
-            before.UnclassifiedPacketCount > 0 || after.UnclassifiedPacketCount > 0);
+            before.UnclassifiedPacketCount > 0 || after.UnclassifiedPacketCount > 0)
+        {
+            BeforePacketsPerSecond = Rate(before),
+            AfterPacketsPerSecond = Rate(after)
+        };
+    }
+
+    // Observed span is not the capture duration when no packets were recorded at its edges.
+    private static double? Rate(PcapMetadataReport report)
+    {
+        if (report.FirstPacketUtc is not { } first || report.LastPacketUtc is not { } last) return null;
+        var seconds = (last - first).TotalSeconds;
+        return seconds > 0 ? report.SummaryPacketCount / seconds : null;
     }
 }

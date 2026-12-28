@@ -3451,6 +3451,7 @@ public sealed class MainWindow : Window
             baselineCaptureReport = report;
             status.Text = "Базовая сводка сохранена до закрытия страницы. Проанализируйте второй захват.";
         }));
+        static string FormatRate(double? rate) => rate?.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) ?? "неизвестно";
         resultActions.Children.Add(Button("Сравнить захваты SPECTRE", async () =>
         {
             if (baselineCaptureReport is not { } baseline || latestCaptureReport is not { } current)
@@ -3463,7 +3464,8 @@ public sealed class MainWindow : Window
                     Content = new ScrollViewer { MaxHeight = 420, Content = new TextBlock {
                         Text = $"Пакетов в сводке: {comparison.BeforePackets} → {comparison.AfterPackets}.\n" +
                             (comparison.Limited ? "Есть ограничения классификации или сводки.\n" : "") +
-                            "Сравниваются абсолютные количества. Длительности захватов могут различаться.\n\n" + rows,
+                            $"Средняя скорость по наблюдаемому интервалу: {FormatRate(comparison.BeforePacketsPerSecond)} → {FormatRate(comparison.AfterPacketsPerSecond)} пак./с.\n" +
+                            "Интервал измеряется от первого до последнего пакета всего захвата. При нулевом интервале скорость неизвестна.\n\n" + rows,
                         TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) } },
                     CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
                 await dialog.ShowAsync();
