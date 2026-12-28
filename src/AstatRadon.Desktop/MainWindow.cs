@@ -6601,6 +6601,14 @@ try {
                         report.AppendLine("## Ссылки выводов на записи");
                         report.AppendLine($"Записей в выгрузке: {coverage.KnownCount}; упомянуто в выводах: {coverage.ReferencedCount}.");
                         report.AppendLine("Отсутствие ссылки не означает, что запись не изучалась. Ссылки не подтверждают достоверность выводов.");
+                        if (coverage.Unreferenced.Count > 0)
+                        {
+                            report.AppendLine("Не упомянутые в выводах записи (до 50):");
+                            foreach (var reference in coverage.Unreferenced.Take(50))
+                                report.AppendLine("- " + AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(reference));
+                            if (coverage.Unreferenced.Count > 50)
+                                report.AppendLine($"Ещё записей: {coverage.Unreferenced.Count - 50}.");
+                        }
                         report.AppendLine();
                         report.AppendLine("## Краткое резюме");
                         report.AppendLine(string.IsNullOrWhiteSpace(summaryInput.Text) ? "Не заполнено." : summaryInput.Text.Trim());
