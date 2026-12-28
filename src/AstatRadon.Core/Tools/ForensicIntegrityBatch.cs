@@ -38,6 +38,29 @@ public static class ForensicIntegrityBatch
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
 
+    public sealed record RecheckResult(string Name, string Status);
+
+    public static async Task<IReadOnlyList<RecheckResult>> RecheckAsync(
+        IReadOnlyList<IntegrityBatchResult> report, IEnumerable<IntegrityBatchItem> files, CancellationToken cancellation = default)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        ArgumentNullException.ThrowIfNull(files);
+        var selected = files.Take(MaximumFiles + 1).ToArray();
+        if (report.Count is < 1 or > MaximumFiles || selected.Length > MaximumFiles ||
+            report.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != report.Count ||
+            selected.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != selected.Length)
+            throw new ArgumentException("Повторяющиеся имена или превышен лимит.");
+        var byName = selected.ToDictionary(r => r.Name, StringComparer.OrdinalIgnoreCase);
+        var matched = report.Where(r => r.Comparison is not null && byName.ContainsKey(r.Name)).ToArray();
+        var checkedFiles = matched.Length == 0 ? Array.Empty<IntegrityBatchResult>() :
+            (await CompareAsync(matched.Select(r => byName[r.Name] with { ExpectedSha256 = r.Comparison!.ActualSha256 }), cancellation)).ToArray();
+        var checks = checkedFiles.ToDictionary(r => r.Name, StringComparer.OrdinalIgnoreCase);
+        return report.Select(r => new RecheckResult(r.Name,
+            r.Comparison is null ? "no_recorded_hash" :
+            !checks.TryGetValue(r.Name, out var check) ? "file_missing" :
+            check.Comparison is null ? "read_failed" :
+            check.Comparison.Matches && check.Comparison.BytesRead == r.Comparison.BytesRead ? "matches_report" : "differs_from_report")).ToArray();
+    }
     public static (DateTimeOffset CheckedAtUtc, IReadOnlyList<IntegrityBatchResult> Records) Parse(ReadOnlyMemory<byte> bytes)
     {
         if (bytes.Length is < 1 or > 1_048_576) throw new ArgumentException("Некорректный размер отчёта.");

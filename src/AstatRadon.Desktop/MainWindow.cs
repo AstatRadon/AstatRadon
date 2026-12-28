@@ -3940,13 +3940,32 @@ public sealed class MainWindow : Window
                         var parsed = ForensicIntegrityBatch.Parse(bytes);
                         output.Text = $"Пакетный отчёт · {parsed.CheckedAtUtc:O}\n" + string.Join("\n", parsed.Records.Select(r =>
                             r.Comparison is { } c ? $"{r.Name} · {(c.Matches ? "совпадает" : "расхождение")} · {c.ActualSha256}" : $"{r.Name} · ошибка"));
+                        var recheck = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сверка с файлами", Content = "Выбрать исходные файлы для повторного вычисления SHA-256?", PrimaryButtonText = "Выбрать", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                        if (await recheck.ShowAsync() == ContentDialogResult.Primary)
+                        {
+                            var multi = new FileOpenPicker();
+                            multi.FileTypeFilter.Add("*");
+                            InitializeWithWindow.Initialize(multi, WindowNative.GetWindowHandle(this));
+                            var files = await multi.PickMultipleFilesAsync();
+                            if (files.Count > ForensicIntegrityBatch.MaximumFiles) throw new ArgumentException("Выберите до 100 файлов.");
+                            var recheckFiles = files.Select(f => new IntegrityBatchItem(f.Name, "", () => f.OpenStreamForReadAsync()));
+                            var checks = await ForensicIntegrityBatch.RecheckAsync(parsed.Records, recheckFiles, runToken);
+                            output.Text += "\n\nПовторная сверка\n" + string.Join("\n", checks.Select(c => $"{c.Name} · {c.Status switch
+                            {
+                                "matches_report" => "совпадает с отчётом",
+                                "differs_from_report" => "расхождение с отчётом",
+                                "file_missing" => "файл не выбран",
+                                "no_recorded_hash" => "в отчёте нет хеша",
+                                _ => "ошибка чтения"
+                            }}"));
+                        }
                     }
                     else
                     {
                         var parsed = ForensicIntegrityManifest.Parse(bytes);
                         output.Text = $"{parsed.FileName} · {parsed.CheckedAtUtc:O}\nSHA-256: {parsed.Result.ActualSha256}\nСовпадает: {parsed.Result.Matches}";
                     }
-                    output.Text += "\nПроверена структура отчёта. Исходные файлы и происхождение отчёта не проверены.";
+                    output.Text += "\nПроверена структура отчёта. Происхождение отчёта не подтверждено.";
                     return;
                 }
             if (entry.Item2 == "forensic.compare")

@@ -580,6 +580,14 @@ var batchJsonBytes = Encoding.UTF8.GetBytes(ForensicIntegrityBatch.Export(forens
 var parsedBatch = ForensicIntegrityBatch.Parse(batchJsonBytes);
 Check(parsedBatch.Records.Count == 4 && parsedBatch.Records[0].Comparison?.Matches == true &&
       parsedBatch.Records[2].Error == "comparison_failed", "Batch integrity report round trips");
+var rechecks = await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, [
+    new("match.txt", "", () => Task.FromResult<Stream>(new MemoryStream(integrityFixture))),
+    new("different.txt", "", () => Task.FromResult<Stream>(new MemoryStream(new byte[] { 1 })))
+]);
+Check(rechecks[0].Status == "matches_report" && rechecks[1].Status == "differs_from_report" &&
+      rechecks[2].Status == "no_recorded_hash", "Rechecking files detects changes and missing hashes");
+var missingRechecks = await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, []);
+Check(missingRechecks[0].Status == "file_missing", "Rechecking reports unselected files");
 var tamperedBatch = Encoding.UTF8.GetString(batchJsonBytes).Replace("\"matches\": true", "\"matches\": false");
 try { ForensicIntegrityBatch.Parse(Encoding.UTF8.GetBytes(tamperedBatch)); throw new Exception("Tampered report accepted."); }
 catch (ArgumentException) { }
