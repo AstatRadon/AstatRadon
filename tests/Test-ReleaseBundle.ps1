@@ -8,6 +8,19 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Import-Module (Join-Path $PSScriptRoot '..\scripts\PublicLegalGate.psm1') -Force
 
+function Assert-SafeZipEntries($archive) {
+    $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($entry in $archive.Entries) {
+        $name = $entry.FullName
+        $segments = $name.TrimEnd('/').Split('/')
+        if ([string]::IsNullOrWhiteSpace($name) -or $name.Contains('\') -or
+            $name.StartsWith('/') -or $name.Contains(':') -or
+            ($segments | Where-Object { $_ -in '', '.', '..' }) -or !$names.Add($name)) {
+            throw "Unsafe or duplicate archive entry: $name"
+        }
+    }
+}
+
 function Get-ZipEntryText($archive, [string]$name) {
     $entry = $archive.GetEntry($name)
     if (!$entry) { throw "Required archive entry is missing: $name" }
@@ -27,6 +40,7 @@ $desktop = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $Deskto
 $website = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $WebsiteArchive).Path)
 $server = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $ServerArchive).Path)
 try {
+    foreach ($archive in @($desktop, $website, $server)) { Assert-SafeZipEntries $archive }
     $desktopEntries = @($desktop.Entries)
     if ($desktopEntries | Where-Object { [IO.Path]::GetExtension($_.FullName) -ieq '.pdb' }) { throw 'Desktop archive contains PDB symbols.' }
     $desktopReadme = Get-ZipEntryText $desktop 'README-START.txt'

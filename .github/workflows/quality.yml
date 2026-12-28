@@ -164,6 +164,10 @@ jobs:
         shell: pwsh
         run: ./scripts/Test-PublicLegalGate.ps1
 
+      - name: Verify release archive paths
+        shell: pwsh
+        run: ./scripts/Test-ReleaseArchivePaths.ps1
+
       - name: Verify public trust pages
         run: |
           python scripts/test-release-chunks.py
