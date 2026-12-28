@@ -56,17 +56,16 @@ public static class ForensicIntegrityBatch
             try
             {
                 using var source = await item.Open();
-                // Reserve the maximum even on failure or if the stream grows while reading.
-                if (MaximumTotalBytes - consumed < ForensicIntegrityComparison.MaximumBytes)
-                    throw new InvalidDataException("Недостаточно остатка общего лимита для следующего файла.");
-                if (!source.CanSeek || source.Length - source.Position > ForensicIntegrityComparison.MaximumBytes)
+                var available = Math.Min(ForensicIntegrityComparison.MaximumBytes, MaximumTotalBytes - consumed);
+                if (!source.CanSeek || source.Length - source.Position > available)
                     throw new InvalidDataException("Недоступен размер или превышен общий лимит.");
-                consumed += ForensicIntegrityComparison.MaximumBytes;
-                var result = await ForensicIntegrityComparison.CompareAsync(source, item.ExpectedSha256, cancellation);
-                consumed -= ForensicIntegrityComparison.MaximumBytes - result.BytesRead;
+                // Reserve the available budget on failure to account for partial reads.
+                consumed += available;
+                var result = await ForensicIntegrityComparison.CompareAsync(source, item.ExpectedSha256, cancellation, maximumBytes: available);
+                consumed -= available - result.BytesRead;
                 results.Add(new(item.Name, result, null));
             }
-            catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException)
             {
                 results.Add(new(item.Name, null, ex.Message));
             }

@@ -9,9 +9,10 @@ public static class ForensicIntegrityComparison
 {
     public const long MaximumBytes = 100L * 1024 * 1024;
 
-    public static async Task<ForensicIntegrityResult> CompareAsync(Stream source, string expectedSha256, CancellationToken cancellation = default, IProgress<long>? progress = null)
+    public static async Task<ForensicIntegrityResult> CompareAsync(Stream source, string expectedSha256, CancellationToken cancellation = default, IProgress<long>? progress = null, long maximumBytes = MaximumBytes)
     {
         ArgumentNullException.ThrowIfNull(source);
+        if (maximumBytes is < 0 or > MaximumBytes) throw new ArgumentOutOfRangeException(nameof(maximumBytes));
         var expected = expectedSha256?.Trim() ?? "";
         if (expected.Length != 64 || !expected.All(Uri.IsHexDigit))
             throw new ArgumentException("Укажите SHA-256 из 64 шестнадцатеричных символов.", nameof(expectedSha256));
@@ -25,9 +26,9 @@ public static class ForensicIntegrityComparison
             while (true)
             {
                 cancellation.ThrowIfCancellationRequested();
-                int read = await source.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, MaximumBytes - total + 1)), cancellation);
+                int read = await source.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, maximumBytes - total + 1)), cancellation);
                 if (read == 0) break;
-                if (total + read > MaximumBytes) throw new InvalidDataException("Файл превысил лимит 100 МиБ.");
+                if (total + read > maximumBytes) throw new InvalidDataException("Файл превысил доступный лимит.");
                 hash.AppendData(buffer, 0, read);
                 total += read;
                 if (progress is not null && total - lastReported >= 1_048_576)

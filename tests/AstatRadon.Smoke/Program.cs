@@ -559,18 +559,27 @@ try
 catch (InvalidDataException) { }
 var integrityFixture = Encoding.UTF8.GetBytes("forensic fixture");
 var integrityHash = Convert.ToHexString(SHA256.HashData(integrityFixture));
+using (var bounded = new MemoryStream(integrityFixture))
+{
+    var exact = await ForensicIntegrityComparison.CompareAsync(bounded, integrityHash, maximumBytes: integrityFixture.Length);
+    Check(exact.Matches, "Integrity comparison accepts exact remaining budget");
+    bounded.Position = 0;
+    try { await ForensicIntegrityComparison.CompareAsync(bounded, integrityHash, maximumBytes: integrityFixture.Length - 1); throw new Exception("Budget exceeded."); }
+    catch (InvalidDataException) { }
+}
 var forensicBatchResults = await ForensicIntegrityBatch.CompareAsync([
     new("match.txt", integrityHash, () => Task.FromResult<Stream>(new MemoryStream(integrityFixture))),
     new("different.txt", new string('0', 64), () => Task.FromResult<Stream>(new MemoryStream(integrityFixture))),
-    new("invalid.txt", "invalid", () => Task.FromResult<Stream>(new MemoryStream(integrityFixture)))
+    new("invalid.txt", "invalid", () => Task.FromResult<Stream>(new MemoryStream(integrityFixture))),
+    new("oversize.txt", integrityHash, () => Task.FromException<Stream>(new InvalidDataException("Fixture failure.")))
 ]);
-Check(forensicBatchResults.Count == 3 && forensicBatchResults[0].Comparison?.Matches == true &&
-      forensicBatchResults[1].Comparison?.Matches == false && forensicBatchResults[2].Error is not null,
+Check(forensicBatchResults.Count == 4 && forensicBatchResults[0].Comparison?.Matches == true &&
+      forensicBatchResults[1].Comparison?.Matches == false && forensicBatchResults[2].Error is not null && forensicBatchResults[3].Error is not null,
     "Forensic batch preserves per-file matches, mismatches and errors");
 using (var batchExport = System.Text.Json.JsonDocument.Parse(ForensicIntegrityBatch.Export(forensicBatchResults, DateTimeOffset.UnixEpoch)))
 {
     var records = batchExport.RootElement.GetProperty("records");
-    Check(records.GetArrayLength() == 3 && records[0].GetProperty("matches").GetBoolean() &&
+    Check(records.GetArrayLength() == 4 && records[0].GetProperty("matches").GetBoolean() &&
           !records[1].GetProperty("matches").GetBoolean() &&
           records[2].GetProperty("error").GetString() == "comparison_failed",
         "Batch export preserves comparisons and omits raw exception messages");
@@ -4694,3 +4703,5 @@ sealed class HangingReadStream : Stream
     public override void SetLength(long value) => throw new NotSupportedException();
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }
+
+
