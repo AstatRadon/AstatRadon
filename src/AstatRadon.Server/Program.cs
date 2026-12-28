@@ -4714,7 +4714,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/assign
         updatedAt = reader.GetDateTime(4);
     }
     if (operationStatus == "closed") return Results.Conflict(new { error = "black_ops_operation_closed" });
-    if (requiresIndependentReview && taskStatus is "done" or "cancelled")
+    if (requiresIndependentReview && taskStatus != "open")
         return Results.Conflict(new { error = "black_ops_review_task_resolved" });
     if (requiresIndependentReview && request.AssignedTo == accountId)
         return Results.BadRequest(new { error = "black_ops_review_requires_non_lead" });

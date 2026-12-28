@@ -1538,6 +1538,8 @@ $probe$;
     Assert-Status $reviewAssignment 200 'Independent review can be assigned to a nonlead member'
     $reviewStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Start isolated independent review fixture"}'
     Assert-Status $reviewStart 200 'Independent review can start after prerequisites'
+    $inProgressReassign=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$null;expectedUpdatedAt=(Get-FixtureTaskVersion $($divisionTasks[2].id));reason='Reject changing reviewer during review'}|ConvertTo-Json -Compress)
+    Assert-Status $inProgressReassign 409 'An in-progress independent review cannot be reassigned'
     $selfReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"done","reason":"Reject lead self review in fixture","reviewDecision":"approved"}'
     Assert-Status $selfReview 403 'Lead cannot complete the independent division review'
     $independentFlag=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE id='$($divisionTasks[2].id)' AND requires_independent_review")
