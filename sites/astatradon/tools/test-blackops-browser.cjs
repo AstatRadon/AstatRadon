@@ -58,8 +58,9 @@ function assert(value, message) { if (!value) throw Error(message); }
           const bounds=grid?.getBoundingClientRect();
           const sectionBounds=section.getBoundingClientRect();
           const cardWidths=cards.map(card=>card.getBoundingClientRect().width);
+          const headerPadding=cards.map(card=>parseFloat(getComputedStyle(card.querySelector('header')).paddingInlineStart));
           const animation=getComputedStyle(document.querySelector('.bo-network path')).animationName;
-          return {cardCount:cards.length,minCardWidth:Math.min(...cardWidths),
+          return {cardCount:cards.length,minCardWidth:Math.min(...cardWidths),maxHeaderPadding:Math.max(...headerPadding),
             gridWidth:bounds?.width,sectionWidth:sectionBounds.width,width:document.documentElement.scrollWidth, viewport:innerWidth, main:main?.id, skip:skip?.getAttribute('href'), animation, headings:document.querySelectorAll('h1').length};
         })()`,returnByValue:true});
         result=response.result.value; if(result) break; await delay(100);
@@ -68,6 +69,7 @@ function assert(value, message) { if (!value) throw Error(message); }
       assert(result.main==='main' && result.skip==='#main' && result.headings===1, 'Landmark failure');
       assert(result.cardCount===25 && result.gridWidth>result.sectionWidth*0.8, 'Module grid is too narrow: ' + JSON.stringify(result));
       assert(result.minCardWidth>=Math.min(250,width*0.8), 'Module cards are compressed: ' + JSON.stringify(result));
+      assert(result.maxHeaderPadding===0, 'Global header padding compresses card content: ' + JSON.stringify(result));
       assert(result.animation==='none' , 'Reduced motion ignored');
       await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
       await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
