@@ -8300,17 +8300,19 @@ try {
                             var observations = new List<string>();
                             try
                             {
+                                var receipts = new List<ShadowObservationReceipt>();
                                 await AstatRadon.Core.Tools.ShadowObservationSeries.RunAsync(async (i, token) =>
                                 {
                                     token.ThrowIfCancellationRequested();
                                     var result = await account.RecordBlackOperationsShadowDnsAsync(operation.Id, new BlackOperationsShadowDnsRequest(domain, dnsType, true), token);
                                     token.ThrowIfCancellationRequested();
                                     var receipt = AstatRadon.Core.Tools.ShadowObservationReceipt.Parse(result);
+                                    receipts.Add(receipt);
                                     var change = receipt.ChangeKind;
                                     var hash = receipt.ContentHash;
                                     var observed = receipt.ObservedAt;
                                     observations.Add($"{i + 1}/4 · {observed:u} · {change}\nSHA-256: {hash}");
-                                    shadowOutput.Text = $"Серия DNS · {domain} · {dnsType}\n" + string.Join("\n\n", observations);
+                                    shadowOutput.Text = $"Серия DNS · {domain} · {dnsType}\n" + ShadowSeriesSummary.Describe(receipts);
                                 }, session.Token);
 
                                 status.Text = "Серия DNS-снимков завершена.";
@@ -8350,17 +8352,19 @@ try {
                             var observations = new List<string>();
                             try
                             {
+                                var receipts = new List<ShadowObservationReceipt>();
                                 await AstatRadon.Core.Tools.ShadowObservationSeries.RunAsync(async (i, token) =>
                                 {
                                     token.ThrowIfCancellationRequested();
                                     var result = await account.RecordBlackOperationsShadowCertificateAsync(operation.Id, new BlackOperationsShadowCertificateRequest(domain, true), token);
                                     token.ThrowIfCancellationRequested();
                                     var receipt = AstatRadon.Core.Tools.ShadowObservationReceipt.Parse(result);
+                                    receipts.Add(receipt);
                                     var change = receipt.ChangeKind;
                                     var hash = receipt.ContentHash;
                                     var observed = receipt.ObservedAt;
                                     observations.Add($"{i + 1}/4 · {observed:u} · {change}\nSHA-256: {hash}");
-                                    shadowOutput.Text = $"Серия CT · {domain}\n" + string.Join("\n\n", observations);
+                                    shadowOutput.Text = $"Серия CT · {domain}\n" + ShadowSeriesSummary.Describe(receipts);
                                 }, session.Token);
 
                                 status.Text = "Серия CT-снимков завершена.";

@@ -4705,7 +4705,12 @@ finally
     catch (InvalidDataException) { }
     using var receiptJson = System.Text.Json.JsonDocument.Parse(
         """{"observedAt":"2026-12-28T12:00:00Z","changeKind":"unchanged","contentHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""");
-    Check(ShadowObservationReceipt.Parse(receiptJson.RootElement).ContentHash == new string('A', 64),
+    var receipt = ShadowObservationReceipt.Parse(receiptJson.RootElement);
+    Check(ShadowSeriesSummary.Describe([receipt, receipt with { ObservedAt = receipt.ObservedAt.AddMinutes(15), ContentHash = new string('B', 64) }])
+        .Contains("переходов с изменением хеша: 1"), "SHADOW series counts changes between consecutive observations");
+    try { ShadowSeriesSummary.Describe([receipt, receipt with { ObservedAt = receipt.ObservedAt.AddMinutes(-1) }]); throw new Exception("Unordered series accepted"); }
+    catch (ArgumentException) { }
+    Check(receipt.ContentHash == new string('A', 64),
         "SHADOW receipts normalize valid hashes");
     using var invalidReceipt = System.Text.Json.JsonDocument.Parse("""{"observedAt":"2026-12-28T12:00:00Z","changeKind":"unchanged","contentHash":"invalid"}""");
     try { ShadowObservationReceipt.Parse(invalidReceipt.RootElement); throw new Exception("Invalid receipt accepted"); }
