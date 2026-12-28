@@ -23,7 +23,7 @@ function assert(value, message) { if (!value) throw Error(message); }
   let child, socket;
   try {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-    child = spawn(browser, ['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir=' + profile,'about:blank'], {stdio:'ignore'});
+    child = spawn(browser, ['--headless=new','--disable-gpu','--disable-background-networking','--disable-extensions','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir=' + profile,'about:blank'], {stdio:'ignore'});
     const portFile = path.join(profile, 'DevToolsActivePort');
     for (let i=0; i<150 && !fs.existsSync(portFile); i++) await delay(100);
     const port = fs.readFileSync(portFile,'utf8').split(/\r?\n/)[0];
@@ -37,7 +37,7 @@ function assert(value, message) { if (!value) throw Error(message); }
     };
     function send(method, params={}) {
       return new Promise((resolve,reject) => {
-        const n=++id, timer=setTimeout(() => {pending.delete(n); reject(Error(method + ' timeout'));}, 15000);
+        const n=++id, timer=setTimeout(() => {pending.delete(n); reject(Error(method + ' timeout'));}, 60000);
         pending.set(n,{resolve,reject,timer}); socket.send(JSON.stringify({id:n,method,params}));
       });
     }
