@@ -19,7 +19,11 @@ public static class BlackVaultEncryption
         try
         {
             var decoded = Convert.FromBase64String(configuredKey);
-            if (decoded.Length != KeyBytes) return false;
+            if (decoded.Length != KeyBytes)
+            {
+                CryptographicOperations.ZeroMemory(decoded);
+                return false;
+            }
             key = decoded;
             return true;
         }
@@ -48,12 +52,21 @@ public static class BlackVaultEncryption
         ArgumentNullException.ThrowIfNull(payload);
         if (materialId == Guid.Empty) throw new ArgumentException("A material ID is required.", nameof(materialId));
         ValidatePurpose(expectedPurpose);
-        if (payload.Version != FormatVersion || payload.Purpose != expectedPurpose || payload.Nonce.Length != NonceBytes || payload.Tag.Length != TagBytes)
+        if (payload.Version != FormatVersion || payload.Purpose != expectedPurpose || payload.Nonce is not { Length: NonceBytes } ||
+            payload.Tag is not { Length: TagBytes } || payload.Ciphertext is null)
             throw new CryptographicException("Unsupported or malformed Black Vault encrypted payload.");
         var plaintext = new byte[payload.Ciphertext.Length];
-        using var aes = new AesGcm(key, TagBytes);
-        aes.Decrypt(payload.Nonce, payload.Ciphertext, payload.Tag, plaintext, AssociatedData(materialId, expectedPurpose));
-        return plaintext;
+        try
+        {
+            using var aes = new AesGcm(key, TagBytes);
+            aes.Decrypt(payload.Nonce, payload.Ciphertext, payload.Tag, plaintext, AssociatedData(materialId, expectedPurpose));
+            return plaintext;
+        }
+        catch
+        {
+            CryptographicOperations.ZeroMemory(plaintext);
+            throw;
+        }
     }
 
     private static byte[] AssociatedData(Guid materialId, string purpose) => Encoding.UTF8.GetBytes($"ASTAT-BLACK-VAULT\n{FormatVersion}\n{materialId:N}\n{purpose}");

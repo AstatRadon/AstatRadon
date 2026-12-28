@@ -2933,3 +2933,6 @@ before conversion. Local candidate packaging and rejection tests passed.
 ## BLACK OPS · неполный граф задач
 
 Готовность выбранного узла не определена, если загружены не все задачи.
+
+Проверки Black Vault дополнены случаями отсутствующих nonce, tag и ciphertext.
+Серверные проверки прошли.

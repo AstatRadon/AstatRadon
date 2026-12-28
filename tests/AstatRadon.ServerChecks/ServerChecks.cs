@@ -115,9 +115,12 @@ internal static class ServerChecks
         var rejectedVaultDecryptions = 0;
         try { _ = BlackVaultEncryption.Decrypt(encryptedVaultPayload, vaultKey, Guid.NewGuid()); } catch (System.Security.Cryptography.CryptographicException) { rejectedVaultDecryptions++; }
         try { _ = BlackVaultEncryption.Decrypt(encryptedVaultPayload with { Ciphertext = [.. encryptedVaultPayload.Ciphertext, 0x41] }, vaultKey, vaultMaterial); } catch (System.Security.Cryptography.CryptographicException) { rejectedVaultDecryptions++; }
+        try { _ = BlackVaultEncryption.Decrypt(encryptedVaultPayload with { Nonce = null! }, vaultKey, vaultMaterial); } catch (System.Security.Cryptography.CryptographicException) { rejectedVaultDecryptions++; }
+        try { _ = BlackVaultEncryption.Decrypt(encryptedVaultPayload with { Tag = null! }, vaultKey, vaultMaterial); } catch (System.Security.Cryptography.CryptographicException) { rejectedVaultDecryptions++; }
+        try { _ = BlackVaultEncryption.Decrypt(encryptedVaultPayload with { Ciphertext = null! }, vaultKey, vaultMaterial); } catch (System.Security.Cryptography.CryptographicException) { rejectedVaultDecryptions++; }
         var malformedKeyAccepted = BlackVaultEncryption.TryLoadKey("not-base64", out _);
         var wrongLengthKeyAccepted = BlackVaultEncryption.TryLoadKey(Convert.ToBase64String(new byte[16]), out _);
-        if (rejectedVaultDecryptions != 2 || malformedKeyAccepted || wrongLengthKeyAccepted || BlackVaultEncryption.TryLoadKey(Convert.ToBase64String(vaultKey), out var loadedKey) is false || !loadedKey.SequenceEqual(vaultKey))
+        if (rejectedVaultDecryptions != 5 || malformedKeyAccepted || wrongLengthKeyAccepted || BlackVaultEncryption.TryLoadKey(Convert.ToBase64String(vaultKey), out var loadedKey) is false || !loadedKey.SequenceEqual(vaultKey))
             throw new InvalidOperationException("Black Vault must reject tampering, material substitution, and malformed or wrong-length keys.");
         Console.WriteLine("PASS Black Vault AES-256-GCM round-trip, material binding, tamper rejection, and strict key validation");
         var oldVaultKey = Enumerable.Repeat((byte)0x11, BlackVaultEncryption.KeyBytes).ToArray();
