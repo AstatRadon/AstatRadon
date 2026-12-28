@@ -88,9 +88,17 @@ public static class BlackVaultEncryption
 public sealed class BlackVaultKeyRing : IDisposable
 {
     private readonly Dictionary<string, byte[]> _keys;
+    private bool _disposed;
     public string ActiveKeyId { get; }
     public IReadOnlyList<string> KeyIds => _keys.Keys.Order(StringComparer.Ordinal).ToArray();
-    public ReadOnlyMemory<byte> ActiveKey => _keys[ActiveKeyId];
+    public ReadOnlyMemory<byte> ActiveKey
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _keys[ActiveKeyId];
+        }
+    }
 
     private BlackVaultKeyRing(string activeKeyId, Dictionary<string, byte[]> keys)
     {
@@ -100,6 +108,7 @@ public sealed class BlackVaultKeyRing : IDisposable
 
     public bool TryGetKey(string keyId, out ReadOnlyMemory<byte> key)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (_keys.TryGetValue(keyId, out var value))
         {
             key = value;
@@ -146,7 +155,9 @@ public sealed class BlackVaultKeyRing : IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
         foreach (var key in _keys.Values) CryptographicOperations.ZeroMemory(key);
         _keys.Clear();
+        _disposed = true;
     }
 }

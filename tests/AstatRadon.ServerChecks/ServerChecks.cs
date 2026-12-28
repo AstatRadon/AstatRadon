@@ -140,6 +140,11 @@ internal static class ServerChecks
                 loadedRing.TryGetKey("missing", out _))
                 throw new InvalidOperationException("Black Vault key ring did not select the active key or retain historical keys correctly.");
         }
+        try { _ = loadedRing.ActiveKey; throw new InvalidOperationException("Disposed key ring exposed an active key."); }
+        catch (ObjectDisposedException) { }
+        try { loadedRing.TryGetKey("key-a", out _); throw new InvalidOperationException("Disposed key ring accepted a lookup."); }
+        catch (ObjectDisposedException) { }
+        loadedRing.Dispose();
         var legacyRingConfiguration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Security:BlackVaultEncryptionKey"] = Convert.ToBase64String(oldVaultKey)
