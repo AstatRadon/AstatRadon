@@ -8,6 +8,6 @@
 @media(prefers-reduced-motion:reduce){.bo-network path,.bo-network circle{animation:none!important}.bo-primary,.bo-secondary{transition:none!important}}
 
 /* The module catalog spans the section's label and introduction columns. */
-.bo-modules .bo-moduleGrid{grid-column:1 / -1;min-width:0;gap:14px}
+.bo-modules .bo-moduleGrid{grid-column:1 / -1;width:100%;min-width:0;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
 .bo-modules .bo-module{min-width:0;overflow-wrap:anywhere}
 .bo-modules .bo-module header{flex-wrap:wrap}

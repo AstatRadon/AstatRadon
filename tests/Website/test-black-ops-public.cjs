@@ -123,4 +123,11 @@ assert.match(enPage, /Hash checks do not prove completeness or legal validity/i,
 assert.match(ruPage, /при чтении сервер повторно вычисляет хеш содержимого и прекращает выдачу всей истории при несовпадении/i, 'Russian page must describe fail-closed read-time integrity verification');
 assert.match(enPage, /on read, the server recomputes each content hash and stops the entire history response on mismatch/i, 'English page must describe fail-closed read-time integrity verification');
 
+const moduleCss = read('sites/astatradon/src/black-ops/black-ops.css');
+assert.match(moduleCss, /\.bo-modules \.bo-moduleGrid\{[^}]*grid-column:1 \/ -1;[^}]*width:100%;[^}]*grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,280px\),1fr\)\)/,
+  'Module catalog must span both section columns and retain a readable minimum card width');
+for (const page of [ruPage, enPage]) {
+  assert.match(page, /class="bo-section bo-modules"[\s\S]*class="bo-moduleGrid"/,
+    'Module catalog must use the spanning section grid in both languages');
+}
 console.log('PASS BLACK OPS public pages: 25 modules per language, announcement article pages, metadata, homepage entry, and sitemap/robots');
