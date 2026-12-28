@@ -16,7 +16,8 @@ function Assert-ApprovedPublicLegalHtml {
 
     $versionLabel = if ($Language -eq 'en') { 'Version' } else { 'Версия' }
     $versionPattern = $versionLabel + '\s+' + [regex]::Escape($ExpectedVersion) + '(?:\s|<)'
-    if ($Html -notmatch $versionPattern) {
+    $versionMatches = [regex]::Matches($Html, $versionPattern)
+    if ($versionMatches.Count -ne 1) {
         throw "$Document page does not display its exact registration version."
     }
 
