@@ -213,6 +213,9 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     var workflowBytes = CustomWorkflowDefinition.Export([new("Sources", "Record source details", 1, [], false),
         new("Review", "Review source details", 2, [0], true)]);
     Check(CustomWorkflowDefinition.Import(workflowBytes).Length == 2, "Custom workflow JSON round trips");
+    var duplicateWorkflow = Encoding.UTF8.GetString(workflowBytes).Replace("\"Priority\":", "\"Priority\": 1, \"Priority\":", StringComparison.Ordinal);
+    try { CustomWorkflowDefinition.Import(Encoding.UTF8.GetBytes(duplicateWorkflow)); throw new Exception("Duplicate workflow fields accepted"); }
+    catch (InvalidDataException) { }
     try { CustomWorkflowDefinition.Import(new byte[CustomWorkflowDefinition.MaximumJsonBytes + 1]); throw new Exception("Oversized workflow accepted"); }
     catch (InvalidDataException) { }
     var quote = (char)34;

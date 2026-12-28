@@ -11,6 +11,10 @@ public static class CustomWorkflowDefinition
     {
         if (json.Length is < 1 or > MaximumJsonBytes)
             throw new InvalidDataException("Размер JSON процесса должен быть от 1 до 100 000 байт.");
+        using var document = System.Text.Json.JsonDocument.Parse(json.ToArray(),
+            new System.Text.Json.JsonDocumentOptions { MaxDepth = 8 });
+        if (!AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(document.RootElement))
+            throw new InvalidDataException("JSON процесса содержит повторяющиеся поля.");
         var steps = System.Text.Json.JsonSerializer.Deserialize<CustomWorkflowStep[]>(json,
             new System.Text.Json.JsonSerializerOptions
             {
