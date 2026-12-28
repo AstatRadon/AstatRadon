@@ -340,6 +340,7 @@ $probe$;
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks';body='{"title":"Probe task","description":"Check access boundaries","priority":2,"assignedTo":null,"dueAt":"2026-12-24T12:00:00Z"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/status';body='{"status":"in_progress","reason":"Authorization boundary probe"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/assignee';body='{"assignedTo":null,"reason":"Authorization boundary probe"}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/priority';body='{"priority":1,"reason":"Authorization boundary probe"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/due-date';body='{"dueAt":null,"reason":"Authorization boundary probe"}'}
     )
     foreach($route in $blackOpsRoutes){
