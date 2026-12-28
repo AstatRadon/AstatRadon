@@ -9001,11 +9001,11 @@ try {
                                     }));
                                 }
                             }
-                            var priorityEditor = new ComboBox { RequestedTheme = ElementTheme.Dark, Header = "Приоритет задачи", MinWidth = 160 };
+                            var priorityEditor = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Приоритет задачи", MinWidth = 160 };
                             foreach (var option in new[] { 1, 2, 3 })
                                 priorityEditor.Items.Add(new ComboBoxItem { Content = TaskDeadlineAssessment.PriorityLabel(option), Tag = option });
                             priorityEditor.SelectedIndex = taskPriority is >= 1 and <= 3 ? taskPriority - 1 : -1;
-                            var priorityReason = new TextBox { Header = "Причина изменения приоритета", PlaceholderText = "Минимум 8 символов", MaxLength = 500 };
+                            var priorityReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина изменения приоритета", PlaceholderText = "Минимум 8 символов", MaxLength = 500 };
                             taskRows.Children.Add(priorityEditor);
                             taskRows.Children.Add(priorityReason);
                             taskRows.Children.Add(Button("Сохранить приоритет", async () =>
