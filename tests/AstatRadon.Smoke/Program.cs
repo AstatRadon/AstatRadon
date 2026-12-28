@@ -570,7 +570,7 @@ using (var bounded = new MemoryStream(integrityFixture))
 var forensicBatchResults = await ForensicIntegrityBatch.CompareAsync([
     new("match.txt", integrityHash, () => Task.FromResult<Stream>(new MemoryStream(integrityFixture))),
     new("different.txt", new string('0', 64), () => Task.FromResult<Stream>(new MemoryStream(integrityFixture))),
-    new("invalid.txt", "invalid", () => Task.FromResult<Stream>(new MemoryStream(integrityFixture))),
+    new("invalid.txt", "invalid", () => throw new InvalidOperationException("Invalid reference must be rejected before opening.")),
     new("oversize.txt", integrityHash, () => Task.FromException<Stream>(new InvalidDataException("Fixture failure.")))
 ]);
 Check(forensicBatchResults.Count == 4 && forensicBatchResults[0].Comparison?.Matches == true &&
@@ -4703,5 +4703,3 @@ sealed class HangingReadStream : Stream
     public override void SetLength(long value) => throw new NotSupportedException();
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }
-
-

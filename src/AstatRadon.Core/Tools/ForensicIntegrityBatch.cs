@@ -55,13 +55,14 @@ public static class ForensicIntegrityBatch
             cancellation.ThrowIfCancellationRequested();
             try
             {
+                var reference = ForensicIntegrityComparison.ValidateReference(item.ExpectedSha256);
                 using var source = await item.Open();
                 var available = Math.Min(ForensicIntegrityComparison.MaximumBytes, MaximumTotalBytes - consumed);
                 if (!source.CanSeek || source.Length - source.Position > available)
                     throw new InvalidDataException("Недоступен размер или превышен общий лимит.");
                 // Reserve the available budget on failure to account for partial reads.
                 consumed += available;
-                var result = await ForensicIntegrityComparison.CompareAsync(source, item.ExpectedSha256, cancellation, maximumBytes: available);
+                var result = await ForensicIntegrityComparison.CompareAsync(source, reference, cancellation, maximumBytes: available);
                 consumed -= available - result.BytesRead;
                 results.Add(new(item.Name, result, null));
             }
