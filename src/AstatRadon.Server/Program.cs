@@ -2896,8 +2896,7 @@ app.MapPost("/account/admin/black-ops/access", async (HttpContext ctx, BlackOper
     bool targetMfaEnabled;
     bool targetIsOwner;
     await using (var target = new NpgsqlCommand("""
-        SELECT a.deleted_at IS NULL AND a.confirmed,a.role='Owner',
-               EXISTS(SELECT 1 FROM astatradon.account_mfa m WHERE m.account=a.id AND m.enabled_at IS NOT NULL)
+        SELECT a.deleted_at IS NULL AND a.confirmed,a.role='Owner'
         FROM astatradon.accounts a WHERE a.id=$1 FOR UPDATE
         """, connection, transaction)) {
         Add(target, request.AccountId);
@@ -2905,9 +2904,13 @@ app.MapPost("/account/admin/black-ops/access", async (HttpContext ctx, BlackOper
         if (!await reader.ReadAsync(ct)) return Results.NotFound();
         targetExists = reader.GetBoolean(0);
         targetIsOwner = reader.GetBoolean(1);
-        targetMfaEnabled = reader.GetBoolean(2);
     }
     if (!targetExists || targetIsOwner) return Results.NotFound();
+    await using (var targetMfa = new NpgsqlCommand(
+        "SELECT account FROM astatradon.account_mfa WHERE account=$1 AND enabled_at IS NOT NULL FOR SHARE", connection, transaction)) {
+        Add(targetMfa, request.AccountId);
+        targetMfaEnabled = await targetMfa.ExecuteScalarAsync(ct) is Guid;
+    }
     if (request.Enabled && !targetMfaEnabled)
         return Results.Conflict(new { error = "black_ops_member_mfa_required" });
 
@@ -3007,6 +3010,10 @@ app.MapPost("/account/admin/black-ops/permissions", async (HttpContext ctx, Blac
     await using(var accountLock=new NpgsqlCommand("SELECT id FROM astatradon.accounts WHERE id=$1 FOR SHARE",connection,tx)) {
         Add(accountLock,request.AccountId);
         if(await accountLock.ExecuteScalarAsync(ct) is not Guid)return Results.NotFound();
+    }
+    await using(var targetMfa=new NpgsqlCommand("SELECT account FROM astatradon.account_mfa WHERE account=$1 AND enabled_at IS NOT NULL FOR SHARE",connection,tx)) {
+        Add(targetMfa,request.AccountId);
+        if(await targetMfa.ExecuteScalarAsync(ct) is not Guid)return Results.Conflict(new { error="black_ops_member_not_eligible" });
     }
     string[] before; bool enabled;
     await using(var current=new NpgsqlCommand("SELECT enabled,permissions FROM astatradon.black_ops_access WHERE account=$1 FOR UPDATE",connection,tx)) {
