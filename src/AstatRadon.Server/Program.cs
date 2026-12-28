@@ -3216,7 +3216,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/members", async (Guid oper
         WHERE (lower(account.id::text)=lower($1) OR account.public_id::text=ltrim($1,'#'))
           AND account.confirmed AND account.deleted_at IS NULL
           AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state state WHERE state.account=account.id AND (state.blocked OR state.suspended_until>now()))
-        FOR KEY SHARE OF account,access,mfa
+        FOR SHARE OF account,access,mfa
         """, connection, transaction)) {
         Add(target, accountIdentifier);
         var targetValue = await target.ExecuteScalarAsync(ct);
