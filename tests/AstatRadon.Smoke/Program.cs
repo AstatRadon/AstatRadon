@@ -292,6 +292,10 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
 
 {
     var t = DateTimeOffset.Parse("2026-01-01T00:00:00Z");
+    using var messageFixture = JsonDocument.Parse("""[{"id":12,"createdAt":"2026-12-01T10:00:00Z","body":"private message"}]""");
+    var roomEntry = ReportTimeline.ReadRoomMessages(messageFixture.RootElement.EnumerateArray(), "coordination").Single();
+    Check(roomEntry.Kind == "MESSAGE" && roomEntry.Id == "12" && roomEntry.Label == "coordination",
+        "Report timeline includes room metadata without message content");
     var original = new ReportTimelineEntry(t, "TASK", "a", "first");
     var conflicting = new ReportTimelineEntry(t, "TASK", "b", "second");
     var result = ReportTimeline.Reconcile([original, original, conflicting, conflicting with { Label = "changed" },

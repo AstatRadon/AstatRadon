@@ -6140,6 +6140,7 @@ try {
                         report.AppendLine();
                         report.AppendLine("## Тактическая связь");
                         report.AppendLine("Сообщения комнат приведены отдельно в хронологическом порядке. Доступ определяется текущим членством.");
+                        var messageTimeline = new List<AstatRadon.Core.Diagnostics.ReportTimelineEntry>();
                         foreach (var room in new[] { "general", "intelligence", "coordination", "reporting" })
                         {
                             report.AppendLine($"### {room}");
@@ -6163,6 +6164,7 @@ try {
                                 }
                             }
                             catch (Exception) { unavailable = true; }
+                            messageTimeline.AddRange(AstatRadon.Core.Diagnostics.ReportTimeline.ReadRoomMessages(messages, room));
                             if (messages.Count == 0 && !unavailable) report.AppendLine("Сообщений нет.");
                             foreach (var message in messages.OrderBy(m => m.GetProperty("id").GetInt64()))
                                 report.AppendLine($"- #{message.GetProperty("id")} · {Timestamp(message, "createdAt")} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(message, "author"))}: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(message, "body"))}");
@@ -6351,6 +6353,7 @@ try {
                         AddTimeline(approvals, "APPROVAL", "requestedAt", "status");
                         AddTimeline(approvals, "APPROVAL_DECISION", "decidedAt", "status");
                         AddTimeline(history, "EVENT", "createdAt", "action", true);
+                        timeline.AddRange(messageTimeline);
                         report.AppendLine("По времени создания, запроса и доступных решений, UTC. Отсутствующие и некорректные даты пропущены. Остальные события изменения приведены в журнале.");
                         var reconciledTimeline = AstatRadon.Core.Diagnostics.ReportTimeline.Reconcile(timeline);
                         foreach (var conflict in reconciledTimeline.Conflicts)

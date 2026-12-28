@@ -7,6 +7,9 @@ public sealed record ReportTimelineEntry(DateTimeOffset Time, string Kind, strin
 
 public static class ReportTimeline
 {
+    public static IEnumerable<ReportTimelineEntry> ReadRoomMessages(IEnumerable<JsonElement> items, string room) =>
+        Read(items, "MESSAGE", "createdAt", "room", true).Select(entry => entry with { Label = room });
+
     public static IEnumerable<ReportTimelineEntry> Read(IEnumerable<JsonElement> items, string kind, string timeKey, string labelKey, bool numeric = false)
     {
         foreach (var item in items)
