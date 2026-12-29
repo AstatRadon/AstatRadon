@@ -540,7 +540,8 @@ internal static class ServerChecks
         Console.WriteLine("PASS BLACK OPS runtime access fails closed unless role, permission, membership, MFA, and account state are currently valid");
         var blackOpsPermissionsSource = File.ReadAllText(Path.Combine(serverSource, "Security", "BlackOperationsPermissions.cs"));
         if (!blackOpsPermissionsSource.Contains("\"UseTools\"", StringComparison.Ordinal) ||
-            !blackOpsPermissionsSource.Contains("\"Communicate\"", StringComparison.Ordinal) ||
+            !AstatRadon.Server.Security.BlackOperationsPermissions.All.Contains("UseTools") ||
+            !AstatRadon.Server.Security.BlackOperationsPermissions.All.Contains("Communicate") ||
             blackOpsPermissionsSource.Contains("BlackOperationsAuthorization.HasAccessAsync(db, accountId, ct)", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("JOIN astatradon.black_ops_roles role", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("JOIN astatradon.account_mfa mfa ON mfa.account=account.id AND mfa.enabled_at IS NOT NULL", StringComparison.Ordinal) ||
