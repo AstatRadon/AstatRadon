@@ -547,6 +547,13 @@ var citationCheck = AstatRadon.Core.Diagnostics.ReportCitationValidator.Validate
 Check(citationCheck.Unknown.SequenceEqual(new[] { "EVENT|99" }) && citationCheck.Malformed.Contains("[TASK invalid]"),
     "Report citations validate all sections and distinguish unknown and malformed references");
 
+var referenceLimitText = string.Join(" ", Enumerable.Range(1, ReportCitationValidator.MaximumReferences)
+    .Select(n => $"[EVENT {n}]"));
+Check(ReportPreflight.Inspect(referenceLimitText).CanSave &&
+      ReportPreflight.Inspect(referenceLimitText + " [EVENT 1]").CanSave &&
+      ReportPreflight.Inspect(referenceLimitText + " [EVENT 2001]").TooManyReferences &&
+      !ReportPreflight.Inspect(referenceLimitText + " [EVENT 2001]").CanSave,
+    "Report preflight bounds distinct references and permits duplicates");
 var findingMap = ReportCitationValidator.MapFindingReferences("[EVENT 42] known\n[EVENT 43] unknown\nUnreferenced", ["EVENT|42"]);
 Check(ReportPreflight.Inspect("Valid [EVENT 42]").CanSave &&
     !ReportPreflight.Inspect(" ").CanSave && !ReportPreflight.Inspect("bad\0text").CanSave &&

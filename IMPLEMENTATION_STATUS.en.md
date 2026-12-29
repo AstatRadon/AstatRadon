@@ -260,3 +260,7 @@ Desktop warns when a full refreshed page may have displaced unseen messages. Bac
 ## Evidence verification report import
 
 Report parsing validates field types, totals and UTC timestamps before comparing results.
+
+## Report reference limit
+
+Desktop and server preflight reject more than 2,000 distinct report references. Repeated references count once.

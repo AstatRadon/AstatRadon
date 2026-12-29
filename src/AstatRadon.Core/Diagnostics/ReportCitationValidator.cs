@@ -6,6 +6,8 @@ public sealed record ReportCitationCheck(IReadOnlyList<string> Unknown, IReadOnl
 
 public static class ReportCitationValidator
 {
+    public const int MaximumReferences = 2000;
+
     private static readonly Regex Citation = new(@"\[(MATERIAL|TASK|ENTITY|LINK|ASSET|APPROVAL|EVENT)\b([^\[\]\r\n]*)\]",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
@@ -76,7 +78,7 @@ public static class ReportCitationValidator
                 ? long.TryParse(id, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number > 0
                 : Guid.TryParseExact(id, "D", out var guid) && guid != Guid.Empty;
             if (valid && Reference(kind, id) is { } reference) references.Add(reference);
-            if (references.Count > 2000) throw new ArgumentException("Слишком много ссылок в отчёте.", nameof(content));
+            if (references.Count > MaximumReferences) throw new ArgumentException("Слишком много ссылок в отчёте.", nameof(content));
         }
         return references.Order(StringComparer.OrdinalIgnoreCase).ToArray();
     }
