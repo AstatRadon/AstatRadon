@@ -98,3 +98,23 @@ public static class WebLabExercise
                  : "В этой модели опасное действие не произошло.", result);
     }
 }
+
+// Tracks the latest answer for each built-in exercise in the current local session.
+public sealed class WebLabSession
+{
+    private readonly Dictionary<(WebAttackSimulatorScenario Scenario, bool Protected, string Probe), bool> answers = new();
+
+    public int Completed => answers.Count;
+    public int Correct => answers.Values.Count(correct => correct);
+    public int Total => Enum.GetValues<WebAttackSimulatorScenario>()
+        .Sum(scenario => WebAttackSimulator.GetProbes(scenario).Count * 2);
+
+    public WebLabAssessment Answer(WebAttackSimulatorScenario scenario, bool protectedMode, string probeKey, bool prediction)
+    {
+        var result = WebLabExercise.Assess(scenario, protectedMode, probeKey, prediction);
+        answers[(scenario, protectedMode, probeKey)] = result.Correct;
+        return result;
+    }
+
+    public void Reset() => answers.Clear();
+}

@@ -2895,6 +2895,16 @@ Check(webSimulatorScenarios.All(scenario =>
                !WebLabExercise.Assess(scenario, protectedMode, probe.Key, !expected).Correct;
     }));
 }), "Web lab checks learner predictions for every scenario, probe and protection mode");
+var localWebSession = new WebLabSession();
+var firstWebProbe = WebAttackSimulator.GetProbes(WebAttackSimulatorScenario.SqlInjection)[1].Key;
+localWebSession.Answer(WebAttackSimulatorScenario.SqlInjection, false, firstWebProbe, false);
+localWebSession.Answer(WebAttackSimulatorScenario.SqlInjection, false, firstWebProbe, true);
+Check(localWebSession.Completed == 1 && localWebSession.Correct == 1 && localWebSession.Total == 20,
+    "Web lab tracks latest answers without double counting");
+localWebSession.Answer(WebAttackSimulatorScenario.SqlInjection, true, firstWebProbe, false);
+Check(localWebSession.Completed == 2 && localWebSession.Correct == 2, "Web lab distinguishes protection modes");
+localWebSession.Reset();
+Check(localWebSession.Completed == 0 && localWebSession.Correct == 0, "Web lab resets session progress");
 var redTeamTabletopSteps = RedTeamTabletopSimulator.GetScenario();
 var redTeamTabletop = RedTeamTabletopSimulator.Assess([
     RedTeamTabletopFinding.Observed,

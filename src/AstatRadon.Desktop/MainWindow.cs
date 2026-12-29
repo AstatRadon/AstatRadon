@@ -6039,6 +6039,17 @@ try {
             webSimulatorResult.Visibility = Visibility.Visible;
         }));
         body.Children.Add(webSimulatorResult);
+        var webLabSession = new WebLabSession();
+        var webScore = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
+        void UpdateWebScore() => webScore.Text = $"Прогресс занятия: {webLabSession.Completed}/{webLabSession.Total} · верных прогнозов: {webLabSession.Correct}";
+        UpdateWebScore();
+        body.Children.Add(webScore);
+        body.Children.Add(Button("Сбросить результаты занятия", () =>
+        {
+            webLabSession.Reset();
+            UpdateWebScore();
+            webSimulatorResult.Visibility = Visibility.Collapsed;
+        }));
         var webPrediction = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ваш прогноз", MinWidth = 280 };
         webPrediction.Items.Add(new ComboBoxItem { Content = "Опасного действия не будет", Tag = false });
         webPrediction.Items.Add(new ComboBoxItem { Content = "Опасное действие произойдёт", Tag = true });
@@ -6053,7 +6064,8 @@ try {
                 status.Text = "Выберите сценарий, вариант, режим и прогноз.";
                 return;
             }
-            var assessment = WebLabExercise.Assess(scenario, protectedMode, probeKey, prediction);
+            var assessment = webLabSession.Answer(scenario, protectedMode, probeKey, prediction);
+            UpdateWebScore();
             webSimulatorResult.Text = $"{(assessment.Correct ? "Верно" : "Попробуйте ещё раз")}. {assessment.Explanation}\n{assessment.Result.SimulatedEffect}\nКонтрмера: {assessment.Result.DefensiveControl}";
             webSimulatorResult.Visibility = Visibility.Visible;
             webPrediction.SelectedIndex = -1;

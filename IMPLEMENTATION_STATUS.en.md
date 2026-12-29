@@ -346,3 +346,7 @@ Cancellation is checked after the running notification and before execution.
 ## Arsenal · JSON disposal
 
 Validation disposes its parsed JsonDocument immediately.
+
+## Web Lab · lesson progress
+
+Desktop tracks the latest answer for each scenario, probe and protection mode in memory. Progress can be reset.
