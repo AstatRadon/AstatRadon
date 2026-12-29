@@ -4411,3 +4411,7 @@ Reports stop and mark history unavailable when a page does not advance the curso
 ## Operation report matrix validation
 
 Duplicate or invalid matrix identifiers mark the report incomplete and no longer abort label construction. Quality 52624935415 and Portable x64 52624935404 passed for 5bf796192bc8ec7bf848a3033f268729b637758e. Production unchanged.
+
+## Public credential entropy description
+
+Russian and English GitHub and Website catalogs describe observed character-frequency entropy and its limits. Public catalog regression, Quality 52627241148 and Portable x64 52627241093 passed for f82c1f9f96130930246c91e286ea5040c6d7becb. Production unchanged.
