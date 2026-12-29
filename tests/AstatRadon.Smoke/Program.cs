@@ -2934,6 +2934,22 @@ foreach (var malformedProgress in new[]
     catch (System.Text.Json.JsonException) { rejected = true; }
     Check(rejected && restoredWebProgress.Completed == localWebSession.Completed, "Web lab rejects ambiguous or incomplete progress");
 }
+var retryWebSession = new WebLabSession();
+var retryProbe = WebAttackSimulator.GetProbes(WebAttackSimulatorScenario.SqlInjection)[0].Key;
+retryWebSession.Answer(WebAttackSimulatorScenario.SqlInjection, true, retryProbe, true);
+Check(retryWebSession.CorrectFor(WebAttackSimulatorScenario.SqlInjection) == 0 &&
+      retryWebSession.NextUnanswered() is { } pendingWeb && (pendingWeb.Probe != retryProbe || !pendingWeb.Protected),
+      "Web lab prioritizes unseen exercises before retries");
+foreach (var scenario in Enum.GetValues<WebAttackSimulatorScenario>())
+    foreach (var probe in WebAttackSimulator.GetProbes(scenario))
+        foreach (var mode in new[] { true, false })
+            if (!(scenario == WebAttackSimulatorScenario.SqlInjection && mode && probe.Key == retryProbe))
+                retryWebSession.Answer(scenario, mode, probe.Key, !mode && probe.Key == WebAttackSimulator.GetProbes(scenario)[1].Key);
+Check(retryWebSession.NextUnanswered() is { } retryWeb && retryWeb.Probe == retryProbe && retryWeb.Protected,
+      "Web lab revisits incorrect answers after first pass");
+retryWebSession.Answer(WebAttackSimulatorScenario.SqlInjection, true, retryProbe, false);
+Check(retryWebSession.NextUnanswered() is null && retryWebSession.Correct == retryWebSession.Total,
+      "Web lab completes after correcting mistakes");
 localWebSession.Reset();
 Check(localWebSession.Completed == 0 && localWebSession.Correct == 0, "Web lab resets session progress");
 var redTeamTabletopSteps = RedTeamTabletopSimulator.GetScenario();

@@ -126,8 +126,17 @@ public sealed class WebLabSession
                 foreach (var mode in new[] { true, false })
                     if (!answers.ContainsKey((scenario, mode, probe.Key)))
                         return (scenario, mode, probe.Key);
+        // Revisit incorrect answers after the first pass.
+        foreach (var scenario in Enum.GetValues<WebAttackSimulatorScenario>())
+            foreach (var probe in WebAttackSimulator.GetProbes(scenario))
+                foreach (var mode in new[] { true, false })
+                    if (answers.TryGetValue((scenario, mode, probe.Key), out var correct) && !correct)
+                        return (scenario, mode, probe.Key);
         return null;
     }
+
+    public int CorrectFor(WebAttackSimulatorScenario scenario) =>
+        answers.Count(pair => pair.Key.Scenario == scenario && pair.Value);
 
     public sealed record ProgressEntry(
         [property: System.Text.Json.Serialization.JsonRequired] WebAttackSimulatorScenario Scenario,

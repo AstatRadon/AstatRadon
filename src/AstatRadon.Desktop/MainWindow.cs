@@ -6054,7 +6054,7 @@ try {
                 (WebAttackSimulatorScenario.ServerSideRequestForgery, "SSRF"),
                 (WebAttackSimulatorScenario.InsecureDirectObjectReference, "IDOR"),
                 (WebAttackSimulatorScenario.CrossSiteRequestForgery, "CSRF")
-            }.Select(item => $"{item.Item2} {webLabSession.CompletedFor(item.Item1)}/{WebAttackSimulator.GetProbes(item.Item1).Count * 2}"));
+            }.Select(item => $"{item.Item2} {webLabSession.CorrectFor(item.Item1)}/{WebAttackSimulator.GetProbes(item.Item1).Count * 2}"));
         }
         UpdateWebScenarioScores();
         body.Children.Add(webScenarioScores);
