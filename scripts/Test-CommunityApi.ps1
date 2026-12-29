@@ -1740,6 +1740,13 @@ $probe$;
         Assert-Status $invalidStoredRead 409 'Report history rejects excessive stored references'
         $invalidStoredCompare=Invoke-WebRequest $compareRoute -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
         Assert-Status $invalidStoredCompare 409 'Report comparison rejects excessive stored references'
+        $malformedStored='[MESSAGE invalid]'
+        $malformedHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($malformedStored)))
+        Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$malformedStored',sha256='$malformedHash' WHERE operation='$operationId' AND version=1;"
+        $malformedStoredRead=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
+        Assert-Status $malformedStoredRead 409 'Report history rejects malformed stored references'
+        $malformedStoredCompare=Invoke-WebRequest $compareRoute -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
+        Assert-Status $malformedStoredCompare 409 'Report comparison rejects malformed stored references'
     } finally {
         Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$escapedReportContent',sha256='$expectedReportHash' WHERE operation='$operationId' AND version=1;"
     }

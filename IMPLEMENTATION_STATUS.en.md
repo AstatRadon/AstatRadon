@@ -286,3 +286,7 @@ Saving, reading and comparing report versions requires the corresponding permiss
 ## BLACK OPS · stored reference limit
 
 History and comparison fail closed when stored versions exceed the reference limit, even if the content hash matches.
+
+## BLACK OPS · stored citation format
+
+History and comparison validate stored citation syntax and reject malformed references with HTTP 409.

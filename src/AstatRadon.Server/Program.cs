@@ -5165,6 +5165,8 @@ app.MapGet("/black-ops/operations/{operationId:guid}/report-versions", async (Gu
             continue;
         }
         try {
+            if (!AstatRadon.Core.Diagnostics.ReportPreflight.Inspect(content).CanSave)
+                return Results.Conflict(new { error = "black_ops_report_reference_check_failed" });
             reportReferences.UnionWith(AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(content));
         } catch (ArgumentException) {
             return Results.Conflict(new { error = "black_ops_report_reference_check_failed" });
@@ -5218,6 +5220,9 @@ app.MapGet("/black-ops/operations/{operationId:guid}/report-versions/compare", a
         return Results.NotFound(new { error = "report_version_not_found" });
     string[] comparisonReferences;
     try {
+        if (!AstatRadon.Core.Diagnostics.ReportPreflight.Inspect(first.Content).CanSave ||
+            !AstatRadon.Core.Diagnostics.ReportPreflight.Inspect(last.Content).CanSave)
+            return Results.Conflict(new { error = "black_ops_report_reference_check_failed" });
         comparisonReferences = AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(first.Content)
             .Concat(AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(last.Content)).ToArray();
     } catch (ArgumentException) {
