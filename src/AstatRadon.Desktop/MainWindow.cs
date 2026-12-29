@@ -6205,13 +6205,38 @@ try {
                     var materialReference = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "ID принятого материала (необязательно)", PlaceholderText = "UUID материала этой операции" };
                     messageRows.Children.Add(messageInput);
                     messageRows.Children.Add(materialReference);
+                    var materialPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Принятые материалы операции", PlaceholderText = "Выберите материал" };
+                    messageRows.Children.Add(materialPicker);
+                    var loadReferences = Button("Загрузить принятые материалы", async () =>
+                    {
+                        try
+                        {
+                            var items = await account.GetBlackOperationsMaterialsAsync(operation.Id);
+                            materialPicker.Items.Clear();
+                            foreach (var item in items)
+                            {
+                                if (!item.TryGetProperty("reviewStatus", out var review) || review.GetString() != "accepted" ||
+                                    !item.TryGetProperty("id", out var id) || !id.TryGetGuid(out var key)) continue;
+                                var title = item.TryGetProperty("title", out var name) ? name.GetString() : null;
+                                materialPicker.Items.Add(new ComboBoxItem { Content = title ?? key.ToString(), Tag = key });
+                            }
+                            status.Text = $"Доступных принятых материалов: {materialPicker.Items.Count}.";
+                        }
+                        catch (Exception ex) { status.Text = "Не удалось загрузить материалы: " + Explain(ex); }
+                    });
+                    messageRows.Children.Add(loadReferences);
+                    materialPicker.SelectionChanged += (_, _) =>
+                    {
+                        if (materialPicker.SelectedItem is ComboBoxItem { Tag: Guid key })
+                            materialReference.Text = key.ToString("D");
+                    };
                     messageRows.Children.Add(Button("Отправить в операцию", async () =>
                     {
                         if (string.IsNullOrWhiteSpace(messageInput.Text)) { status.Text = "Введите текст сообщения."; return; }
                         var selectedRoom = Math.Clamp(roomSelector.SelectedIndex, 0, roomNames.Length - 1);
                         Guid? materialId = null;
                         if (!string.IsNullOrWhiteSpace(materialReference.Text)) { if (!Guid.TryParse(materialReference.Text.Trim(), out var parsed)) { status.Text = "Некорректный UUID материала."; return; } materialId = parsed; }
-                        try { await account.SendBlackOperationsMessageAsync(operation.Id, messageInput.Text, roomNames[selectedRoom], materialId: materialId); messageInput.Text = ""; materialReference.Text = ""; status.Text = "Сообщение отправлено в комнату операции."; await RefreshMessages(); }
+                        try { await account.SendBlackOperationsMessageAsync(operation.Id, messageInput.Text, roomNames[selectedRoom], materialId: materialId); messageInput.Text = ""; materialReference.Text = ""; materialPicker.SelectedIndex = -1; status.Text = "Сообщение отправлено в комнату операции."; await RefreshMessages(); }
                         catch (Exception ex) { status.Text = "Не удалось отправить сообщение: " + Explain(ex); }
                     }));
                     row.Children.Add(messageRows);
