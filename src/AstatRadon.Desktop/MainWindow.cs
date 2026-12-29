@@ -7045,6 +7045,35 @@ try {
                         catch (Exception ex) { status.Text = "Не удалось запросить одобрение: " + Explain(ex); }
                     }));
                 }
+                row.Children.Add(Button("Сравнить экспорты цепочки хранения", async () =>
+                {
+                    try
+                    {
+                        var materialText = await Prompt("Ожидаемый UUID материала", "");
+                        if (!Guid.TryParse(materialText, out var material) || material == Guid.Empty)
+                        { status.Text = "Укажите корректный UUID материала."; return; }
+                        async Task<JsonDocument?> PickChain(string label)
+                        {
+                            status.Text = label;
+                            var picker = new FileOpenPicker();
+                            picker.FileTypeFilter.Add(".json");
+                            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                            var file = await picker.PickSingleFileAsync();
+                            if (file is null) return null;
+                            var bytes = await ReadLocalFileBoundedAsync(file.Path,
+                                AstatRadon.Core.Diagnostics.CustodyExportVerifier.MaximumExportBytes, CancellationToken.None);
+                            return JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 16 });
+                        }
+                        using var earlier = await PickChain("Выберите ранний экспорт.");
+                        if (earlier is null) return;
+                        using var later = await PickChain("Выберите поздний экспорт.");
+                        if (later is null) return;
+                        var consistent = AstatRadon.Core.Diagnostics.CustodyExportVerifier.CompareHistory(
+                            earlier.RootElement, later.RootElement, material, out var message);
+                        status.Text = (consistent ? "История согласована. " : "Проверка не пройдена. ") + message;
+                    }
+                    catch (Exception ex) { status.Text = "Не удалось сравнить экспорты: " + Explain(ex); }
+                }));
                 row.Children.Add(Button("Проверить экспорт цепочки хранения", async () =>
                 {
                     try

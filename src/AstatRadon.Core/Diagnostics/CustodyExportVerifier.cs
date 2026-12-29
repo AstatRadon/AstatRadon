@@ -10,6 +10,25 @@ public static class CustodyExportVerifier
 {
     public const int MaximumExportBytes = 8_000_000;
 
+    // Both exports must be internally consistent. Prefix agreement does not authenticate either export.
+    public static bool CompareHistory(JsonElement earlier, JsonElement later, Guid material, out string message)
+    {
+        if (!VerifyForMaterial(earlier, material, null, out message) ||
+            !VerifyForMaterial(later, material, null, out message)) return false;
+        var first = earlier.GetProperty("events");
+        var second = later.GetProperty("events");
+        if (first.GetArrayLength() > second.GetArrayLength())
+        { message = "Поздняя цепочка короче исходной."; return false; }
+        for (int i = 0; i < first.GetArrayLength(); i++)
+        {
+            if (!string.Equals(first[i].GetProperty("eventHash").GetString(),
+                second[i].GetProperty("eventHash").GetString(), StringComparison.Ordinal))
+            { message = $"Цепочки расходятся на событии {i + 1}."; return false; }
+        }
+        message = $"Общий префикс: {first.GetArrayLength()} событий. Добавлено: {second.GetArrayLength() - first.GetArrayLength()}. Источник экспортов не подтверждён.";
+        return true;
+    }
+
     public static bool Verify(JsonElement export, out string message) => Verify(export, null, out message);
 
     public static bool VerifyForMaterial(JsonElement export, Guid expectedMaterial, string? expectedFinalHash, out string message)

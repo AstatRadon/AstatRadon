@@ -603,6 +603,21 @@ using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
           !AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, new string('0', 64), out _) &&
           !AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, "invalid", out _),
         "Custody verification checks independently recorded terminal hashes");
+    var secondCanonical = string.Join('\n', custodyHash, custodyMaterial.ToString("N"), "2", "file_downloaded",
+        custodyActor.ToString("N"), custodyAt.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture), "download");
+    var secondHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secondCanonical)));
+    using var extended = JsonDocument.Parse(JsonSerializer.Serialize(new
+    {
+        format = "astatradon-black-vault-custody-v1", materialId = custodyMaterial,
+        events = new[] {
+            new { sequence = 1, action = "submitted", actorId = custodyActor, detail = "source", occurredAt = custodyAt, previousHash = custodyGenesis, eventHash = custodyHash },
+            new { sequence = 2, action = "file_downloaded", actorId = custodyActor, detail = "download", occurredAt = custodyAt, previousHash = custodyHash, eventHash = secondHash }
+        }
+    }));
+    Check(CustodyExportVerifier.CompareHistory(custodyDoc.RootElement, extended.RootElement, custodyMaterial, out _) &&
+          !CustodyExportVerifier.CompareHistory(extended.RootElement, custodyDoc.RootElement, custodyMaterial, out _) &&
+          !CustodyExportVerifier.CompareHistory(custodyDoc.RootElement, extended.RootElement, Guid.NewGuid(), out _),
+        "Custody history comparison verifies prefix, ordering and material identity");
 }
 
 var snapshotOperation = Guid.NewGuid();
