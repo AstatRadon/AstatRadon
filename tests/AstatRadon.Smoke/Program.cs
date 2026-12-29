@@ -3017,6 +3017,11 @@ try
 }
 catch (ArgumentException) { }
 
+var coverageAssessment = HydraScenarioPlanner.Assess(customHydraDefinition, [
+    RedTeamTabletopFinding.Observed, RedTeamTabletopFinding.NotObserved, RedTeamTabletopFinding.NotReviewed, RedTeamTabletopFinding.OutOfScope
+]);
+Check(HydraScenarioPlanner.GetReviewCoverage(coverageAssessment) == (2, 1, 1),
+    "HYDRA manual review coverage separates pending and excluded steps");
 var hydraShareSummary = HydraScenarioPlanner.CreateReviewSummary(customHydraDefinition, [
     RedTeamTabletopFinding.Observed, RedTeamTabletopFinding.NotObserved,
     RedTeamTabletopFinding.NotReviewed, RedTeamTabletopFinding.OutOfScope]);

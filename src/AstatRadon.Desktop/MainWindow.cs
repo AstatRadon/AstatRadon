@@ -5473,6 +5473,14 @@ try {
                 Text = hydra.Edges.Count == 0 ? "Связи не заданы." : "Связи сценария: " + string.Join(" · ", hydra.Edges.Select(edge => edge.FromTechniqueId + " → " + edge.ToTechniqueId)),
                 Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true
             });
+            var coverage = HydraScenarioPlanner.GetReviewCoverage(hydra);
+            var applicable = coverage.Reviewed + coverage.Pending;
+            hydraGraph.Children.Add(new TextBlock
+            {
+                Text = applicable == 0 ? "Нет пунктов в области обсуждения." :
+                    $"Полнота ручного обсуждения: {coverage.Reviewed}/{applicable} ({100.0 * coverage.Reviewed / applicable:F0}%). Ожидают оценки: {coverage.Pending}. Исключено: {coverage.Excluded}.",
+                Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap
+            });
             foreach (var node in hydra.Priorities.Where(n => n.Finding == RedTeamTabletopFinding.NotObserved))
             {
                 var affected = HydraScenarioPlanner.GetAffectedReviews(hydra, node.TechniqueId);

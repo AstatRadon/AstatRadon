@@ -17,6 +17,14 @@ public sealed record HydraScenarioAssessment(
 /// <summary>Builds a deterministic defensive graph from the fixed synthetic tabletop; it never models a real target.</summary>
 public static class HydraScenarioPlanner
 {
+    /// <summary>Summarizes manual review coverage without inferring real control effectiveness.</summary>
+    public static (int Reviewed, int Pending, int Excluded) GetReviewCoverage(HydraScenarioAssessment assessment)
+    {
+        ArgumentNullException.ThrowIfNull(assessment);
+        return (assessment.Nodes.Count(n => n.Finding is RedTeamTabletopFinding.Observed or RedTeamTabletopFinding.NotObserved),
+            assessment.Nodes.Count(n => n.Finding == RedTeamTabletopFinding.NotReviewed),
+            assessment.Nodes.Count(n => n.Finding == RedTeamTabletopFinding.OutOfScope));
+    }
     /// <summary>Finds downstream discussion items affected by a manually identified control gap.</summary>
     public static IReadOnlyList<string> GetAffectedReviews(HydraScenarioAssessment assessment, string techniqueId)
     {
