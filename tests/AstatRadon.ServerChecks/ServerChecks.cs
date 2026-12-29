@@ -539,8 +539,7 @@ internal static class ServerChecks
         Console.WriteLine("PASS BLACK OPS uses the protected, non-admin specialist role with a server-checked functional permission");
         Console.WriteLine("PASS BLACK OPS runtime access fails closed unless role, permission, membership, MFA, and account state are currently valid");
         var blackOpsPermissionsSource = File.ReadAllText(Path.Combine(serverSource, "Security", "BlackOperationsPermissions.cs"));
-        if (!blackOpsPermissionsSource.Contains("\"UseTools\"", StringComparison.Ordinal) ||
-            !AstatRadon.Server.Security.BlackOperationsPermissions.All.Contains("UseTools") ||
+        if (!AstatRadon.Server.Security.BlackOperationsPermissions.All.Contains("UseTools") ||
             !AstatRadon.Server.Security.BlackOperationsPermissions.All.Contains("Communicate") ||
             blackOpsPermissionsSource.Contains("BlackOperationsAuthorization.HasAccessAsync(db, accountId, ct)", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("JOIN astatradon.black_ops_roles role", StringComparison.Ordinal) ||
@@ -1576,7 +1575,7 @@ internal static class ServerChecks
         var accountClientSource = File.ReadAllText(Path.Combine(repositoryRoot, "src", "AstatRadon.Infrastructure", "Networking", "AccountClient.cs"));
         if (!desktopAchievementUi.Contains("reviewStatus == \"pending\"", StringComparison.Ordinal) ||
             !desktopAchievementUi.Contains("ReviewBlackOperationsEntityAsync", StringComparison.Ordinal) ||
-            !desktopAchievementUi.Contains("ReviewMatrix", StringComparison.Ordinal) ||
+            !AstatRadon.Server.Security.BlackOperationsPermissions.All.Contains("ReviewMatrix") ||
             !accountClientSource.Contains("matrix/entities/{entityId:D}/review", StringComparison.Ordinal) ||
             !desktopAchievementUi.Contains("ReviewBlackOperationsEntityLinkAsync", StringComparison.Ordinal) ||
             !accountClientSource.Contains("matrix/links/{linkId:D}/review", StringComparison.Ordinal))
