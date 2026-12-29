@@ -247,6 +247,11 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { Priority = 4 }]),
         "Custom workflow rejects invalid priority");
 }
+Check(!RoomHistoryGap.MayHaveGap(0, 100, 200) && !RoomHistoryGap.MayHaveGap(50, 99, 60) &&
+      !RoomHistoryGap.MayHaveGap(50, 100, 50) && RoomHistoryGap.MayHaveGap(50, 100, 60),
+    "Room history detects a possible gap only after a full newer page");
+Check(!RoomHistoryGap.ReachedPrevious(50, 100, 60) && RoomHistoryGap.ReachedPrevious(50, 100, 50) &&
+      RoomHistoryGap.ReachedPrevious(50, 20, 60), "Room history resolves gaps on overlap or end of history");
 var difference = ReportVersionComparison.Compare("a\r\nb\r\nc", "a\nx\nc");
 Check(difference.FirstChangedLine == 2 && difference.Removed.SequenceEqual(new[] { "b" }) &&
     difference.Added.SequenceEqual(new[] { "x" }), "Report version comparison identifies changed lines");

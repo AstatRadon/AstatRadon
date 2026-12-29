@@ -252,3 +252,7 @@ Czech law is selected for draft terms. The 30-day target covers technical logs a
 ## Report comparison export verification
 
 Desktop rereads exported comparison JSON and verifies its SHA-256 against the bytes prepared for export. A failed check is reported to the user.
+
+## Tactical room history gaps
+
+Desktop warns when a full refreshed page may have displaced unseen messages. Backward pagination can reach the previous viewing point.

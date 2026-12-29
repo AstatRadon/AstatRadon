@@ -6139,6 +6139,7 @@ try {
                     int messageGeneration = 0;
                     var seenByRoom = new Dictionary<string, long>(StringComparer.Ordinal);
                     var cachedByRoom = new Dictionary<string, SortedDictionary<long, JsonElement>>(StringComparer.Ordinal);
+                    var gapsByRoom = new Dictionary<string, long>(StringComparer.Ordinal);
                     var roomLifetime = new CancellationTokenSource();
                     var roomToken = roomLifetime.Token;
                     messageRows.Unloaded += (_, _) =>
@@ -6159,12 +6160,26 @@ try {
                         long latest = messages.Count == 0 ? previous : messages[^1].GetProperty("id").GetInt64();
                         var newIds = !previouslyViewed ? Array.Empty<long>() : messages.Select(m => m.GetProperty("id").GetInt64()).Where(id => id > previous).ToArray();
                         seenByRoom[roomName] = Math.Max(previous, latest);
+                        // A full page may have displaced messages since the previous refresh.
+                        // Reset the cache so backwards pagination can fill the gap.
+                        if (previouslyViewed && RoomHistoryGap.MayHaveGap(previous, messages.Count, messages.Count > 0 ? messages[0].GetProperty("id").GetInt64() : 0))
+                        {
+                            gapsByRoom[roomName] = previous;
+                            cachedByRoom.Remove(roomName);
+                        }
                         if (!cachedByRoom.TryGetValue(roomName, out var cached))
                             cachedByRoom[roomName] = cached = new();
                         foreach (var item in messages) cached[item.GetProperty("id").GetInt64()] = item;
                         while (cached.Count > 1000) cached.Remove(cached.Keys.First());
                         var entries = new StackPanel { Spacing = 3 };
                         messageList.Children.Add(entries);
+                        TextBlock? gapNotice = null;
+                        if (gapsByRoom.ContainsKey(roomName))
+                            entries.Children.Add(gapNotice = new TextBlock
+                            {
+                                Text = "В истории возможен пропуск. Загрузите предыдущие сообщения для проверки.",
+                                TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Accent)
+                            });
                         if (cached.Count == 0) entries.Children.Add(new TextBlock { Text = "В этой комнате сообщений пока нет.", Foreground = Brush(UiTokens.MutedText) });
                         void AddMessages(IEnumerable<JsonElement> page, bool prepend)
                         {
@@ -6186,7 +6201,7 @@ try {
                         {
                             int firstNewIndex = Array.FindIndex(displayed, m => m.GetProperty("id").GetInt64() > previous);
                             if (firstNewIndex >= 0)
-                                entries.Children.Insert(firstNewIndex, new TextBlock { Text = $"Новых сообщений с последнего просмотра · {newIds.Length}", Foreground = Brush(UiTokens.Accent) });
+                                entries.Children.Insert(firstNewIndex + (gapNotice is null ? 0 : 1), new TextBlock { Text = $"Новых сообщений с последнего просмотра · {newIds.Length}", Foreground = Brush(UiTokens.Accent) });
                         }
                         if (displayed.Length > 0 && (messages.Count == 100 || displayed.Length > messages.Count))
                         {
@@ -6204,6 +6219,13 @@ try {
                                     foreach (var item in additions) cached[item.GetProperty("id").GetInt64()] = item;
                                     AddMessages(additions, true);
                                     if (page.Count > 0) cursor = page[0].GetProperty("id").GetInt64();
+                                    if (gapsByRoom.TryGetValue(roomName, out var gapStart) &&
+                                        AstatRadon.Core.Tools.RoomHistoryGap.ReachedPrevious(gapStart, page.Count, cursor))
+                                    {
+                                        gapsByRoom.Remove(roomName);
+                                        if (gapNotice is not null) entries.Children.Remove(gapNotice);
+                                        status.Text = "Предыдущая история загружена до последнего просмотра.";
+                                    }
                                     older.Visibility = page.Count == 100 ? Visibility.Visible : Visibility.Collapsed;
                                     while (cached.Count > 1000) cached.Remove(cached.Keys.Last());
                                 }
