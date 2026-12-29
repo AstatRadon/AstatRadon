@@ -329,6 +329,7 @@ $probe$;
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/ioc/urlhaus';body='{"ioc":"https://example.org/sample","confirmedExternalLookup":true}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/ioc/virustotal';body='{"ioc":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","confirmedExternalLookup":true}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/messages'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/messages/general/events'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/messages';body='{"body":"Authorization boundary probe message"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/rdap/domain';body='{"domain":"example.org"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/certificates';body='{"domain":"example.org"}'},
@@ -531,6 +532,7 @@ $probe$;
     Assert-Status $secondMemberResponse 201 'BLACK OPS lead can assign a specialist to the second isolation fixture operation'
     foreach($operationRead in @(
         @{Path='messages/general';Label='communications'},
+,
         @{Path='members';Label='member roster'},
         @{Path='materials';Label='materials'},
         @{Path='matrix';Label='Target Matrix'},
