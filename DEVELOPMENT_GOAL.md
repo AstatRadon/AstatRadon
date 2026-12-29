@@ -4403,3 +4403,7 @@ A failed team request leaves other operation details available with an inline er
 ## Specialist role authorization lock
 
 Authorized requests now also hold a shared lock on the specialist role. Quality 52620389854 and Portable x64 52620389911 passed for 5b9e59faf17ba33bc63494406aa3dda56e3072f8. Streaming checks remain separate. Production unchanged.
+
+## Operation report history cursor validation
+
+Reports stop and mark history unavailable when a page does not advance the cursor. Quality 52622595928 and Portable x64 52622595932 passed for 24cb02292d0f2f3d5d33695de37173c2292ab4a7. Production unchanged.
