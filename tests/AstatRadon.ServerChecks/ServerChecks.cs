@@ -565,6 +565,7 @@ internal static class ServerChecks
             !blackOpsPermissionsSource.Contains("JOIN astatradon.black_ops_roles role", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("JOIN astatradon.account_mfa mfa ON mfa.account=account.id AND mfa.enabled_at IS NOT NULL", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("FOR SHARE OF access, account, mfa", StringComparison.Ordinal) ||
+            !blackOpsPermissionsSource.Contains("FOR SHARE OF access, account, mfa, role", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("context.Response.OnCompleted", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("permissions @> ARRAY[$2]::text[]", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("public static bool IsValidSet", StringComparison.Ordinal))

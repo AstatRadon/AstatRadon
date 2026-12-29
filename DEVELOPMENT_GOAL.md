@@ -4399,3 +4399,7 @@ Overlapping history requests and pagination ignore stale results. Quality 526165
 ## Operation team loading recovery
 
 A failed team request leaves other operation details available with an inline error. Quality 52618105633 and Portable x64 52618105591 passed for c51da641f5ae7e7817a20ce1501e8e2bafa21576. Production unchanged.
+
+## Specialist role authorization lock
+
+Authorized requests now also hold a shared lock on the specialist role. Quality 52620389854 and Portable x64 52620389911 passed for 5b9e59faf17ba33bc63494406aa3dda56e3072f8. Streaming checks remain separate. Production unchanged.
