@@ -4387,3 +4387,7 @@ Desktop показывает столбцы для первых 60 наблюд�
 ## Operation list refresh verification
 
 The operation list rejects stale asynchronous results after a filter change. Both GitHub checks passed for bbb08624e52b619026d98061422c437fe11f37d7.
+
+## Operation filter result counts
+
+Desktop shows matching and total operation counts and explains empty filtered results. Quality 52614612023 and Portable x64 52614611974 passed for ce7ded6bde7e2abe6491431f0703335399b22021. Production unchanged.
