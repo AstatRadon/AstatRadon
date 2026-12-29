@@ -2922,6 +2922,18 @@ bool rejectedWebProgress = false;
 try { restoredWebProgress.ImportProgress("{\"Version\":1,\"Entries\":[{\"Scenario\":999,\"Protected\":true,\"Probe\":\"bad\",\"Correct\":true}]}"); }
 catch (ArgumentException) { rejectedWebProgress = true; }
 Check(rejectedWebProgress && restoredWebProgress.Completed == localWebSession.Completed, "Web lab rejects invalid progress without changing state");
+foreach (var malformedProgress in new[]
+{
+    """{"Version":1,"Entries":[{"Scenario":0,"Protected":true,"Probe":"literal"}]}""",
+    """{"Version":1,"Entries":[],"Extra":true}""",
+    """{"Version":1,"Version":1,"Entries":[]}"""
+})
+{
+    bool rejected = false;
+    try { restoredWebProgress.ImportProgress(malformedProgress); }
+    catch (System.Text.Json.JsonException) { rejected = true; }
+    Check(rejected && restoredWebProgress.Completed == localWebSession.Completed, "Web lab rejects ambiguous or incomplete progress");
+}
 localWebSession.Reset();
 Check(localWebSession.Completed == 0 && localWebSession.Correct == 0, "Web lab resets session progress");
 var redTeamTabletopSteps = RedTeamTabletopSimulator.GetScenario();

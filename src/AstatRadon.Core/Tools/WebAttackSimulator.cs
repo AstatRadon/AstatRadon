@@ -129,8 +129,14 @@ public sealed class WebLabSession
         return null;
     }
 
-    public sealed record ProgressEntry(WebAttackSimulatorScenario Scenario, bool Protected, string Probe, bool Correct);
-    public sealed record ProgressFile(int Version, ProgressEntry[] Entries);
+    public sealed record ProgressEntry(
+        [property: System.Text.Json.Serialization.JsonRequired] WebAttackSimulatorScenario Scenario,
+        [property: System.Text.Json.Serialization.JsonRequired] bool Protected,
+        [property: System.Text.Json.Serialization.JsonRequired] string Probe,
+        [property: System.Text.Json.Serialization.JsonRequired] bool Correct);
+    public sealed record ProgressFile(
+        [property: System.Text.Json.Serialization.JsonRequired] int Version,
+        [property: System.Text.Json.Serialization.JsonRequired] ProgressEntry[] Entries);
 
     public string ExportProgress() => System.Text.Json.JsonSerializer.Serialize(new ProgressFile(1,
         answers.Select(pair => new ProgressEntry(pair.Key.Scenario, pair.Key.Protected, pair.Key.Probe, pair.Value)).ToArray()));
@@ -138,7 +144,12 @@ public sealed class WebLabSession
     public void ImportProgress(string json)
     {
         if (json.Length > 16384) throw new ArgumentException("Progress file is too large.");
-        var file = System.Text.Json.JsonSerializer.Deserialize<ProgressFile>(json);
+        var file = System.Text.Json.JsonSerializer.Deserialize<ProgressFile>(json, new System.Text.Json.JsonSerializerOptions
+        {
+            UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
+            AllowDuplicateProperties = false,
+            MaxDepth = 8
+        });
         if (file is null || file.Version != 1 || file.Entries is null || file.Entries.Length > Total)
             throw new ArgumentException("Invalid progress file.");
         var imported = new Dictionary<(WebAttackSimulatorScenario Scenario, bool Protected, string Probe), bool>();
