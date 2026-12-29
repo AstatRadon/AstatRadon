@@ -282,3 +282,7 @@ Reading and comparing versions containing MESSAGE references also requires Commu
 ## BLACK OPS · report citation permissions
 
 Saving, reading and comparing report versions requires the corresponding permission for each cited resource.
+
+## BLACK OPS · stored reference limit
+
+History and comparison fail closed when stored versions exceed the reference limit, even if the content hash matches.

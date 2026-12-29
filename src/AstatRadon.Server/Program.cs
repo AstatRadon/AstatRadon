@@ -5164,7 +5164,11 @@ app.MapGet("/black-ops/operations/{operationId:guid}/report-versions", async (Gu
             integrityFailure = true;
             continue;
         }
-        reportReferences.UnionWith(AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(content));
+        try {
+            reportReferences.UnionWith(AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(content));
+        } catch (ArgumentException) {
+            return Results.Conflict(new { error = "black_ops_report_reference_check_failed" });
+        }
         versions.Add(new {
             version = reader.GetInt32(0), content, sha256 = recordedHash, integrityVerified = true,
             reason = reader.GetString(3), createdAt = reader.GetDateTime(4), createdBy = reader.GetString(5)
@@ -5212,8 +5216,13 @@ app.MapGet("/black-ops/operations/{operationId:guid}/report-versions/compare", a
     }
     if (!versions.TryGetValue(before, out var first) || !versions.TryGetValue(after, out var last))
         return Results.NotFound(new { error = "report_version_not_found" });
-    var comparisonReferences = AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(first.Content)
-        .Concat(AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(last.Content));
+    string[] comparisonReferences;
+    try {
+        comparisonReferences = AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(first.Content)
+            .Concat(AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(last.Content)).ToArray();
+    } catch (ArgumentException) {
+        return Results.Conflict(new { error = "black_ops_report_reference_check_failed" });
+    }
     if (!await ReportCitationPermissions.AllowedAsync(db, ctx, accountId.Value, comparisonReferences, ct))
         return Results.StatusCode(403);
     var comparison = AstatRadon.Core.Diagnostics.ReportVersionComparison.CompareChanges(first.Content, last.Content);

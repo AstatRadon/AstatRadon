@@ -1730,6 +1730,19 @@ $probe$;
     $foreignCursor=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions?before=2") -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
     Assert-Status $foreignCursor 403 'Report history cursor preserves membership isolation'
     $escapedReportContent=$reportContent.Replace("'","''")
+    # A legacy or altered row can have a matching content hash and still exceed
+    # the reference limit. Reading it must fail closed instead of returning 500.
+    $invalidStoredContent=((1..2001 | ForEach-Object { "[EVENT $_]" }) -join ' ')
+    $invalidStoredHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($invalidStoredContent)))
+    Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$invalidStoredContent',sha256='$invalidStoredHash' WHERE operation='$operationId' AND version=1;"
+    try {
+        $invalidStoredRead=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
+        Assert-Status $invalidStoredRead 409 'Report history rejects excessive stored references'
+        $invalidStoredCompare=Invoke-WebRequest $compareRoute -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
+        Assert-Status $invalidStoredCompare 409 'Report comparison rejects excessive stored references'
+    } finally {
+        Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$escapedReportContent',sha256='$expectedReportHash' WHERE operation='$operationId' AND version=1;"
+    }
     Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='tampered' WHERE operation='$operationId' AND version=1;"
     try{
         $tamperedReportRead=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
