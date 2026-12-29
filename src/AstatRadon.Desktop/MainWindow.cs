@@ -6649,6 +6649,16 @@ try {
                             [summaryInput.Text, findingsInput.Text, limitationsInput.Text], knownCitations);
                         var unreferencedFindingLines = AstatRadon.Core.Diagnostics.ReportCitationValidator.FindUnreferencedFindingLines(
                             findingsInput.Text, knownCitations);
+                        var findingReferences = AstatRadon.Core.Diagnostics.ReportCitationValidator.MapFindingReferences(findingsInput.Text, knownCitations);
+                        report.AppendLine("## Карта ссылок по строкам выводов");
+                        foreach (var finding in findingReferences)
+                        {
+                            var known = string.Join(", ", finding.Known.Select(AstatRadon.Core.Diagnostics.ReportMarkdown.Inline));
+                            var unknown = string.Join(", ", finding.Unknown.Select(AstatRadon.Core.Diagnostics.ReportMarkdown.Inline));
+                            report.AppendLine($"- Строка {finding.Line}: записи выгрузки — {(known.Length == 0 ? "нет" : known)}; неизвестные ссылки — {(unknown.Length == 0 ? "нет" : unknown)}.");
+                        }
+                        report.AppendLine("Карта показывает расположение ссылок и требует ручной проверки выводов.");
+                        report.AppendLine();
                         var materialReviews = AstatRadon.Core.Diagnostics.ReportCitationValidator.GetCitedMaterialReviews(
                             string.Join("\n", summaryInput.Text, findingsInput.Text, limitationsInput.Text), materials);
                         report.AppendLine("## Проверка цитируемых материалов");

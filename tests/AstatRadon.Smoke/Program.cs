@@ -507,6 +507,10 @@ var citationCheck = AstatRadon.Core.Diagnostics.ReportCitationValidator.Validate
 Check(citationCheck.Unknown.SequenceEqual(new[] { "EVENT|99" }) && citationCheck.Malformed.Contains("[TASK invalid]"),
     "Report citations validate all sections and distinguish unknown and malformed references");
 
+var findingMap = ReportCitationValidator.MapFindingReferences("[EVENT 42] known\n[EVENT 43] unknown\nUnreferenced", ["EVENT|42"]);
+Check(findingMap.Count == 3 && findingMap[0].Known.SequenceEqual(["EVENT|42"]) &&
+    findingMap[1].Unknown.SequenceEqual(["EVENT|43"]) && findingMap[2].Known.Count == 0,
+    "Report maps known and unknown references to individual finding lines");
 var missingFindingRefs = ReportCitationValidator.FindUnreferencedFindingLines(
     $"[MATERIAL {citationId}] Supported\nUnreferenced\n[EVENT 99] Unknown\n[EVENT 42] Known", [$"MATERIAL|{citationId}", "EVENT|42"]);
 Check(missingFindingRefs.SequenceEqual(new[] { 2, 3 }), "Report finding lines require references to known export records");
