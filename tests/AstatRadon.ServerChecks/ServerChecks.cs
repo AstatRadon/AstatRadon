@@ -604,6 +604,10 @@ internal static class ServerChecks
             !AstatRadon.Server.Security.BlackOperationsPermissions.IsValidSet([]) ||
             AstatRadon.Server.Security.BlackOperationsPermissions.All.Distinct(StringComparer.Ordinal).Count() != AstatRadon.Server.Security.BlackOperationsPermissions.All.Count)
             throw new InvalidOperationException("BLACK OPS permission sets must reject duplicates, unknown casing and null while allowing revocation.");
+        var permissionCatalog = AstatRadon.Core.Models.BlackOperationsPermissionCatalog.Entries;
+        if (permissionCatalog.Count != 17 || permissionCatalog.Any(entry => string.IsNullOrWhiteSpace(entry.Label)) ||
+            !permissionCatalog.Select(entry => entry.Key).SequenceEqual(AstatRadon.Server.Security.BlackOperationsPermissions.All))
+            throw new InvalidOperationException("BLACK OPS permission labels and server keys must share the same catalog.");
         Console.WriteLine("PASS BLACK OPS permission validator accepts known capabilities and rejects unknown privilege names");
         if (!programSource.Contains("/black-ops/operations/{operationId:guid}/messages", StringComparison.Ordinal) ||
             !programSource.Contains("black_ops_operation_messages", StringComparison.Ordinal) ||

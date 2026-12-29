@@ -33,14 +33,7 @@ public static class BlackOperationsPermissions
         }
     }
 
-    private static readonly string[] Catalog =
-    [
-        "ViewOperations", "ManageOperations", "ManageMembers",
-        "ReadMaterials", "SubmitMaterials", "ReviewMaterials",
-        "ReadMatrix", "EditMatrix", "ReviewMatrix", "ReadSurface", "EditSurface",
-        "ReadTasks", "ManageTasks", "UpdateAssignedTasks", "ManageApprovals",
-        "UseTools", "Communicate"
-    ];
+    private static readonly string[] Catalog = AstatRadon.Core.Models.BlackOperationsPermissionCatalog.Entries.Select(entry => entry.Key).ToArray();
     private static readonly object RequestLeaseKey = new();
 
     public static IReadOnlyList<string> All { get; } = Array.AsReadOnly(Catalog);

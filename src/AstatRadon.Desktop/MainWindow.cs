@@ -10203,17 +10203,7 @@ try {
                             var existing = entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("permissions", out var values) && values.ValueKind == JsonValueKind.Array
                                 ? values.EnumerateArray().Where(value => value.ValueKind == JsonValueKind.String).Select(value => value.GetString()!).ToHashSet(StringComparer.Ordinal)
                                 : new HashSet<string>(StringComparer.Ordinal);
-                            var permissionLabels = new (string Key, string Label)[]
-                            {
-                                ("ViewOperations", "Просмотр операций и истории"), ("ManageOperations", "Создание и управление операциями"),
-                                ("ManageMembers", "Назначение участников"), ("ReadMaterials", "Чтение материалов"),
-                                ("SubmitMaterials", "Передача материалов"), ("ReviewMaterials", "Проверка материалов"),
-                                ("ReadMatrix", "Просмотр матрицы сущностей"), ("EditMatrix", "Изменение матрицы сущностей"), ("ReviewMatrix", "Независимая проверка сущностей матрицы"),
-                                ("ReadSurface", "Просмотр поверхности атаки"), ("EditSurface", "Изменение поверхности атаки"),
-                                ("ReadTasks", "Просмотр задач"), ("ManageTasks", "Создание и назначение задач"),
-                                ("UpdateAssignedTasks", "Изменение статуса назначенной задачи"),
-                                ("ManageApprovals", "Запрос и обработка согласований"), ("UseTools", "Использование инструментов"), ("Communicate", "Обмен сообщениями внутри операций")
-                            };
+                            var permissionLabels = BlackOperationsPermissionCatalog.Entries;
                             var checks = permissionLabels.Select(item => new CheckBox
                             {
                                 Content = item.Label, IsChecked = existing.Contains(item.Key),
