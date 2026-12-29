@@ -2338,6 +2338,17 @@ invalidColorPng[25] = 7;
 Check(PngStructureInspector.Inspect(invalidColorPng).StructureWarnings.Count > 0, "PNG flags invalid color type");
 var missingDataPng = pngFixture[..33];
 Check(PngStructureInspector.Inspect(missingDataPng).StructureWarnings.Count >= 2, "PNG flags missing IDAT and IEND");
+var trailingPng = pngFixture.Concat(new byte[] { 1, 2, 3 }).ToArray();
+var trailingStructure = PngStructureInspector.Inspect(trailingPng);
+Check(trailingStructure.TrailingBytes == 3 && trailingStructure.StructureWarnings.Any(w => w.Contains("IEND")),
+    "PNG flags data after IEND");
+var indexedHeader = (byte[])pngFixture.Clone();
+indexedHeader[24] = 1;
+indexedHeader[25] = 3;
+var oversizedPalette = new byte[] { 0, 0, 0, 9, 80, 76, 84, 69 }.Concat(new byte[13]).ToArray();
+var indexedPng = indexedHeader[..33].Concat(oversizedPalette).Concat(indexedHeader[33..]).ToArray();
+Check(PngStructureInspector.Inspect(indexedPng).StructureWarnings.Any(w => w.Contains("превышает")),
+    "PNG flags palette exceeding indexed bit depth");
 var corruptedPng = (byte[])pngFixture.Clone();
 corruptedPng[29] ^= 1;
 Check(PngStructureInspector.Inspect(corruptedPng).CrcErrors > pngStructure.CrcErrors, "PNG detects corrupted CRC");

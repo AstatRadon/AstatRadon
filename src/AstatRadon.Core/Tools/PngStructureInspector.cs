@@ -72,6 +72,8 @@ public static class PngStructureInspector
             {
                 if (palette || imageData || size == 0 || size > 768 || size % 3 != 0 || color is 0 or 4)
                     warnings.Add("Некорректная палитра PLTE.");
+                if (color == 3 && depth <= 8 && size / 3 > (1 << depth))
+                    warnings.Add("Палитра PLTE превышает диапазон глубины цвета.");
                 palette = true;
             }
             if ((typeBytes[2] & 32) != 0) warnings.Add("Установлен зарезервированный бит типа блока.");
@@ -97,6 +99,7 @@ public static class PngStructureInspector
         if (!imageData) warnings.Add("Блоки данных изображения IDAT отсутствуют.");
         if (color == 3 && !palette) warnings.Add("Для индексированного цвета отсутствует PLTE.");
         if (!end) warnings.Add("IEND отсутствует.");
+        if (end && position < bytes.Length) warnings.Add("После IEND обнаружены дополнительные данные.");
         return new(width, height, depth, color, count, errors, metadata.Order(StringComparer.Ordinal).ToArray(), end, bytes.Length - position)
         { StructureWarnings = warnings.Order(StringComparer.Ordinal).ToArray(), MetadataLocations = locations };
     }
