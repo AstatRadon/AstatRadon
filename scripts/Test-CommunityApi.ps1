@@ -1667,6 +1667,9 @@ $probe$;
     $unknownCitation=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content="[TASK $([guid]::NewGuid())]";reason=$reportReason;expectedVersion=0}|ConvertTo-Json -Compress)
     Assert-Status $unknownCitation 400 'Unknown report citations are rejected'
     if(($unknownCitation.Content|ConvertFrom-Json).error -ne 'unknown_black_ops_report_reference'){throw 'Unexpected unknown citation error.'}
+    $unknownMessage=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content='[MESSAGE 9223372036854775807]';reason=$reportReason;expectedVersion=0}|ConvertTo-Json -Compress)
+    Assert-Status $unknownMessage 400 'Unknown room message citations are rejected'
+    if(($unknownMessage.Content|ConvertFrom-Json).error -ne 'unknown_black_ops_report_reference'){throw 'Unexpected unknown message citation error.'}
     $reportVersionOne=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason;expectedVersion=0}|ConvertTo-Json -Compress)
     Assert-Status $reportVersionOne 201 'Operation lead can create an append-only server report version'
     $reportVersionOneBody=$reportVersionOne.Content|ConvertFrom-Json

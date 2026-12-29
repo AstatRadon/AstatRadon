@@ -8,10 +8,10 @@ public static class ReportCitationValidator
 {
     public const int MaximumReferences = 2000;
 
-    private static readonly Regex Citation = new(@"\[(MATERIAL|TASK|ENTITY|LINK|ASSET|APPROVAL|EVENT)\b([^\[\]\r\n]*)\]",
+    private static readonly Regex Citation = new(@"\[(MATERIAL|TASK|ENTITY|LINK|ASSET|APPROVAL|EVENT|MESSAGE)\b([^\[\]\r\n]*)\]",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
-    private static readonly Regex CitationStart = new(@"\[(MATERIAL|TASK|ENTITY|LINK|ASSET|APPROVAL|EVENT)\b",
+    private static readonly Regex CitationStart = new(@"\[(MATERIAL|TASK|ENTITY|LINK|ASSET|APPROVAL|EVENT|MESSAGE)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     // Markdown-escaped brackets are literal labels, not citations.
@@ -25,7 +25,7 @@ public static class ReportCitationValidator
     // Normalize IDs before matching so equivalent numeric and GUID spellings agree.
     private static string? Reference(string kind, string id)
     {
-        if (kind == "EVENT")
+        if (kind is "EVENT" or "MESSAGE")
             return long.TryParse(id, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number > 0
                 ? kind + "|" + number.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
         return Guid.TryParseExact(id, "D", out var guid) && guid != Guid.Empty ? kind + "|" + guid.ToString("D") : null;
@@ -52,7 +52,7 @@ public static class ReportCitationValidator
                 var raw = match.Groups[2].Value;
                 var id = raw.Trim();
                 if (raw.Length == 0 || !char.IsWhiteSpace(raw[0])) continue;
-                bool valid = kind == "EVENT"
+                bool valid = kind is "EVENT" or "MESSAGE"
                     ? long.TryParse(id, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n > 0
                     : Guid.TryParseExact(id, "D", out var guid) && guid != Guid.Empty;
                 if (valid && Reference(kind, id) is { } reference && known.Contains(reference)) { found = true; break; }
@@ -74,7 +74,7 @@ public static class ReportCitationValidator
             var raw = match.Groups[2].Value;
             if (raw.Length == 0 || !char.IsWhiteSpace(raw[0])) continue;
             var id = raw.Trim();
-            bool valid = kind == "EVENT"
+            bool valid = kind is "EVENT" or "MESSAGE"
                 ? long.TryParse(id, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number > 0
                 : Guid.TryParseExact(id, "D", out var guid) && guid != Guid.Empty;
             if (valid && Reference(kind, id) is { } reference) references.Add(reference);
@@ -189,7 +189,7 @@ public static class ReportCitationValidator
             var raw = match.Groups[2].Value;
             if (raw.Length == 0 || !char.IsWhiteSpace(raw[0])) continue;
             var id = raw.Trim();
-            bool valid = kind == "EVENT"
+            bool valid = kind is "EVENT" or "MESSAGE"
                 ? long.TryParse(id, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n > 0
                 : Guid.TryParseExact(id, "D", out var guid) && guid != Guid.Empty;
             var reference = Reference(kind, id) ?? "";
@@ -235,7 +235,7 @@ public static class ReportCitationValidator
                 var raw = match.Groups[2].Value;
                 var id = raw.Trim();
                 bool valid = raw.Length > 0 && char.IsWhiteSpace(raw[0]) &&
-                    (kind == "EVENT" ? long.TryParse(id, System.Globalization.NumberStyles.None,
+                    (kind is "EVENT" or "MESSAGE" ? long.TryParse(id, System.Globalization.NumberStyles.None,
                         System.Globalization.CultureInfo.InvariantCulture, out var number) && number > 0
                         : Guid.TryParseExact(id, "D", out var guid) && guid != Guid.Empty);
                 if (!valid) { malformed.Add(match.Value); continue; }

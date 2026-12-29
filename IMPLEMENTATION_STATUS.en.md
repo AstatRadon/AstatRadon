@@ -275,3 +275,6 @@ Desktop stops reconnecting after HTTP 401 or 403 and displays an access message.
 ## BLACK OPS · room membership revocation
 
 The integration test checks that the event stream closes after operation membership is removed, even while the account retains Communicate. CI runs the check against an isolated database.
+## BLACK OPS · message citations
+
+Desktop supports MESSAGE citations in reports. The server checks operation membership of the message and the Communicate permission when saving.

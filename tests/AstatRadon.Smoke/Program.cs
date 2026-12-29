@@ -366,6 +366,11 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
         result.Entries.All(x => x.Kind != "TASK" || x.Id != "b"),
         "Report timeline collapses duplicate records and excludes conflicting identities");
 }
+Check(ReportCitationValidator.ExtractReferences("[MESSAGE 00042] [MESSAGE 42]").SequenceEqual(new[] { "MESSAGE|42" }) &&
+      ReportCitationValidator.Validate(["[MESSAGE 42]"], ["MESSAGE|42"]).Unknown.Count == 0 &&
+      ReportCitationValidator.Validate(["[MESSAGE 43]"], ["MESSAGE|42"]).Unknown.Count == 1 &&
+      ReportCitationValidator.FindMalformedReportReferences("[MESSAGE 0] [MESSAGE invalid]").Count == 2,
+    "Report message citations normalize numeric IDs and reject invalid references");
 using (var pages = System.Text.Json.JsonDocument.Parse("""[{"id":7},{"id":9},{"id":9},{"id":0}]"""))
 {
     var rows = pages.RootElement.EnumerateArray().ToArray();

@@ -5243,6 +5243,9 @@ app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (G
     IReadOnlyList<string> references;
     try { references = AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(content); }
     catch (ArgumentException) { return Results.BadRequest(new { error = "too_many_report_references" }); }
+    if (references.Any(reference => reference.StartsWith("MESSAGE|", StringComparison.Ordinal)) &&
+        !await BlackOperationsPermissions.HasAsync(db, ctx, accountId.Value, "Communicate", ct))
+        return Results.StatusCode(403);
     if (references.Count > 0) {
         await using var known = new NpgsqlCommand("""
             SELECT 'MATERIAL|' || id::text FROM astatradon.black_ops_operation_materials WHERE operation=$1 AND lower('MATERIAL|' || id::text)=ANY($2)
@@ -5252,6 +5255,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (G
             UNION ALL SELECT 'ASSET|' || id::text FROM astatradon.black_ops_surface_assets WHERE operation=$1 AND lower('ASSET|' || id::text)=ANY($2)
             UNION ALL SELECT 'APPROVAL|' || id::text FROM astatradon.black_ops_operation_approvals WHERE operation=$1 AND lower('APPROVAL|' || id::text)=ANY($2)
             UNION ALL SELECT 'EVENT|' || id::text FROM astatradon.black_ops_operation_audit WHERE operation=$1 AND lower('EVENT|' || id::text)=ANY($2)
+            UNION ALL SELECT 'MESSAGE|' || id::text FROM astatradon.black_ops_operation_messages WHERE operation=$1 AND lower('MESSAGE|' || id::text)=ANY($2)
             """, connection, transaction);
         Add(known, operationId, references.Select(reference => reference.ToLowerInvariant()).ToArray());
         var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
