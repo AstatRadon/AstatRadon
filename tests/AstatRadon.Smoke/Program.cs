@@ -4682,6 +4682,8 @@ try
         catch (IOException) { existingEvidenceRejected = true; }
         Check(existingEvidenceRejected && File.Exists(evidenceEncrypted),
             "Evidence Vault never deletes an existing destination when CreateNew fails");
+        Check(!Directory.EnumerateFiles(directory.FullName, ".*.arve.tmp").Any(),
+            "Evidence Vault removes temporary copies after a failed publish");
         Check(savedEvidence.Size == evidenceBytes.Length && savedEvidence.Sha256 == Convert.ToHexString(SHA256.HashData(evidenceBytes)) && EvidenceVaultStore.IsEncryptedCopy(evidenceEncrypted), "Evidence Vault encrypts local copies with DPAPI and records the source SHA-256");
         var encryptedFileBytes = await File.ReadAllBytesAsync(evidenceEncrypted);
         Check(encryptedFileBytes.AsSpan().IndexOf(evidenceBytes) < 0, "Evidence Vault files do not contain the plaintext source bytes");

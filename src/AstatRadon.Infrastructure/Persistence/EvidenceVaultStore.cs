@@ -27,14 +27,15 @@ public static class EvidenceVaultStore
         var buffer = new byte[ChunkBytes];
         var lengthBytes = new byte[sizeof(int)];
         long total = 0;
-        bool destinationCreated = false;
+        string temporaryPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(destinationPath))!, $".{Guid.NewGuid():N}.arve.tmp");
+        bool temporaryCreated = false;
         try
         {
             await using var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, ChunkBytes, useAsync: true);
             if (source.Length > MaxEvidenceBytes) throw new InvalidDataException("Файл превышает лимит 100 МиБ.");
             cancellationToken.ThrowIfCancellationRequested();
-            await using var target = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, ChunkBytes, useAsync: true);
-            destinationCreated = true;
+            await using var target = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, ChunkBytes, useAsync: true);
+            temporaryCreated = true;
             await target.WriteAsync(Magic, cancellationToken);
             await target.WriteAsync(entropy, cancellationToken);
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -61,12 +62,17 @@ public static class EvidenceVaultStore
             BinaryPrimitives.WriteInt32LittleEndian(lengthBytes, 0);
             await target.WriteAsync(lengthBytes, cancellationToken);
             await target.FlushAsync(cancellationToken);
-            return (total, Convert.ToHexString(hash.GetHashAndReset()));
+            var digest = Convert.ToHexString(hash.GetHashAndReset());
+            await target.DisposeAsync();
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(temporaryPath, destinationPath);
+            temporaryCreated = false;
+            return (total, digest);
         }
         catch
         {
             // CreateNew can fail because the destination already exists. Never delete that file.
-            if (destinationCreated && File.Exists(destinationPath)) File.Delete(destinationPath);
+            if (temporaryCreated && File.Exists(temporaryPath)) File.Delete(temporaryPath);
             throw;
         }
         finally
