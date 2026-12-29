@@ -7264,6 +7264,13 @@ try {
                                     ? "Получено из другой операции. Подробности источника ограничены доступом."
                                     : "Происхождение передачи · " + origin, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) });
                             }
+                            materialRows.Children.Add(Button("Копировать ID материала", () =>
+                            {
+                                var data = new DataPackage();
+                                data.SetText(materialId.ToString("D"));
+                                Clipboard.SetContent(data);
+                                status.Text = "ID материала скопирован.";
+                            }));
                             if (reviewStatus == "accepted")
                             {
                                 materialRows.Children.Add(Button("Передать в другую операцию", async () =>
