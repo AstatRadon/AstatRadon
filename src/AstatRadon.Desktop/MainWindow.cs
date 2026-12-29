@@ -3495,7 +3495,9 @@ public sealed class MainWindow : Window
                 {
                     double height = Math.Max(1, 150.0 * minutes[i].Packets / maximum);
                     var bar = new Border { Width = 8, Height = height, Background = Brush(UiTokens.Accent) };
-                    ToolTipService.SetToolTip(bar, $"{minutes[i].MinuteUtc:u} · {minutes[i].Packets} пакетов");
+                    var label = $"{minutes[i].MinuteUtc:u} · {minutes[i].Packets} пакетов";
+                    ToolTipService.SetToolTip(bar, label);
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(bar, label);
                     Canvas.SetLeft(bar, i * 10);
                     Canvas.SetTop(bar, 165 - height);
                     chart.Children.Add(bar);

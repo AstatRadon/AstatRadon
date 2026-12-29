@@ -306,3 +306,7 @@ Desktop displays the first 60 observed UTC minutes with packet-count tooltips.
 ## SPECTRE · chart navigation
 
 All observed minutes are accessible in pages of 60 with a shared scale.
+
+## SPECTRE · chart accessibility
+
+Chart bars expose UTC timestamps and packet counts as accessible names.
