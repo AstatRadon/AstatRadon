@@ -4,9 +4,27 @@ namespace AstatRadon.Core.Tools;
 
 public sealed record VaultKeyEntry(string KeyId, bool Configured, bool Active, int FileCount);
 public sealed record VaultKeyRecoveryCheck(string KeyId, int BackupFiles, bool AvailableForRecovery);
+public sealed record VaultKeyCountChange(string KeyId, int? EarlierCount, int? LaterCount);
 
 public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEntry> Keys)
 {
+    public static IReadOnlyList<VaultKeyCountChange> CompareInventories(JsonElement earlier, JsonElement later)
+    {
+        static VaultKeyUsage ReadExport(JsonElement root)
+        {
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("format", out var format) ||
+                format.ValueKind != JsonValueKind.String || format.GetString() != "astatradon-black-vault-key-usage-v1")
+                throw new InvalidDataException("Ожидается экспорт сводки ключей Black Vault.");
+            return Parse(root);
+        }
+        var first = ReadExport(earlier).Keys.ToDictionary(k => k.KeyId, k => k.FileCount, StringComparer.Ordinal);
+        var second = ReadExport(later).Keys.ToDictionary(k => k.KeyId, k => k.FileCount, StringComparer.Ordinal);
+        return first.Keys.Concat(second.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+            .Select(id => new VaultKeyCountChange(id, first.TryGetValue(id, out var a) ? a : null,
+                second.TryGetValue(id, out var b) ? b : null))
+            .Where(change => change.EarlierCount != change.LaterCount).ToArray();
+    }
+
     // Compare a previously exported inventory against the current configuration.
     // The inventory describes one database snapshot, not every backup.
     public IReadOnlyList<VaultKeyRecoveryCheck> CheckRecoveryInventory(JsonElement exported)

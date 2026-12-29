@@ -4769,6 +4769,14 @@ finally
     using var keyUsageJson = System.Text.Json.JsonDocument.Parse("""{"activeKeyId":"new","keys":[{"keyId":"new","configured":true,"active":true,"fileCount":2},{"keyId":"old","configured":true,"active":false,"fileCount":0}]}""");
     var usage = VaultKeyUsage.Parse(keyUsageJson.RootElement);
     using var usageExport = System.Text.Json.JsonDocument.Parse(usage.Export(DateTimeOffset.UnixEpoch));
+    var changedInventory = new VaultKeyUsage("next", [new("next", true, true, 1), new("new", true, false, 1)]);
+    using var changedExport = System.Text.Json.JsonDocument.Parse(changedInventory.Export(DateTimeOffset.UnixEpoch.AddDays(1)));
+    var countChanges = VaultKeyUsage.CompareInventories(usageExport.RootElement, changedExport.RootElement);
+    Check(countChanges.Count == 3 && countChanges.Single(c => c.KeyId == "new").LaterCount == 1 &&
+          countChanges.Single(c => c.KeyId == "old").LaterCount is null &&
+          countChanges.Single(c => c.KeyId == "next").EarlierCount is null &&
+          VaultKeyUsage.CompareInventories(usageExport.RootElement, usageExport.RootElement).Count == 0,
+        "Black Vault inventory comparison distinguishes absent keys from zero counts");
     var changedUsage = new VaultKeyUsage("next", [new("next", true, true, 0), new("new", false, false, 2)]);
     var recovery = changedUsage.CheckRecoveryInventory(usageExport.RootElement);
     Check(recovery.Count == 1 && recovery[0].KeyId == "new" && recovery[0].BackupFiles == 2 && !recovery[0].AvailableForRecovery &&

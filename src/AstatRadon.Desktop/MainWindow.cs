@@ -5997,6 +5997,37 @@ try {
             }
             catch (Exception ex) { status.Text = "Сводка ключей недоступна: " + Explain(ex); }
         }));
+        body.Children.Add(Button("Сравнить сводки ключей Black Vault", async () =>
+        {
+            try
+            {
+                async Task<System.Text.Json.JsonDocument?> PickInventory()
+                {
+                    var picker = new FileOpenPicker();
+                    picker.FileTypeFilter.Add(".json");
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var file = await picker.PickSingleFileAsync();
+                    if (file is null) return null;
+                    var bytes = await ReadLocalFileBoundedAsync(file.Path, 262144, CancellationToken.None);
+                    return System.Text.Json.JsonDocument.Parse(bytes);
+                }
+                status.Text = "Выберите раннюю сводку.";
+                using var first = await PickInventory();
+                if (first is null) return;
+                status.Text = "Выберите позднюю сводку.";
+                using var second = await PickInventory();
+                if (second is null) return;
+                var changes = AstatRadon.Core.Tools.VaultKeyUsage.CompareInventories(first.RootElement, second.RootElement);
+                var lines = changes.Select(c => $"{c.KeyId} · {c.EarlierCount?.ToString() ?? "нет записи"} → {c.LaterCount?.ToString() ?? "нет записи"}").ToList();
+                if (lines.Count == 0) lines.Add("Число файлов по ключам не изменилось.");
+                lines.Add("Сравниваются записи двух сводок. Время и происхождение снимков независимо не подтверждены.");
+                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Изменения использования ключей",
+                    Content = new TextBlock { Text = string.Join("\n", lines), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) },
+                    CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                await dialog.ShowAsync();
+            }
+            catch (Exception ex) { status.Text = "Не удалось сравнить сводки: " + Explain(ex); }
+        }));
         body.Children.Add(Button("Проверить ключи по сохранённой сводке", async () =>
         {
             try
