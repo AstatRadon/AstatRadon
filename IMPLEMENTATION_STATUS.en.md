@@ -298,3 +298,7 @@ Desktop can search and copy report citations from the current snapshot, showing 
 ## HYDRA · bounded import
 
 Desktop reads scenario files with a 65,536-byte limit and validates UTF-8 before parsing JSON.
+
+## SPECTRE · traffic chart
+
+Desktop displays the first 60 observed UTC minutes with packet-count tooltips.

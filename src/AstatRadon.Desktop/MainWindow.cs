@@ -3472,6 +3472,29 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось сравнить захваты: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("График трафика SPECTRE", async () =>
+        {
+            if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте захват."; return; }
+            var minutes = report.TrafficTimeline.OrderBy(m => m.MinuteUtc).Take(60).ToArray();
+            if (minutes.Length == 0) { status.Text = "Нет временных меток для графика."; return; }
+            var panel = new StackPanel { Spacing = 8 };
+            panel.Children.Add(new TextBlock { Text = $"Первые {minutes.Length} наблюдаемых минут UTC. Высота столбца показывает число пакетов. {(report.TrafficTimelineTruncated ? "Сводка ограничена." : "")}", TextWrapping = TextWrapping.Wrap });
+            int maximum = Math.Max(1, minutes.Max(m => m.Packets));
+            var chart = new Canvas { Width = 600, Height = 180, Background = Brush(UiTokens.Rail) };
+            for (int i = 0; i < minutes.Length; i++)
+            {
+                double height = Math.Max(1, 150.0 * minutes[i].Packets / maximum);
+                var bar = new Border { Width = 8, Height = height, Background = Brush(UiTokens.Accent) };
+                ToolTipService.SetToolTip(bar, $"{minutes[i].MinuteUtc:u} · {minutes[i].Packets} пакетов");
+                Canvas.SetLeft(bar, i * 10);
+                Canvas.SetTop(bar, 165 - height);
+                chart.Children.Add(bar);
+            }
+            panel.Children.Add(new ScrollViewer { Content = chart, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto });
+            panel.Children.Add(new TextBlock { Text = $"{minutes[0].MinuteUtc:u} — {minutes[^1].MinuteUtc:u} · максимум {maximum} пакетов", TextWrapping = TextWrapping.Wrap });
+            await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Активность SPECTRE", Content = panel,
+                CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+        }));
         resultActions.Children.Add(Button("Проверить всплески SPECTRE", async () =>
         {
             if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте захват."; return; }
