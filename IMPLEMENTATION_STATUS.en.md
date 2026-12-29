@@ -268,3 +268,7 @@ Desktop and server preflight reject more than 2,000 distinct report references. 
 ## Room messages in operation reports
 
 Markdown exports include visible material references attached to room messages, when valid.
+
+## Room stream access revocation
+
+Desktop stops reconnecting after HTTP 401 or 403 and displays an access message.

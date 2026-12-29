@@ -6266,7 +6266,7 @@ try {
                     var dispatcher = DispatcherQueue;
                     void StopLive()
                     {
-                        liveLifetime?.Cancel();
+                        try { liveLifetime?.Cancel(); } catch (ObjectDisposedException) { }
                         liveLifetime = null;
                         liveStatus.Text = "Соединение выключено";
                     }
@@ -6294,6 +6294,12 @@ try {
                                 }, source.Token, connected => dispatcher.TryEnqueue(() =>
                                 {
                                     if (ReferenceEquals(liveLifetime, source)) liveStatus.Text = connected ? "Соединение установлено" : "Связь потеряна · повторное подключение";
+                                }), () => dispatcher.TryEnqueue(() =>
+                                {
+                                    if (!ReferenceEquals(liveLifetime, source)) return;
+                                    liveLifetime = null;
+                                    live.IsChecked = false;
+                                    liveStatus.Text = "Доступ к комнате отозван. Включите подключение после восстановления доступа.";
                                 }));
                             }
                             finally { source.Dispose(); }

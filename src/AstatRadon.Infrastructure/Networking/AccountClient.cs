@@ -421,7 +421,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
-	public async Task ListenForBlackOperationsMessagesAsync(Guid operationId, string room, Action onMessage, CancellationToken ct = default, Action<bool>? onConnectionChanged = null)
+	public async Task ListenForBlackOperationsMessagesAsync(Guid operationId, string room, Action onMessage, CancellationToken ct = default, Action<bool>? onConnectionChanged = null, Action? onAccessDenied = null)
 	{
 		int failures = 0;
 		while (!ct.IsCancellationRequested)
@@ -437,6 +437,10 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 				while (await reader.ReadLineAsync(ct) is string line)
 					if (line.StartsWith("data:", StringComparison.Ordinal)) onMessage();
 				throw new EndOfStreamException("Operation message stream closed.");
+			}
+			catch (AccountApiException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+			{
+				onAccessDenied?.Invoke(); break;
 			}
 			catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
 			catch
