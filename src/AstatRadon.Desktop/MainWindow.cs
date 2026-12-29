@@ -6793,8 +6793,8 @@ try {
                         RegisterCitations(approvals, "APPROVAL");
                         RegisterCitations(history, "EVENT", numericId: true);
                         foreach (var message in messageTimeline) knownCitations.Add($"MESSAGE|{message.Id}");
-                        var citationSearch = new TextBox { Header = "Поиск доступных ссылок", PlaceholderText = "Тип или ID", MaxLength = 100 };
-                        var citationPicker = new ComboBox { Header = "Ссылка на запись выгрузки", HorizontalAlignment = HorizontalAlignment.Stretch };
+                        var citationSearch = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Поиск доступных ссылок", PlaceholderText = "Тип или ID", MaxLength = 100 };
+                        var citationPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ссылка на запись выгрузки", HorizontalAlignment = HorizontalAlignment.Stretch };
                         var citationStatus = new TextBlock { TextWrapping = TextWrapping.Wrap };
                         var copyCitation = new Button { Content = "Копировать ссылку" };
                         void RefreshCitationPicker()
