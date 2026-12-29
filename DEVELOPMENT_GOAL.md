@@ -4391,3 +4391,7 @@ The operation list rejects stale asynchronous results after a filter change. Bot
 ## Operation filter result counts
 
 Desktop shows matching and total operation counts and explains empty filtered results. Quality 52614612023 and Portable x64 52614611974 passed for ce7ded6bde7e2abe6491431f0703335399b22021. Production unchanged.
+
+## Operation history refresh
+
+Overlapping history requests and pagination ignore stale results. Quality 52616592739 and Portable x64 52616592682 passed for 128539e9d742417f425d8d0061703061984b972f. Production unchanged.
