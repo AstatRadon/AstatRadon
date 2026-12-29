@@ -3475,3 +3475,7 @@ Duplicate or invalid matrix identifiers mark the report incomplete and no longer
 ## Public credential entropy description
 
 Russian and English GitHub and Website catalogs describe observed character-frequency entropy and its limits. Public catalog regression, Quality 52627241148 and Portable x64 52627241093 passed for f82c1f9f96130930246c91e286ea5040c6d7becb. Production unchanged.
+
+## Report Unicode formatting protection
+
+Markdown fields replace Unicode line separators and remove format controls. Quality 52628626962 and Portable x64 52628626886 passed for f9f5f44a8c31ad5de822f808e1967ec21cd046ea. Production unchanged.
