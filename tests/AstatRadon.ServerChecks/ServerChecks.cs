@@ -556,7 +556,8 @@ internal static class ServerChecks
             var route = blackOpsRouteMatches[index];
             var routeEnd = index + 1 < blackOpsRouteMatches.Count ? blackOpsRouteMatches[index + 1].Index : programSource.Length;
             var routeSource = programSource[route.Index..routeEnd];
-            if (!routeSource.Contains("BlackOperationsPermissions.HasAsync(", StringComparison.Ordinal))
+            if (!routeSource.Contains("BlackOperationsPermissions.HasAsync(", StringComparison.Ordinal) &&
+                !(route.Groups[1].Value.EndsWith("/events", StringComparison.Ordinal) && routeSource.Contains("BlackOperationsPermissions.HasStreamAccessAsync(", StringComparison.Ordinal)))
                 throw new InvalidOperationException($"BLACK OPS route lacks a capability check that also validates AccessBlackOperations, MFA, and account eligibility: {route.Groups[1].Value}");
         }
         if (blackOpsRouteMatches.Count == 0)

@@ -783,6 +783,10 @@ $probe$;
     $missingCommunicate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
     Assert-Status $missingCommunicate 403 'BLACK OPS operation member without Communicate cannot read tactical messages'
     Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=$blackOpsPermissionsSql WHERE account='$outsiderFixtureId'"
+    $invalidStream=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages/private/events") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    Assert-Status $invalidStream 400 'BLACK OPS event stream rejects unknown rooms'
+    $foreignStream=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages/general/events") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    Assert-Status $foreignStream 403 'BLACK OPS event stream rejects nonmembers'
     $messageSent=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $messageBody
     Assert-Status $messageSent 201 'BLACK OPS operation member with Communicate can send an audited message'
     $roomNotifications=@(Invoke-RestMethod ($base+'account/notifications') -SkipCertificateCheck -Headers $otherHeaders)

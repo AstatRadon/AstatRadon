@@ -421,6 +421,31 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task ListenForBlackOperationsMessagesAsync(Guid operationId, string room, Action onMessage, CancellationToken ct = default)
+	{
+		int failures = 0;
+		while (!ct.IsCancellationRequested)
+		{
+			try
+			{
+				using var response = await SendAuthorizedStreamingAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/messages/{Uri.EscapeDataString(room)}/events", ct);
+				using var stream = await response.Content.ReadAsStreamAsync(ct);
+				using var reader = new StreamReader(stream);
+				failures = 0;
+				onMessage(); // Refresh history after reconnect to recover missed events.
+				while (await reader.ReadLineAsync(ct) is string line)
+					if (line.StartsWith("data:", StringComparison.Ordinal)) onMessage();
+				throw new EndOfStreamException("Operation message stream closed.");
+			}
+			catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
+			catch
+			{
+				failures = Math.Min(5, failures + 1);
+				try { await Task.Delay(TimeSpan.FromSeconds(Math.Min(30, 2 * (1 << (failures - 1)))), ct); }
+				catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
+			}
+		}
+	}
 	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsMessagesAsync(Guid operationId, string room = "general", long? before = null, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/messages/{Uri.EscapeDataString(room)}" + (before.HasValue ? "?before=" + before.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : ""), null, ct);
