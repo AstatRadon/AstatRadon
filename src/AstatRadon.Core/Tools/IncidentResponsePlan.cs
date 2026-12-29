@@ -90,6 +90,7 @@ public static class IncidentResponsePlan
     public static async Task<IncidentResponseDocument> ImportAsync(Stream stream, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
+        cancellation.ThrowIfCancellationRequested();
         using var buffer = new MemoryStream();
         var chunk = new byte[4096];
         int read;

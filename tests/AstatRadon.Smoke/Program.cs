@@ -2992,6 +2992,14 @@ try { IncidentResponsePlan.Prioritize([responseOption with { Urgency = 4 }]); th
 catch (ArgumentException) { }
 using (var planStream = new MemoryStream(Encoding.UTF8.GetBytes(IncidentResponsePlan.Export(responseDocument))))
     Check((await IncidentResponsePlan.ImportAsync(planStream)).Incident == responseDocument.Incident, "NEMESIS streams a valid plan");
+using (var canceledPlan = new MemoryStream([1, 2, 3]))
+{
+    using var canceled = new CancellationTokenSource();
+    canceled.Cancel();
+    try { IncidentResponsePlan.ImportAsync(canceledPlan, canceled.Token).GetAwaiter().GetResult(); throw new InvalidOperationException("Canceled plan accepted."); }
+    catch (OperationCanceledException) { }
+    Check(canceledPlan.Position == 0, "NEMESIS cancellation prevents initial stream read");
+}
 using (var oversizedPlan = new MemoryStream(new byte[IncidentResponsePlan.MaximumImportBytes + 1]))
 {
     try { await IncidentResponsePlan.ImportAsync(oversizedPlan); throw new InvalidOperationException("Oversized plan accepted."); }

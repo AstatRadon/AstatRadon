@@ -318,3 +318,7 @@ The service template reviews candidates with read-only backup access. Deletion r
 ## Black Vault · key identifiers
 
 Key identifiers must match the full allowed format. Regression checks cover whitespace and length.
+
+## NEMESIS · early cancellation
+
+Import checks cancellation before the first stream read. A regression checks the stream position.
