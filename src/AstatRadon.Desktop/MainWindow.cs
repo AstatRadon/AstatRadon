@@ -6600,6 +6600,12 @@ try {
                         {
                             var cursor = history[^1].GetProperty("id").GetInt64();
                             var page = await ReadSection("history", () => account.GetBlackOperationsHistoryAsync(operation.Id, cursor), emptyPage);
+                            if (page.Count > 0 && page.Any(item => item.GetProperty("id").GetInt64() >= cursor))
+                            {
+                                unavailableSections.Add("history");
+                                historyTruncated = false;
+                                break;
+                            }
                             history.AddRange(page);
                             historyTruncated = page.Count == 200;
                         }

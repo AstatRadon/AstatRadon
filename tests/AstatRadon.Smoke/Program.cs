@@ -3434,6 +3434,8 @@ Check(mainWindowSource.Contains("int historyGeneration = 0;", StringComparison.O
 Check(mainWindowSource.Contains("members = Array.Empty<JsonElement>();", StringComparison.Ordinal) &&
       mainWindowSource.Contains("memberRows.Children.Add(new TextBlock", StringComparison.Ordinal),
     "Operation list retains independent sections when members cannot be loaded");
+Check(mainWindowSource.Contains("page.Any(item => item.GetProperty(\"id\").GetInt64() >= cursor)", StringComparison.Ordinal),
+    "Operation report history rejects non-advancing cursors");
 var yaraScannerSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "YaraStaticScanner.cs"));
 var yaraEnginePath = Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "Assets", "Tools", "YARA", "yara64.exe");
 Check(yaraScannerSource.Contains("MaximumSampleBytes = 100L * 1024 * 1024", StringComparison.Ordinal) &&
