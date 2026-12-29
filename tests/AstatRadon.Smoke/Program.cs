@@ -236,6 +236,15 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
         "Workflow preserves valid chains outside cyclic components");
     var missing = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null)]);
     Check(!missing.Tasks[0].Ready, "Workflow treats missing prerequisites as blockers");
+    Check(!missing.HasCycle && missing.LongestChain.Count == 0,
+        "Missing prerequisites do not produce a valid chain or a cycle");
+    var missingChild = Guid.NewGuid();
+    var incomplete = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null),
+        new(missingChild, "open", [a], false, null), new(c, "open", [], false, null)]);
+    Check(!incomplete.HasCycle && incomplete.LongestChain.SequenceEqual(new[] { c }) &&
+        !incomplete.Tasks.Single(t => t.Id == missingChild).Ready,
+        "Missing prerequisites block downstream chains while independent tasks remain visible");
+
 }
 {
     var workflowBytes = CustomWorkflowDefinition.Export([new("Sources", "Record source details", 1, [], false),

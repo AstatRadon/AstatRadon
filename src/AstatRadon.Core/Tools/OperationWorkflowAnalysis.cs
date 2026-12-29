@@ -115,7 +115,7 @@ public static class OperationWorkflowAnalysis
     {
         ArgumentNullException.ThrowIfNull(tasks);
         var byId = tasks.ToDictionary(t => t.Id);
-        var incoming = tasks.ToDictionary(t => t.Id, t => t.Prerequisites.Where(byId.ContainsKey).Distinct().Count());
+        var incoming = tasks.ToDictionary(t => t.Id, t => t.Prerequisites.Distinct().Count());
         var children = tasks.ToDictionary(t => t.Id, _ => new List<Guid>());
         foreach (var task in tasks)
             foreach (var parent in task.Prerequisites.Distinct())
@@ -138,7 +138,7 @@ public static class OperationWorkflowAnalysis
                 if (--incoming[child] == 0) queue.Enqueue(child, child);
             }
         }
-        bool cycle = ordered.Count != tasks.Count;
+        bool cycle = ordered.Count != tasks.Count && FindCycle(tasks).Count > 0;
         var states = tasks.Select(task =>
         {
             var blocked = task.Prerequisites.Distinct().Where(id => !byId.TryGetValue(id, out var parent) ||
