@@ -6545,7 +6545,11 @@ try {
                             messageTimeline.AddRange(AstatRadon.Core.Diagnostics.ReportTimeline.ReadRoomMessages(messages, room));
                             if (messages.Count == 0 && !unavailable) report.AppendLine("Сообщений нет.");
                             foreach (var message in messages.OrderBy(m => m.GetProperty("id").GetInt64()))
+                            {
                                 report.AppendLine($"- #{message.GetProperty("id")} · {Timestamp(message, "createdAt")} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(message, "author"))}: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(message, "body"))}");
+                                if (AstatRadon.Core.Diagnostics.ReportMessageReference.Read(message) is { } reference)
+                                    report.AppendLine("  - Материал: " + reference);
+                            }
                             if (unavailable) report.AppendLine("История комнаты недоступна или загружена частично.");
                             else if (more) report.AppendLine("История могла быть усечена по пределу 5000 сообщений.");
                             report.AppendLine();

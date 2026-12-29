@@ -264,3 +264,7 @@ Report parsing validates field types, totals and UTC timestamps before comparing
 ## Report reference limit
 
 Desktop and server preflight reject more than 2,000 distinct report references. Repeated references count once.
+
+## Room messages in operation reports
+
+Markdown exports include visible material references attached to room messages, when valid.

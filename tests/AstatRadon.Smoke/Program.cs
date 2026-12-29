@@ -604,6 +604,15 @@ Check(normalizedReferences.SequenceEqual(new[] { "EVENT|42" }) &&
     ReportCitationValidator.GetFindingCoverage("[EVENT 0042]", ["EVENT|42"]).ReferencedCount == 1,
     "Report citations normalize numeric event identifiers consistently");
 var incompleteCitations = ReportCitationValidator.Validate(["[EVENT 42\n[TASK unfinished", "[ENTITY"], []);
+using (var linkedMessage = JsonDocument.Parse("""{"materialId":"11111111-1111-1111-1111-111111111111"}"""))
+using (var hiddenMessage = JsonDocument.Parse("""{"materialId":null}"""))
+using (var invalidMessage = JsonDocument.Parse("""{"materialId":"[EVENT 1]"}"""))
+{
+    Check(ReportMessageReference.Read(linkedMessage.RootElement) == "[MATERIAL 11111111-1111-1111-1111-111111111111]" &&
+          ReportMessageReference.Read(hiddenMessage.RootElement) is null &&
+          ReportMessageReference.Read(invalidMessage.RootElement) is null,
+        "Room report includes only visible valid material references");
+}
 var literalCitation = ReportMarkdown.Inline("[TASK invalid]");
 Check(ReportCitationValidator.ExtractReferences(@"\[TASK literal [EVENT 42]").Contains("EVENT|42") &&
       ReportCitationValidator.FindMalformedReportReferences("[TASK [EVENT 42]").Count == 1,
