@@ -1015,6 +1015,13 @@ $probe$;
     Assert-Status $nonLeadMaterialReview 403 'A nonlead cannot review submitted operation material'
     $materialReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/review") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{decision='accepted';reason='Source context and integrity reference reviewed'}|ConvertTo-Json -Compress)
     Assert-Status $materialReview 200 'BLACK OPS lead can review a different member material submission'
+    $linkedMessage=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages/reporting") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{body='Reviewed material reference fixture.';materialId=$materialId}|ConvertTo-Json -Compress)
+    Assert-Status $linkedMessage 201 'Accepted operation material can be referenced in a message'
+    $linkedId=($linkedMessage.Content|ConvertFrom-Json).id
+    $linkedList=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/messages/reporting") -SkipCertificateCheck -Headers $otherHeaders)
+    if(@($linkedList|Where-Object{$_.id -eq $linkedId -and $_.materialId -eq $materialId}).Count -ne 1){throw 'Material reference was not returned to an authorized member.'}
+    $foreignLink=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages/reporting") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{body='Foreign reference probe.';materialId=$secondMaterialId}|ConvertTo-Json -Compress)
+    Assert-Status $foreignLink 400 'Messages reject material from another operation'
     $reviewedCustody=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/custody") -SkipCertificateCheck -Headers $otherHeaders
     if($reviewedCustody.verified -ne $true -or @($reviewedCustody.events).Count -ne 13 -or $reviewedCustody.events[12].action -ne 'accepted'){throw 'BLACK OPS review did not extend a verifiable custody chain after attachment re-encryption and access.'}
     $transferFixture=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/transfer") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{destinationOperation=$secondOperationId;reason='Verify outgoing transfer history fixture';includeAttachment=$true}|ConvertTo-Json -Compress)

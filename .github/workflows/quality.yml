@@ -54,6 +54,7 @@ jobs:
           python3 -B scripts/Test-BackupPublication.py
           python3 -B scripts/Test-BackupRotation.py
           python3 -B scripts/Test-JournalRetention.py
+          python3 -B scripts/Test-NginxRetention.py
 
       - name: Verify encrypted PostgreSQL backup and isolated restore
         env:
