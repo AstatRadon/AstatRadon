@@ -6727,16 +6727,14 @@ try {
 
                         report.AppendLine("Это локально сформированный снимок данных, доступных текущему участнику на момент экспорта. История показана в хронологическом порядке и ограничена 5000 событиями. Серверная версия сохраняет переданный текст с SHA-256 и временем приёма, однако не подтверждает полноту, содержание или юридическую силу и не является сертифицированным хранением доказательств. Область и основание сохранены со слов создателя; сервер не проверяет документ разрешения. Отсутствие записи не доказывает отсутствие события. Материалы, задачи, сущности и связи ограничены серверными лимитами выдачи; проверьте исходные записи перед публикацией или передачей отчёта.");
                         var reportText = report.ToString();
-                        var reportReferenceErrors = reportText.Length <= 250000
-                            ? AstatRadon.Core.Diagnostics.ReportCitationValidator.FindMalformedReportReferences(reportText)
-                            : Array.Empty<string>();
-                        var reportServerReady = reportText.Length <= 250000 && !reportText.Contains('\0') && reportReferenceErrors.Count == 0;
+                        var reportPreflight = AstatRadon.Core.Diagnostics.ReportPreflight.Inspect(reportText);
+                        var reportServerReady = reportPreflight.CanSave;
                         if (!reportServerReady)
                         {
                             var preflight = new ContentDialog
                             {
                                 RequestedTheme = ElementTheme.Dark, Title = "Проверка отчёта перед сохранением",
-                                Content = $"Размер: {reportText.Length} / 250000 символов. Некорректных ссылок: {reportReferenceErrors.Count}. Локальный экспорт остаётся доступным.",
+                                Content = $"Размер: {reportPreflight.Characters} / 250000 символов. Некорректных ссылок: {reportPreflight.MalformedReferences}. Пустой текст: {reportPreflight.Empty}; нулевые символы: {reportPreflight.HasNull}. Локальный экспорт остаётся доступным.",
                                 CloseButtonText = "Продолжить", XamlRoot = Content.XamlRoot
                             };
                             await preflight.ShowAsync();

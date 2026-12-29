@@ -508,6 +508,11 @@ Check(citationCheck.Unknown.SequenceEqual(new[] { "EVENT|99" }) && citationCheck
     "Report citations validate all sections and distinguish unknown and malformed references");
 
 var findingMap = ReportCitationValidator.MapFindingReferences("[EVENT 42] known\n[EVENT 43] unknown\nUnreferenced", ["EVENT|42"]);
+Check(ReportPreflight.Inspect("Valid [EVENT 42]").CanSave &&
+    !ReportPreflight.Inspect(" ").CanSave && !ReportPreflight.Inspect("bad\0text").CanSave &&
+    !ReportPreflight.Inspect("[EVENT invalid]").CanSave &&
+    ReportPreflight.Inspect(new string('x', 250001)).TooLong,
+    "Report preflight checks empty, malformed, null and oversized content");
 Check(findingMap.Count == 3 && findingMap[0].Known.SequenceEqual(["EVENT|42"]) &&
     findingMap[1].Unknown.SequenceEqual(["EVENT|43"]) && findingMap[2].Known.Count == 0,
     "Report maps known and unknown references to individual finding lines");

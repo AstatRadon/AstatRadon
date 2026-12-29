@@ -5125,7 +5125,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (G
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var content = request.Content;
     var reason = request.Reason?.Trim();
-    if (string.IsNullOrWhiteSpace(content) || content.Length > 250000 || content.Contains('\0') || reason is null || reason.Length is < 8 or > 500)
+    if (content is null || !AstatRadon.Core.Diagnostics.ReportPreflight.Inspect(content).CanSave || reason is null || reason.Length is < 8 or > 500)
         return Results.BadRequest(new { error = "invalid_black_ops_report_version" });
     var accountId = await SignedInAccountId(db, ctx, ct);
     if (accountId is null) return Results.Unauthorized();
