@@ -598,6 +598,12 @@ internal static class ServerChecks
         if (!AstatRadon.Server.Security.BlackOperationsPermissions.IsValidSet(["ReadMaterials", "SubmitMaterials", "UseTools", "Communicate"]) ||
             AstatRadon.Server.Security.BlackOperationsPermissions.IsValidSet(["ReadMaterials", "RootAdministrator"]))
             throw new InvalidOperationException("BLACK OPS permission validation must accept only known capabilities and reject arbitrary elevated names.");
+        if (AstatRadon.Server.Security.BlackOperationsPermissions.IsValidSet(["ReadMaterials", "ReadMaterials"]) ||
+            AstatRadon.Server.Security.BlackOperationsPermissions.IsValidSet(["readmaterials"]) ||
+            AstatRadon.Server.Security.BlackOperationsPermissions.IsValidSet(null) ||
+            !AstatRadon.Server.Security.BlackOperationsPermissions.IsValidSet([]) ||
+            AstatRadon.Server.Security.BlackOperationsPermissions.All.Distinct(StringComparer.Ordinal).Count() != AstatRadon.Server.Security.BlackOperationsPermissions.All.Count)
+            throw new InvalidOperationException("BLACK OPS permission sets must reject duplicates, unknown casing and null while allowing revocation.");
         Console.WriteLine("PASS BLACK OPS permission validator accepts known capabilities and rejects unknown privilege names");
         if (!programSource.Contains("/black-ops/operations/{operationId:guid}/messages", StringComparison.Ordinal) ||
             !programSource.Contains("black_ops_operation_messages", StringComparison.Ordinal) ||

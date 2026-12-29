@@ -43,10 +43,17 @@ public static class BlackOperationsPermissions
     ];
     private static readonly object RequestLeaseKey = new();
 
-    public static IReadOnlyList<string> All => Catalog;
+    public static IReadOnlyList<string> All { get; } = Array.AsReadOnly(Catalog);
 
-    public static bool IsValidSet(IEnumerable<string> permissions) =>
-        permissions.All(permission => Catalog.Contains(permission, StringComparer.Ordinal));
+    public static bool IsValidSet(IEnumerable<string>? permissions)
+    {
+        if (permissions is null) return false;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var permission in permissions)
+            if (permission is null || !Catalog.Contains(permission, StringComparer.Ordinal) || !seen.Add(permission))
+                return false;
+        return true;
+    }
 
     // Streaming requests must recheck without retaining authorization locks for the
     // lifetime of the response, so revocation can take effect while connected.
