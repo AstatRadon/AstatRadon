@@ -44,6 +44,7 @@ public static class TacticalReviewReport
         {
             using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 32 });
             var root = document.RootElement;
+            if (!AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root)) return false;
             if (root.GetProperty("schemaVersion").GetInt32() != 1) return false;
             var response = root.GetProperty("response").GetString();
             if (response is null) return false;

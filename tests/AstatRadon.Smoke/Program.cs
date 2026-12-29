@@ -3106,6 +3106,7 @@ using (var clippedJson = JsonDocument.Parse(clippedBrief[(clippedBrief.IndexOf('
         "Tactical review identifies clipped evidence fields");
 var verificationReport = TacticalReviewReport.Create(tacticalReviewResponse, [tacticalReviewAllowedId], DateTimeOffset.UnixEpoch);
 Check(TacticalReviewReport.Verify(verificationReport), "Tactical review verifies its export");
+Check(!TacticalReviewReport.Verify(verificationReport.Replace("\"schemaVersion\": 1", "\"schemaVersion\": 1, \"schemaVersion\": 1")), "Tactical review rejects duplicate fields");
 var alteredTacticalExport = System.Text.Json.Nodes.JsonNode.Parse(verificationReport)!;
 alteredTacticalExport["hypothesisCitations"]!["WithSelectedReferences"] = -1;
 Check(!TacticalReviewReport.Verify(alteredTacticalExport.ToJsonString()), "Tactical review detects altered derived fields");
@@ -4828,6 +4829,10 @@ finally
     Check(ShadowSeriesSummary.Describe([receipt, receipt with { ObservedAt = receipt.ObservedAt.AddMinutes(15), ContentHash = new string('B', 64) }])
         .Contains("переходов с изменением хеша: 1"), "SHADOW series counts changes between consecutive observations");
     try { ShadowSeriesSummary.Describe([receipt, receipt with { ObservedAt = receipt.ObservedAt.AddMinutes(-1) }]); throw new Exception("Unordered series accepted"); }
+    catch (ArgumentException) { }
+    try { ShadowSeriesSummary.Describe([receipt with { ContentHash = "invalid" }]); throw new Exception("Invalid series hash accepted"); }
+    catch (ArgumentException) { }
+    try { ShadowSeriesSummary.Describe([receipt with { ObservedAt = default }]); throw new Exception("Missing series timestamp accepted"); }
     catch (ArgumentException) { }
     Check(receipt.ContentHash == new string('A', 64),
         "SHADOW receipts normalize valid hashes");

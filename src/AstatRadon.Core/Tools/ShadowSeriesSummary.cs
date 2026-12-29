@@ -12,6 +12,9 @@ public static class ShadowSeriesSummary
         for (int i = 0; i < observations.Count; i++)
         {
             var current = observations[i];
+            if (current is null || current.ContentHash is not { Length: 64 } || !current.ContentHash.All(Uri.IsHexDigit) ||
+                string.IsNullOrWhiteSpace(current.ChangeKind) || current.ObservedAt == default)
+                throw new ArgumentException("Некорректный снимок SHADOW.");
             if (i > 0 && current.ObservedAt < observations[i - 1].ObservedAt)
                 throw new ArgumentException("Нарушен порядок времени снимков.");
             bool changed = i > 0 && !string.Equals(current.ContentHash, observations[i - 1].ContentHash, StringComparison.OrdinalIgnoreCase);
