@@ -43,15 +43,17 @@ class RotationTests(unittest.TestCase):
                 self.assertEqual(rotation.main(), 1)
                 verify.assert_not_called()
 
-    def test_scheduled_review_is_read_only(self):
+    def test_scheduled_retention_checks_health_before_applying(self):
         root = Path(__file__).resolve().parents[1]
         service = (root / "docs/systemd/astatradon-backup-retention.service").read_text()
         timer = (root / "docs/systemd/astatradon-backup-retention.timer").read_text()
         commands = [line for line in service.splitlines() if line.startswith("ExecStart=")]
         self.assertEqual(len(commands), 2)
         self.assertTrue(any("--check-health" in line for line in commands))
-        self.assertTrue(all("--apply" not in line for line in commands))
-        self.assertIn("ReadOnlyPaths=/var/backups/astatradon", service)
+        self.assertIn("--check-health", commands[0])
+        self.assertIn("--apply", commands[1])
+        self.assertIn("ReadWritePaths=/var/backups/astatradon", service)
+        self.assertIn("ReadOnlyPaths=/etc/astatradon", service)
         self.assertIn("OnCalendar=daily", timer)
 
     def test_changed_archive_or_manifest_aborts_before_deletion(self):
