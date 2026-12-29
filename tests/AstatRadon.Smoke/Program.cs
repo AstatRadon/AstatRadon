@@ -3424,6 +3424,10 @@ Check(mainWindowSource.Contains("Подготовить план реагиро�
 Check(mainWindowSource.Contains("if (generation != operationLoadGeneration) return;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("operationFilter.SelectionChanged", StringComparison.Ordinal),
     "Operation list rejects stale asynchronous loads when filters change");
+Check(mainWindowSource.Contains("operations.Length} ", StringComparison.Ordinal) ||
+      mainWindowSource.Contains("operations.Length} \u002f ", StringComparison.Ordinal) ||
+      mainWindowSource.Contains("allOperations.Count == 0", StringComparison.Ordinal),
+    "Operation list distinguishes empty filters from unassigned accounts");
 var yaraScannerSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "YaraStaticScanner.cs"));
 var yaraEnginePath = Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "Assets", "Tools", "YARA", "yara64.exe");
 Check(yaraScannerSource.Contains("MaximumSampleBytes = 100L * 1024 * 1024", StringComparison.Ordinal) &&

@@ -6243,7 +6243,19 @@ try {
                 operationFilter.SelectedIndex = 0;
             var filter = (operationFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
             var operations = allOperations.Where(operation => filter.Length == 0 || operation.Status == filter).ToArray();
-            if (operations.Length == 0) operationRows.Children.Add(new TextBlock { Text = "У вас пока нет назначенных операций.", Foreground = Brush(UiTokens.MutedText) });
+            operationRows.Children.Add(new TextBlock
+            {
+                Text = $"Показано операций: {operations.Length} из {allOperations.Count}.",
+                Foreground = Brush(UiTokens.TextSecondary),
+                TextWrapping = TextWrapping.Wrap
+            });
+            if (operations.Length == 0)
+                operationRows.Children.Add(new TextBlock
+                {
+                    Text = allOperations.Count == 0 ? "У вас пока нет назначенных операций." : "По выбранному статусу операций нет. Выберите «Все», чтобы увидеть остальные.",
+                    Foreground = Brush(UiTokens.MutedText),
+                    TextWrapping = TextWrapping.Wrap
+                });
             foreach (var operation in operations)
             {
                 if (generation != operationLoadGeneration) return;
