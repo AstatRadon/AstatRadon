@@ -84,11 +84,21 @@ public static class JpegExifInspector
                 if (data < tiff || data + total > end) continue;
                 string value = type switch
                 {
-                    2 => Encoding.ASCII.GetString(bytes, data, total).TrimEnd('\0', ' '),
+                    2 => new string(Encoding.ASCII.GetString(bytes, data, total).TrimEnd('\0', ' ')
+                        .Select(ch => char.IsControl(ch) ? ' ' : ch).ToArray()),
                     3 => string.Join(", ", Enumerable.Range(0, Math.Min((int)n, 16)).Select(k => U16(data + k * 2))),
                     4 => string.Join(", ", Enumerable.Range(0, Math.Min((int)n, 16)).Select(k => U32(data + k * 4))),
                     _ => "данные присутствуют"
                 };
+                if (tag == 0x0112 && type == 3 && n == 1)
+                    value += U16(data) switch
+                    {
+                        1 => " (обычная)", 2 => " (зеркально по горизонтали)",
+                        3 => " (поворот 180°)", 4 => " (зеркально по вертикали)",
+                        5 => " (транспонирование)", 6 => " (поворот 90° по часовой)",
+                        7 => " (поперечное отражение)", 8 => " (поворот 270° по часовой)",
+                        _ => " (неизвестное значение)"
+                    };
                 fields[tag] = value;
             }
         }

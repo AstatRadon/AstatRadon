@@ -2359,6 +2359,11 @@ exifTiff[12] = 4; exifTiff[14] = 1; exifTiff[18] = 26;
 exifTiff[26] = 1; exifTiff[28] = 0x02; exifTiff[29] = 0xA0;
 exifTiff[30] = 4; exifTiff[32] = 1; exifTiff[36] = 0x80; exifTiff[37] = 0x07;
 var exifJpeg = new byte[] { 0xFF, 0xD8, 0xFF, 0xE1, 0, 52, 0x45, 0x78, 0x69, 0x66, 0, 0 }.Concat(exifTiff).ToArray();
+var oriented = (byte[])exifJpeg.Clone();
+oriented[12 + 10] = 0x12; oriented[12 + 11] = 0x01;
+oriented[12 + 12] = 3; oriented[12 + 18] = 6;
+Check(JpegExifInspector.InspectJpegExif("orientation.jpg", oriented).Contains("6 (поворот 90° по часовой)"),
+    "JPEG EXIF describes orientation without modifying the image");
 Check(JpegExifInspector.InspectJpegExif("sample.jpg", exifJpeg).Contains("Ширина изображения: 1920", StringComparison.Ordinal),
     "JPEG EXIF reads image dimensions from the linked EXIF subdirectory");
 var badExif = (byte[])exifJpeg.Clone();
