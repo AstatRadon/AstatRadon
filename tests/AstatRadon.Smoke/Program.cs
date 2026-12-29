@@ -618,6 +618,16 @@ using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
           !CustodyExportVerifier.CompareHistory(extended.RootElement, custodyDoc.RootElement, custodyMaterial, out _) &&
           !CustodyExportVerifier.CompareHistory(custodyDoc.RootElement, extended.RootElement, Guid.NewGuid(), out _),
         "Custody history comparison verifies prefix, ordering and material identity");
+    var receiptJson = CustodyHistoryReceipt.Create(custodyDoc.RootElement, extended.RootElement, custodyMaterial, DateTimeOffset.UtcNow);
+    using var receiptDoc = JsonDocument.Parse(receiptJson);
+    Check(CustodyHistoryReceipt.Verify(receiptDoc.RootElement, custodyDoc.RootElement, extended.RootElement, custodyMaterial) &&
+          !CustodyHistoryReceipt.Verify(receiptDoc.RootElement, extended.RootElement, custodyDoc.RootElement, custodyMaterial),
+        "Custody comparison receipt binds both ordered exports");
+    var alteredReceipt = System.Text.Json.Nodes.JsonNode.Parse(receiptJson)!;
+    alteredReceipt["later"]!["count"] = 999;
+    using var alteredDoc = JsonDocument.Parse(alteredReceipt.ToJsonString());
+    Check(!CustodyHistoryReceipt.Verify(alteredDoc.RootElement, custodyDoc.RootElement, extended.RootElement, custodyMaterial),
+        "Custody comparison receipt rejects changed counts");
 }
 
 var snapshotOperation = Guid.NewGuid();

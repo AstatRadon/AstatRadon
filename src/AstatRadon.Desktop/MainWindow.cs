@@ -7071,6 +7071,32 @@ try {
                         var consistent = AstatRadon.Core.Diagnostics.CustodyExportVerifier.CompareHistory(
                             earlier.RootElement, later.RootElement, material, out var message);
                         status.Text = (consistent ? "История согласована. " : "Проверка не пройдена. ") + message;
+                        if (!consistent) return;
+                        var receipt = AstatRadon.Core.Diagnostics.CustodyHistoryReceipt.Create(
+                            earlier.RootElement, later.RootElement, material, DateTimeOffset.UtcNow);
+                        var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение истории хранения",
+                            Content = new TextBlock { Text = message + "\nСохраните квитанцию вместе с обоими исходными экспортами.", TextWrapping = TextWrapping.Wrap },
+                            PrimaryButtonText = "Сохранить JSON", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+                        {
+                            var save = new FileSavePicker { SuggestedFileName = $"custody-comparison-{material:N}" };
+                            save.FileTypeChoices.Add("JSON", [".json"]);
+                            InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                            var output = await save.PickSaveFileAsync();
+                            if (output is not null) await FileIO.WriteTextAsync(output, receipt);
+                        }
+                        status.Text = "Сравнение выполнено. Для проверки квитанции выберите её вместе с исходными экспортами.";
+                        var verifyDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверить квитанцию",
+                            Content = "Проверить сохранённую квитанцию по двум выбранным экспортам?",
+                            PrimaryButtonText = "Проверить", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                        if (await verifyDialog.ShowAsync() == ContentDialogResult.Primary)
+                        {
+                            using var saved = await PickChain("Выберите квитанцию JSON.");
+                            if (saved is null) return;
+                            bool valid = AstatRadon.Core.Diagnostics.CustodyHistoryReceipt.Verify(
+                                saved.RootElement, earlier.RootElement, later.RootElement, material);
+                            status.Text = valid ? "Квитанция соответствует выбранным экспортам." : "Квитанция не соответствует экспортам.";
+                        }
                     }
                     catch (Exception ex) { status.Text = "Не удалось сравнить экспорты: " + Explain(ex); }
                 }));
