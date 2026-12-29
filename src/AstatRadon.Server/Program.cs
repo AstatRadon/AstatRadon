@@ -5156,6 +5156,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/report-versions", async (Gu
     await using var reader = await command.ExecuteReaderAsync(ct);
     var versions = new List<object>();
     var integrityFailure = false;
+    var containsMessages = false;
     while (await reader.ReadAsync(ct)) {
         var content = reader.GetString(1);
         var recordedHash = reader.GetString(2);
@@ -5163,13 +5164,18 @@ app.MapGet("/black-ops/operations/{operationId:guid}/report-versions", async (Gu
             integrityFailure = true;
             continue;
         }
+        containsMessages |= AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(content)
+            .Any(reference => reference.StartsWith("MESSAGE|", StringComparison.Ordinal));
         versions.Add(new {
             version = reader.GetInt32(0), content, sha256 = recordedHash, integrityVerified = true,
             reason = reader.GetString(3), createdAt = reader.GetDateTime(4), createdBy = reader.GetString(5)
         });
     }
+    await reader.DisposeAsync();
     ctx.Response.Headers.CacheControl = "no-store";
     if (integrityFailure) return Results.Conflict(new { error = "black_ops_report_integrity_check_failed" });
+    if (containsMessages && !await BlackOperationsPermissions.HasAsync(db, ctx, accountId.Value, "Communicate", ct))
+        return Results.StatusCode(403);
     return Results.Ok(versions);
 });
 
@@ -5207,6 +5213,11 @@ app.MapGet("/black-ops/operations/{operationId:guid}/report-versions/compare", a
     }
     if (!versions.TryGetValue(before, out var first) || !versions.TryGetValue(after, out var last))
         return Results.NotFound(new { error = "report_version_not_found" });
+    if ((AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(first.Content)
+            .Concat(AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(last.Content))
+            .Any(reference => reference.StartsWith("MESSAGE|", StringComparison.Ordinal))) &&
+        !await BlackOperationsPermissions.HasAsync(db, ctx, accountId.Value, "Communicate", ct))
+        return Results.StatusCode(403);
     var comparison = AstatRadon.Core.Diagnostics.ReportVersionComparison.CompareChanges(first.Content, last.Content);
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(new { operationId, before = new { version = before, sha256 = first.Hash },

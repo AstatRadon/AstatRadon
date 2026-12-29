@@ -1646,7 +1646,7 @@ $probe$;
     if($handoffDescriptions -notmatch 'сам никому ничего не отправляет|does not send anything' -or $handoffDescriptions -notmatch 'ненужные персональные данные|unnecessary personal data' -or $handoffDescriptions -notmatch 'внешняя отправка выполняются отдельно|external transmission is separate'){throw 'Responsible handoff must disclose no automatic sending, privacy minimization, and separate external transmission.'}
     Complete-FixtureTemplate $handoffTasks
     Write-Output 'PASS responsible incident handoff creates five bounded tasks, four dependency edges and nine audit events without automatic external sending'
-    $reportContent="[MATERIAL $materialId] Operation report fixture`n`nRevision one; report versioning integration probe."
+    $reportContent="[MATERIAL $materialId] Operation report fixture`n`n[MESSAGE $($liveMessage.id)] Revision one; report versioning integration probe."
     $reportReason='Save first immutable operation report snapshot'
     $nonLeadReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason}|ConvertTo-Json -Compress)
     Assert-Status $nonLeadReport 403 'Only an operation lead can create a server report version'
@@ -1681,6 +1681,16 @@ $probe$;
     Assert-Status $staleReport 409 'Stale report version cannot overwrite newer work'
     if(($staleReport.Content|ConvertFrom-Json).currentVersion -ne 2){throw 'Unexpected current report version.'}
     Assert-Status $reportVersionTwo 201 'Operation lead can append a second report version'
+    $compareRoute=$base+"black-ops/operations/$operationId/report-versions/compare?before=1&after=2"
+    Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=array_remove(permissions,'Communicate') WHERE account='$outsiderFixtureId'"
+    try {
+        $restrictedHistory=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
+        Assert-Status $restrictedHistory 403 'Message citations require Communicate to read report history'
+        $restrictedCompare=Invoke-WebRequest $compareRoute -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
+        Assert-Status $restrictedCompare 403 'Message citations require Communicate to compare reports'
+    } finally {
+        Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=$blackOpsPermissionsSql WHERE account='$outsiderFixtureId'"
+    }
     $compareRoute=$base+"black-ops/operations/$operationId/report-versions/compare?before=1&after=2"
     $comparison=Invoke-RestMethod $compareRoute -SkipCertificateCheck -Headers $outsiderHeaders
     if($comparison.before.version -ne 1 -or $comparison.after.version -ne 2 -or
