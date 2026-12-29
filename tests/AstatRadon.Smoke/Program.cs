@@ -819,6 +819,17 @@ using (var backupStream = new MemoryStream(vaultBackup))
         "Black Vault bounded stream restores verified content");
     CryptographicOperations.ZeroMemory(streamed.Content);
 }
+using (var unreadBackup = new MemoryStream(vaultBackup))
+{
+    try { await BlackVaultBackup.OpenAsync(unreadBackup, "short"); throw new InvalidOperationException("Short stream password accepted."); }
+    catch (ArgumentException) { }
+    Check(unreadBackup.Position == 0, "Invalid password rejected before reading backup");
+    using var cancelledBackup = new CancellationTokenSource();
+    cancelledBackup.Cancel();
+    try { await BlackVaultBackup.OpenAsync(unreadBackup, "long test password", cancelledBackup.Token); throw new InvalidOperationException("Cancelled import accepted."); }
+    catch (OperationCanceledException) { }
+    Check(unreadBackup.Position == 0, "Cancelled import does not read backup");
+}
 using (var oversizedBackup = new MemoryStream(new byte[BlackVaultBackup.MaximumArchiveBytes + 1]))
 {
     try { await BlackVaultBackup.OpenAsync(oversizedBackup, "long test password"); throw new InvalidOperationException("Oversized backup accepted."); }

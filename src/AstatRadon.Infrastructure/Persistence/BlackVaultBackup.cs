@@ -37,6 +37,9 @@ public static class BlackVaultBackup
         Stream stream, string password, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(password);
+        if (password.Length < 12) throw new ArgumentException("Backup password must contain at least 12 characters.", nameof(password));
+        cancellation.ThrowIfCancellationRequested();
         using var buffer = new MemoryStream();
         var chunk = new byte[8192];
         int read;
