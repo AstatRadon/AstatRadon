@@ -6223,12 +6223,27 @@ try {
         priority.SelectedIndex = 1;
         foreach (var field in new[] { title, objective, scope, basis }) body.Children.Add(field);
         body.Children.Add(priority);
+
+        var operationFilter = new ComboBox { Header = "Статус операций", RequestedTheme = ElementTheme.Dark, MinWidth = 200 };
+        foreach (var item in new[] { ("Все", ""), ("Черновики", "draft"), ("Активные", "active"), ("Приостановленные", "paused"), ("Закрытые", "closed") })
+            operationFilter.Items.Add(new ComboBoxItem { Content = item.Item1, Tag = item.Item2 });
+        operationFilter.SelectedIndex = 0;
+        body.Children.Add(operationFilter);
         var operationRows = new StackPanel { Spacing = 8 };
+        int operationLoadGeneration = 0;
         async Task LoadOperations()
         {
+            var generation = ++operationLoadGeneration;
+            var allOperations = await account.GetBlackOperationsAsync();
+            if (generation != operationLoadGeneration) return;
             operationRows.Children.Clear();
-            var operations = await account.GetBlackOperationsAsync();
-            if (operations.Count == 0) operationRows.Children.Add(new TextBlock { Text = "У вас пока нет назначенных операций.", Foreground = Brush(UiTokens.MutedText) });
+            if (requestedBlackOperationsOperation is Guid requested &&
+                allOperations.Any(operation => operation.Id == requested) &&
+                operationFilter.SelectedIndex != 0)
+                operationFilter.SelectedIndex = 0;
+            var filter = (operationFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+            var operations = allOperations.Where(operation => filter.Length == 0 || operation.Status == filter).ToArray();
+            if (operations.Length == 0) operationRows.Children.Add(new TextBlock { Text = "У вас пока нет назначенных операций.", Foreground = Brush(UiTokens.MutedText) });
             foreach (var operation in operations)
             {
                 var row = new StackPanel { Spacing = 6, Padding = new Thickness(14), Background = Brush(UiTokens.Card) };
@@ -10188,6 +10203,7 @@ try {
             }
             catch (Exception ex) { status.Text = "Операция не создана: " + Explain(ex); }
         }));
+        operationFilter.SelectionChanged += (_, _) => { _ = Run(LoadOperations); };
         body.Children.Add(Button("Обновить список операций", async () => { try { await LoadOperations(); } catch (Exception ex) { status.Text = Explain(ex); } }));
 
         Card("ASTAT Terminal · локальная лаборатория", "Выберите активную одобренную операцию и одну папку. Включите точный токен local-folder-sha256:<SHA-256 пути папки> в утверждённый scope операции; Desktop показывает и копирует токен после выбора. Перед каждой командой сервер проверяет UseTools, членство, активный статус и точное совпадение токена и записывает только ключ команды и токен. Путь, аргументы, содержимое и локальный вывод на сервер не отправляются. Доступны только help, pwd, ls, ограниченный UTF-8 cat и SHA-256. Shell, запуск процессов, изменение файлов, сеть и удалённые серверы недоступны. Локальный журнал результата ограничен 100 командами текущего сеанса.");
