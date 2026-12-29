@@ -2988,6 +2988,15 @@ var branchedHydra = customHydraDefinition with { Links = [new(customHydraDefinit
 var branchedAssessment = HydraScenarioPlanner.Assess(branchedHydra, Enumerable.Repeat(RedTeamTabletopFinding.NotReviewed, branchedHydra.Steps.Count).ToArray());
 var hydraFindings = Enumerable.Repeat(RedTeamTabletopFinding.Observed, branchedHydra.Steps.Count).ToArray();
 var hydraReview = HydraReviewFile.Export(branchedHydra, hydraFindings);
+var changedHydraFindings = hydraFindings.ToArray();
+changedHydraFindings[0] = changedHydraFindings[0] == RedTeamTabletopFinding.Observed
+    ? RedTeamTabletopFinding.NotObserved : RedTeamTabletopFinding.Observed;
+var hydraChanges = HydraReviewFile.Compare(hydraReview, HydraReviewFile.Export(branchedHydra, changedHydraFindings), branchedHydra);
+Check(hydraChanges.Count == 1 && hydraChanges[0].TechniqueId == branchedHydra.Steps[0].TechniqueId &&
+      HydraReviewFile.Compare(hydraReview, hydraReview, branchedHydra).Count == 0,
+    "HYDRA comparison reports only changed findings for the same scenario");
+try { HydraReviewFile.Compare(hydraReview, hydraReview, branchedHydra with { Name = "Changed" }); throw new InvalidOperationException("Mismatched comparison accepted."); }
+catch (ArgumentException) { }
 Check(HydraReviewFile.Import(hydraReview, branchedHydra).SequenceEqual(hydraFindings),
     "HYDRA review preserves manual findings for the same scenario");
 try { HydraReviewFile.Import(hydraReview, branchedHydra with { Name = "Changed scenario" }); throw new InvalidOperationException("Mismatched review accepted."); }

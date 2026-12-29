@@ -5418,6 +5418,36 @@ try {
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             { hydraScenarioStatus.Text = "Не удалось загрузить отметки: " + ex.Message; }
         }));
+        hydraReviewActions.Children.Add(Button("Сравнить две оценки HYDRA", async () =>
+        {
+            try
+            {
+                async Task<string?> PickReview(string label)
+                {
+                    hydraScenarioStatus.Text = label;
+                    var picker = new FileOpenPicker();
+                    picker.FileTypeFilter.Add(".json");
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var file = await picker.PickSingleFileAsync();
+                    if (file is null) return null;
+                    if (new FileInfo(file.Path).Length > 16384) throw new ArgumentException("Файл оценки HYDRA слишком большой.");
+                    return await File.ReadAllTextAsync(file.Path);
+                }
+                var before = await PickReview("Выберите исходную оценку.");
+                if (before is null) return;
+                var after = await PickReview("Выберите повторную оценку.");
+                if (after is null) return;
+                var changes = HydraReviewFile.Compare(before, after, hydraDefinition);
+                var panel = new StackPanel { Spacing = 6 };
+                panel.Children.Add(new TextBlock { Text = $"Изменено шагов: {changes.Count}. Обе оценки относятся к текущему сценарию.", TextWrapping = TextWrapping.Wrap });
+                foreach (var change in changes)
+                    panel.Children.Add(new TextBlock { Text = $"{change.TechniqueId} · {change.Before} → {change.After}", TextWrapping = TextWrapping.Wrap });
+                await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение оценок HYDRA", Content = new ScrollViewer { Content = panel, MaxHeight = 450 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                hydraScenarioStatus.Text = "Сравнение завершено. Текущие отметки сохранены без изменений.";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            { hydraScenarioStatus.Text = "Не удалось сравнить оценки: " + ex.Message; }
+        }));
         body.Children.Add(hydraReviewActions);
         void RenderHydraSteps()
         {

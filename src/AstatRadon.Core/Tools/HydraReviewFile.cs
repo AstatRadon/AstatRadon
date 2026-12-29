@@ -28,6 +28,16 @@ public sealed record HydraReviewFile(int Version, string ScenarioSha256, IReadOn
         return JsonSerializer.Serialize(new HydraReviewFile(1, Fingerprint(definition), findings), Options);
     }
 
+    public sealed record ReviewChange(string TechniqueId, RedTeamTabletopFinding Before, RedTeamTabletopFinding After);
+
+    public static IReadOnlyList<ReviewChange> Compare(string beforeJson, string afterJson, HydraScenarioDefinition definition)
+    {
+        var before = Import(beforeJson, definition);
+        var after = Import(afterJson, definition);
+        var steps = HydraScenarioDefinition.Validate(definition).Steps;
+        return steps.Select((step, index) => new ReviewChange(step.TechniqueId, before[index], after[index]))
+            .Where(change => change.Before != change.After).ToArray();
+    }
     public static IReadOnlyList<RedTeamTabletopFinding> Import(string json, HydraScenarioDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(json);
