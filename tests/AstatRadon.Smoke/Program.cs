@@ -714,6 +714,15 @@ var windowsEventXml = """
 var windowsEvents = ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes(windowsEventXml));
 Check(windowsEvents.Count == 1 && windowsEvents[0].Summary.Contains("4625") &&
     !windowsEvents[0].Details.Contains("private-content"), "Windows event XML imports system metadata only");
+var enrichedWindowsXml = windowsEventXml.Replace("</System>", "<Channel>Security</Channel><Computer>lab.example</Computer><Level>2</Level></System>");
+var enrichedWindowsEvent = ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes(enrichedWindowsXml)).Single();
+Check(enrichedWindowsEvent.Details.Contains("Channel=Security") && enrichedWindowsEvent.Details.Contains("Computer=lab.example") &&
+    enrichedWindowsEvent.Details.Contains("Level=2") && !enrichedWindowsEvent.Details.Contains("private-content"),
+    "Windows event XML retains channel, computer and level without event payload");
+bool invalidLevelRejected = false;
+try { ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes(enrichedWindowsXml.Replace("<Level>2</Level>", "<Level>invalid</Level>"))); }
+catch (ArgumentException) { invalidLevelRejected = true; }
+Check(invalidLevelRejected, "Windows event XML rejects invalid severity level");
 bool xmlDtdRejected = false;
 try { ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes("<!DOCTYPE Event [<!ENTITY x SYSTEM 'file:///invalid'>]>" + windowsEventXml)); }
 catch (ArgumentException) { xmlDtdRejected = true; }

@@ -96,8 +96,16 @@ public static class ForensicTimelineImport
                 var record = (string?)system?.Element(ns + "EventRecordID");
                 if (record is not null && !ulong.TryParse(record, NumberStyles.None, CultureInfo.InvariantCulture, out _))
                     throw new ArgumentException("Некорректный EventRecordID.");
+                var channel = (string?)system?.Element(ns + "Channel");
+                var computer = (string?)system?.Element(ns + "Computer");
+                var level = (string?)system?.Element(ns + "Level");
+                if ((channel is not null && (channel.Length is < 1 or > 128 || channel.Any(char.IsControl))) ||
+                    (computer is not null && (computer.Length is < 1 or > 255 || computer.Any(char.IsControl))) ||
+                    (level is not null && !byte.TryParse(level, NumberStyles.None, CultureInfo.InvariantCulture, out _)))
+                    throw new ArgumentException("Некорректные поля Channel, Computer или Level.");
                 result.Add(new(time, $"Windows · {eventId} · {provider}",
-                    $"Windows Event XML; Provider={provider}; EventID={eventId}; RecordID={record ?? "не указан"}. Содержимое события исключено."));
+                    $"Windows Event XML; Provider={provider}; EventID={eventId}; RecordID={record ?? "не указан"}; " +
+                    $"Channel={channel ?? "не указан"}; Computer={computer ?? "не указан"}; Level={level ?? "не указан"}. Содержимое события исключено."));
             }
         }
         catch (System.Xml.XmlException ex) { throw new ArgumentException("Некорректный или запрещённый XML.", ex); }

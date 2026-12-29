@@ -3193,3 +3193,6 @@ API и Desktop показывают четыре категории матери
 
 ## Digital Forensics · PNG
 Core собран локально. Добавлены проверки палитры и данных после IEND, тесты Smoke ожидают проверки CI.
+
+## Digital Forensics · Windows Event XML
+Добавлены поля Channel, Computer и Level с проверкой формата и тестами. Core собран локально.
