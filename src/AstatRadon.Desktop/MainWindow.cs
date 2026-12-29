@@ -6201,12 +6201,14 @@ try {
                     messageRows.Unloaded += (_, _) => { roomTimer.Stop(); roomLifetime.Dispose(); };
                     messageRows.Children.Insert(3, autoRefresh);
                     var live = new CheckBox { Content = "Обновлять комнату в реальном времени", IsChecked = false };
+                    var liveStatus = new TextBlock { Text = "Соединение выключено", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap };
                     CancellationTokenSource? liveLifetime = null;
                     var dispatcher = DispatcherQueue;
                     void StopLive()
                     {
                         liveLifetime?.Cancel();
                         liveLifetime = null;
+                        liveStatus.Text = "Соединение выключено";
                     }
                     void StartLive()
                     {
@@ -6214,6 +6216,7 @@ try {
                         if (roomToken.IsCancellationRequested) return;
                         var source = CancellationTokenSource.CreateLinkedTokenSource(roomToken);
                         liveLifetime = source;
+                        liveStatus.Text = "Подключение к комнате…";
                         var selectedRoom = Math.Clamp(roomSelector.SelectedIndex, 0, roomNames.Length - 1);
                         _ = Task.Run(async () =>
                         {
@@ -6228,7 +6231,10 @@ try {
                                         catch (OperationCanceledException) { }
                                         catch (Exception ex) { status.Text = "Не удалось обновить комнату: " + Explain(ex); }
                                     });
-                                }, source.Token);
+                                }, source.Token, connected => dispatcher.TryEnqueue(() =>
+                                {
+                                    if (ReferenceEquals(liveLifetime, source)) liveStatus.Text = connected ? "Соединение установлено" : "Связь потеряна · повторное подключение";
+                                }));
                             }
                             finally { source.Dispose(); }
                         });
@@ -6238,6 +6244,7 @@ try {
                     roomSelector.SelectionChanged += (_, _) => { if (live.IsChecked == true) StartLive(); };
                     messageRows.Unloaded += (_, _) => StopLive();
                     messageRows.Children.Insert(4, live);
+                    messageRows.Children.Insert(5, liveStatus);
                     roomSelector.SelectionChanged += async (_, _) => { try { await RefreshMessages(); } catch (OperationCanceledException) when (roomToken.IsCancellationRequested) { } catch (Exception ex) { status.Text = "Не удалось загрузить комнату: " + Explain(ex); } };
                     var messageInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Сообщение участникам этой операции", PlaceholderText = "Текст до 4000 символов", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 55 };
                     var materialReference = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "ID принятого материала (необязательно)", PlaceholderText = "UUID материала этой операции" };

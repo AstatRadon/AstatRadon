@@ -421,7 +421,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
-	public async Task ListenForBlackOperationsMessagesAsync(Guid operationId, string room, Action onMessage, CancellationToken ct = default)
+	public async Task ListenForBlackOperationsMessagesAsync(Guid operationId, string room, Action onMessage, CancellationToken ct = default, Action<bool>? onConnectionChanged = null)
 	{
 		int failures = 0;
 		while (!ct.IsCancellationRequested)
@@ -432,6 +432,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 				using var stream = await response.Content.ReadAsStreamAsync(ct);
 				using var reader = new StreamReader(stream);
 				failures = 0;
+				onConnectionChanged?.Invoke(true);
 				onMessage(); // Refresh history after reconnect to recover missed events.
 				while (await reader.ReadLineAsync(ct) is string line)
 					if (line.StartsWith("data:", StringComparison.Ordinal)) onMessage();
@@ -440,6 +441,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 			catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
 			catch
 			{
+				onConnectionChanged?.Invoke(false);
 				failures = Math.Min(5, failures + 1);
 				try { await Task.Delay(TimeSpan.FromSeconds(Math.Min(30, 2 * (1 << (failures - 1)))), ct); }
 				catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
