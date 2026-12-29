@@ -3421,6 +3421,9 @@ Check(mainWindowSource.Contains("Подготовить план реагиро�
       mainWindowSource.Contains("Сбор с устройств не выполняется", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Автоматические действия не выполняются", StringComparison.Ordinal),
     "Operation Center exposes audited incident-response and forensic-acquisition sequences with explicit execution limits");
+Check(mainWindowSource.Contains("if (generation != operationLoadGeneration) return;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("operationFilter.SelectionChanged", StringComparison.Ordinal),
+    "Operation list rejects stale asynchronous loads when filters change");
 var yaraScannerSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "YaraStaticScanner.cs"));
 var yaraEnginePath = Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "Assets", "Tools", "YARA", "yara64.exe");
 Check(yaraScannerSource.Contains("MaximumSampleBytes = 100L * 1024 * 1024", StringComparison.Ordinal) &&

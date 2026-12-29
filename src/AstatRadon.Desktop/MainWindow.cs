@@ -6246,6 +6246,7 @@ try {
             if (operations.Length == 0) operationRows.Children.Add(new TextBlock { Text = "У вас пока нет назначенных операций.", Foreground = Brush(UiTokens.MutedText) });
             foreach (var operation in operations)
             {
+                if (generation != operationLoadGeneration) return;
                 var row = new StackPanel { Spacing = 6, Padding = new Thickness(14), Background = Brush(UiTokens.Card) };
                 row.Children.Add(new TextBlock { Text = $"{operation.Title} · {operation.Status} · приоритет {operation.Priority}", Foreground = Brush(UiTokens.Text), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
                 row.Children.Add(new TextBlock { Text = $"Операция {operation.Id:D}\nЦель: {operation.Objective}\nРазрешённая область: {operation.AuthorizedScope}\nОснование: {operation.AuthorizationBasis}\nОтветственный: {operation.Creator} · создано {operation.CreatedAt.ToLocalTime():g}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
@@ -10182,6 +10183,7 @@ try {
                         catch (Exception ex) { status.Text = "Статус не изменён: " + Explain(ex); }
                     }));
                 }
+                if (generation != operationLoadGeneration) return;
                 operationRows.Children.Add(row);
                 if (requestedBlackOperationsOperation == operation.Id)
                 {
