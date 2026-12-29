@@ -330,3 +330,7 @@ Scenario import rejects duplicate and unknown properties.
 ## HYDRA · early cancellation
 
 Import checks cancellation before the first read, with a stream-position regression test.
+
+## Arsenal · XML validation
+
+Validation uses the same restricted XML parser as execution. Regression checks reject DTDs.

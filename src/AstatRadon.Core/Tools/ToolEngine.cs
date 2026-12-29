@@ -117,7 +117,7 @@ public static partial class ToolEngine
 							return ToolInputValidationResult.Invalid("Ожидается JSON-строка.");
 					break;
 				case "xml.pretty":
-				case "xml.validate": _ = XDocument.Parse(input, LoadOptions.None); break;
+				case "xml.validate": _ = Xml(input); break;
 			}
 		}
 		catch (Exception exception) when (exception is FormatException or OverflowException or System.Text.Json.JsonException or XmlException)
@@ -145,7 +145,7 @@ public static partial class ToolEngine
 			if (operation is "json.pretty" or "json.minify" or "json.validate" or "json.sort")
 				using (JsonDocument.Parse(input)) { }
 			if (operation is "xml.pretty" or "xml.validate")
-				_ = XDocument.Parse(input, LoadOptions.None);
+				_ = Xml(input);
 			if (operation == "base64.decode") _ = Convert.FromBase64String(input);
 			if (operation == "hex.decode") _ = Convert.FromHexString(input);
 			if (operation == "binary.decimal") _ = ParseBinary(input);

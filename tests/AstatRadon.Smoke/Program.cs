@@ -1872,6 +1872,12 @@ using (var validationCancellation = new CancellationTokenSource())
         Check(cancelled, $"Validation honors cancellation for {operation}");
     }
 }
+foreach (var xmlOperation in new[] { "xml.pretty", "xml.validate" })
+{
+    Check(ToolEngine.ValidateInput(xmlOperation, "<root><item /></root>").IsValid, "XML tool accepts ordinary documents");
+    Check(!ToolEngine.ValidateInput(xmlOperation, "<!DOCTYPE root [<!ENTITY x 'test'>]><root>&x;</root>").IsValid,
+        "XML tool rejects DTD in validation");
+}
 var stages = new List<ToolRunStage>();
 var sessionResult = await ToolExecutionSession.RunAsync("hex.encode", "A", new InlineProgress<ToolRunProgress>(p => stages.Add(p.Stage)));
 Check(sessionResult.Result == "41" && stages.SequenceEqual(new[] { ToolRunStage.Validating, ToolRunStage.Running, ToolRunStage.Completed }),
