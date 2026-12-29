@@ -228,6 +228,12 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
         new(independent, "open", [], false, null), new(dependent, "open", [a], false, null)]);
     Check(mixed.HasCycle && mixed.Tasks.Single(t => t.Id == independent).Ready &&
         !mixed.Tasks.Single(t => t.Id == dependent).Ready, "Unrelated tasks remain ready when another component has a cycle");
+    var independentChild = Guid.NewGuid();
+    var partialChain = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null),
+        new(b, "open", [a], false, null), new(independent, "open", [], false, null),
+        new(independentChild, "open", [independent], false, null), new(dependent, "open", [a], false, null)]);
+    Check(partialChain.HasCycle && partialChain.LongestChain.SequenceEqual(new[] { independent, independentChild }),
+        "Workflow preserves valid chains outside cyclic components");
     var missing = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null)]);
     Check(!missing.Tasks[0].Ready, "Workflow treats missing prerequisites as blockers");
 }

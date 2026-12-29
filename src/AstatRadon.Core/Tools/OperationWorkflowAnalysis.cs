@@ -147,9 +147,9 @@ public static class OperationWorkflowAnalysis
                 blocked, depth[task.Id]);
         }).ToArray();
         var chain = new List<Guid>();
-        if (!cycle && tasks.Count > 0)
+        if (ordered.Count > 0)
         {
-            var end = depth.OrderByDescending(p => p.Value).ThenBy(p => p.Key).First().Key;
+            var end = depth.Where(pair => ordered.Contains(pair.Key)).OrderByDescending(p => p.Value).ThenBy(p => p.Key).First().Key;
             chain.Add(end);
             while (previous.TryGetValue(end, out var parent)) { chain.Add(parent); end = parent; }
             chain.Reverse();
