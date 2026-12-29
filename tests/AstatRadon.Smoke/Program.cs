@@ -2904,7 +2904,7 @@ Check(localWebSession.Completed == 1 && localWebSession.Correct == 1 && localWeb
 localWebSession.Answer(WebAttackSimulatorScenario.SqlInjection, true, firstWebProbe, false);
 Check(localWebSession.Completed == 2 && localWebSession.Correct == 2, "Web lab distinguishes protection modes");
 Check(localWebSession.CompletedFor(WebAttackSimulatorScenario.SqlInjection) == 2, "Web lab scenario progress");
-Check(localWebSession.NextUnanswered() is { } nextWeb && nextWeb.Scenario == WebAttackSimulatorScenario.SqlInjection && nextWeb.Probe == firstWebProbe, "Web lab finds next unanswered combination");
+Check(localWebSession.NextUnanswered() is { } nextWeb && nextWeb.Scenario == WebAttackSimulatorScenario.SqlInjection && nextWeb.Probe == WebAttackSimulator.GetProbes(WebAttackSimulatorScenario.SqlInjection)[0].Key && nextWeb.Protected, "Web lab finds next unanswered combination");
 localWebSession.Reset();
 Check(localWebSession.Completed == 0 && localWebSession.Correct == 0, "Web lab resets session progress");
 var redTeamTabletopSteps = RedTeamTabletopSimulator.GetScenario();
