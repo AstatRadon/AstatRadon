@@ -34,6 +34,9 @@ assert.match(enPage, /PRIVATE FEATURES PARTIALLY AVAILABLE/);
 assert.doesNotMatch(ruPage, /ЗАКРЫТЫЕ ФУНКЦИИ ЕЩЁ НЕ РЕАЛИЗОВАНЫ/);
 assert.doesNotMatch(enPage, /PRIVATE FEATURES NOT YET IMPLEMENTED/);
 assert.equal((moduleCatalog.match(/^\| \d{2} \|/gm) || []).length, 25, 'GitHub module catalog must contain exactly 25 entries');
+assert.match(ruPage, /Web Attack Simulator<\/h3><p>[^<]*локальное сохранение прогресса и повтор ошибок/);
+assert.match(enPage, /Web Attack Simulator<\/h3><p>[^<]*save progress locally and retry mistakes/);
+assert.match(moduleCatalog, /\| 12 \| Web Attack Simulator[^\n]*локальное сохранение прогресса и повтор ошибок/);
 const moduleNames = [...moduleCatalog.matchAll(/^\| \d{2} \| ([^|]+) \|/gm)].map(match => match[1].trim());
 for (const name of moduleNames) {
   assert.ok(ruPage.includes(`<h3>${name}</h3>`), `Russian page is missing ${name}`);
