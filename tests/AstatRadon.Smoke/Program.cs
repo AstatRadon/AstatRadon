@@ -3238,6 +3238,8 @@ try
             "CERBERUS activity limits distinct minutes and counts omitted observations");
     }
     foreach (var invalidLifecycle in new[] {
+        """{"atUtc":"2026-12-25T10:00:00Z","kind":"monitor started","data":{"name":1,"Name":2}}""",
+        """{"atUtc":"2026-12-25T10:00:00Z","kind":"monitor started","Kind":"monitor started","data":{}}""",
         "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"file added\",\"data\":{}}",
         "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"sample not started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:02Z\",\"kind\":\"monitor ended\",\"data\":{}}"
     })

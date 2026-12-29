@@ -99,7 +99,8 @@ public static class CerberusObservationReport
             {
                 using var doc = JsonDocument.Parse(line, new JsonDocumentOptions { MaxDepth = 8 });
                 var root = doc.RootElement;
-                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("atUtc", out var time) ||
+                if (root.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root) ||
+                    !root.TryGetProperty("atUtc", out var time) ||
                     !time.TryGetDateTimeOffset(out var stamp) || stamp.Offset != TimeSpan.Zero ||
                     !root.TryGetProperty("kind", out var kind) || kind.ValueKind != JsonValueKind.String ||
                     kind.GetString() is not { } name || !Kinds.Contains(name) ||
