@@ -102,7 +102,7 @@ public static class BlackOperationsPermissions
                       SELECT 1 FROM astatradon.moderation_state state
                       WHERE state.account=account.id AND (state.blocked OR state.suspended_until>now())
                   )
-                FOR SHARE OF access, account, mfa
+                FOR SHARE OF access, account, mfa, role
                 """, connection, transaction);
             command.Parameters.AddWithValue(accountId);
             command.Parameters.AddWithValue(permission);
