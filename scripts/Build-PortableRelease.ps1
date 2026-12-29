@@ -50,7 +50,7 @@ if(!$?){throw 'Third-party license and notice collection failed.'}
 $manifest=foreach($part in 'desktop') {
     $base=Join-Path $package "artifacts/owner-profile/$part"
     foreach($file in Get-ChildItem -LiteralPath $base -File -Recurse) {
-        if($file.Extension -in '.pdb','.md','.txt'){continue}
+        # All packaged desktop files are included in the integrity manifest.
         $relative=$file.FullName.Substring($base.Length+1)
         $group=switch -Regex ($relative) {
             '^AstatRadon\.(Desktop|Core|Application|Infrastructure|Server)\.' {"AstatRadon.$($Matches[1])";break}

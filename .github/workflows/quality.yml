@@ -49,6 +49,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
 
+      - name: Verify portable desktop manifest integrity
+        run: python3 -B scripts/Test-PortableIntegrity.py
+
       - name: Verify release SBOM extraction and manifest binding
         run: python3 -B scripts/Test-ReleaseSbom.py
 

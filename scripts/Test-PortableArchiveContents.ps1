@@ -16,5 +16,34 @@ try {
         }
     }
     foreach ($name in $required) { if (!$names.Contains($name)) { throw "Missing portable component: $name" } }
+    $manifestEntry = $zip.GetEntry('artifacts/startup/files.tsv')
+    $reader = [IO.StreamReader]::new($manifestEntry.Open())
+    try { $lines = $reader.ReadToEnd() -split "\r?\n" } finally { $reader.Dispose() }
+    $listed = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($line in $lines) {
+        if ([string]::IsNullOrWhiteSpace($line)) { continue }
+        $fields = $line.Split([char]9)
+        if ($fields.Count -ne 4 -or $fields[0] -cne 'desktop' -or
+            $fields[3] -notmatch '^[0-9a-fA-F]{64}$') { throw 'Invalid desktop manifest row.' }
+        $relative = $fields[2].Replace('\','/')
+        if (!$relative -or $relative.StartsWith('/') -or $relative.Contains(':') -or
+            ($relative.Split('/') -contains '..') -or !$listed.Add($relative)) { throw 'Invalid desktop manifest path.' }
+        $entry = $zip.GetEntry('artifacts/owner-profile/desktop/' + $relative)
+        if ($null -eq $entry) { throw "Missing manifest file: $relative" }
+        $stream = $entry.Open()
+        try {
+            $sha = [Security.Cryptography.SHA256]::Create()
+            try { $actual = [Convert]::ToHexString($sha.ComputeHash($stream)) } finally { $sha.Dispose() }
+        } finally { $stream.Dispose() }
+        if ($actual -ne $fields[3]) { throw "Desktop manifest hash mismatch: $relative" }
+    }
+    if ($listed.Count -eq 0) { throw 'Empty desktop manifest.' }
+    $prefix = 'artifacts/owner-profile/desktop/'
+    foreach ($entry in $zip.Entries) {
+        if ($entry.FullName.StartsWith($prefix, [StringComparison]::Ordinal) -and !$entry.FullName.EndsWith('/')) {
+            if (!$listed.Contains($entry.FullName.Substring($prefix.Length))) { throw "Unlisted desktop file: $($entry.FullName)" }
+        }
+    }
+
 } finally { $zip.Dispose() }
 Write-Output 'Portable archive structure and private-file checks passed.'
