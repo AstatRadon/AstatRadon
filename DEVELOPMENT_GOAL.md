@@ -4383,3 +4383,7 @@ Desktop показывает столбцы для первых 60 наблюд�
 ## Operation Center · фильтр
 
 Добавлен фильтр операций по статусу с защитой от устаревших ответов.
+
+## Operation list refresh verification
+
+The operation list rejects stale asynchronous results after a filter change. Both GitHub checks passed for bbb08624e52b619026d98061422c437fe11f37d7.

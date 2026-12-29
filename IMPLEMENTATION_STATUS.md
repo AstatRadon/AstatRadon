@@ -3443,3 +3443,7 @@ Desktop сохраняет прогресс в локальную базу по 
 ## Operation Center · список
 
 Desktop фильтрует доступные операции по статусу. Переход к конкретной операции сбрасывает фильтр.
+
+## Operation list refresh verification
+
+Stale asynchronous operation loads no longer add rows after a newer filter selection. Desktop Smoke checks the generation guard. GitHub Quality 52612156932 and Portable x64 52612156942 passed for bbb08624e52b619026d98061422c437fe11f37d7. Production unchanged.
