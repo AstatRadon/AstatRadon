@@ -7812,7 +7812,13 @@ try {
                                 var output = new StackPanel { Spacing = 10 };
                                 output.Children.Add(new TextBlock { Text = $"Структура: {(check.IsStructurallyComplete ? "проверена" : "требует проверки")}. Неизвестных ссылок: {check.UnknownRecordIds.Length}. Выводы требуют проверки человеком.", TextWrapping = TextWrapping.Wrap });
                                 output.Children.Add(new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Text = result, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 300 });
-                                var hypotheses = TacticalReviewResponseValidator.ExtractHypotheses(result, chosenMaterials.Select(m => m.Id));
+                                IReadOnlyList<TacticalReviewResponseValidator.HypothesisReview> hypotheses;
+                                try { hypotheses = TacticalReviewResponseValidator.ExtractHypotheses(result, chosenMaterials.Select(m => m.Id)); }
+                                catch (ArgumentException ex)
+                                {
+                                    hypotheses = Array.Empty<TacticalReviewResponseValidator.HypothesisReview>();
+                                    output.Children.Add(new TextBlock { Text = ex.Message, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.WarningBright) });
+                                }
                                 var resultDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Результат локального анализа", Content = new ScrollViewer { Content = output, MaxHeight = 460 }, SecondaryButtonText = hypotheses.Count > 0 ? "Выбрать гипотезу" : "", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
                                 if (await resultDialog.ShowAsync() == ContentDialogResult.Secondary)
                                 {

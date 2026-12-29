@@ -3111,6 +3111,16 @@ var alteredTacticalExport = System.Text.Json.Nodes.JsonNode.Parse(verificationRe
 alteredTacticalExport["hypothesisCitations"]!["WithSelectedReferences"] = -1;
 Check(!TacticalReviewReport.Verify(alteredTacticalExport.ToJsonString()), "Tactical review detects altered derived fields");
 Check(!TacticalReviewReport.Verify("{}") && !TacticalReviewReport.Verify("{"), "Tactical review rejects invalid reports");
+var excessiveHypotheses = "## Reviewable hypotheses\n" + string.Join("\n", Enumerable.Range(1, TacticalReviewResponseValidator.MaximumHypotheses + 1).Select(i => $"Hypothesis {i}"));
+try
+{
+    TacticalReviewResponseValidator.ExtractHypotheses(excessiveHypotheses, [tacticalReviewAllowedId]);
+    throw new InvalidOperationException("Excessive hypotheses silently accepted.");
+}
+catch (ArgumentException) { }
+Check(TacticalReviewResponseValidator.ExtractHypotheses(
+    string.Join("\n", excessiveHypotheses.Split('\n').Take(TacticalReviewResponseValidator.MaximumHypotheses + 1)),
+    [tacticalReviewAllowedId]).Count == TacticalReviewResponseValidator.MaximumHypotheses, "Tactical review accepts the hypothesis limit");
 var tacticalReviewResponseCheck = TacticalReviewResponseValidator.Validate(tacticalReviewResponse, [tacticalReviewAllowedId]);
 using (var reviewedExport = JsonDocument.Parse(TacticalReviewReport.Create(tacticalReviewResponse, [tacticalReviewAllowedId],
     DateTimeOffset.UnixEpoch, [TacticalReviewReport.Disposition.NeedsEvidence])))

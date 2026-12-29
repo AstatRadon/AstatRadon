@@ -14,6 +14,7 @@ public sealed record TacticalReviewResponseCheck(
 public static class TacticalReviewResponseValidator
 {
     public const int MaximumResponseCharacters = 64_000;
+    public const int MaximumHypotheses = 100;
 
     private static readonly string[] RequiredSections =
     [
@@ -48,7 +49,7 @@ public static class TacticalReviewResponseValidator
             if (text.StartsWith('#') || RequiredSections.Contains(heading, StringComparer.OrdinalIgnoreCase))
             { inSection = false; continue; }
             if (!inSection || !text.Any(char.IsLetterOrDigit)) continue;
-            if (result.Count >= 100) break;
+            if (result.Count >= MaximumHypotheses) throw new ArgumentException("Ответ содержит более 100 строк гипотез. Разделите его на отдельные проверки.");
             var ids = GuidPattern.Matches(text).Select(m => Guid.Parse(m.Value)).Distinct().Order().ToArray();
             result.Add(new(text, ids.Where(allowed.Contains).ToArray(), ids.Where(id => !allowed.Contains(id)).ToArray()));
         }
