@@ -795,6 +795,32 @@ $probe$;
     $messageNotification=@($roomNotifications|Where-Object{$_.type -eq 'black_ops' -and $_.operationId -eq $operationId})
     if($messageNotification.Count -ne 1 -or $messageNotification[0].summary -notmatch 'Общая' -or $messageNotification[0].summary -match 'approved operation begins'){throw 'BLACK OPS room notification was missing, duplicated, or exposed message content.'}
     Write-Output 'PASS BLACK OPS message notifications are operation-linked, member-scoped, and omit message content'
+    $roomHandler=[Net.Http.HttpClientHandler]::new()
+    $roomHandler.ServerCertificateCustomValidationCallback=[Net.Http.HttpClientHandler]::DangerousAcceptAnyServerCertificateValidator
+    $roomClient=[Net.Http.HttpClient]::new($roomHandler)
+    $roomClient.Timeout=[Threading.Timeout]::InfiniteTimeSpan
+    $roomRequest=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get,($base+"black-ops/operations/$operationId/messages/coordination/events"))
+    $roomRequest.Headers.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$outsiderAccess)
+    $roomResponse=$null
+    $roomReader=$null
+    try {
+        $roomResponse=$roomClient.SendAsync($roomRequest,[Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+        if([int]$roomResponse.StatusCode -ne 200){throw "Room stream returned HTTP $([int]$roomResponse.StatusCode)."}
+        $roomReader=[IO.StreamReader]::new($roomResponse.Content.ReadAsStream())
+        if($roomReader.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(10)).GetAwaiter().GetResult() -ne 'retry: 5000' -or $roomReader.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(10)).GetAwaiter().GetResult() -ne ''){throw 'Room stream initial marker missing.'}
+        $liveMessage=Invoke-RestMethod ($base+"black-ops/operations/$operationId/messages/coordination") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body='Room stream integration fixture.'}|ConvertTo-Json -Compress)
+        if($roomReader.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(10)).GetAwaiter().GetResult() -ne 'event: message' -or $roomReader.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(10)).GetAwaiter().GetResult() -ne "data: $($liveMessage.id)"){throw 'Room stream did not deliver the expected message.'}
+        $roomReader.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(10)).GetAwaiter().GetResult() | Out-Null
+        Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=array_remove(permissions,'Communicate') WHERE account='$outsiderFixtureId'"
+        $nextLine=$roomReader.ReadLineAsync()
+        if(!$nextLine.Wait(25000) -or $null -ne $nextLine.Result){throw 'Room stream did not close after permission revocation.'}
+    } finally {
+        Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=$blackOpsPermissionsSql WHERE account='$outsiderFixtureId'"
+        if($roomReader){$roomReader.Dispose()}
+        if($roomResponse){$roomResponse.Dispose()}
+        $roomRequest.Dispose();$roomClient.Dispose();$roomHandler.Dispose()
+    }
+    Write-Output 'PASS BLACK OPS room stream delivers events and closes after permission revocation'
     $messageList=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/messages") -SkipCertificateCheck -Headers $otherHeaders)
     $messageId=[long]($messageSent.Content|ConvertFrom-Json).id
     if(@($messageList|Where-Object{$_.id -eq $messageId -and $_.author -and $_.body -eq 'The approved operation begins with a passive review of the declared scope.'}).Count -ne 1){throw 'Operation member could not read the sent message with author attribution.'}
