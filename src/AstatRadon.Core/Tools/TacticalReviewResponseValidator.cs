@@ -55,6 +55,15 @@ public static class TacticalReviewResponseValidator
         return result;
     }
 
+    public sealed record HypothesisCitationSummary(int WithSelectedReferences, int WithoutSelectedReferences, int WithUnknownReferences);
+
+    public static HypothesisCitationSummary SummarizeHypothesisCitations(IReadOnlyList<HypothesisReview> hypotheses)
+    {
+        ArgumentNullException.ThrowIfNull(hypotheses);
+        return new(hypotheses.Count(h => h.SelectedReferences.Length > 0),
+            hypotheses.Count(h => h.SelectedReferences.Length == 0),
+            hypotheses.Count(h => h.UnknownReferences.Length > 0));
+    }
     public static TacticalReviewResponseCheck Validate(string response, IEnumerable<Guid> allowedRecordIds)
     {
         ArgumentNullException.ThrowIfNull(response);

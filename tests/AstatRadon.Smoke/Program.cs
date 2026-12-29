@@ -3140,6 +3140,11 @@ var extractedHypotheses = TacticalReviewResponseValidator.ExtractHypotheses(
 Check(extractedHypotheses.Count == 1 && extractedHypotheses[0].SelectedReferences.Contains(tacticalReviewAllowedId) &&
       extractedHypotheses[0].UnknownReferences.Contains(tacticalReviewUnknownId),
     "Tactical review separates selected and unknown references in proposed hypotheses");
+var citationSummary = TacticalReviewResponseValidator.SummarizeHypothesisCitations([
+    extractedHypotheses[0], new("Uncited", [], []), new("Selected only", [tacticalReviewAllowedId], [])
+]);
+Check(citationSummary == new TacticalReviewResponseValidator.HypothesisCitationSummary(2, 1, 1),
+    "Tactical review counts selected and unknown hypothesis citations independently");
 var reviewedHypothesis = new TacticalReviewResponseValidator.HypothesisReview(
     "Reviewed hypothesis", [tacticalReviewAllowedId], []);
 try

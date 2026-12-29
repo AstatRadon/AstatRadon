@@ -29,6 +29,7 @@ public static class TacticalReviewReport
             selectedRecordIds = ids.Order().ToArray(),
             structuralCheck = check,
             hypotheses,
+            hypothesisCitations = TacticalReviewResponseValidator.SummarizeHypothesisCitations(hypotheses),
             humanReview,
             response,
             limitation = "Структурная проверка не подтверждает истинность, происхождение или полноту материалов. Требуется проверка человеком."

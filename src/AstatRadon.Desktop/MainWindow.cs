@@ -7890,6 +7890,8 @@ try {
                             if (result.MissingSections.Length > 0) details.Add("Нет разделов с содержимым: " + string.Join(", ", result.MissingSections));
                             if (result.UncitedRecordIds.Length > 0) details.Add("Нет ссылок в Record review: " + string.Join(", ", result.UncitedRecordIds.Select(id => id.ToString("D"))));
                             if (result.UnknownRecordIds.Length > 0) details.Add("Неизвестные ID: " + string.Join(", ", result.UnknownRecordIds.Select(id => id.ToString("D"))));
+                            var citationSummary = TacticalReviewResponseValidator.SummarizeHypothesisCitations(hypotheses);
+                            details.Add($"Гипотез со ссылками на выбранные записи: {citationSummary.WithSelectedReferences}; без таких ссылок: {citationSummary.WithoutSelectedReferences}; с неизвестными ID: {citationSummary.WithUnknownReferences}.");
                             foreach (var hypothesis in hypotheses)
                                 details.Add($"Гипотеза для ручной проверки · {hypothesis.Text}\nВыбранные ссылки: {string.Join(", ", hypothesis.SelectedReferences)}\nНеизвестные ссылки: {string.Join(", ", hypothesis.UnknownReferences)}");
                             details.Add("Эта проверка не подтверждает истинность ответа. Проверьте каждое утверждение по исходным материалам.");
@@ -7898,7 +7900,7 @@ try {
                             {
                                 var reviewPanel = new StackPanel { Spacing = 8 };
                                 var reviewChoices = new List<ComboBox>();
-                                foreach (var hypothesis in hypotheses)
+                            foreach (var hypothesis in hypotheses)
                                 {
                                     reviewPanel.Children.Add(new TextBlock { Text = hypothesis.Text, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextBody) });
                                     var choice = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas),
