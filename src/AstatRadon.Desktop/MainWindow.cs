@@ -6263,7 +6263,18 @@ try {
                 row.Children.Add(new TextBlock { Text = $"{operation.Title} · {operation.Status} · приоритет {operation.Priority}", Foreground = Brush(UiTokens.Text), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
                 row.Children.Add(new TextBlock { Text = $"Операция {operation.Id:D}\nЦель: {operation.Objective}\nРазрешённая область: {operation.AuthorizedScope}\nОснование: {operation.AuthorizationBasis}\nОтветственный: {operation.Creator} · создано {operation.CreatedAt.ToLocalTime():g}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
                 var memberRows = new StackPanel { Spacing = 3 };
-                var members = await account.GetBlackOperationsMembersAsync(operation.Id);
+                IReadOnlyList<JsonElement> members;
+                try { members = await account.GetBlackOperationsMembersAsync(operation.Id); }
+                catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException || ex is AccountApiException)
+                {
+                    members = Array.Empty<JsonElement>();
+                    memberRows.Children.Add(new TextBlock
+                    {
+                        Text = "Не удалось загрузить состав команды: " + Explain(ex),
+                        Foreground = Brush(UiTokens.TextSecondary),
+                        TextWrapping = TextWrapping.Wrap
+                    });
+                }
                 foreach (var member in members)
                 {
                     var memberName = member.TryGetProperty("userName", out var nameValue) ? nameValue.GetString() ?? "Участник" : "Участник";

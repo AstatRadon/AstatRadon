@@ -3431,6 +3431,9 @@ Check(mainWindowSource.Contains("operations.Length} ", StringComparison.Ordinal)
 Check(mainWindowSource.Contains("int historyGeneration = 0;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var generation = ++historyGeneration;", StringComparison.Ordinal),
     "Operation history ignores stale refreshes and pagination");
+Check(mainWindowSource.Contains("members = Array.Empty<JsonElement>();", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("memberRows.Children.Add(new TextBlock", StringComparison.Ordinal),
+    "Operation list retains independent sections when members cannot be loaded");
 var yaraScannerSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "YaraStaticScanner.cs"));
 var yaraEnginePath = Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "Assets", "Tools", "YARA", "yara64.exe");
 Check(yaraScannerSource.Contains("MaximumSampleBytes = 100L * 1024 * 1024", StringComparison.Ordinal) &&
