@@ -3467,3 +3467,7 @@ Authorized requests now also hold a shared lock on the specialist role. Quality 
 ## Operation report history cursor validation
 
 Reports stop and mark history unavailable when a page does not advance the cursor. Quality 52622595928 and Portable x64 52622595932 passed for 24cb02292d0f2f3d5d33695de37173c2292ab4a7. Production unchanged.
+
+## Operation report matrix validation
+
+Duplicate or invalid matrix identifiers mark the report incomplete and no longer abort label construction. Quality 52624935415 and Portable x64 52624935404 passed for 5bf796192bc8ec7bf848a3033f268729b637758e. Production unchanged.
