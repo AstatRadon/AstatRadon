@@ -2915,6 +2915,13 @@ var customHydraJson = """
   {"techniqueId":"T1041","techniqueName":"Exfiltration Over C2 Channel","syntheticEvent":"Synthetic data-transfer alert; no real data or destination.","reviewPrompt":"Can analysts preserve the alert and validate its source?"}
 ]}
 """;
+var quote = ((char)34).ToString();
+var nameField = quote + "name" + quote + ":";
+foreach (var invalidHydra in new[] { customHydraJson.Replace(nameField, quote + "Name" + quote + ":null," + nameField), customHydraJson.Replace(nameField, quote + "unexpected" + quote + ":true," + nameField) })
+{
+    try { HydraScenarioDefinition.ParseJson(invalidHydra); throw new InvalidOperationException("Invalid HYDRA JSON accepted."); }
+    catch (ArgumentException) { }
+}
 var customHydraDefinition = HydraScenarioDefinition.ParseJson(customHydraJson);
 using (var hydraUtf8 = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(customHydraJson)))
     Check(HydraScenarioFile.ReadAsync(hydraUtf8).GetAwaiter().GetResult() == customHydraJson, "HYDRA imports validated UTF-8 scenario files");

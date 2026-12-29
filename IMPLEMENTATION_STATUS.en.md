@@ -322,3 +322,7 @@ Key identifiers must match the full allowed format. Regression checks cover whit
 ## NEMESIS · early cancellation
 
 Import checks cancellation before the first stream read. A regression checks the stream position.
+
+## HYDRA · strict JSON
+
+Scenario import rejects duplicate and unknown properties.
