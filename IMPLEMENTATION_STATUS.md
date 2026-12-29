@@ -3495,3 +3495,7 @@ Desktop and server reject hidden Unicode format controls and disallowed control 
 ## Report UTF-16 validation
 
 Report preflight rejects unpaired surrogates and permits valid Unicode pairs unless they represent format controls. Quality 52635554681 and Portable x64 52635554668 passed for e685d08e08af0da9480acf211976c764b7c03be2. Production unchanged.
+
+## Report version reason validation
+
+Desktop and server share reason validation for length and hidden formatting controls. Quality 52637589312 and Portable x64 52637589320 passed for 6e4903895ddb0f369ce2eb4e94864461a1637174. Production unchanged.
