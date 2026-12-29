@@ -92,6 +92,18 @@ try {
     if ($release.parts.Count -ne 12 -or $downloadBytes -ne [long]$release.size -or $downloadHash -ne $release.sha256) {
         throw 'Website download chunks do not match their release manifest.'
     }
+    $desktopSbom = Get-ZipEntryBytes $desktop 'dependency-sbom.spdx.json'
+    $websiteSbom = Get-ZipEntryBytes $website 'download/dependency-sbom.spdx.json'
+    $desktopSbomHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($desktopSbom)).ToLowerInvariant()
+    $websiteSbomHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($websiteSbom)).ToLowerInvariant()
+    if ($release.sbom -cne 'dependency-sbom.spdx.json' -or
+        $release.sbomSha256 -ne $desktopSbomHash -or $websiteSbomHash -ne $desktopSbomHash) {
+        throw 'Website SBOM does not match the selected Desktop archive.'
+    }
+    $sbom = [Text.Encoding]::UTF8.GetString($desktopSbom).TrimStart([char]0xFEFF) | ConvertFrom-Json
+    if ($sbom.spdxVersion -ne 'SPDX-2.3' -or @($sbom.packages).Count -lt 1) {
+        throw 'Desktop SBOM is invalid.'
+    }
     $desktopFile = Get-Item -LiteralPath $DesktopArchive
     $desktopHash = (Get-FileHash -LiteralPath $DesktopArchive -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($desktopFile.Length -ne [long]$release.size -or $desktopHash -ne $release.sha256) { throw 'Website chunks do not reconstruct the selected Desktop archive.' }

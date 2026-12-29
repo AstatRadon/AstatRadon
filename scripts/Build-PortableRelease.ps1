@@ -47,6 +47,7 @@ Get-ChildItem -LiteralPath $package -File -Recurse -Filter '*.pdb' | Remove-Item
     -AssetsFile (Join-Path $root 'src/AstatRadon.Desktop/obj/project.assets.json') `
     -OutputDirectory $package
 if(!$?){throw 'Third-party license and notice collection failed.'}
+& (Join-Path $PSScriptRoot 'Export-DependencySbom.ps1') -AssetsFile (Join-Path $root 'src/AstatRadon.Desktop/obj/project.assets.json') -OutputFile (Join-Path $package 'dependency-sbom.spdx.json')
 $manifest=foreach($part in 'desktop') {
     $base=Join-Path $package "artifacts/owner-profile/$part"
     foreach($file in Get-ChildItem -LiteralPath $base -File -Recurse) {
