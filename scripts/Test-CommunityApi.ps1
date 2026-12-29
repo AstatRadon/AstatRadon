@@ -1614,6 +1614,18 @@ $probe$;
     Assert-Status $staleReport 409 'Stale report version cannot overwrite newer work'
     if(($staleReport.Content|ConvertFrom-Json).currentVersion -ne 2){throw 'Unexpected current report version.'}
     Assert-Status $reportVersionTwo 201 'Operation lead can append a second report version'
+    $compareRoute=$base+"black-ops/operations/$operationId/report-versions/compare?before=1&after=2"
+    $comparison=Invoke-RestMethod $compareRoute -SkipCertificateCheck -Headers $outsiderHeaders
+    if($comparison.before.version -ne 1 -or $comparison.after.version -ne 2 -or
+       $comparison.before.sha256 -ne $expectedReportHash -or
+       $comparison.after.sha256 -ne [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($reportContentTwo))) -or
+       @($comparison.comparison.changes).Count -lt 1){throw 'Report comparison did not return verified version hashes and changes.'}
+    $foreignComparison=Invoke-WebRequest $compareRoute -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $foreignComparison 403 'Report comparison preserves membership isolation'
+    $invalidComparison=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions/compare?before=2&after=1") -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
+    Assert-Status $invalidComparison 400 'Report comparison rejects reversed versions'
+    $missingComparison=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions/compare?before=1&after=999") -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
+    Assert-Status $missingComparison 404 'Report comparison rejects missing versions'
     $reportVersionsResponse=Invoke-RestMethod ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -Headers $outsiderHeaders
     $reportVersions=@($reportVersionsResponse)
     if($reportVersions.Count -eq 1 -and $reportVersions[0] -is [array]){$reportVersions=@($reportVersions[0])}
@@ -1636,6 +1648,8 @@ $probe$;
     try{
         $tamperedReportRead=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
         Assert-Status $tamperedReportRead 409 'Server report history fails closed when stored content no longer matches its saved SHA-256'
+        $tamperedComparison=Invoke-WebRequest $compareRoute -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
+        Assert-Status $tamperedComparison 409 'Report comparison fails closed on tampered content'
         if($tamperedReportRead.Content -match 'Revision one|Tampered report fixture'){throw 'Report integrity failure response leaked version content.'}
     } finally {
         Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$escapedReportContent' WHERE operation='$operationId' AND version=1;"

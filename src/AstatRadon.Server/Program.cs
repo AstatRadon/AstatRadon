@@ -5121,6 +5121,46 @@ app.MapGet("/black-ops/operations/{operationId:guid}/report-versions", async (Gu
     return Results.Ok(versions);
 });
 
+app.MapGet("/black-ops/operations/{operationId:guid}/report-versions/compare", async (
+    Guid operationId, int before, int after, HttpContext ctx, CancellationToken ct) =>
+{
+    if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    if (before < 1 || after <= before) return Results.BadRequest(new { error = "invalid_report_comparison_versions" });
+    var accountId = await SignedInAccountId(db, ctx, ct);
+    if (accountId is null) return Results.Unauthorized();
+    if (!await BlackOperationsPermissions.HasAsync(db, ctx, accountId.Value, "ViewOperations", ct))
+        return Results.StatusCode(403);
+    await using (var membership = db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)"))
+    {
+        Add(membership, operationId, accountId.Value);
+        if (await membership.ExecuteScalarAsync(ct) is not true) return Results.StatusCode(403);
+    }
+    await using var command = db.CreateCommand("""
+        SELECT v.version,v.content,v.sha256 FROM astatradon.black_ops_operation_report_versions v
+        JOIN astatradon.black_ops_operation_members m ON m.operation=v.operation AND m.account=$2
+        WHERE v.operation=$1 AND v.version IN ($3,$4)
+        """);
+    Add(command, operationId, accountId.Value, before, after);
+    var versions = new Dictionary<int, (string Content, string Hash)>();
+    await using (var reader = await command.ExecuteReaderAsync(ct))
+    {
+        while (await reader.ReadAsync(ct))
+        {
+            var content = reader.GetString(1);
+            var hash = reader.GetString(2);
+            if (!AstatRadon.Core.Diagnostics.ReportContentIntegrity.Verify(content, hash))
+                return Results.Conflict(new { error = "black_ops_report_integrity_check_failed" });
+            versions.Add(reader.GetInt32(0), (content, hash));
+        }
+    }
+    if (!versions.TryGetValue(before, out var first) || !versions.TryGetValue(after, out var last))
+        return Results.NotFound(new { error = "report_version_not_found" });
+    var comparison = AstatRadon.Core.Diagnostics.ReportVersionComparison.CompareChanges(first.Content, last.Content);
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(new { operationId, before = new { version = before, sha256 = first.Hash },
+        after = new { version = after, sha256 = last.Hash }, comparison });
+});
+
 app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (Guid operationId, HttpContext ctx, BlackOperationsReportVersionRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var content = request.Content;
