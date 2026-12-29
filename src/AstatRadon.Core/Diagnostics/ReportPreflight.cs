@@ -1,9 +1,9 @@
 namespace AstatRadon.Core.Diagnostics;
 
 public sealed record ReportPreflightResult(int Characters, int MalformedReferences, bool HasNull,
-    bool Empty, bool TooLong, bool TooManyReferences)
+    bool Empty, bool TooLong, bool TooManyReferences, bool HasUnsafeControls)
 {
-    public bool CanSave => !Empty && !TooLong && !HasNull && !TooManyReferences && MalformedReferences == 0;
+    public bool CanSave => !Empty && !TooLong && !HasNull && !HasUnsafeControls && !TooManyReferences && MalformedReferences == 0;
 }
 
 public static class ReportPreflight
@@ -21,6 +21,6 @@ public static class ReportPreflight
             try { ReportCitationValidator.ExtractReferences(content); }
             catch (ArgumentException) { tooMany = true; }
         }
-        return new(content.Length, malformed, content.Contains('\0'), string.IsNullOrWhiteSpace(content), tooLong, tooMany);
+        return new(content.Length, malformed, content.Contains('\0'), string.IsNullOrWhiteSpace(content), tooLong, tooMany, content.Any(ch => (char.IsControl(ch) && ch is not ('\r' or '\n' or '\t')) || System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) == System.Globalization.UnicodeCategory.Format));
     }
 }

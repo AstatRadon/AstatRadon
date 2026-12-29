@@ -5259,6 +5259,8 @@ app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (G
         if (await operationLock.ExecuteScalarAsync(ct) is not Guid) return Results.StatusCode(403);
     }
     var preflight = AstatRadon.Core.Diagnostics.ReportPreflight.Inspect(content);
+    if (preflight.HasUnsafeControls)
+        return Results.BadRequest(new { error = "unsafe_report_controls" });
     if (preflight.TooManyReferences)
         return Results.BadRequest(new { error = "too_many_report_references" });
     if (preflight.MalformedReferences > 0)

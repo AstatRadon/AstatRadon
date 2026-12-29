@@ -576,6 +576,7 @@ Check(ReportPreflight.Inspect(referenceLimitText).CanSave &&
       !ReportPreflight.Inspect(referenceLimitText + " [EVENT 2001]").CanSave,
     "Report preflight bounds distinct references and permits duplicates");
 var findingMap = ReportCitationValidator.MapFindingReferences("[EVENT 42] known\n[EVENT 43] unknown\nUnreferenced", ["EVENT|42"]);
+Check(!ReportPreflight.Inspect("abc\u202Etxt").CanSave && ReportPreflight.Inspect("a\n\tb").CanSave, "Report preflight rejects hidden formatting controls");
 Check(ReportPreflight.Inspect("Valid [EVENT 42]").CanSave &&
     !ReportPreflight.Inspect(" ").CanSave && !ReportPreflight.Inspect("bad\0text").CanSave &&
     !ReportPreflight.Inspect("[EVENT invalid]").CanSave &&
