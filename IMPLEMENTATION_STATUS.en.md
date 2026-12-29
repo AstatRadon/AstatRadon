@@ -244,3 +244,7 @@ Task pagination supports an operation-scoped creation-time and ID cursor. It is 
 Report headers, scope and team fields are escaped for inline Markdown. Multiline values are flattened.
 
 Room report pagination advances using the oldest message ID and stops on a non-advancing cursor.
+
+## Legal drafts · jurisdiction clarification
+
+Czech law is selected for draft terms. The 30-day target covers technical logs and backups. Operator location and legal compliance require separate verification. Draft publication remains gated.
