@@ -2063,10 +2063,10 @@ foreach (var deniedStatus in new[] { System.Net.HttpStatusCode.Unauthorized, Sys
         requests++;
         return Task.FromResult(new HttpResponseMessage(deniedStatus) { Content = new StringContent("{}") });
     }));
-    var account = new AccountClient(http);
-    account.Configure("https://astatradon.online");
-    account.Restore(new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddMinutes(5)));
-    await account.ListenForBlackOperationsMessagesAsync(Guid.NewGuid(), "general", () => { },
+    var roomAccount = new AccountClient(http);
+    roomAccount.Configure("https://astatradon.online");
+    roomAccount.Restore(new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddMinutes(5)));
+    await roomAccount.ListenForBlackOperationsMessagesAsync(Guid.NewGuid(), "general", () => { },
         onAccessDenied: () => denied++).WaitAsync(TimeSpan.FromSeconds(5));
     Check(requests == 1 && denied == 1, "Room stream stops immediately on access denial");
 }
