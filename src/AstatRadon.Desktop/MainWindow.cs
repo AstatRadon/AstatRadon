@@ -6224,7 +6224,7 @@ try {
         foreach (var field in new[] { title, objective, scope, basis }) body.Children.Add(field);
         body.Children.Add(priority);
 
-        var operationFilter = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Статус операций", RequestedTheme = ElementTheme.Dark, MinWidth = 200 };
+        var operationFilter = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Статус операций", MinWidth = 200 };
         foreach (var item in new[] { ("Все", ""), ("Черновики", "draft"), ("Активные", "active"), ("Приостановленные", "paused"), ("Закрытые", "closed") })
             operationFilter.Items.Add(new ComboBoxItem { Content = item.Item1, Tag = item.Item2 });
         operationFilter.SelectedIndex = 0;
