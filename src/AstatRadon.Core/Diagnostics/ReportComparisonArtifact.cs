@@ -8,6 +8,25 @@ public static class ReportComparisonArtifact
 {
     public const int MaximumBytes = 8_000_000;
 
+    public static string Create(Guid operationId, int beforeVersion, string before, string beforeHash,
+        int afterVersion, string after, string afterHash, DateTimeOffset comparedAt)
+    {
+        if (operationId == Guid.Empty || beforeVersion < 1 || afterVersion <= beforeVersion ||
+            !ReportContentIntegrity.Verify(before, beforeHash) || !ReportContentIntegrity.Verify(after, afterHash))
+            throw new ArgumentException("Нужны проверенные версии отчёта в возрастающем порядке.");
+        var diff = ReportVersionComparison.CompareChanges(before, after);
+        var json = JsonSerializer.Serialize(new
+        {
+            format = "astatradon-report-comparison-v1", comparedAtUtc = comparedAt.ToUniversalTime(),
+            operationId, before = new { version = beforeVersion, sha256 = beforeHash },
+            after = new { version = afterVersion, sha256 = afterHash },
+            diff.UsedSingleRangeFallback, diff.Changes
+        }, new JsonSerializerOptions { WriteIndented = true });
+        if (Encoding.UTF8.GetByteCount(json) > MaximumBytes)
+            throw new ArgumentException("Экспорт сравнения превышает допустимый размер.");
+        return json;
+    }
+
     public static bool Verify(string json, Guid operationId, int beforeVersion, string before,
         string? beforeHash, int afterVersion, string after, string? afterHash)
     {

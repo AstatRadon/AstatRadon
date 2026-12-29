@@ -277,6 +277,10 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
         diff.UsedSingleRangeFallback, diff.Changes
     });
     bool VerifyArtifact(string value) => ReportComparisonArtifact.Verify(value, id, 1, before, HashReport(before), 2, after, HashReport(after));
+    var createdArtifact = ReportComparisonArtifact.Create(id, 1, before, HashReport(before), 2, after, HashReport(after), DateTimeOffset.UtcNow);
+    Check(VerifyArtifact(createdArtifact), "Exported report comparison verifies against original versions");
+    try { ReportComparisonArtifact.Create(id, 2, after, HashReport(after), 1, before, HashReport(before), DateTimeOffset.UtcNow); throw new Exception("Reversed versions accepted"); }
+    catch (ArgumentException) { }
     Check(VerifyArtifact(artifact), "Report comparison artifact verifies against source versions");
     var extra = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
     extra["unverifiedClaim"] = "verified";

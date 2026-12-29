@@ -6853,6 +6853,8 @@ try {
                             versionsPanel.Children.Add(from);
                             versionsPanel.Children.Add(to);
                             string? comparisonExport = null;
+                            from.SelectionChanged += (_, _) => { comparisonExport = null; diffText.Text = ""; };
+                            to.SelectionChanged += (_, _) => { comparisonExport = null; diffText.Text = ""; };
                             versionsPanel.Children.Add(Button("Сравнить версии", () =>
                             {
                                 if (from.SelectedItem is not string a || to.SelectedItem is not string b) return;
@@ -6861,15 +6863,9 @@ try {
                                 var diff = AstatRadon.Core.Diagnostics.ReportVersionComparison.CompareChanges(before, after);
                                 var beforeVersion = verifiedVersions.Single(v => v.Number.ToString() == a);
                                 var afterVersion = verifiedVersions.Single(v => v.Number.ToString() == b);
-                                comparisonExport = JsonSerializer.Serialize(new
-                                {
-                                    format = "astatradon-report-comparison-v1", comparedAtUtc = DateTimeOffset.UtcNow,
-                                    operationId = operation.Id,
-                                    before = new { version = beforeVersion.Number, sha256 = beforeVersion.Hash },
-                                    after = new { version = afterVersion.Number, sha256 = afterVersion.Hash },
-                                    diff.UsedSingleRangeFallback, diff.Changes,
-                                    limitation = "Сравнение показывает изменения текста. Хеши не удостоверяют происхождение отчёта."
-                                }, new JsonSerializerOptions { WriteIndented = true });
+                                comparisonExport = AstatRadon.Core.Diagnostics.ReportComparisonArtifact.Create(
+                                    operation.Id, beforeVersion.Number, before, beforeVersion.Hash,
+                                    afterVersion.Number, after, afterVersion.Hash, DateTimeOffset.UtcNow);
 
                                 var lines = diff.Changes.SelectMany(change =>
                                     new[] { $"Строки {change.BeforeLine} → {change.AfterLine}" }
