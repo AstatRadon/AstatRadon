@@ -3436,6 +3436,8 @@ Check(mainWindowSource.Contains("members = Array.Empty<JsonElement>();", StringC
     "Operation list retains independent sections when members cannot be loaded");
 Check(mainWindowSource.Contains("page.Any(item => item.GetProperty(\"id\").GetInt64() >= cursor)", StringComparison.Ordinal),
     "Operation report history rejects non-advancing cursors");
+Check(mainWindowSource.Contains("entityGroups.Any(group => group.Count() > 1)", StringComparison.Ordinal),
+    "Operation reports flag duplicate matrix identifiers without aborting");
 var yaraScannerSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "YaraStaticScanner.cs"));
 var yaraEnginePath = Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "Assets", "Tools", "YARA", "yara64.exe");
 Check(yaraScannerSource.Contains("MaximumSampleBytes = 100L * 1024 * 1024", StringComparison.Ordinal) &&

@@ -6641,9 +6641,12 @@ try {
                         }
                         var matrixEntities = matrix.TryGetProperty("entities", out var entityArray) && entityArray.ValueKind == JsonValueKind.Array
                             ? entityArray.EnumerateArray().ToArray() : Array.Empty<JsonElement>();
-                        var entityLabels = matrixEntities
+                        var entityGroups = matrixEntities
                             .Where(item => item.TryGetProperty("id", out var id) && id.TryGetGuid(out _))
-                            .ToDictionary(item => item.GetProperty("id").GetGuid(), item => Text(item, "label"));
+                            .GroupBy(item => item.GetProperty("id").GetGuid()).ToArray();
+                        if (entityGroups.Any(group => group.Count() > 1) || entityGroups.Length != matrixEntities.Length)
+                            unavailableSections.Add("matrix");
+                        var entityLabels = entityGroups.ToDictionary(group => group.Key, group => Text(group.First(), "label"));
                         string EntityReference(JsonElement item, string key)
                         {
                             if (!item.TryGetProperty(key, out var value) || !value.TryGetGuid(out var id)) return "—";
