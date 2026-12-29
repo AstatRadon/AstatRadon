@@ -1,5 +1,13 @@
 # AstatRadon public changelog — English
 
+## 2026-12-29 · BLACK OPS and infrastructure
+
+- SPECTRE displays a navigable minute-by-minute chart with accessible labels.
+- HYDRA validates file size, UTF-8 and JSON structure and checks cancellation before reading.
+- NEMESIS checks cancellation before reading. Black Vault validates complete key identifiers.
+- The backup review service template does not delete archives automatically.
+
+
 ## 2026-12-24 · BLACK OPS Target Matrix
 
 Selecting a node highlights neighboring nodes and links and shows explanations and node sources. The full displayed graph can be restored.

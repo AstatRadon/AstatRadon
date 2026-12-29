@@ -1,3 +1,7 @@
+## 2026-12-29 · BLACK OPS
+
+Desktop source now includes a navigable SPECTRE timeline with accessible labels. HYDRA validates imported scenario format and checks cancellation before reading. This update has not been deployed to production.
+
 ## ASTAT BLACK OPS — ASTAT Terminal approved folder scope · 2026-12-24
 
 ## ASTAT BLACK OPS — ASTAT Terminal streaming read limits · 2026-12-24
