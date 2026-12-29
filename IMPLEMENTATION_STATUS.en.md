@@ -334,3 +334,7 @@ Import checks cancellation before the first read, with a stream-position regress
 ## Arsenal · XML validation
 
 Validation uses the same restricted XML parser as execution. Regression checks reject DTDs.
+
+## Arsenal · background validation
+
+Input validation and execution run on a cancellable background task.

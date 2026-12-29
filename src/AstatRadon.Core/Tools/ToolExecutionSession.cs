@@ -23,14 +23,17 @@ public static class ToolExecutionSession
         IProgress<ToolRunProgress>? progress = null, CancellationToken cancellation = default)
     {
         cancellation.ThrowIfCancellationRequested();
-        progress?.Report(new(ToolRunStage.Validating, "Проверка входных данных"));
-        var validation = ToolEngine.ValidateInput(operation, input, cancellation);
-        if (!validation.IsValid) throw new ArgumentException(validation.Message, nameof(input));
+        progress?.Report(new(ToolRunStage.Validating, "РџСЂРѕРІРµСЂРєР° РІС…РѕРґРЅС‹С… РґР°РЅРЅС‹С…"));
+        var result = await Task.Run(() =>
+        {
+            var validation = ToolEngine.ValidateInput(operation, input, cancellation);
+            if (!validation.IsValid) throw new ArgumentException(validation.Message, nameof(input));
+            cancellation.ThrowIfCancellationRequested();
+            progress?.Report(new(ToolRunStage.Running, "Выполнение операции"));
+            return ToolEngine.ExecuteStructured(operation, input, cancellation);
+        }, cancellation).ConfigureAwait(false);
         cancellation.ThrowIfCancellationRequested();
-        progress?.Report(new(ToolRunStage.Running, "Выполнение операции"));
-        var result = await Task.Run(() => ToolEngine.ExecuteStructured(operation, input, cancellation), cancellation);
-        cancellation.ThrowIfCancellationRequested();
-        progress?.Report(new(ToolRunStage.Completed, "Операция завершена"));
+        progress?.Report(new(ToolRunStage.Completed, "РћРїРµСЂР°С†РёСЏ Р·Р°РІРµСЂС€РµРЅР°"));
         return result;
     }
 }
