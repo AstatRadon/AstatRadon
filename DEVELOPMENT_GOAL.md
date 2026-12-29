@@ -4427,3 +4427,7 @@ Finding citation checks and maps recognize Unicode line separators. Quality 5263
 ## Report comparison line normalization
 
 Both comparison modes normalize Unicode line separators consistently with finding checks. Quality 52632433215 and Portable x64 52632433188 passed for f2755780877f8cf811c41630a2e27a7ef556d1c8. Production unchanged.
+
+## Report preflight formatting controls
+
+Desktop and server reject hidden Unicode format controls and disallowed control characters before saving a report version. Quality 52634359950 and Portable x64 52634359929 passed for a01949baa200350591b881f9050fbb5d6ef4a0d9. Production unchanged.
