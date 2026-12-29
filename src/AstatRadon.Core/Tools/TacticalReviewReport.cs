@@ -35,4 +35,36 @@ public static class TacticalReviewReport
             limitation = "Структурная проверка не подтверждает истинность, происхождение или полноту материалов. Требуется проверка человеком."
         }, new JsonSerializerOptions { WriteIndented = true });
     }
+
+    /// <summary>Checks internal consistency of an exported report. This does not authenticate its source.</summary>
+    public static bool Verify(string json)
+    {
+        if (string.IsNullOrEmpty(json) || json.Length > 2_000_000) return false;
+        try
+        {
+            using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 32 });
+            var root = document.RootElement;
+            if (root.GetProperty("schemaVersion").GetInt32() != 1) return false;
+            var response = root.GetProperty("response").GetString();
+            if (response is null) return false;
+            var ids = root.GetProperty("selectedRecordIds").EnumerateArray().Select(e => e.GetGuid()).ToArray();
+            var time = root.GetProperty("reviewedAtUtc").GetDateTimeOffset();
+            var decisions = new List<Disposition>();
+            foreach (var item in root.GetProperty("humanReview").EnumerateArray())
+            {
+                if (item.GetProperty("index").GetInt32() != decisions.Count ||
+                    !Enum.TryParse<Disposition>(item.GetProperty("disposition").GetString(), out var decision) ||
+                    !Enum.IsDefined(decision)) return false;
+                decisions.Add(decision);
+            }
+            var expected = Create(response, ids, time, decisions);
+            return System.Text.Json.Nodes.JsonNode.DeepEquals(
+                System.Text.Json.Nodes.JsonNode.Parse(json),
+                System.Text.Json.Nodes.JsonNode.Parse(expected));
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException or KeyNotFoundException or FormatException or OverflowException)
+        {
+            return false;
+        }
+    }
 }

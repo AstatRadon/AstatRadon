@@ -7852,6 +7852,24 @@ try {
                     });
                     materialRows.Children.Add(reviewBriefButton);
 
+                    materialRows.Children.Add(Button("Tactical AI · проверить сохранённый отчёт…", async () =>
+                    {
+                        try
+                        {
+                            var picker = new FileOpenPicker();
+                            picker.FileTypeFilter.Add(".json");
+                            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                            var file = await picker.PickSingleFileAsync();
+                            if (file is null) return;
+                            if ((await file.GetBasicPropertiesAsync()).Size > 4_000_000)
+                            { status.Text = "Отчёт слишком большой."; return; }
+                            var json = await FileIO.ReadTextAsync(file);
+                            status.Text = TacticalReviewReport.Verify(json)
+                                ? "Структура отчёта согласована. Подлинность источника не подтверждена."
+                                : "Отчёт повреждён, изменён или имеет неподдерживаемый формат.";
+                        }
+                        catch (Exception ex) { status.Text = "Не удалось проверить отчёт: " + Explain(ex); }
+                    }));
                     materialRows.Children.Add(Button("Tactical AI · проверить структуру ответа…", async () =>
                     {
                         try
