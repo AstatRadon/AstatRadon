@@ -584,6 +584,8 @@ Check(ReportPreflight.Inspect("Valid [EVENT 42]").CanSave &&
 Check(findingMap.Count == 3 && findingMap[0].Known.SequenceEqual(["EVENT|42"]) &&
     findingMap[1].Unknown.SequenceEqual(["EVENT|43"]) && findingMap[2].Known.Count == 0,
     "Report maps known and unknown references to individual finding lines");
+Check(ReportCitationValidator.FindUnreferencedFindingLines("first\u2028second\u2029third\u0085fourth", []).SequenceEqual(new[] { 1, 2, 3, 4 }), "Finding line checks recognize Unicode line separators");
+Check(ReportCitationValidator.MapFindingReferences("first\u2028second", []).Count == 2, "Finding reference maps recognize Unicode line separators");
 var missingFindingRefs = ReportCitationValidator.FindUnreferencedFindingLines(
     $"[MATERIAL {citationId}] Supported\nUnreferenced\n[EVENT 99] Unknown\n[EVENT 42] Known", [$"MATERIAL|{citationId}", "EVENT|42"]);
 Check(missingFindingRefs.SequenceEqual(new[] { 2, 3 }), "Report finding lines require references to known export records");

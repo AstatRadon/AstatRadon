@@ -38,7 +38,7 @@ public static class ReportCitationValidator
         ArgumentNullException.ThrowIfNull(knownReferences);
         if (findings.Length > 8000) throw new ArgumentException("Раздел отчёта превышает лимит.", nameof(findings));
         var known = new HashSet<string>(knownReferences, StringComparer.OrdinalIgnoreCase);
-        var lines = findings.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+        var lines = findings.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\u0085', '\n').Replace('\u2028', '\n').Replace('\u2029', '\n').Split('\n');
         var missing = new List<int>();
         for (var i = 0; i < lines.Length; i++)
         {
@@ -147,7 +147,7 @@ public static class ReportCitationValidator
         ArgumentNullException.ThrowIfNull(knownReferences);
         if (findings.Length > 8000) throw new ArgumentException("Раздел отчёта превышает лимит.", nameof(findings));
         var known = new HashSet<string>(knownReferences, StringComparer.OrdinalIgnoreCase);
-        var lines = findings.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+        var lines = findings.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\u0085', '\n').Replace('\u2028', '\n').Replace('\u2029', '\n').Split('\n');
         var result = new List<FindingReferences>();
         for (int i = 0; i < lines.Length; i++)
         {
