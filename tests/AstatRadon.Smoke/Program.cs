@@ -2914,6 +2914,14 @@ foreach (var scenario in Enum.GetValues<WebAttackSimulatorScenario>())
         }
 Check(localWebSession.Completed == localWebSession.Total && localWebSession.NextUnanswered() is null, "Web lab navigation completes all combinations");
 Check(Enum.GetValues<WebAttackSimulatorScenario>().All(scenario => localWebSession.CompletedFor(scenario) == 4), "Web lab reports complete scenario progress");
+var savedWebProgress = localWebSession.ExportProgress();
+var restoredWebProgress = new WebLabSession();
+restoredWebProgress.ImportProgress(savedWebProgress);
+Check(restoredWebProgress.Completed == localWebSession.Completed && restoredWebProgress.Correct == localWebSession.Correct, "Web lab progress round trips");
+bool rejectedWebProgress = false;
+try { restoredWebProgress.ImportProgress("{\"Version\":1,\"Entries\":[{\"Scenario\":999,\"Protected\":true,\"Probe\":\"bad\",\"Correct\":true}]}"); }
+catch (ArgumentException) { rejectedWebProgress = true; }
+Check(rejectedWebProgress && restoredWebProgress.Completed == localWebSession.Completed, "Web lab rejects invalid progress without changing state");
 localWebSession.Reset();
 Check(localWebSession.Completed == 0 && localWebSession.Correct == 0, "Web lab resets session progress");
 var redTeamTabletopSteps = RedTeamTabletopSimulator.GetScenario();

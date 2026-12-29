@@ -129,5 +129,28 @@ public sealed class WebLabSession
         return null;
     }
 
+    public sealed record ProgressEntry(WebAttackSimulatorScenario Scenario, bool Protected, string Probe, bool Correct);
+    public sealed record ProgressFile(int Version, ProgressEntry[] Entries);
+
+    public string ExportProgress() => System.Text.Json.JsonSerializer.Serialize(new ProgressFile(1,
+        answers.Select(pair => new ProgressEntry(pair.Key.Scenario, pair.Key.Protected, pair.Key.Probe, pair.Value)).ToArray()));
+
+    public void ImportProgress(string json)
+    {
+        if (json.Length > 16384) throw new ArgumentException("Progress file is too large.");
+        var file = System.Text.Json.JsonSerializer.Deserialize<ProgressFile>(json);
+        if (file is null || file.Version != 1 || file.Entries is null || file.Entries.Length > Total)
+            throw new ArgumentException("Invalid progress file.");
+        var imported = new Dictionary<(WebAttackSimulatorScenario Scenario, bool Protected, string Probe), bool>();
+        foreach (var entry in file.Entries)
+        {
+            if (entry is null || !Enum.IsDefined(entry.Scenario) ||
+                !WebAttackSimulator.GetProbes(entry.Scenario).Any(probe => probe.Key == entry.Probe) ||
+                !imported.TryAdd((entry.Scenario, entry.Protected, entry.Probe), entry.Correct))
+                throw new ArgumentException("Invalid or duplicate progress entry.");
+        }
+        foreach (var pair in imported) answers[pair.Key] = pair.Value;
+    }
+
     public void Reset() => answers.Clear();
 }

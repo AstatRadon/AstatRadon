@@ -6058,6 +6058,34 @@ try {
         }
         UpdateWebScenarioScores();
         body.Children.Add(webScenarioScores);
+        var webProgressStatus = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
+        const string webProgressKey = "training:web-lab:progress:v1";
+        body.Children.Add(Button("Сохранить прогресс на устройстве", async () =>
+        {
+            try
+            {
+                var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+                await store.SetSettingAsync(webProgressKey, webLabSession.ExportProgress());
+                webProgressStatus.Text = "Прогресс сохранён локально.";
+            }
+            catch (Exception ex) { webProgressStatus.Text = "Не удалось сохранить: " + Explain(ex); }
+        }));
+        body.Children.Add(Button("Загрузить сохранённый прогресс", async () =>
+        {
+            try
+            {
+                var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+                var saved = await store.GetSettingAsync(webProgressKey);
+                if (saved is null) { webProgressStatus.Text = "Сохранённого прогресса нет."; return; }
+                webLabSession.ImportProgress(saved);
+                UpdateWebScore();
+                UpdateWebScenarioScores();
+                webProgressStatus.Text = "Прогресс объединён с текущим занятием.";
+            }
+            catch (Exception ex) { webProgressStatus.Text = "Не удалось загрузить: " + Explain(ex); }
+        }));
+        body.Children.Add(webProgressStatus);
+
         body.Children.Add(Button("Сбросить результаты занятия", () =>
         {
             webLabSession.Reset();
