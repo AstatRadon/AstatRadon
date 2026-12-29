@@ -41,6 +41,8 @@ public static class ReportPreflight
     {
         ArgumentNullException.ThrowIfNull(content);
         bool tooLong = content.Length > MaximumCharacters;
+        // Avoid scanning or parsing an oversized input. Other flags are not evaluated.
+        if (tooLong) return new(content.Length, 0, false, false, true, false, false);
         int malformed = tooLong ? 0 : ReportCitationValidator.FindMalformedReportReferences(content).Count;
         bool tooMany = false;
         if (!tooLong && malformed == 0)

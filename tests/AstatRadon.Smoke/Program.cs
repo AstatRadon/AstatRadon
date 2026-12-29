@@ -576,6 +576,7 @@ Check(ReportPreflight.Inspect(referenceLimitText).CanSave &&
       !ReportPreflight.Inspect(referenceLimitText + " [EVENT 2001]").CanSave,
     "Report preflight bounds distinct references and permits duplicates");
 var findingMap = ReportCitationValidator.MapFindingReferences("[EVENT 42] known\n[EVENT 43] unknown\nUnreferenced", ["EVENT|42"]);
+Check(ReportPreflight.Inspect(new string('x', ReportPreflight.MaximumCharacters + 1) + "[EVENT invalid]").TooLong && !ReportPreflight.Inspect(new string('x', ReportPreflight.MaximumCharacters + 1)).CanSave, "Oversized reports fail preflight before parsing");
 Check(ReportPreflight.IsValidReason("Reviewed source") && !ReportPreflight.IsValidReason("Reviewed\u202Esource") && !ReportPreflight.IsValidReason("Reviewed\nsource") && !ReportPreflight.IsValidReason("short"), "Report version reasons reject hidden controls and line breaks");
 Check(ReportPreflight.Inspect("valid \uD83D\uDE00").CanSave && !ReportPreflight.Inspect("bad \uD800").CanSave && !ReportPreflight.Inspect("bad \uDC00").CanSave, "Report preflight rejects invalid UTF-16 while allowing valid surrogate pairs");
 Check(!ReportPreflight.Inspect("abc\u202Etxt").CanSave && ReportPreflight.Inspect("a\n\tb").CanSave, "Report preflight rejects hidden formatting controls");
