@@ -256,3 +256,7 @@ Desktop rereads exported comparison JSON and verifies its SHA-256 against the by
 ## Tactical room history gaps
 
 Desktop warns when a full refreshed page may have displaced unseen messages. Backward pagination can reach the previous viewing point.
+
+## Evidence verification report import
+
+Report parsing validates field types, totals and UTC timestamps before comparing results.

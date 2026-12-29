@@ -97,6 +97,19 @@ try
     throw new InvalidOperationException("Duplicate report field accepted.");
 }
 catch (InvalidDataException) { }
+foreach (var malformed in new[]
+{
+    "null", "[]", "{}", """{"format":3,"results":[]}""",
+    """{"format":"astatradon-local-evidence-verification-v1","results":[null],"total":1,"matched":0}""",
+    """{"format":"astatradon-local-evidence-verification-v1","results":[{"RecordId":"one","Result":"x","CheckedAtUtc":"2026-01-01T00:00:00+02:00","Match":true}],"total":1,"matched":1}""",
+    """{"format":"astatradon-local-evidence-verification-v1","results":[],"total":"0","matched":0}"""
+})
+{
+    bool rejected = false;
+    try { EvidenceVerificationReport.Parse(Encoding.UTF8.GetBytes(malformed)); }
+    catch (InvalidDataException) { rejected = true; }
+    Check(rejected, "Evidence report rejects malformed structure or non-UTC timestamps");
+}
 var parsedReport = EvidenceVerificationReport.Parse(reportFixture);
 Check(parsedReport.Count == 1 && EvidenceVerificationReport.Compare(parsedReport,
     [new("one", DateTimeOffset.UnixEpoch, false, "changed"), new("two", DateTimeOffset.UnixEpoch, true, "new")])
