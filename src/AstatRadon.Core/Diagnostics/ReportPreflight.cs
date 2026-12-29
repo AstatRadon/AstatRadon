@@ -10,6 +10,15 @@ public static class ReportPreflight
 {
     public const int MaximumCharacters = 250000;
 
+    public static bool IsValidReason(string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason)) return false;
+        var trimmed = reason.Trim();
+        return trimmed.Length is >= 8 and <= 500 && !HasUnsafeText(trimmed) &&
+            !trimmed.Contains('\r') && !trimmed.Contains('\n') && !trimmed.Contains('\t') &&
+            !trimmed.Contains('\u2028') && !trimmed.Contains('\u2029');
+    }
+
     private static bool HasUnsafeText(string content)
     {
         for (int i = 0; i < content.Length; i++)

@@ -7169,7 +7169,7 @@ try {
                         if (saveChoice == ContentDialogResult.None) return;
                         if (canSaveToServer && saveChoice == ContentDialogResult.Primary)
                         {
-                            if (saveReason.Text.Trim().Length < 8) { status.Text = "Укажите причину сохранения, минимум 8 символов."; return; }
+                            if (!AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(saveReason.Text)) { status.Text = "Укажите причину сохранения, минимум 8 символов."; return; }
                             try
                             {
                                 var saved = await account.CreateBlackOperationsReportVersionAsync(operation.Id, reportText, saveReason.Text.Trim(), expectedReportVersion);

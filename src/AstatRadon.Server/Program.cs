@@ -5240,7 +5240,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (G
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var content = request.Content;
     var reason = request.Reason?.Trim();
-    if (content is null || reason is null || reason.Length is < 8 or > 500)
+    if (content is null || !AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason))
         return Results.BadRequest(new { error = "invalid_black_ops_report_version" });
     if (string.IsNullOrWhiteSpace(content) || content.Length > AstatRadon.Core.Diagnostics.ReportPreflight.MaximumCharacters || content.Contains('\0'))
         return Results.BadRequest(new { error = "invalid_black_ops_report_version" });
