@@ -2916,6 +2916,14 @@ var customHydraJson = """
 ]}
 """;
 var customHydraDefinition = HydraScenarioDefinition.ParseJson(customHydraJson);
+using (var hydraUtf8 = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(customHydraJson)))
+    Check(await HydraScenarioFile.ReadAsync(hydraUtf8) == customHydraJson, "HYDRA imports validated UTF-8 scenario files");
+foreach (var bytes in new[] { new byte[] { 0xff, 0xfe, 0xff }, new byte[HydraScenarioFile.MaximumBytes + 1] })
+{
+    using var invalidHydraFile = new MemoryStream(bytes);
+    try { _ = await HydraScenarioFile.ReadAsync(invalidHydraFile); throw new InvalidOperationException("HYDRA accepted an invalid file."); }
+    catch (ArgumentException) { }
+}
 var customHydraResult = HydraScenarioPlanner.Assess(customHydraDefinition, [
     RedTeamTabletopFinding.Observed,
     RedTeamTabletopFinding.NotObserved,

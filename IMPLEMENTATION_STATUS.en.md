@@ -294,3 +294,7 @@ History and comparison validate stored citation syntax and reject malformed refe
 ## BLACK OPS · citation picker
 
 Desktop can search and copy report citations from the current snapshot, showing up to 100 matches.
+
+## HYDRA · bounded import
+
+Desktop reads scenario files with a 65,536-byte limit and validates UTF-8 before parsing JSON.

@@ -5345,8 +5345,8 @@ try {
             if (file is null) return;
             try
             {
-                var json = await File.ReadAllTextAsync(file.Path);
-                _ = HydraScenarioDefinition.ParseJson(json);
+                await using var stream = File.OpenRead(file.Path);
+                var json = await HydraScenarioFile.ReadAsync(stream);
                 hydraScenarioEditor.Text = json;
                 hydraScenarioStatus.Text = "JSON загружен локально. Нажмите «Применить сценарий» для проверки и построения шагов.";
                 hydraScenarioStatus.Foreground = Brush(UiTokens.TextSecondary);
