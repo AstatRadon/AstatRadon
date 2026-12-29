@@ -6044,10 +6044,25 @@ try {
         void UpdateWebScore() => webScore.Text = $"Прогресс занятия: {webLabSession.Completed}/{webLabSession.Total} · верных прогнозов: {webLabSession.Correct}";
         UpdateWebScore();
         body.Children.Add(webScore);
+        var webScenarioScores = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
+        void UpdateWebScenarioScores()
+        {
+            webScenarioScores.Text = string.Join(" · ", new[]
+            {
+                (WebAttackSimulatorScenario.SqlInjection, "SQL Injection"),
+                (WebAttackSimulatorScenario.CrossSiteScripting, "XSS"),
+                (WebAttackSimulatorScenario.ServerSideRequestForgery, "SSRF"),
+                (WebAttackSimulatorScenario.InsecureDirectObjectReference, "IDOR"),
+                (WebAttackSimulatorScenario.CrossSiteRequestForgery, "CSRF")
+            }.Select(item => $"{item.Item2} {webLabSession.CompletedFor(item.Item1)}/{WebAttackSimulator.GetProbes(item.Item1).Count * 2}"));
+        }
+        UpdateWebScenarioScores();
+        body.Children.Add(webScenarioScores);
         body.Children.Add(Button("Сбросить результаты занятия", () =>
         {
             webLabSession.Reset();
             UpdateWebScore();
+            UpdateWebScenarioScores();
             webSimulatorResult.Visibility = Visibility.Collapsed;
         }));
         var webPrediction = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ваш прогноз", MinWidth = 280 };
@@ -6081,6 +6096,7 @@ try {
             }
             var assessment = webLabSession.Answer(scenario, protectedMode, probeKey, prediction);
             UpdateWebScore();
+            UpdateWebScenarioScores();
             webSimulatorResult.Text = $"{(assessment.Correct ? "Верно" : "Попробуйте ещё раз")}. {assessment.Explanation}\n{assessment.Result.SimulatedEffect}\nКонтрмера: {assessment.Result.DefensiveControl}";
             webSimulatorResult.Visibility = Visibility.Visible;
             webPrediction.SelectedIndex = -1;

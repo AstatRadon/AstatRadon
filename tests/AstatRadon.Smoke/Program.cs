@@ -2905,6 +2905,15 @@ localWebSession.Answer(WebAttackSimulatorScenario.SqlInjection, true, firstWebPr
 Check(localWebSession.Completed == 2 && localWebSession.Correct == 2, "Web lab distinguishes protection modes");
 Check(localWebSession.CompletedFor(WebAttackSimulatorScenario.SqlInjection) == 2, "Web lab scenario progress");
 Check(localWebSession.NextUnanswered() is { } nextWeb && nextWeb.Scenario == WebAttackSimulatorScenario.SqlInjection && nextWeb.Probe == WebAttackSimulator.GetProbes(WebAttackSimulatorScenario.SqlInjection)[0].Key && nextWeb.Protected, "Web lab finds next unanswered combination");
+foreach (var scenario in Enum.GetValues<WebAttackSimulatorScenario>())
+    foreach (var probe in WebAttackSimulator.GetProbes(scenario))
+        foreach (var mode in new[] { true, false })
+        {
+            if (localWebSession.NextUnanswered() is { } next && next.Scenario == scenario && next.Probe == probe.Key && next.Protected == mode)
+                localWebSession.Answer(scenario, mode, probe.Key, !mode && probe.Key == WebAttackSimulator.GetProbes(scenario)[1].Key);
+        }
+Check(localWebSession.Completed == localWebSession.Total && localWebSession.NextUnanswered() is null, "Web lab navigation completes all combinations");
+Check(Enum.GetValues<WebAttackSimulatorScenario>().All(scenario => localWebSession.CompletedFor(scenario) == 4), "Web lab reports complete scenario progress");
 localWebSession.Reset();
 Check(localWebSession.Completed == 0 && localWebSession.Correct == 0, "Web lab resets session progress");
 var redTeamTabletopSteps = RedTeamTabletopSimulator.GetScenario();
