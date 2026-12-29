@@ -2923,6 +2923,14 @@ foreach (var invalidHydra in new[] { customHydraJson.Replace(nameField, hydraJso
     catch (ArgumentException) { }
 }
 var customHydraDefinition = HydraScenarioDefinition.ParseJson(customHydraJson);
+using (var canceledHydra = new MemoryStream([1, 2, 3]))
+{
+    using var hydraCancellation = new CancellationTokenSource();
+    hydraCancellation.Cancel();
+    try { HydraScenarioFile.ReadAsync(canceledHydra, hydraCancellation.Token).GetAwaiter().GetResult(); throw new InvalidOperationException("Canceled HYDRA import accepted."); }
+    catch (OperationCanceledException) { }
+    Check(canceledHydra.Position == 0, "HYDRA cancellation prevents initial stream read");
+}
 using (var hydraUtf8 = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(customHydraJson)))
     Check(HydraScenarioFile.ReadAsync(hydraUtf8).GetAwaiter().GetResult() == customHydraJson, "HYDRA imports validated UTF-8 scenario files");
 foreach (var bytes in new[] { new byte[] { 0xff, 0xfe, 0xff }, new byte[HydraScenarioFile.MaximumBytes + 1] })

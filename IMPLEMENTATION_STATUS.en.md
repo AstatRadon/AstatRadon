@@ -326,3 +326,7 @@ Import checks cancellation before the first stream read. A regression checks the
 ## HYDRA · strict JSON
 
 Scenario import rejects duplicate and unknown properties.
+
+## HYDRA · early cancellation
+
+Import checks cancellation before the first read, with a stream-position regression test.
