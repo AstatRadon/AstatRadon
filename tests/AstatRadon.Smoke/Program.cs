@@ -3106,9 +3106,9 @@ using (var clippedJson = JsonDocument.Parse(clippedBrief[(clippedBrief.IndexOf('
         "Tactical review identifies clipped evidence fields");
 var verificationReport = TacticalReviewReport.Create(tacticalReviewResponse, [tacticalReviewAllowedId], DateTimeOffset.UnixEpoch);
 Check(TacticalReviewReport.Verify(verificationReport), "Tactical review verifies its export");
-var alteredReport = System.Text.Json.Nodes.JsonNode.Parse(verificationReport)!;
-alteredReport["hypothesisCitations"]!["WithSelectedReferences"] = -1;
-Check(!TacticalReviewReport.Verify(alteredReport.ToJsonString()), "Tactical review detects altered derived fields");
+var alteredTacticalExport = System.Text.Json.Nodes.JsonNode.Parse(verificationReport)!;
+alteredTacticalExport["hypothesisCitations"]!["WithSelectedReferences"] = -1;
+Check(!TacticalReviewReport.Verify(alteredTacticalExport.ToJsonString()), "Tactical review detects altered derived fields");
 Check(!TacticalReviewReport.Verify("{}") && !TacticalReviewReport.Verify("{"), "Tactical review rejects invalid reports");
 var tacticalReviewResponseCheck = TacticalReviewResponseValidator.Validate(tacticalReviewResponse, [tacticalReviewAllowedId]);
 using (var reviewedExport = JsonDocument.Parse(TacticalReviewReport.Create(tacticalReviewResponse, [tacticalReviewAllowedId],
