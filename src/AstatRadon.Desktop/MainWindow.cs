@@ -7181,7 +7181,7 @@ try {
                                 var conflict = new ContentDialog
                                 {
                                     RequestedTheme = ElementTheme.Dark, Title = "Конфликт сохранения",
-                                    Content = "Сервер отклонил сохранение. Можно экспортировать текущий черновик на устройство и затем проверить актуальную историю отчёта.",
+                                    Content = "Серверная версия могла измениться. Экспортируйте черновик при необходимости, затем сформируйте отчёт заново и проверьте актуальные данные перед сохранением. " + Explain(ex),
                                     PrimaryButtonText = "Экспортировать черновик", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot
                                 };
                                 if (await conflict.ShowAsync() != ContentDialogResult.Primary) { status.Text = Explain(ex); return; }
