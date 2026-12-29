@@ -131,3 +131,8 @@ for (const page of [ruPage, enPage]) {
     'Module catalog must use the spanning section grid in both languages');
 }
 console.log('PASS BLACK OPS public pages: 25 modules per language, announcement article pages, metadata, homepage entry, and sitemap/robots');
+
+assert.match(ruPage, /ссылаться на сообщения по ID[\s\S]*версий со ссылками MESSAGE требуют права Communicate/i);
+assert.match(enPage, /message ID citations[\s\S]*versions containing MESSAGE references requires Communicate/i);
+assert.match(moduleCatalog, /ссылки MESSAGE[\s\S]*право Communicate/i);
+assert.match(read('BLACK_OPS.en.md'), /MESSAGE citations[\s\S]*requires Communicate/i);
