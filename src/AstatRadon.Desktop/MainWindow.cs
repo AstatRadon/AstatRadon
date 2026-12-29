@@ -5997,6 +5997,37 @@ try {
             }
             catch (Exception ex) { status.Text = "Сводка ключей недоступна: " + Explain(ex); }
         }));
+        body.Children.Add(Button("Проверить ключи по сохранённой сводке", async () =>
+        {
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSingleFileAsync();
+                if (file is null) return;
+                using var stream = await file.OpenStreamForReadAsync();
+                using var buffer = new MemoryStream();
+                var chunk = new byte[4096];
+                int read;
+                while ((read = await stream.ReadAsync(chunk.AsMemory())) > 0)
+                {
+                    if (buffer.Length + read > 262144) throw new InvalidDataException("Сводка превышает 256 КиБ.");
+                    buffer.Write(chunk, 0, read);
+                }
+                using var json = System.Text.Json.JsonDocument.Parse(buffer.ToArray());
+                var usage = AstatRadon.Core.Tools.VaultKeyUsage.Parse(await account.GetBlackVaultKeyUsageAsync());
+                var checks = usage.CheckRecoveryInventory(json.RootElement);
+                var lines = checks.Select(k => $"{k.KeyId} · файлов в снимке: {k.BackupFiles} · " +
+                    (k.AvailableForRecovery ? "ключ настроен" : "ключ отсутствует в конфигурации")).ToList();
+                lines.Add("Проверены только ID ключей из выбранной сводки. Для восстановления нужны сами архивы и проверка расшифрования.");
+                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка ключей восстановления",
+                    Content = new TextBlock { Text = string.Join("\n", lines), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) },
+                    CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                await dialog.ShowAsync();
+            }
+            catch (Exception ex) { status.Text = "Не удалось проверить сводку ключей: " + Explain(ex); }
+        }));
         var title = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Название операции", Header = "Название операции", MaxLength = 160 };
         var objective = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Цель и ожидаемый результат", Header = "Цель", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
         var scope = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Точная разрешённая область и исключения", Header = "Разрешённая область", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };

@@ -3,9 +3,24 @@ using System.Text.Json;
 namespace AstatRadon.Core.Tools;
 
 public sealed record VaultKeyEntry(string KeyId, bool Configured, bool Active, int FileCount);
+public sealed record VaultKeyRecoveryCheck(string KeyId, int BackupFiles, bool AvailableForRecovery);
 
 public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEntry> Keys)
 {
+    // Compare a previously exported inventory against the current configuration.
+    // The inventory describes one database snapshot, not every backup.
+    public IReadOnlyList<VaultKeyRecoveryCheck> CheckRecoveryInventory(JsonElement exported)
+    {
+        if (exported.ValueKind != JsonValueKind.Object ||
+            !exported.TryGetProperty("format", out var format) || format.ValueKind != JsonValueKind.String ||
+            format.GetString() != "astatradon-black-vault-key-usage-v1")
+            throw new InvalidDataException("Ожидается экспорт сводки ключей Black Vault.");
+        var historical = Parse(exported);
+        var available = Keys.Where(k => k.Configured).Select(k => k.KeyId).ToHashSet(StringComparer.Ordinal);
+        return historical.Keys.Where(k => k.FileCount > 0).OrderBy(k => k.KeyId, StringComparer.Ordinal)
+            .Select(k => new VaultKeyRecoveryCheck(k.KeyId, k.FileCount, available.Contains(k.KeyId))).ToArray();
+    }
+
     public string Export(DateTimeOffset observedAt)
     {
         return JsonSerializer.Serialize(new
