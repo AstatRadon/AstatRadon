@@ -23,7 +23,7 @@ public static class ToolExecutionSession
         IProgress<ToolRunProgress>? progress = null, CancellationToken cancellation = default)
     {
         cancellation.ThrowIfCancellationRequested();
-        progress?.Report(new(ToolRunStage.Validating, "РџСЂРѕРІРµСЂРєР° РІС…РѕРґРЅС‹С… РґР°РЅРЅС‹С…"));
+        progress?.Report(new(ToolRunStage.Validating, "Проверка входных данных"));
         var result = await Task.Run(() =>
         {
             var validation = ToolEngine.ValidateInput(operation, input, cancellation);
@@ -33,7 +33,7 @@ public static class ToolExecutionSession
             return ToolEngine.ExecuteStructured(operation, input, cancellation);
         }, cancellation).ConfigureAwait(false);
         cancellation.ThrowIfCancellationRequested();
-        progress?.Report(new(ToolRunStage.Completed, "РћРїРµСЂР°С†РёСЏ Р·Р°РІРµСЂС€РµРЅР°"));
+        progress?.Report(new(ToolRunStage.Completed, "Операция завершена"));
         return result;
     }
 }
