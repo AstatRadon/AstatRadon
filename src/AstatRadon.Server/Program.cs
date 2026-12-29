@@ -3120,6 +3120,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/messages/{room}/events",asy
     if(db is null)return Results.StatusCode(503);
     room=room.Trim().ToLowerInvariant();
     if(room is not ("general" or "intelligence" or "coordination" or "reporting"))return Results.BadRequest();
+    if(await SignedInAccountId(db,ctx,ct) is null)return Results.Unauthorized();
     async Task<bool> CanListen(){
         var actor=await SignedInAccountId(db,ctx,ct);
         if(actor is null||!await BlackOperationsPermissions.HasStreamAccessAsync(db,actor.Value,"Communicate",ct))return false;
