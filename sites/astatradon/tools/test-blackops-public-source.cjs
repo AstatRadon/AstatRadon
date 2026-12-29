@@ -144,3 +144,9 @@ const enInventory = moduleInventory(en);
 if (ruInventory.length !== 25 || JSON.stringify(ruInventory) !== JSON.stringify(enInventory))
   throw new Error("BLACK OPS module names, order and implementation status must match in RU and EN");
 console.log("PASS matching BLACK OPS module inventory in RU and EN");
+
+if (!ru.includes('Desktop проверяет согласованность экспортированного отчёта') ||
+    !en.includes('Desktop checks exported reports for consistency') ||
+    !blackOpsRuDoc.includes('без удостоверения происхождения') ||
+    !blackOpsEnDoc.includes('without authenticating provenance'))
+  throw new Error('Tactical AI export verification must disclose its provenance limits');
