@@ -821,6 +821,30 @@ $probe$;
         $roomRequest.Dispose();$roomClient.Dispose();$roomHandler.Dispose()
     }
     Write-Output 'PASS BLACK OPS room stream delivers events and closes after permission revocation'
+    # Membership can be revoked independently of the account capability.
+    $roomHandler=[Net.Http.HttpClientHandler]::new()
+    $roomHandler.ServerCertificateCustomValidationCallback=[Net.Http.HttpClientHandler]::DangerousAcceptAnyServerCertificateValidator
+    $roomClient=[Net.Http.HttpClient]::new($roomHandler)
+    $roomClient.Timeout=[Threading.Timeout]::InfiniteTimeSpan
+    $roomRequest=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get,($base+"black-ops/operations/$operationId/messages/general/events"))
+    $roomRequest.Headers.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$outsiderAccess)
+    $roomResponse=$null; $roomReader=$null; $removedMember=$false
+    try {
+        $roomResponse=$roomClient.SendAsync($roomRequest,[Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+        if([int]$roomResponse.StatusCode -ne 200){throw 'Membership revocation stream did not open.'}
+        $roomReader=[IO.StreamReader]::new($roomResponse.Content.ReadAsStream())
+        if($roomReader.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(10)).GetAwaiter().GetResult() -ne 'retry: 5000' -or $roomReader.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(10)).GetAwaiter().GetResult() -ne ''){throw 'Membership stream marker missing.'}
+        Invoke-Sql "DELETE FROM astatradon.black_ops_operation_members WHERE operation='$operationId' AND account='$outsiderFixtureId'"
+        $removedMember=$true
+        $line=$roomReader.ReadLineAsync()
+        if(!$line.Wait(25000) -or $null -ne $line.Result){throw 'Room stream did not close after membership removal.'}
+    } finally {
+        if($removedMember){Invoke-Sql "INSERT INTO astatradon.black_ops_operation_members(operation,account,member_role,added_by) VALUES('$operationId','$outsiderFixtureId','analyst','$otherFixtureId')"}
+        if($roomReader){$roomReader.Dispose()}
+        if($roomResponse){$roomResponse.Dispose()}
+        $roomRequest.Dispose(); $roomClient.Dispose(); $roomHandler.Dispose()
+    }
+    Write-Output 'PASS BLACK OPS room stream closes after operation membership removal'
     $messageList=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/messages") -SkipCertificateCheck -Headers $otherHeaders)
     $messageId=[long]($messageSent.Content|ConvertFrom-Json).id
     if(@($messageList|Where-Object{$_.id -eq $messageId -and $_.author -and $_.body -eq 'The approved operation begins with a passive review of the declared scope.'}).Count -ne 1){throw 'Operation member could not read the sent message with author attribution.'}

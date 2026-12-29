@@ -272,3 +272,6 @@ Markdown exports include visible material references attached to room messages, 
 ## Room stream access revocation
 
 Desktop stops reconnecting after HTTP 401 or 403 and displays an access message.
+## BLACK OPS · room membership revocation
+
+The integration test checks that the event stream closes after operation membership is removed, even while the account retains Communicate. CI runs the check against an isolated database.
