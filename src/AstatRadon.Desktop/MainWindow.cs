@@ -10124,12 +10124,15 @@ try {
                     }));
                 }
                 var historyRows = new StackPanel { Spacing = 4 };
+                int historyGeneration = 0;
                 row.Children.Add(Button("Показать историю действий", async () =>
                 {
                     try
                     {
+                        var generation = ++historyGeneration;
                         historyRows.Children.Clear();
                         var history = await account.GetBlackOperationsHistoryAsync(operation.Id);
+                        if (generation != historyGeneration) return;
                         if (history.Count == 0) historyRows.Children.Add(new TextBlock { Text = "История пока пуста.", Foreground = Brush(UiTokens.MutedText) });
                         var entries = new StackPanel { Spacing = 4 };
                         historyRows.Children.Add(entries);
@@ -10154,7 +10157,9 @@ try {
                                 more.IsEnabled = false;
                                 try
                                 {
+                                    if (generation != historyGeneration) return;
                                     var page = await account.GetBlackOperationsHistoryAsync(operation.Id, cursor);
+                                    if (generation != historyGeneration) return;
                                     AddHistory(page);
                                     if (page.Count > 0) cursor = page[^1].GetProperty("id").GetInt64();
                                     more.Visibility = page.Count == 200 ? Visibility.Visible : Visibility.Collapsed;

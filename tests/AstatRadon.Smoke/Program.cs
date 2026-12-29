@@ -3428,6 +3428,9 @@ Check(mainWindowSource.Contains("operations.Length} ", StringComparison.Ordinal)
       mainWindowSource.Contains("operations.Length} \u002f ", StringComparison.Ordinal) ||
       mainWindowSource.Contains("allOperations.Count == 0", StringComparison.Ordinal),
     "Operation list distinguishes empty filters from unassigned accounts");
+Check(mainWindowSource.Contains("int historyGeneration = 0;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var generation = ++historyGeneration;", StringComparison.Ordinal),
+    "Operation history ignores stale refreshes and pagination");
 var yaraScannerSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "YaraStaticScanner.cs"));
 var yaraEnginePath = Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "Assets", "Tools", "YARA", "yara64.exe");
 Check(yaraScannerSource.Contains("MaximumSampleBytes = 100L * 1024 * 1024", StringComparison.Ordinal) &&
