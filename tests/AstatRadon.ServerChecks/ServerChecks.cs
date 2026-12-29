@@ -550,6 +550,16 @@ internal static class ServerChecks
             !blackOpsPermissionsSource.Contains("public static bool IsValidSet", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS capability checks must validate specialist role, MFA, account eligibility, and the requested capability in one SQL snapshot and retain a shared lock through request completion.");
         Console.WriteLine("PASS BLACK OPS capabilities verify role, MFA, account state, moderation, and the requested capability in one locked SQL snapshot through request completion");
+        var roomStreamStart = programSource.IndexOf("app.MapGet(\"/black-ops/operations/{operationId:guid}/messages/{room}/events\"", StringComparison.Ordinal);
+        var roomStreamEnd = programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/messages/{room?}\"", roomStreamStart, StringComparison.Ordinal);
+        if (roomStreamStart < 0 || roomStreamEnd <= roomStreamStart)
+            throw new InvalidOperationException("BLACK OPS room stream route missing.");
+        var roomStream = programSource[roomStreamStart..roomStreamEnd];
+        if (!roomStream.Contains("LatestMessage()", StringComparison.Ordinal) ||
+            !roomStream.Contains("WHERE operation=$1 AND room=$2", StringComparison.Ordinal) ||
+            !roomStream.Contains("if(!await CanListen())break;", StringComparison.Ordinal))
+            throw new InvalidOperationException("Room stream must reconcile database state and recheck access.");
+        Console.WriteLine("PASS BLACK OPS room streams reconcile database state and recheck access");
         var blackOpsRouteMatches = Regex.Matches(programSource, "app\\.Map(?:Get|Post|Put|Delete|Patch)\\(\\\"(/black-ops/[^\\\"]+)\\\"");
         for (var index = 0; index < blackOpsRouteMatches.Count; index++)
         {

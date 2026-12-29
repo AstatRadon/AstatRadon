@@ -3130,6 +3130,12 @@ app.MapGet("/black-ops/operations/{operationId:guid}/messages/{room}/events",asy
     }
     if(!await CanListen())return Results.StatusCode(403);
     using var subscription=events.Subscribe($"blackops:{operationId:D}:{room}");
+    async Task<long> LatestMessage(){
+        await using var query=db.CreateCommand("SELECT COALESCE(max(id),0) FROM astatradon.black_ops_operation_messages WHERE operation=$1 AND room=$2");
+        Add(query,operationId,room);
+        return (long)(await query.ExecuteScalarAsync(ct)??0L);
+    }
+    long lastMessage=await LatestMessage();
     ctx.Response.ContentType="text/event-stream; charset=utf-8";
     ctx.Response.Headers.CacheControl="no-store";
     ctx.Response.Headers["X-Accel-Buffering"]="no";
@@ -3142,6 +3148,14 @@ app.MapGet("/black-ops/operations/{operationId:guid}/messages/{room}/events",asy
         try{id=await subscription.Reader.ReadAsync(wait.Token);}
         catch(OperationCanceledException) when(!ct.IsCancellationRequested){}
         if(!await CanListen())break;
+        // A different API instance may have committed the message. The database
+        // is authoritative when no local notification arrives.
+        if(!id.HasValue) {
+            var latest=await LatestMessage();
+            if(latest>lastMessage)id=latest;
+        }
+        if(id.HasValue && id.Value<=lastMessage)id=null;
+        if(id.HasValue)lastMessage=id.Value;
         await ctx.Response.WriteAsync(id.HasValue?$"event: message\ndata: {id.Value}\n\n":": keepalive\n\n",ct);
         await ctx.Response.Body.FlushAsync(ct);
     }

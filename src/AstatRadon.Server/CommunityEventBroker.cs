@@ -1,11 +1,11 @@
-using System.Collections.Concurrent;
 using System.Threading.Channels;
 
 namespace AstatRadon.Server;
 
 internal sealed class CommunityEventBroker
 {
-    private readonly ConcurrentDictionary<string, ConcurrentDictionary<Guid, Channel<long>>> listeners = new(StringComparer.Ordinal);
+    private readonly object gate = new();
+    private readonly Dictionary<string, Dictionary<Guid, Channel<long>>> listeners = new(StringComparer.Ordinal);
 
     public Subscription Subscribe(string channel)
     {
@@ -16,22 +16,32 @@ internal sealed class CommunityEventBroker
             SingleReader = true,
             SingleWriter = false
         });
-        var channelListeners = listeners.GetOrAdd(channel, _ => new ConcurrentDictionary<Guid, Channel<long>>());
-        channelListeners[id] = stream;
+        lock (gate)
+        {
+            if (!listeners.TryGetValue(channel, out var group))
+                listeners[channel] = group = new Dictionary<Guid, Channel<long>>();
+            group.Add(id, stream);
+        }
         return new Subscription(stream.Reader, () =>
         {
-            if (listeners.TryGetValue(channel, out var current))
+            lock (gate)
             {
-                current.TryRemove(id, out _);
-                if (current.IsEmpty) listeners.TryRemove(new KeyValuePair<string, ConcurrentDictionary<Guid, Channel<long>>>(channel, current));
+                if (listeners.TryGetValue(channel, out var group) && group.Remove(id))
+                {
+                    stream.Writer.TryComplete();
+                    if (group.Count == 0) listeners.Remove(channel);
+                }
             }
         });
     }
 
     public void Publish(string channel, long messageId)
     {
-        if (!listeners.TryGetValue(channel, out var channelListeners)) return;
-        foreach (var listener in channelListeners.Values) listener.Writer.TryWrite(messageId);
+        lock (gate)
+        {
+            if (!listeners.TryGetValue(channel, out var group)) return;
+            foreach (var listener in group.Values) listener.Writer.TryWrite(messageId);
+        }
     }
 
     internal sealed class Subscription(ChannelReader<long> reader, Action dispose) : IDisposable
