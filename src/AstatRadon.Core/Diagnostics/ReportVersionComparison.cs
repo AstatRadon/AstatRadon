@@ -14,7 +14,7 @@ public static class ReportVersionComparison
         ArgumentNullException.ThrowIfNull(after);
         if (before.Length > 250000 || after.Length > 250000)
             throw new ArgumentException("Отчёт превышает допустимый размер.");
-        static string[] Lines(string s) => s.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+        static string[] Lines(string s) => s.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\u0085', '\n').Replace('\u2028', '\n').Replace('\u2029', '\n').Split('\n');
         var a = Lines(before);
         var b = Lines(after);
         if ((long)(a.Length + 1) * (b.Length + 1) > 1000000)
@@ -53,7 +53,7 @@ public static class ReportVersionComparison
     {
         if (before.Length > 250000 || after.Length > 250000)
             throw new ArgumentException("Отчёт превышает допустимый размер.");
-        static string[] Lines(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+        static string[] Lines(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\u0085', '\n').Replace('\u2028', '\n').Replace('\u2029', '\n').Split('\n');
         var a = Lines(before);
         var b = Lines(after);
         int start = 0;
