@@ -1905,7 +1905,7 @@ using (var cancelAtRun = new CancellationTokenSource())
         if (step.Stage == ToolRunStage.Running) cancelAtRun.Cancel();
     });
     bool stoppedAtRun = false;
-    try { await ToolExecutionSession.RunAsync("uuid", "", cancelProgress, cancelAtRun.Token); }
+    try { ToolExecutionSession.RunAsync("uuid", "", cancelProgress, cancelAtRun.Token).GetAwaiter().GetResult(); }
     catch (OperationCanceledException) { stoppedAtRun = true; }
     Check(stoppedAtRun && observedStages.SequenceEqual(new[] { ToolRunStage.Validating, ToolRunStage.Running }),
         "Arsenal cancellation at the running boundary omits completion");
