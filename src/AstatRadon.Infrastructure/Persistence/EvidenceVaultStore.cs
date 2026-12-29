@@ -10,6 +10,7 @@ public static class EvidenceVaultStore
     public const long MaxEvidenceBytes = 100L * 1024 * 1024;
     private const int ChunkBytes = 64 * 1024;
     private const int MaxProtectedChunkBytes = ChunkBytes + 4096;
+    public const long MaxEncryptedBytes = MaxEvidenceBytes * 2;
     private static readonly byte[] Magic = Encoding.ASCII.GetBytes("ARVEVID1");
 
     public static bool IsEncryptedCopy(string path) => string.Equals(Path.GetExtension(path), ".arve", StringComparison.OrdinalIgnoreCase);
@@ -83,6 +84,7 @@ public static class EvidenceVaultStore
         cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Проверка зашифрованного Evidence Vault требует Windows DPAPI.");
         await using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, ChunkBytes, useAsync: true);
+        if (source.Length > MaxEncryptedBytes) throw new InvalidDataException("Зашифрованная копия превышает допустимый размер.");
         var header = new byte[Magic.Length + 32];
         await source.ReadExactlyAsync(header, cancellationToken);
         if (!header.AsSpan(0, Magic.Length).SequenceEqual(Magic)) throw new InvalidDataException("Формат зашифрованной копии не распознан.");
@@ -103,6 +105,7 @@ public static class EvidenceVaultStore
                     break;
                 }
                 if (length < 1 || length > MaxProtectedChunkBytes) throw new InvalidDataException("Размер блока зашифрованной копии некорректен.");
+                if (source.Position + length > MaxEncryptedBytes) throw new InvalidDataException("Зашифрованная копия превышает допустимый размер.");
                 await source.ReadExactlyAsync(ciphertext.AsMemory(0, length), cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 var protectedChunk = ciphertext.AsSpan(0, length).ToArray();

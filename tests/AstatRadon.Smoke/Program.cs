@@ -4683,6 +4683,13 @@ try
             catch (OperationCanceledException) { canceled = true; }
             Check(canceled, "Evidence Vault honors cancellation before reading");
         }
+        var oversizedEvidence = Path.Combine(directory.FullName, "oversized.arve");
+        using (var oversizedFile = new FileStream(oversizedEvidence, FileMode.CreateNew, FileAccess.Write))
+            oversizedFile.SetLength(EvidenceVaultStore.MaxEncryptedBytes + 1);
+        bool oversizedEvidenceRejected = false;
+        try { await EvidenceVaultStore.VerifyEncryptedCopyAsync(oversizedEvidence, savedEvidence.Sha256); }
+        catch (InvalidDataException) { oversizedEvidenceRejected = true; }
+        Check(oversizedEvidenceRejected, "Evidence Vault rejects oversized encrypted files before decoding");
         var verifiedEvidence = await EvidenceVaultStore.VerifyEncryptedCopyAsync(evidenceEncrypted, savedEvidence.Sha256);
         Check(verifiedEvidence.Match && verifiedEvidence.Size == evidenceBytes.Length, "Evidence Vault verifies encrypted content without writing plaintext copies");
         var emptyEvidence = Path.Combine(directory.FullName, "empty.bin");
