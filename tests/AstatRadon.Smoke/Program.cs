@@ -277,6 +277,19 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
         diff.UsedSingleRangeFallback, diff.Changes
     });
     bool VerifyArtifact(string value) => ReportComparisonArtifact.Verify(value, id, 1, before, HashReport(before), 2, after, HashReport(after));
+    var serverResponse = System.Text.Json.JsonSerializer.SerializeToElement(new
+    {
+        operationId = id, before = new { version = 1, sha256 = HashReport(before) },
+        after = new { version = 2, sha256 = HashReport(after) }, comparison = diff
+    }, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+    Check(ReportComparisonResponse.Verify(serverResponse, id, 1, before, HashReport(before), 2, after, HashReport(after)) &&
+          !ReportComparisonResponse.Verify(serverResponse, Guid.NewGuid(), 1, before, HashReport(before), 2, after, HashReport(after)) &&
+          !ReportComparisonResponse.Verify(serverResponse, id, 1, before, HashReport(before), 2, "modified", HashReport(after)),
+        "Server comparison is bound to the operation, hashes and source content");
+    var changedResponse = System.Text.Json.Nodes.JsonNode.Parse(serverResponse.GetRawText())!;
+    changedResponse["comparison"]!["usedSingleRangeFallback"] = true;
+    Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(changedResponse),
+        id, 1, before, HashReport(before), 2, after, HashReport(after)), "Server comparison rejects altered differences");
     var createdArtifact = ReportComparisonArtifact.Create(id, 1, before, HashReport(before), 2, after, HashReport(after), DateTimeOffset.UtcNow);
     Check(VerifyArtifact(createdArtifact), "Exported report comparison verifies against original versions");
     try { ReportComparisonArtifact.Create(id, 2, after, HashReport(after), 1, before, HashReport(before), DateTimeOffset.UtcNow); throw new Exception("Reversed versions accepted"); }

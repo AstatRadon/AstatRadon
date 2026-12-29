@@ -784,6 +784,14 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 
+	public async Task<JsonElement> CompareBlackOperationsReportVersionsAsync(Guid operationId, int before, int after, CancellationToken ct = default)
+	{
+		if (operationId == Guid.Empty || before < 1 || after <= before) throw new ArgumentException("Invalid report versions.");
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get,
+			$"black-ops/operations/{operationId:D}/report-versions/compare?before={before.ToString(System.Globalization.CultureInfo.InvariantCulture)}&after={after.ToString(System.Globalization.CultureInfo.InvariantCulture)}", null, ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
 	public async Task<IReadOnlyList<JsonElement>> GetOlderBlackOperationsReportVersionsAsync(Guid operationId, int before, CancellationToken ct = default)
 	{
 		ArgumentOutOfRangeException.ThrowIfNegativeOrZero(before);

@@ -6863,14 +6863,23 @@ try {
                             string? comparisonExport = null;
                             from.SelectionChanged += (_, _) => { comparisonExport = null; diffText.Text = ""; };
                             to.SelectionChanged += (_, _) => { comparisonExport = null; diffText.Text = ""; };
-                            versionsPanel.Children.Add(Button("Сравнить версии", () =>
+                            versionsPanel.Children.Add(Button("Сравнить версии", async () =>
                             {
                                 if (from.SelectedItem is not string a || to.SelectedItem is not string b) return;
+                                comparisonExport = null;
+                                if (int.Parse(a) >= int.Parse(b)) { diffText.Text = "Выберите более раннюю и более позднюю версии."; return; }
+                                try
+                                {
                                 var before = verifiedVersions.Single(v => v.Number.ToString() == a).Content;
                                 var after = verifiedVersions.Single(v => v.Number.ToString() == b).Content;
                                 var diff = AstatRadon.Core.Diagnostics.ReportVersionComparison.CompareChanges(before, after);
                                 var beforeVersion = verifiedVersions.Single(v => v.Number.ToString() == a);
                                 var afterVersion = verifiedVersions.Single(v => v.Number.ToString() == b);
+                                var serverComparison = await account.CompareBlackOperationsReportVersionsAsync(operation.Id, beforeVersion.Number, afterVersion.Number);
+                                if (from.SelectedItem as string != a || to.SelectedItem as string != b) return;
+                                if (!AstatRadon.Core.Diagnostics.ReportComparisonResponse.Verify(serverComparison, operation.Id,
+                                    beforeVersion.Number, before, beforeVersion.Hash, afterVersion.Number, after, afterVersion.Hash))
+                                { diffText.Text = "Ответ сервера не соответствует проверенным версиям. Экспорт отключён."; return; }
                                 comparisonExport = AstatRadon.Core.Diagnostics.ReportComparisonArtifact.Create(
                                     operation.Id, beforeVersion.Number, before, beforeVersion.Hash,
                                     afterVersion.Number, after, afterVersion.Hash, DateTimeOffset.UtcNow);
@@ -6880,9 +6889,12 @@ try {
                                     .Concat(change.Removed.Select(l => "− " + l))
                                     .Concat(change.Added.Select(l => "+ " + l))).ToArray();
                                 diffText.Text = lines.Length == 0 ? "Изменений нет." :
+                                    "Серверное сравнение проверено локально.\n" +
                                     (diff.UsedSingleRangeFallback ? "Большой отчёт · показан общий изменённый диапазон.\n" : "") +
                                     string.Join("\n", lines.Take(200)) +
                                     (lines.Length > 200 ? "\nПоказаны первые 200 строк изменений." : "");
+                                }
+                                catch (Exception ex) { diffText.Text = "Не удалось сравнить версии: " + Explain(ex); }
                             }));
                             versionsPanel.Children.Add(diffText);
                             var exportComparison = Button("Экспортировать сравнение JSON", async () =>

@@ -1,0 +1,30 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace AstatRadon.Core.Diagnostics;
+
+public static class ReportComparisonResponse
+{
+    public static bool Verify(JsonElement response, Guid operationId, int beforeVersion, string before,
+        string? beforeHash, int afterVersion, string after, string? afterHash)
+    {
+        if (operationId == Guid.Empty || beforeVersion < 1 || afterVersion <= beforeVersion ||
+            !ReportContentIntegrity.Verify(before, beforeHash) || !ReportContentIntegrity.Verify(after, afterHash)) return false;
+        try
+        {
+            if (response.GetProperty("operationId").GetGuid() != operationId) return false;
+            static bool Matches(JsonElement version, int number, string? hash) =>
+                version.GetProperty("version").GetInt32() == number &&
+                string.Equals(version.GetProperty("sha256").GetString(), hash, StringComparison.OrdinalIgnoreCase);
+            if (!Matches(response.GetProperty("before"), beforeVersion, beforeHash) ||
+                !Matches(response.GetProperty("after"), afterVersion, afterHash)) return false;
+            var expected = JsonSerializer.SerializeToNode(ReportVersionComparison.CompareChanges(before, after),
+                new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            return JsonNode.DeepEquals(JsonNode.Parse(response.GetProperty("comparison").GetRawText()), expected);
+        }
+        catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or FormatException or JsonException or ArgumentException)
+        {
+            return false;
+        }
+    }
+}
