@@ -5127,8 +5127,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (G
     var reason = request.Reason?.Trim();
     if (content is null || reason is null || reason.Length is < 8 or > 500)
         return Results.BadRequest(new { error = "invalid_black_ops_report_version" });
-    var preflight = AstatRadon.Core.Diagnostics.ReportPreflight.Inspect(content);
-    if (preflight.Empty || preflight.TooLong || preflight.HasNull)
+    if (string.IsNullOrWhiteSpace(content) || content.Length > AstatRadon.Core.Diagnostics.ReportPreflight.MaximumCharacters || content.Contains('\0'))
         return Results.BadRequest(new { error = "invalid_black_ops_report_version" });
     var accountId = await SignedInAccountId(db, ctx, ct);
     if (accountId is null) return Results.Unauthorized();
@@ -5144,7 +5143,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (G
         Add(operationLock, operationId, accountId.Value);
         if (await operationLock.ExecuteScalarAsync(ct) is not Guid) return Results.StatusCode(403);
     }
-    if (preflight.MalformedReferences > 0)
+    if (AstatRadon.Core.Diagnostics.ReportPreflight.Inspect(content).MalformedReferences > 0)
         return Results.BadRequest(new { error = "malformed_black_ops_report_reference" });
     IReadOnlyList<string> references;
     try { references = AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(content); }
