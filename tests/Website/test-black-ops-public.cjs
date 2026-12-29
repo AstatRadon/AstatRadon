@@ -37,6 +37,10 @@ assert.equal((moduleCatalog.match(/^\| \d{2} \|/gm) || []).length, 25, 'GitHub m
 assert.match(ruPage, /Web Attack Simulator<\/h3><p>[^<]*локальное сохранение прогресса и повтор ошибок/);
 assert.match(enPage, /Web Attack Simulator<\/h3><p>[^<]*save progress locally and retry mistakes/);
 assert.match(moduleCatalog, /\| 12 \| Web Attack Simulator[^\n]*локальное сохранение прогресса и повтор ошибок/);
+assert.ok(ruPage.includes('Локальная частотная энтропия описывает наблюдаемые символы'));
+assert.match(enPage, /character-frequency entropy describes observed symbols/);
+assert.match(read('BLACK_OPS.en.md'), /Local observed character-frequency entropy/);
+assert.match(moduleCatalog, /\u0447\u0430\u0441\u0442\u043e\u0442\u043d\u043e\u0439 \u044d\u043d\u0442\u0440\u043e\u043f\u0438\u0438/);
 const moduleNames = [...moduleCatalog.matchAll(/^\| \d{2} \| ([^|]+) \|/gm)].map(match => match[1].trim());
 for (const name of moduleNames) {
   assert.ok(ruPage.includes(`<h3>${name}</h3>`), `Russian page is missing ${name}`);
