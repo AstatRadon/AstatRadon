@@ -10,6 +10,24 @@ public static class ReportPreflight
 {
     public const int MaximumCharacters = 250000;
 
+    private static bool HasUnsafeText(string content)
+    {
+        for (int i = 0; i < content.Length; i++)
+        {
+            char ch = content[i];
+            if (char.IsHighSurrogate(ch))
+            {
+                if (i + 1 >= content.Length || !char.IsLowSurrogate(content[i + 1])) return true;
+                var rune = new System.Text.Rune(ch, content[++i]);
+                if (System.Text.Rune.GetUnicodeCategory(rune) == System.Globalization.UnicodeCategory.Format) return true;
+                continue;
+            }
+            if (char.IsLowSurrogate(ch) || (char.IsControl(ch) && ch is not ('\r' or '\n' or '\t')) ||
+                System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) == System.Globalization.UnicodeCategory.Format) return true;
+        }
+        return false;
+    }
+
     public static ReportPreflightResult Inspect(string content)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -21,6 +39,6 @@ public static class ReportPreflight
             try { ReportCitationValidator.ExtractReferences(content); }
             catch (ArgumentException) { tooMany = true; }
         }
-        return new(content.Length, malformed, content.Contains('\0'), string.IsNullOrWhiteSpace(content), tooLong, tooMany, content.Any(ch => (char.IsControl(ch) && ch is not ('\r' or '\n' or '\t')) || System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) == System.Globalization.UnicodeCategory.Format));
+        return new(content.Length, malformed, content.Contains('\0'), string.IsNullOrWhiteSpace(content), tooLong, tooMany, HasUnsafeText(content));
     }
 }
