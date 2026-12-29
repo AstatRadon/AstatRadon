@@ -1896,6 +1896,20 @@ using (var cancelledSession = new CancellationTokenSource())
     catch (OperationCanceledException) { cancelled = true; }
     Check(cancelled, "Tool execution session honors cancellation before execution");
 }
+using (var cancelAtRun = new CancellationTokenSource())
+{
+    var observedStages = new System.Collections.Concurrent.ConcurrentQueue<ToolRunStage>();
+    var cancelProgress = new InlineProgress<ToolRunProgress>(step =>
+    {
+        observedStages.Enqueue(step.Stage);
+        if (step.Stage == ToolRunStage.Running) cancelAtRun.Cancel();
+    });
+    bool stoppedAtRun = false;
+    try { await ToolExecutionSession.RunAsync("uuid", "", cancelProgress, cancelAtRun.Token); }
+    catch (OperationCanceledException) { stoppedAtRun = true; }
+    Check(stoppedAtRun && observedStages.SequenceEqual(new[] { ToolRunStage.Validating, ToolRunStage.Running }),
+        "Arsenal cancellation at the running boundary omits completion");
+}
 bool invalidSession = false;
 try { await ToolExecutionSession.RunAsync("hex.decode", "not hex"); }
 catch (ArgumentException) { invalidSession = true; }

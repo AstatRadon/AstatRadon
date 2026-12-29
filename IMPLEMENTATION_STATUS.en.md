@@ -338,3 +338,7 @@ Validation uses the same restricted XML parser as execution. Regression checks r
 ## Arsenal · background validation
 
 Input validation and execution run on a cancellable background task.
+
+## Arsenal · cancellation at execution
+
+Cancellation is checked after the running notification and before execution.

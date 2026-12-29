@@ -30,6 +30,7 @@ public static class ToolExecutionSession
             if (!validation.IsValid) throw new ArgumentException(validation.Message, nameof(input));
             cancellation.ThrowIfCancellationRequested();
             progress?.Report(new(ToolRunStage.Running, "Выполнение операции"));
+            cancellation.ThrowIfCancellationRequested();
             return ToolEngine.ExecuteStructured(operation, input, cancellation);
         }, cancellation).ConfigureAwait(false);
         cancellation.ThrowIfCancellationRequested();
