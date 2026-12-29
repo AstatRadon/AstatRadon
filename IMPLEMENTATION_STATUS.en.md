@@ -248,3 +248,7 @@ Room report pagination advances using the oldest message ID and stops on a non-a
 ## Legal drafts · jurisdiction clarification
 
 Czech law is selected for draft terms. The 30-day target covers technical logs and backups. Operator location and legal compliance require separate verification. Draft publication remains gated.
+
+## Report comparison export verification
+
+Desktop rereads exported comparison JSON and verifies its SHA-256 against the bytes prepared for export. A failed check is reported to the user.

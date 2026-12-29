@@ -7082,8 +7082,17 @@ try {
                                     InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                                     var file = await picker.PickSaveFileAsync();
                                     if (file is null) return;
-                                    await FileIO.WriteTextAsync(file, comparisonExport);
-                                    status.Text = "Сравнение версий сохранено локально.";
+                                    var bytes = System.Text.Encoding.UTF8.GetBytes(comparisonExport);
+                                    var expectedHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+                                    await FileIO.WriteBytesAsync(file, bytes);
+                                    using var exported = await file.OpenStreamForReadAsync();
+                                    if (!await AstatRadon.Core.Diagnostics.ReportContentIntegrity.VerifyExportAsync(
+                                        exported, expectedHash, maximumBytes: AstatRadon.Core.Diagnostics.ReportComparisonArtifact.MaximumBytes))
+                                    {
+                                        status.Text = "Сравнение записано, но повторная проверка SHA-256 не пройдена.";
+                                        return;
+                                    }
+                                    status.Text = "Сравнение версий сохранено и проверено повторным чтением. SHA-256: " + expectedHash;
                                 }
                                 catch (Exception ex) { status.Text = "Не удалось экспортировать сравнение: " + Explain(ex); }
                             });

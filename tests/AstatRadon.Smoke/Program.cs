@@ -290,6 +290,15 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
     changedResponse["comparison"]!["usedSingleRangeFallback"] = true;
     Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(changedResponse),
         id, 1, before, HashReport(before), 2, after, HashReport(after)), "Server comparison rejects altered differences");
+    using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(artifact)))
+        Check(await ReportContentIntegrity.VerifyExportAsync(stream, HashReport(artifact), maximumBytes: ReportComparisonArtifact.MaximumBytes),
+            "Comparison export verifies complete UTF-8 bytes");
+    using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(artifact)))
+        Check(!await ReportContentIntegrity.VerifyExportAsync(stream, HashReport(artifact), maximumBytes: 2),
+            "Comparison export respects explicit byte limit");
+    using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(artifact + " ")))
+        Check(!await ReportContentIntegrity.VerifyExportAsync(stream, HashReport(artifact), maximumBytes: ReportComparisonArtifact.MaximumBytes),
+            "Comparison export rejects changed bytes");
     var createdArtifact = ReportComparisonArtifact.Create(id, 1, before, HashReport(before), 2, after, HashReport(after), DateTimeOffset.UtcNow);
     Check(VerifyArtifact(createdArtifact), "Exported report comparison verifies against original versions");
     try { ReportComparisonArtifact.Create(id, 2, after, HashReport(after), 1, before, HashReport(before), DateTimeOffset.UtcNow); throw new Exception("Reversed versions accepted"); }
