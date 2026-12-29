@@ -166,6 +166,19 @@ internal static class ServerChecks
         }).Build();
         if (BlackVaultKeyRing.TryLoad(invalidRingConfiguration, out _))
             throw new InvalidOperationException("Black Vault key ring must fail closed when the active key is missing.");
+        foreach (var invalidId in new[] { "bad id", "key\n", new string('a', 33) })
+        {
+            var invalidIdConfiguration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Security:BlackVault:ActiveKeyId"] = invalidId,
+                ["Security:BlackVault:Keys:" + invalidId] = Convert.ToBase64String(oldVaultKey)
+            }).Build();
+            if (BlackVaultKeyRing.TryLoad(invalidIdConfiguration, out var invalidIdRing))
+            {
+                invalidIdRing?.Dispose();
+                throw new InvalidOperationException("Black Vault key IDs must match the entire allowed identifier.");
+            }
+        }
         Console.WriteLine("PASS Black Vault key ring selects an active key, retains old keys for decryption, fails closed, and supports legacy configuration");
         using (var accountHandler = AccountHttpHandler.CreateHandler())
             if (accountHandler.AllowAutoRedirect || accountHandler.UseCookies)

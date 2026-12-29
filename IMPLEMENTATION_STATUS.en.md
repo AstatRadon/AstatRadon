@@ -314,3 +314,7 @@ Chart bars expose UTC timestamps and packet counts as accessible names.
 ## Backup retention · read-only schedule
 
 The service template reviews candidates with read-only backup access. Deletion requires a separate --apply invocation. No VPS changes were made.
+
+## Black Vault · key identifiers
+
+Key identifiers must match the full allowed format. Regression checks cover whitespace and length.

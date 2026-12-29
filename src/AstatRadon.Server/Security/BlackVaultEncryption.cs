@@ -133,7 +133,7 @@ public sealed class BlackVaultKeyRing : IDisposable
 
         foreach (var item in configuredKeys)
         {
-            if (!System.Text.RegularExpressions.Regex.IsMatch(item.Key, "^[A-Za-z0-9_-]{1,32}$") ||
+            if (!System.Text.RegularExpressions.Regex.IsMatch(item.Key, @"\A[A-Za-z0-9_-]{1,32}\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant) ||
                 !BlackVaultEncryption.TryLoadKey(item.Value, out var key))
             {
                 foreach (var loaded in keys.Values) CryptographicOperations.ZeroMemory(loaded);
