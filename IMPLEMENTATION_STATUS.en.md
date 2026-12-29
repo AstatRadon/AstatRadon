@@ -342,3 +342,7 @@ Input validation and execution run on a cancellable background task.
 ## Arsenal · cancellation at execution
 
 Cancellation is checked after the running notification and before execution.
+
+## Arsenal · JSON disposal
+
+Validation disposes its parsed JsonDocument immediately.

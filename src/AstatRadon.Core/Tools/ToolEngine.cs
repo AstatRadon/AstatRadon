@@ -110,7 +110,9 @@ public static partial class ToolEngine
 				case "json.pretty":
 				case "json.minify":
 				case "json.validate":
-				case "json.sort": _ = JsonDocument.Parse(input); break;
+				case "json.sort":
+					using (JsonDocument.Parse(input)) { }
+					break;
 				case "json.unescape":
 					using (JsonDocument document = JsonDocument.Parse(input))
 						if (document.RootElement.ValueKind != JsonValueKind.String)

@@ -1,5 +1,10 @@
 # AstatRadon public changelog — English
 
+## 2026-12-29 · Arsenal
+
+JSON validation now disposes the parsed document after use.
+
+
 ## 2026-12-29 · BLACK OPS and infrastructure
 
 - SPECTRE displays a navigable minute-by-minute chart with accessible labels.
