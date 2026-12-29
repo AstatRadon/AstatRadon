@@ -3475,23 +3475,44 @@ public sealed class MainWindow : Window
         resultActions.Children.Add(Button("График трафика SPECTRE", async () =>
         {
             if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте захват."; return; }
-            var minutes = report.TrafficTimeline.OrderBy(m => m.MinuteUtc).Take(60).ToArray();
-            if (minutes.Length == 0) { status.Text = "Нет временных меток для графика."; return; }
+            var allMinutes = report.TrafficTimeline.OrderBy(m => m.MinuteUtc).ToArray();
+            if (allMinutes.Length == 0) { status.Text = "Нет временных меток для графика."; return; }
             var panel = new StackPanel { Spacing = 8 };
-            panel.Children.Add(new TextBlock { Text = $"Первые {minutes.Length} наблюдаемых минут UTC. Высота столбца показывает число пакетов. {(report.TrafficTimelineTruncated ? "Сводка ограничена." : "")}", TextWrapping = TextWrapping.Wrap });
-            int maximum = Math.Max(1, minutes.Max(m => m.Packets));
+            var description = new TextBlock { TextWrapping = TextWrapping.Wrap };
             var chart = new Canvas { Width = 600, Height = 180, Background = Brush(UiTokens.Rail) };
-            for (int i = 0; i < minutes.Length; i++)
+            var range = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            var navigation = new StackPanel { Orientation = Microsoft.UI.Xaml.Controls.Orientation.Horizontal, Spacing = 8 };
+            var previous = new Microsoft.UI.Xaml.Controls.Button { Content = "Назад" };
+            var next = new Microsoft.UI.Xaml.Controls.Button { Content = "Далее" };
+            int page = 0;
+            int maximum = Math.Max(1, allMinutes.Max(m => m.Packets));
+            void DrawPage()
             {
-                double height = Math.Max(1, 150.0 * minutes[i].Packets / maximum);
-                var bar = new Border { Width = 8, Height = height, Background = Brush(UiTokens.Accent) };
-                ToolTipService.SetToolTip(bar, $"{minutes[i].MinuteUtc:u} · {minutes[i].Packets} пакетов");
-                Canvas.SetLeft(bar, i * 10);
-                Canvas.SetTop(bar, 165 - height);
-                chart.Children.Add(bar);
+                var minutes = allMinutes.Skip(page * 60).Take(60).ToArray();
+                description.Text = $"Наблюдаемые минуты UTC · страница {page + 1} из {(allMinutes.Length + 59) / 60}. Промежутки без наблюдений пропущены. {(report.TrafficTimelineTruncated ? "Сводка ограничена." : "")}";
+                chart.Children.Clear();
+                for (int i = 0; i < minutes.Length; i++)
+                {
+                    double height = Math.Max(1, 150.0 * minutes[i].Packets / maximum);
+                    var bar = new Border { Width = 8, Height = height, Background = Brush(UiTokens.Accent) };
+                    ToolTipService.SetToolTip(bar, $"{minutes[i].MinuteUtc:u} · {minutes[i].Packets} пакетов");
+                    Canvas.SetLeft(bar, i * 10);
+                    Canvas.SetTop(bar, 165 - height);
+                    chart.Children.Add(bar);
+                }
+                range.Text = $"{minutes[0].MinuteUtc:u} — {minutes[^1].MinuteUtc:u} · общий максимум {maximum} пакетов";
+                previous.IsEnabled = page > 0;
+                next.IsEnabled = (page + 1) * 60 < allMinutes.Length;
             }
+            previous.Click += (_, _) => { if (page > 0) { page--; DrawPage(); } };
+            next.Click += (_, _) => { if ((page + 1) * 60 < allMinutes.Length) { page++; DrawPage(); } };
+            navigation.Children.Add(previous);
+            navigation.Children.Add(next);
+            panel.Children.Add(description);
             panel.Children.Add(new ScrollViewer { Content = chart, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto });
-            panel.Children.Add(new TextBlock { Text = $"{minutes[0].MinuteUtc:u} — {minutes[^1].MinuteUtc:u} · максимум {maximum} пакетов", TextWrapping = TextWrapping.Wrap });
+            panel.Children.Add(range);
+            panel.Children.Add(navigation);
+            DrawPage();
             await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Активность SPECTRE", Content = panel,
                 CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
         }));

@@ -302,3 +302,7 @@ Desktop reads scenario files with a 65,536-byte limit and validates UTF-8 before
 ## SPECTRE · traffic chart
 
 Desktop displays the first 60 observed UTC minutes with packet-count tooltips.
+
+## SPECTRE · chart navigation
+
+All observed minutes are accessible in pages of 60 with a shared scale.
