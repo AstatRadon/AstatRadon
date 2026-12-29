@@ -310,3 +310,7 @@ All observed minutes are accessible in pages of 60 with a shared scale.
 ## SPECTRE · chart accessibility
 
 Chart bars expose UTC timestamps and packet counts as accessible names.
+
+## Backup retention · read-only schedule
+
+The service template reviews candidates with read-only backup access. Deletion requires a separate --apply invocation. No VPS changes were made.

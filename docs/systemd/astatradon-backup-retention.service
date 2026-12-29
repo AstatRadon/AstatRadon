@@ -1,15 +1,14 @@
 [Unit]
-Description=Apply AstatRadon encrypted PostgreSQL backup retention
+Description=Review AstatRadon encrypted PostgreSQL backup retention
 
 [Service]
 Type=oneshot
 User=astatradon-backup
 Group=astatradon-backup
 ExecStart=/usr/bin/python3 /opt/astatradon/scripts/Rotate-PostgresBackups.py --directory /var/backups/astatradon --identity /etc/astatradon/backup-identity.txt --check-health
-ExecStart=/usr/bin/python3 /opt/astatradon/scripts/Rotate-PostgresBackups.py --directory /var/backups/astatradon --identity /etc/astatradon/backup-identity.txt --apply
+ExecStart=/usr/bin/python3 /opt/astatradon/scripts/Rotate-PostgresBackups.py --directory /var/backups/astatradon --identity /etc/astatradon/backup-identity.txt
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/backups/astatradon
-ReadOnlyPaths=/etc/astatradon
+ReadOnlyPaths=/var/backups/astatradon /etc/astatradon

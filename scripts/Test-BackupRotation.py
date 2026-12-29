@@ -51,9 +51,10 @@ class RotationTests(unittest.TestCase):
         self.assertEqual(len(commands), 2)
         self.assertTrue(any("--check-health" in line for line in commands))
         self.assertIn("--check-health", commands[0])
-        self.assertIn("--apply", commands[1])
-        self.assertIn("ReadWritePaths=/var/backups/astatradon", service)
-        self.assertIn("ReadOnlyPaths=/etc/astatradon", service)
+        self.assertNotIn("--apply", service)
+        self.assertIn("Rotate-PostgresBackups.py", commands[1])
+        self.assertNotIn("ReadWritePaths=", service)
+        self.assertIn("ReadOnlyPaths=/var/backups/astatradon /etc/astatradon", service)
         self.assertIn("OnCalendar=daily", timer)
 
     def test_changed_archive_or_manifest_aborts_before_deletion(self):
