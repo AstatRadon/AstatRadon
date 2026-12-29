@@ -3025,6 +3025,7 @@ Check(HydraScenarioPlanner.GetReviewCoverage(coverageAssessment) == (2, 1, 1),
 var hydraShareSummary = HydraScenarioPlanner.CreateReviewSummary(customHydraDefinition, [
     RedTeamTabletopFinding.Observed, RedTeamTabletopFinding.NotObserved,
     RedTeamTabletopFinding.NotReviewed, RedTeamTabletopFinding.OutOfScope]);
+Check(hydraShareSummary.Contains("Ручная оценка: 2 · ожидают: 1 · исключено: 1"), "HYDRA share summary includes manual coverage");
 Check(hydraShareSummary.Contains("Synthetic cloud review") && hydraShareSummary.Contains("T1078") &&
       hydraShareSummary.Contains("телеметрия не проверялись") && hydraShareSummary.Length <= 4000,
     "HYDRA prepares bounded review material with manual findings and explicit limits");

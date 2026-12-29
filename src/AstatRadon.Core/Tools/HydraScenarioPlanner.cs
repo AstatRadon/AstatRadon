@@ -46,7 +46,9 @@ public static class HydraScenarioPlanner
     {
         var validated = HydraScenarioDefinition.Validate(definition);
         var assessment = Assess(validated, findings);
+        var coverage = GetReviewCoverage(assessment);
         var summary = "Синтетическое обсуждение HYDRA: " + validated.Name + "\n" +
+            $"Ручная оценка: {coverage.Reviewed} · ожидают: {coverage.Pending} · исключено: {coverage.Excluded}\n" +
             string.Join("\n", assessment.Nodes.Select(node => $"{node.TechniqueId} · {node.TechniqueName} · {node.DefensivePriority}")) +
             "\nСвязи: " + string.Join(", ", assessment.Edges.Select(edge => edge.FromTechniqueId + " → " + edge.ToTechniqueId)) +
             "\nРучные отметки. Реальные системы и телеметрия не проверялись.";
