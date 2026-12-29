@@ -21,6 +21,7 @@ public static class EvidenceVaultStore
         CancellationToken cancellationToken = default)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Локальное шифрование Evidence Vault требует Windows DPAPI.");
+        cancellationToken.ThrowIfCancellationRequested();
 
         var entropy = RandomNumberGenerator.GetBytes(32);
         var buffer = new byte[ChunkBytes];
@@ -30,6 +31,8 @@ public static class EvidenceVaultStore
         try
         {
             await using var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, ChunkBytes, useAsync: true);
+            if (source.Length > MaxEvidenceBytes) throw new InvalidDataException("Файл превышает лимит 100 МиБ.");
+            cancellationToken.ThrowIfCancellationRequested();
             await using var target = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, ChunkBytes, useAsync: true);
             destinationCreated = true;
             await target.WriteAsync(Magic, cancellationToken);

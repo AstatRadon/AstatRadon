@@ -4662,6 +4662,20 @@ try
         var evidenceTampered = Path.Combine(directory.FullName, "evidence-tampered.arve");
         var evidenceBytes = Enumerable.Range(0, 180_000).Select(i => (byte)((i * 31 + 17) & 255)).ToArray();
         await File.WriteAllBytesAsync(evidenceSource, evidenceBytes);
+        var cancelledDestination = Path.Combine(directory.FullName, "cancelled.arve");
+        using (var cancelledSave = new CancellationTokenSource())
+        {
+            cancelledSave.Cancel();
+            try { await EvidenceVaultStore.SaveEncryptedCopyAsync(evidenceSource, cancelledDestination, cancelledSave.Token); throw new Exception("Cancelled save accepted"); }
+            catch (OperationCanceledException) { }
+            Check(!File.Exists(cancelledDestination), "Cancelled evidence save creates no destination");
+        }
+        var oversizedSource = Path.Combine(directory.FullName, "oversized-source.bin");
+        using (var oversizedFile = new FileStream(oversizedSource, FileMode.CreateNew, FileAccess.Write))
+            oversizedFile.SetLength(EvidenceVaultStore.MaxEvidenceBytes + 1);
+        try { await EvidenceVaultStore.SaveEncryptedCopyAsync(oversizedSource, cancelledDestination); throw new Exception("Oversized source accepted"); }
+        catch (InvalidDataException) { }
+        Check(!File.Exists(cancelledDestination), "Oversized evidence save creates no destination");
         var savedEvidence = await EvidenceVaultStore.SaveEncryptedCopyAsync(evidenceSource, evidenceEncrypted);
         bool existingEvidenceRejected = false;
         try { await EvidenceVaultStore.SaveEncryptedCopyAsync(evidenceSource, evidenceEncrypted); }
