@@ -4439,3 +4439,7 @@ Report preflight rejects unpaired surrogates and permits valid Unicode pairs unl
 ## Report version reason validation
 
 Desktop and server share reason validation for length and hidden formatting controls. Quality 52637589312 and Portable x64 52637589320 passed for 6e4903895ddb0f369ce2eb4e94864461a1637174. Production unchanged.
+
+## Oversized report preflight
+
+Oversized report input is rejected before Unicode scanning or citation parsing. Quality 52639542943 and Portable x64 52639542760 passed for ea58e6c5e034259355141fdad2acb96ab9ffcf56. Production unchanged.
