@@ -39,6 +39,13 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        var requiredReportPermissions = ReportCitationPermissions.Required(
+            ["MATERIAL|x", "TASK|x", "ENTITY|x", "LINK|y", "ASSET|x", "MESSAGE|1", "APPROVAL|x", "EVENT|1"])
+            .ToArray();
+        if (!requiredReportPermissions.SequenceEqual(new[]
+            { "ReadMaterials", "ReadTasks", "ReadMatrix", "ReadSurface", "Communicate", "ManageApprovals" }) ||
+            ReportCitationPermissions.Required(["EVENT|1"]).Any())
+            throw new InvalidOperationException("Report citation permissions must match each resource without duplicate matrix checks.");
         const string virusTotalHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         using (var virusTotalSource = JsonDocument.Parse("""
             {"data":{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","attributes":{"type_description":"Win32 EXE","reputation":-3,"last_analysis_date":1798000000,"last_analysis_stats":{"malicious":4,"suspicious":1,"harmless":9,"unknown":500,"failure":-1}}}}

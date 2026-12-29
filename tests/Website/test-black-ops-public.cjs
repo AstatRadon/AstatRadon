@@ -132,7 +132,7 @@ for (const page of [ruPage, enPage]) {
 }
 console.log('PASS BLACK OPS public pages: 25 modules per language, announcement article pages, metadata, homepage entry, and sitemap/robots');
 
-assert.match(ruPage, /ссылаться на сообщения по ID[\s\S]*версий со ссылками MESSAGE требуют права Communicate/i);
-assert.match(enPage, /message ID citations[\s\S]*versions containing MESSAGE references requires Communicate/i);
-assert.match(moduleCatalog, /ссылки MESSAGE[\s\S]*право Communicate/i);
-assert.match(read('BLACK_OPS.en.md'), /MESSAGE citations[\s\S]*requires Communicate/i);
+assert.match(ruPage, /ссылаться на сообщения по ID[\s\S]*версий требуют соответствующих прав на типы ссылок, включая Communicate для MESSAGE/i);
+assert.match(enPage, /message ID citations[\s\S]*versions requires the corresponding permission for each cited resource, including Communicate for MESSAGE/i);
+assert.match(moduleCatalog, /ссылки MESSAGE[\s\S]*соответствующие права на типы ссылок/i);
+assert.match(read('BLACK_OPS.en.md'), /MESSAGE citations[\s\S]*requires the corresponding resource permissions/i);

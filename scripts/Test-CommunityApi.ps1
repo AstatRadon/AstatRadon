@@ -1682,6 +1682,15 @@ $probe$;
     if(($staleReport.Content|ConvertFrom-Json).currentVersion -ne 2){throw 'Unexpected current report version.'}
     Assert-Status $reportVersionTwo 201 'Operation lead can append a second report version'
     $compareRoute=$base+"black-ops/operations/$operationId/report-versions/compare?before=1&after=2"
+    Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=array_remove(permissions,'ReadMaterials') WHERE account='$outsiderFixtureId'"
+    try {
+        $restrictedMaterialHistory=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
+        Assert-Status $restrictedMaterialHistory 403 'Material citations require ReadMaterials to read report history'
+        $restrictedMaterialCompare=Invoke-WebRequest $compareRoute -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
+        Assert-Status $restrictedMaterialCompare 403 'Material citations require ReadMaterials to compare reports'
+    } finally {
+        Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=$blackOpsPermissionsSql WHERE account='$outsiderFixtureId'"
+    }
     Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=array_remove(permissions,'Communicate') WHERE account='$outsiderFixtureId'"
     try {
         $restrictedHistory=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck

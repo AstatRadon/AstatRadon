@@ -279,3 +279,6 @@ The integration test checks that the event stream closes after operation members
 
 Desktop supports MESSAGE citations in reports. The server checks operation membership of the message and the Communicate permission when saving.
 Reading and comparing versions containing MESSAGE references also requires Communicate. Integration tests cover revocation.
+## BLACK OPS · report citation permissions
+
+Saving, reading and comparing report versions requires the corresponding permission for each cited resource.

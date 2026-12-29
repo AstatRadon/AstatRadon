@@ -131,4 +131,4 @@ Credential Security Lab compares two validated local metadata sets by distinct s
 - Black Vault attachment filenames use shared validation, including Windows reserved names.
 - SPECTRE compares aggregate protocol counts for captures with matching link types and filters. Differences are absolute counts and do not establish an incident.
 - The read-only public site check covers both BLACK OPS languages and announcements. The latest observed public check returned HTTP 404 for /terms/ and /privacy/; deployment requires separate authorization.
-Desktop supports MESSAGE citations for room messages. The server verifies that cited messages belong to the operation and requires Communicate to save, read or compare these versions.
+Desktop supports MESSAGE citations for room messages. The server verifies that cited messages belong to the operation and requires the corresponding resource permissions to save, read or compare cited versions.
