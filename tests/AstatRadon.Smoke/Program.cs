@@ -2915,9 +2915,9 @@ var customHydraJson = """
   {"techniqueId":"T1041","techniqueName":"Exfiltration Over C2 Channel","syntheticEvent":"Synthetic data-transfer alert; no real data or destination.","reviewPrompt":"Can analysts preserve the alert and validate its source?"}
 ]}
 """;
-var quote = ((char)34).ToString();
-var nameField = quote + "name" + quote + ":";
-foreach (var invalidHydra in new[] { customHydraJson.Replace(nameField, quote + "Name" + quote + ":null," + nameField), customHydraJson.Replace(nameField, quote + "unexpected" + quote + ":true," + nameField) })
+var hydraJsonQuote = ((char)34).ToString();
+var nameField = hydraJsonQuote + "name" + hydraJsonQuote + ":";
+foreach (var invalidHydra in new[] { customHydraJson.Replace(nameField, hydraJsonQuote + "Name" + hydraJsonQuote + ":null," + nameField), customHydraJson.Replace(nameField, hydraJsonQuote + "unexpected" + hydraJsonQuote + ":true," + nameField) })
 {
     try { HydraScenarioDefinition.ParseJson(invalidHydra); throw new InvalidOperationException("Invalid HYDRA JSON accepted."); }
     catch (ArgumentException) { }
