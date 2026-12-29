@@ -2369,7 +2369,7 @@ Check(mainWindowSource.Contains("GetBlackOperationsMessagesAsync(operation.Id, r
       mainWindowSource.Contains("roomLifetime.Cancel()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("roomTimer.Stop()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сообщение участникам этой операции", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Communicate", StringComparison.Ordinal),
+      AstatRadon.Core.Models.BlackOperationsPermissionCatalog.Entries.Any(entry => entry.Key == "Communicate"),
     "BLACK OPS tactical communications are operation-scoped and use a separately assigned capability");
 var frameJpeg = new byte[] { 0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, 240, 1, 64, 1, 1, 0x11, 0, 0xff, 0xd9 };
 var pngFixture = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=");
