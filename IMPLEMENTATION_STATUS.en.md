@@ -290,3 +290,7 @@ History and comparison fail closed when stored versions exceed the reference lim
 ## BLACK OPS · stored citation format
 
 History and comparison validate stored citation syntax and reject malformed references with HTTP 409.
+
+## BLACK OPS · citation picker
+
+Desktop can search and copy report citations from the current snapshot, showing up to 100 matches.

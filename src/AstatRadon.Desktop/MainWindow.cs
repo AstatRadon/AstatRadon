@@ -6793,6 +6793,37 @@ try {
                         RegisterCitations(approvals, "APPROVAL");
                         RegisterCitations(history, "EVENT", numericId: true);
                         foreach (var message in messageTimeline) knownCitations.Add($"MESSAGE|{message.Id}");
+                        var citationSearch = new TextBox { Header = "Поиск доступных ссылок", PlaceholderText = "Тип или ID", MaxLength = 100 };
+                        var citationPicker = new ComboBox { Header = "Ссылка на запись выгрузки", HorizontalAlignment = HorizontalAlignment.Stretch };
+                        var citationStatus = new TextBlock { TextWrapping = TextWrapping.Wrap };
+                        var copyCitation = new Button { Content = "Копировать ссылку" };
+                        void RefreshCitationPicker()
+                        {
+                            var query = citationSearch.Text.Trim();
+                            var matches = knownCitations.Where(x => x.Contains(query, StringComparison.OrdinalIgnoreCase))
+                                .Order(StringComparer.OrdinalIgnoreCase).Take(100).ToArray();
+                            citationPicker.Items.Clear();
+                            foreach (var reference in matches) citationPicker.Items.Add(reference);
+                            citationPicker.SelectedIndex = matches.Length > 0 ? 0 : -1;
+                            copyCitation.IsEnabled = matches.Length > 0;
+                            citationStatus.Text = matches.Length == 100 ? "Показаны первые 100 совпадений. Уточните поиск." : $"Найдено: {matches.Length}.";
+                        }
+                        citationSearch.TextChanged += (_, _) => RefreshCitationPicker();
+                        copyCitation.Click += (_, _) =>
+                        {
+                            if (citationPicker.SelectedItem is not string reference) return;
+                            var parts = reference.Split('|', 2);
+                            if (parts.Length != 2) return;
+                            var data = new DataPackage();
+                            data.SetText($"[{parts[0]} {parts[1]}]");
+                            Clipboard.SetContent(data);
+                            citationStatus.Text = "Ссылка скопирована.";
+                        };
+                        reportDraftFields.Children.Insert(0, new StackPanel
+                        {
+                            Spacing = 6, Children = { citationSearch, citationPicker, copyCitation, citationStatus }
+                        });
+                        RefreshCitationPicker();
                         while (true)
                         {
                             if (await reportDraftDialog.ShowAsync() != ContentDialogResult.Primary) return;
