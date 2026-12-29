@@ -4419,3 +4419,7 @@ Russian and English GitHub and Website catalogs describe observed character-freq
 ## Report Unicode formatting protection
 
 Markdown fields replace Unicode line separators and remove format controls. Quality 52628626962 and Portable x64 52628626886 passed for f9f5f44a8c31ad5de822f808e1967ec21cd046ea. Production unchanged.
+
+## Finding line separator validation
+
+Finding citation checks and maps recognize Unicode line separators. Quality 52630652566 and Portable x64 52630652555 passed for 1f9f8100ba0c6ba3b1beffcb6ed71736d10b45b8. Production unchanged.
