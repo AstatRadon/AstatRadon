@@ -6137,6 +6137,7 @@ try {
                                 var text = message.TryGetProperty("body", out var bodyValue) ? bodyValue.GetString() ?? "" : "";
                                 var at = message.TryGetProperty("createdAt", out var createdValue) && createdValue.TryGetDateTimeOffset(out var stamp) ? stamp.ToLocalTime().ToString("g") : "";
                                 var entry = new TextBlock { Text = $"{author} · {at}\n{text}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
+                                if (message.TryGetProperty("materialId", out var reference) && reference.ValueKind == JsonValueKind.String) entry.Text += "\nМатериал · " + reference.GetString();
                                 if (prepend) entries.Children.Insert(index++, entry);
                                 else entries.Children.Add(entry);
                             }
@@ -6201,12 +6202,16 @@ try {
                     messageRows.Children.Insert(3, autoRefresh);
                     roomSelector.SelectionChanged += async (_, _) => { try { await RefreshMessages(); } catch (OperationCanceledException) when (roomToken.IsCancellationRequested) { } catch (Exception ex) { status.Text = "Не удалось загрузить комнату: " + Explain(ex); } };
                     var messageInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Сообщение участникам этой операции", PlaceholderText = "Текст до 4000 символов", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 55 };
+                    var materialReference = new TextBox { Header = "ID принятого материала (необязательно)", PlaceholderText = "UUID материала этой операции" };
                     messageRows.Children.Add(messageInput);
+                    messageRows.Children.Add(materialReference);
                     messageRows.Children.Add(Button("Отправить в операцию", async () =>
                     {
                         if (string.IsNullOrWhiteSpace(messageInput.Text)) { status.Text = "Введите текст сообщения."; return; }
                         var selectedRoom = Math.Clamp(roomSelector.SelectedIndex, 0, roomNames.Length - 1);
-                        try { await account.SendBlackOperationsMessageAsync(operation.Id, messageInput.Text, roomNames[selectedRoom]); messageInput.Text = ""; status.Text = "Сообщение отправлено в комнату операции."; await RefreshMessages(); }
+                        Guid? materialId = null;
+                        if (!string.IsNullOrWhiteSpace(materialReference.Text)) { if (!Guid.TryParse(materialReference.Text.Trim(), out var parsed)) { status.Text = "Некорректный UUID материала."; return; } materialId = parsed; }
+                        try { await account.SendBlackOperationsMessageAsync(operation.Id, messageInput.Text, roomNames[selectedRoom], materialId: materialId); messageInput.Text = ""; materialReference.Text = ""; status.Text = "Сообщение отправлено в комнату операции."; await RefreshMessages(); }
                         catch (Exception ex) { status.Text = "Не удалось отправить сообщение: " + Explain(ex); }
                     }));
                     row.Children.Add(messageRows);

@@ -524,6 +524,7 @@ if (args.Contains("--migrate"))
             reviewed_at timestamptz,
             CHECK ((review_status='pending' AND reviewed_by IS NULL AND reviewed_at IS NULL) OR
                    (review_status<>'pending' AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)));
+        ALTER TABLE astatradon.black_ops_operation_messages ADD COLUMN IF NOT EXISTS material_id uuid REFERENCES astatradon.black_ops_operation_materials(id) ON DELETE SET NULL;
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_material_transfers (
             destination_material uuid PRIMARY KEY REFERENCES astatradon.black_ops_operation_materials(id),
             source_material uuid NOT NULL REFERENCES astatradon.black_ops_operation_materials(id),
@@ -3112,8 +3113,8 @@ app.MapGet("/black-ops/operations/{operationId:guid}/messages/{room?}", async (G
     room=string.IsNullOrWhiteSpace(room)?"general":room.Trim().ToLowerInvariant();if(room is not ("general" or "intelligence" or "coordination" or "reporting"))return Results.BadRequest(new{error="invalid_black_ops_room"});
     if(!await BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,"Communicate",ct))return Results.StatusCode(403);
     await using(var memberCheck=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(memberCheck,operationId,actor.Value);if(await memberCheck.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
-    await using var command=db.CreateCommand("SELECT msg.id,msg.body,msg.created_at,COALESCE(a.name,'Удалённый аккаунт') FROM astatradon.black_ops_operation_messages msg JOIN astatradon.black_ops_operation_members member ON member.operation=msg.operation AND member.account=$3 LEFT JOIN astatradon.accounts a ON a.id=msg.author WHERE msg.operation=$1 AND msg.room=$2 AND ($4::bigint IS NULL OR msg.id<$4) ORDER BY msg.id DESC LIMIT 100");
-    Add(command,operationId,room,actor.Value);command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Bigint, Value=(object?)before??DBNull.Value });await using var reader=await command.ExecuteReaderAsync(ct);var rows=new List<object>();while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetInt64(0),body=reader.GetString(1),createdAt=reader.GetDateTime(2),author=reader.GetString(3)});rows.Reverse();ctx.Response.Headers.CacheControl="no-store";return Results.Ok(rows);
+    await using var command=db.CreateCommand("SELECT msg.id,msg.body,msg.created_at,COALESCE(a.name,'Удалённый аккаунт'),msg.material_id FROM astatradon.black_ops_operation_messages msg JOIN astatradon.black_ops_operation_members member ON member.operation=msg.operation AND member.account=$3 LEFT JOIN astatradon.accounts a ON a.id=msg.author WHERE msg.operation=$1 AND msg.room=$2 AND ($4::bigint IS NULL OR msg.id<$4) ORDER BY msg.id DESC LIMIT 100");
+    var canReadMaterials=await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"ReadMaterials",ct);Add(command,operationId,room,actor.Value);command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Bigint, Value=(object?)before??DBNull.Value });await using var reader=await command.ExecuteReaderAsync(ct);var rows=new List<object>();while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetInt64(0),body=reader.GetString(1),createdAt=reader.GetDateTime(2),author=reader.GetString(3),materialId=canReadMaterials&&!reader.IsDBNull(4)?reader.GetGuid(4):(Guid?)null});rows.Reverse();ctx.Response.Headers.CacheControl="no-store";return Results.Ok(rows);
 });
 app.MapPost("/black-ops/operations/{operationId:guid}/messages/{room?}",async(Guid operationId,string? room,HttpContext ctx,BlackOperationsMessageRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);var body=request.Body?.Trim();if(string.IsNullOrWhiteSpace(body)||body.Length>4000||body.Contains('\0'))return Results.BadRequest(new{error="invalid_black_ops_message"});
@@ -3121,7 +3122,13 @@ app.MapPost("/black-ops/operations/{operationId:guid}/messages/{room?}",async(Gu
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,"Communicate",ct))return Results.StatusCode(403);
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
     await using(var allowed=new NpgsqlCommand("SELECT o.id FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$1 AND o.status<>'closed' FOR UPDATE OF o",connection,transaction)){Add(allowed,operationId,actor.Value);if(await allowed.ExecuteScalarAsync(ct) is not Guid)return Results.StatusCode(403);}
-    long id;DateTime createdAt;await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_messages(operation,author,room,body) VALUES($1,$2,$3,$4) RETURNING id,created_at",connection,transaction)){Add(insert,operationId,actor.Value,room,body);await using var reader=await insert.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct))return Results.StatusCode(500);id=reader.GetInt64(0);createdAt=reader.GetDateTime(1);}
+    if(request.MaterialId is Guid materialId){
+        if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"ReadMaterials",ct))return Results.StatusCode(403);
+        await using var materialCheck=new NpgsqlCommand("SELECT id FROM astatradon.black_ops_operation_materials WHERE id=$1 AND operation=$2 AND review_status='accepted' FOR SHARE",connection,transaction);
+        Add(materialCheck,materialId,operationId);
+        if(await materialCheck.ExecuteScalarAsync(ct) is not Guid)return Results.BadRequest(new{error="invalid_black_ops_material_reference"});
+    }
+    long id;DateTime createdAt;await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_messages(operation,author,room,body,material_id) VALUES($1,$2,$3,$4,$5) RETURNING id,created_at",connection,transaction)){Add(insert,operationId,actor.Value,room,body);insert.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Uuid, Value=(object?)request.MaterialId??DBNull.Value });await using var reader=await insert.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct))return Results.StatusCode(500);id=reader.GetInt64(0);createdAt=reader.GetDateTime(1);}
     await using(var notify=new NpgsqlCommand("""
         INSERT INTO astatradon.support_notifications(account,ticket,operation,event_key,summary)
         SELECT member.account,NULL,operation.id,'blackops:'||operation.id::text||':'||$2||':'||$3::text,
@@ -6446,7 +6453,7 @@ record BlackOperationsPermissionsRequest(Guid AccountId,string[]? Permissions,st
 record BlackOperationsCreateRequest(string? Title,string? Objective,string? AuthorizedScope,string? AuthorizationBasis,int Priority);
 record BlackOperationsStatusRequest(string? Status,string? Reason);
 record BlackOperationsReportVersionRequest(string? Content,string? Reason,int? ExpectedVersion = null);
-record BlackOperationsMessageRequest(string? Body,string? Room);
+record BlackOperationsMessageRequest(string? Body,string? Room,Guid? MaterialId = null);
 record BlackOperationsMemberRequest(string? AccountIdentifier,string? Role,string? Reason);
 record BlackOperationsTaskRequest(string? Title,string? Description,int Priority,Guid? AssignedTo,DateTimeOffset? DueAt);
 record BlackOperationsTaskStatusRequest(string? Status,string? Reason,string? ReviewDecision = null);
