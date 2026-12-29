@@ -4431,3 +4431,7 @@ Both comparison modes normalize Unicode line separators consistently with findin
 ## Report preflight formatting controls
 
 Desktop and server reject hidden Unicode format controls and disallowed control characters before saving a report version. Quality 52634359950 and Portable x64 52634359929 passed for a01949baa200350591b881f9050fbb5d6ef4a0d9. Production unchanged.
+
+## Report UTF-16 validation
+
+Report preflight rejects unpaired surrogates and permits valid Unicode pairs unless they represent format controls. Quality 52635554681 and Portable x64 52635554668 passed for e685d08e08af0da9480acf211976c764b7c03be2. Production unchanged.
