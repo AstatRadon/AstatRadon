@@ -824,6 +824,14 @@ using (var oversizedBackup = new MemoryStream(new byte[BlackVaultBackup.MaximumA
     try { await BlackVaultBackup.OpenAsync(oversizedBackup, "long test password"); throw new InvalidOperationException("Oversized backup accepted."); }
     catch (InvalidDataException) { }
 }
+var duplicateVaultEnvelope = Encoding.UTF8.GetString(vaultBackup).Replace("\"Version\":1", "\"Version\":1,\"version\":1", StringComparison.Ordinal);
+Check(duplicateVaultEnvelope != Encoding.UTF8.GetString(vaultBackup), "Backup fixture includes version");
+try
+{
+    BlackVaultBackup.Open(Encoding.UTF8.GetBytes(duplicateVaultEnvelope), "long test password");
+    throw new InvalidOperationException("Duplicate backup fields accepted.");
+}
+catch (InvalidDataException) { }
 var vaultOpened = BlackVaultBackup.Open(vaultBackup, "long test password");
 Check(vaultOpened.Operation == vaultOperation && vaultOpened.Material == vaultMaterial && vaultOpened.Content.SequenceEqual(vaultFixture) && vaultOpened.Sha256 == vaultDigest, "Black Vault backup round-trips identity and verified content");
 CryptographicOperations.ZeroMemory(vaultOpened.Content);

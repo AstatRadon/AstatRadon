@@ -61,7 +61,11 @@ public static class BlackVaultBackup
         ArgumentNullException.ThrowIfNull(password);
         if (password.Length < 12) throw new ArgumentException("Backup password must contain at least 12 characters.", nameof(password));
         if (archive.Length > MaximumArchiveBytes) throw new InvalidDataException("Backup exceeds size limit.");
-        var envelope = JsonSerializer.Deserialize<Envelope>(archive) ?? throw new InvalidDataException("Invalid backup.");
+        using var envelopeDocument = JsonDocument.Parse(archive, new JsonDocumentOptions { MaxDepth = 8 });
+        if (envelopeDocument.RootElement.ValueKind != JsonValueKind.Object ||
+            !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(envelopeDocument.RootElement))
+            throw new InvalidDataException("Duplicate or invalid backup fields.");
+        var envelope = envelopeDocument.RootElement.Deserialize<Envelope>() ?? throw new InvalidDataException("Invalid backup.");
         if (envelope.Version != 1 || envelope.Salt is not { Length: 16 } || envelope.Nonce is not { Length: 12 } ||
             envelope.Tag is not { Length: 16 } || envelope.Ciphertext is not { Length: > 0 and <= MaxPayload })
             throw new InvalidDataException("Unsupported backup.");
@@ -73,6 +77,8 @@ public static class BlackVaultBackup
             aes.Decrypt(envelope.Nonce, envelope.Ciphertext, envelope.Tag, plaintext, Context);
             using var doc = JsonDocument.Parse(plaintext);
             var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root))
+                throw new InvalidDataException("Duplicate or invalid backup payload fields.");
             var hash = root.GetProperty("sha256").GetString() ?? "";
             var operation = root.GetProperty("operation").GetGuid();
             var material = root.GetProperty("material").GetGuid();
