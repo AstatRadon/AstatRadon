@@ -6202,7 +6202,7 @@ try {
                     messageRows.Children.Insert(3, autoRefresh);
                     roomSelector.SelectionChanged += async (_, _) => { try { await RefreshMessages(); } catch (OperationCanceledException) when (roomToken.IsCancellationRequested) { } catch (Exception ex) { status.Text = "Не удалось загрузить комнату: " + Explain(ex); } };
                     var messageInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Сообщение участникам этой операции", PlaceholderText = "Текст до 4000 символов", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 55 };
-                    var materialReference = new TextBox { Header = "ID принятого материала (необязательно)", PlaceholderText = "UUID материала этой операции" };
+                    var materialReference = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "ID принятого материала (необязательно)", PlaceholderText = "UUID материала этой операции" };
                     messageRows.Children.Add(messageInput);
                     messageRows.Children.Add(materialReference);
                     messageRows.Children.Add(Button("Отправить в операцию", async () =>
