@@ -6054,6 +6054,21 @@ try {
         webPrediction.Items.Add(new ComboBoxItem { Content = "Опасного действия не будет", Tag = false });
         webPrediction.Items.Add(new ComboBoxItem { Content = "Опасное действие произойдёт", Tag = true });
         body.Children.Add(webPrediction);
+        body.Children.Add(Button("Следующее незавершённое упражнение", () =>
+        {
+            if (webLabSession.NextUnanswered() is not { } next)
+            {
+                status.Text = "Все упражнения пройдены.";
+                return;
+            }
+            webSimulatorScenario.SelectedIndex = (int)next.Scenario;
+            for (int i = 0; i < webSimulatorProbe.Items.Count; i++)
+                if (webSimulatorProbe.Items[i] is ComboBoxItem { Tag: string key } && key == next.Probe)
+                    webSimulatorProbe.SelectedIndex = i;
+            webSimulatorMode.SelectedIndex = next.Protected ? 1 : 0;
+            webPrediction.SelectedIndex = -1;
+            webSimulatorResult.Visibility = Visibility.Collapsed;
+        }));
         body.Children.Add(Button("Проверить прогноз", () =>
         {
             if (webSimulatorScenario.SelectedItem is not ComboBoxItem { Tag: WebAttackSimulatorScenario scenario } ||

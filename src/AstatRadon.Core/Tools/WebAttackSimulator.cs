@@ -116,5 +116,18 @@ public sealed class WebLabSession
         return result;
     }
 
+    public int CompletedFor(WebAttackSimulatorScenario scenario) =>
+        answers.Keys.Count(key => key.Scenario == scenario);
+
+    public (WebAttackSimulatorScenario Scenario, bool Protected, string Probe)? NextUnanswered()
+    {
+        foreach (var scenario in Enum.GetValues<WebAttackSimulatorScenario>())
+            foreach (var probe in WebAttackSimulator.GetProbes(scenario))
+                foreach (var mode in new[] { true, false })
+                    if (!answers.ContainsKey((scenario, mode, probe.Key)))
+                        return (scenario, mode, probe.Key);
+        return null;
+    }
+
     public void Reset() => answers.Clear();
 }
