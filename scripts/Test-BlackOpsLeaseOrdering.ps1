@@ -4,7 +4,8 @@ param(
     [string]$Base, [string]$OperationId, [string]$MemberId,
     [hashtable]$LeadHeaders, [hashtable]$MemberHeaders,
     [string]$Psql, [int]$PgPort, [string]$TempDirectory,
-    [string[]]$OriginalPermissions
+    [string[]]$OriginalPermissions,
+    [ValidateSet('Permission','Session')][string]$Revocation = 'Permission'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,7 +28,14 @@ $lockProcess=$null; $revokeProcess=$null; $requestJob=$null
 try {
     $created = Invoke-RestMethod ($Base+"black-ops/operations/$OperationId/tasks") -Method Post -SkipCertificateCheck -Headers $LeadHeaders -ContentType 'application/json' -Body (@{title='Lease ordering';description='Disposable concurrency fixture';priority=1;assignedTo=$MemberId}|ConvertTo-Json -Compress)
     Set-Content -LiteralPath $lockPath -Encoding ascii -Value "BEGIN; SELECT id FROM astatradon.black_ops_operations WHERE id='$OperationId' FOR UPDATE; SELECT pg_sleep(8); COMMIT;"
-    Set-Content -LiteralPath $revokePath -Encoding ascii -Value "UPDATE astatradon.black_ops_access SET permissions=array_remove(permissions,'UpdateAssignedTasks') WHERE account='$MemberId';"
+    $sessionToken = $MemberHeaders.Authorization.Substring(7)
+    $sessionHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($sessionToken))).ToLowerInvariant()
+    $revokeSql = if($Revocation -eq 'Session') {
+        "UPDATE astatradon.sessions SET expires=now()-interval '1 minute' WHERE access=decode('$sessionHash','hex');"
+    } else {
+        "UPDATE astatradon.black_ops_access SET permissions=array_remove(permissions,'UpdateAssignedTasks') WHERE account='$MemberId';"
+    }
+    Set-Content -LiteralPath $revokePath -Encoding ascii -Value $revokeSql
     $lockProcess = Start-LeaseSql $lockPath
     $ready=$false
     for($i=0;$i -lt 70;$i++) {
@@ -49,7 +57,8 @@ try {
     $ready=$false
     for($i=0;$i -lt 50;$i++) {
         if($revokeProcess.HasExited){break}
-        if((Read-LeaseCount "SELECT count(*) FROM pg_stat_activity WHERE datname='postgres' AND wait_event_type='Lock' AND query LIKE 'UPDATE astatradon.black_ops_access SET permissions=array_remove%'") -gt 0){$ready=$true;break}
+        $queryPattern = if($Revocation -eq 'Session') { 'UPDATE astatradon.sessions SET expires=%' } else { 'UPDATE astatradon.black_ops_access SET permissions=array_remove%' }
+        if((Read-LeaseCount "SELECT count(*) FROM pg_stat_activity WHERE datname='postgres' AND wait_event_type='Lock' AND query LIKE '$queryPattern'") -gt 0){$ready=$true;break}
         Start-Sleep -Milliseconds 100
     }
     if(!$ready){throw 'Revocation did not wait for the authorized request.'}
@@ -60,7 +69,12 @@ try {
     if($revokeProcess.ExitCode -ne 0){throw 'Revocation failed.'}
     if((Read-LeaseCount "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE operation='$OperationId' AND id='$($created.id)' AND status='in_progress'") -ne 1){throw 'Mutation was not saved.'}
     $denied=Invoke-WebRequest ($Base+"black-ops/operations/$OperationId/tasks/$($created.id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $MemberHeaders -ContentType 'application/json' -Body $body
-    if([int]$denied.StatusCode -ne 403){throw 'Request after revocation was not denied.'}
+    $expectedStatus = if($Revocation -eq 'Session'){401}else{403}
+    if([int]$denied.StatusCode -ne $expectedStatus){throw 'Request after revocation was not denied.'}
+    if($Revocation -eq 'Session') {
+        & $Psql -X -w -h 127.0.0.1 -p $PgPort -U astat_dev -d postgres -v ON_ERROR_STOP=1 -c "UPDATE astatradon.sessions SET expires=now()+interval '1 hour' WHERE access=decode('$sessionHash','hex')" | Out-Null
+        if($LASTEXITCODE -ne 0){throw 'Session fixture restoration failed.'}
+    }
     $resolved=Invoke-WebRequest ($Base+"black-ops/operations/$OperationId/tasks/$($created.id)/status") -Method Post -SkipCertificateCheck -Headers $LeadHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Resolve lease ordering fixture'}|ConvertTo-Json -Compress)
     if([int]$resolved.StatusCode -ne 200){throw 'Could not resolve the lease ordering fixture.'}
 }
@@ -68,6 +82,9 @@ finally {
     if($lockProcess -and !$lockProcess.HasExited){$lockProcess.WaitForExit(15000) | Out-Null}
     if($requestJob){Wait-Job $requestJob -Timeout 15 | Out-Null; Remove-Job $requestJob -Force -ErrorAction SilentlyContinue}
     if($revokeProcess -and !$revokeProcess.HasExited){$revokeProcess.WaitForExit(15000) | Out-Null}
+    if($Revocation -eq 'Session' -and $sessionHash) {
+        & $Psql -X -w -h 127.0.0.1 -p $PgPort -U astat_dev -d postgres -v ON_ERROR_STOP=1 -c "UPDATE astatradon.sessions SET expires=now()+interval '1 hour' WHERE access=decode('$sessionHash','hex')" | Out-Null
+    }
     $quoted = ($OriginalPermissions | ForEach-Object { "'" + $_.Replace("'","''") + "'" }) -join ','
     Set-Content -LiteralPath $restorePath -Encoding ascii -Value "UPDATE astatradon.black_ops_access SET permissions=ARRAY[$quoted]::text[] WHERE account='$MemberId';"
     & $Psql @argsPsql $restorePath | Out-Null

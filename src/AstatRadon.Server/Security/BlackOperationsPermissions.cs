@@ -111,6 +111,37 @@ public static class BlackOperationsPermissions
         try
         {
             transaction ??= await connection.BeginTransactionAsync(ct);
+            var authorization = context.Request.Headers.Authorization.ToString();
+            if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50)
+            {
+                if (existingLease is null)
+                {
+                    await transaction.RollbackAsync(ct);
+                    await transaction.DisposeAsync();
+                    await connection.DisposeAsync();
+                }
+                return false;
+            }
+            // Serialize session revocation with the authorized request.
+            await using (var session = new NpgsqlCommand("""
+                SELECT account FROM astatradon.sessions
+                WHERE access=$1 AND account=$2 AND expires>now() FOR SHARE
+                """, connection, transaction))
+            {
+                session.Parameters.AddWithValue(System.Security.Cryptography.SHA256.HashData(
+                    System.Text.Encoding.UTF8.GetBytes(authorization[7..])));
+                session.Parameters.AddWithValue(accountId);
+                if (await session.ExecuteScalarAsync(ct) is not Guid)
+                {
+                    if (existingLease is null)
+                    {
+                        await transaction.RollbackAsync(ct);
+                        await transaction.DisposeAsync();
+                        await connection.DisposeAsync();
+                    }
+                    return false;
+                }
+            }
             // Hold a shared row lock through response completion. Owner revocation or
             // capability updates must wait for an in-flight authorized operation, while
             // a request resuming after revocation commits sees the new permissions.

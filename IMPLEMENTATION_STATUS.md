@@ -3723,3 +3723,5 @@ Forensic timeline CSV exports use explicitly marked escaped columns to preserve 
 TCP prefix analysis preserves buffered data when the same SYN is retransmitted. A new initial sequence still resets the stream.
 
 BLACK OPS room streams recheck the session, operation membership and capability in one database query at each poll. Integration coverage expires a fixture session while the stream is open.
+
+Защищённые запросы BLACK OPS удерживают блокировку действующей сессии до завершения ответа. Интеграционный тест проверяет порядок отзыва сессии и последующий отказ.
