@@ -5612,6 +5612,75 @@ try {
                 Text = hydra.Edges.Count == 0 ? "Связи не заданы." : "Связи сценария: " + string.Join(" · ", hydra.Edges.Select(edge => edge.FromTechniqueId + " → " + edge.ToTechniqueId)),
                 Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true
             });
+            // The graph uses only the manually authored scenario and review findings.
+            const double nodeWidth = 210, nodeHeight = 62, gapX = 46, gapY = 44, margin = 20;
+            const int columns = 3;
+            var positions = hydra.Nodes.Select((node, index) => (node.TechniqueId,
+                X: margin + index % columns * (nodeWidth + gapX),
+                Y: margin + index / columns * (nodeHeight + gapY)))
+                .ToDictionary(item => item.TechniqueId);
+            var canvas = new Canvas
+            {
+                Width = margin * 2 + columns * nodeWidth + (columns - 1) * gapX,
+                Height = margin * 2 + Math.Ceiling(hydra.Nodes.Count / (double)columns) * (nodeHeight + gapY),
+                Background = Brush(UiTokens.ContextSurface)
+            };
+            var edges = new List<(HydraScenarioEdge Edge, List<Line> Parts)>();
+            foreach (var edge in hydra.Edges)
+            {
+                var a = positions[edge.FromTechniqueId]; var b = positions[edge.ToTechniqueId];
+                var line = new Line { X1 = a.X + nodeWidth / 2, Y1 = a.Y + nodeHeight / 2,
+                    X2 = b.X + nodeWidth / 2, Y2 = b.Y + nodeHeight / 2,
+                    Stroke = Brush(UiTokens.Accent), StrokeThickness = 2 };
+                canvas.Children.Add(line);
+                var parts = new List<Line> { line };
+                double dx = line.X2 - line.X1, dy = line.Y2 - line.Y1;
+                double length = Math.Max(1, Math.Sqrt(dx * dx + dy * dy));
+                double ux = dx / length, uy = dy / length;
+                double boundary = Math.Min(nodeWidth / 2 / Math.Max(0.0001, Math.Abs(ux)), nodeHeight / 2 / Math.Max(0.0001, Math.Abs(uy)));
+                double tipX = line.X2 - ux * boundary, tipY = line.Y2 - uy * boundary;
+                foreach (double side in new[] { -1d, 1d })
+                {
+                    var arrow = new Line { X1 = tipX, Y1 = tipY, X2 = tipX - ux * 10 - side * uy * 5,
+                        Y2 = tipY - uy * 10 + side * ux * 5, Stroke = Brush(UiTokens.Accent), StrokeThickness = 2 };
+                    canvas.Children.Add(arrow); parts.Add(arrow);
+                }
+                edges.Add((edge, parts));
+            }
+            var detail = new TextBlock { Text = "Выберите шаг для просмотра связей.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) };
+            var buttons = new Dictionary<string, Microsoft.UI.Xaml.Controls.Button>();
+            void SelectStep(string? id)
+            {
+                var neighbors = new HashSet<string>();
+                foreach (var item in edges)
+                {
+                    bool related = id is null || item.Edge.FromTechniqueId == id || item.Edge.ToTechniqueId == id;
+                    foreach (var part in item.Parts) part.Opacity = related ? 1 : 0.12;
+                    if (related) { neighbors.Add(item.Edge.FromTechniqueId); neighbors.Add(item.Edge.ToTechniqueId); }
+                }
+                foreach (var item in buttons)
+                    item.Value.Opacity = id is null || item.Key == id || neighbors.Contains(item.Key) ? 1 : 0.4;
+                if (id is null) { detail.Text = "Выберите шаг для просмотра связей."; return; }
+                var node = hydra.Nodes.Single(n => n.TechniqueId == id);
+                var links = hydra.Edges.Where(e => e.FromTechniqueId == id || e.ToTechniqueId == id)
+                    .Select(e => e.FromTechniqueId + " → " + e.ToTechniqueId);
+                var affected = HydraScenarioPlanner.GetAffectedReviews(hydra, id);
+                detail.Text = $"{id} · {node.TechniqueName} · {node.DefensivePriority}\nСвязи: {string.Join(", ", links)}\nПоследующие проверки: {string.Join(", ", affected)}";
+            }
+            foreach (var node in hydra.Nodes)
+            {
+                var position = positions[node.TechniqueId];
+                var button = new Microsoft.UI.Xaml.Controls.Button { Width = nodeWidth, Height = nodeHeight,
+                    Content = new TextBlock { Text = node.TechniqueId + " · " + node.TechniqueName, TextWrapping = TextWrapping.Wrap },
+                    Background = Brush(UiTokens.Card), BorderBrush = Brush(node.PriorityRank == 1 ? UiTokens.WarningBright : UiTokens.CardBorder) };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, node.TechniqueId + " · " + node.TechniqueName);
+                button.Click += (_, _) => SelectStep(node.TechniqueId);
+                Canvas.SetLeft(button, position.X); Canvas.SetTop(button, position.Y);
+                canvas.Children.Add(button); buttons.Add(node.TechniqueId, button);
+            }
+            hydraGraph.Children.Add(new ScrollViewer { Content = canvas, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 520 });
+            hydraGraph.Children.Add(detail);
+            hydraGraph.Children.Add(Button("Показать все связи", () => SelectStep(null)));
             var coverage = HydraScenarioPlanner.GetReviewCoverage(hydra);
             var applicable = coverage.Reviewed + coverage.Pending;
             hydraGraph.Children.Add(new TextBlock
