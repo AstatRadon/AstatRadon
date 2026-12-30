@@ -4443,3 +4443,7 @@ Desktop and server share reason validation for length and hidden formatting cont
 ## Oversized report preflight
 
 Oversized report input is rejected before Unicode scanning or citation parsing. Quality 52639542943 and Portable x64 52639542760 passed for ea58e6c5e034259355141fdad2acb96ab9ffcf56. Production unchanged.
+
+## Report conflict recovery guidance
+
+Desktop explains how to regenerate a report after a save conflict and retains local export. Quality 52641266759 and Portable x64 52641266704 passed for 6ed51d0116447e3eceb4675a3eaf70e778ec8ffe. Production unchanged.
