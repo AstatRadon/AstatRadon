@@ -30,8 +30,8 @@ public sealed class SessionVault
 	{
 		if (session is null)
 		{
-			File.Delete(path);
-			File.Delete(temporaryPath);
+			try { File.Delete(path); }
+			finally { File.Delete(temporaryPath); }
 			return;
 		}
 		Directory.CreateDirectory(Path.GetDirectoryName(path)!);

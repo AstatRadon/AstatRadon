@@ -1518,10 +1518,10 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
             catch (AccountApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
             { throw new InvalidOperationException("Пароль или второй фактор отклонён. Проверьте данные и повторите.", ex); }
             account.Restore(null);
-            await vault.SaveAsync(null);
             await OnUiThreadAsync(() => ClearAuthenticatedUiState("Аккаунт удалён. Локальные заметки сохранены."));
-			ProfileText = "Серверный аккаунт удалён. Локальные заметки сохранены.";
-			Sessions.Clear();
+            try { await vault.SaveAsync(null); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            { throw new InvalidOperationException("Аккаунт удалён на сервере, но локальный файл сессии не удалось очистить. Проверьте доступ к папке приложения.", ex); }
 		}, "Аккаунт удалён на сервере.");
 	}
 	private Task SearchAdminUsersAsync()
