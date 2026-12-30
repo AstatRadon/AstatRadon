@@ -4451,3 +4451,8 @@ Desktop explains how to regenerate a report after a save conflict and retains lo
 ## Report version pagination guard
 
 Desktop stops loading history when a page does not advance the version cursor and marks the history incomplete. Quality 52643328124 and Portable x64 52643328337 passed for 0cd2b9f8a8ec6ddd8951f9584fc463d7616ef040. Production unchanged.
+
+
+## Privacy rights draft
+
+Bilingual privacy drafts describe applicable data rights and link to European Commission guidance. Quality 52647510823 and Portable x64 52647510827 passed for d2b85230a1c282c2e86f414074edd6f369dd22fe. Production unchanged.
