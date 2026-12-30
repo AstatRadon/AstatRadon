@@ -10637,7 +10637,7 @@ try {
                         var fields = new StackPanel { Spacing = 8 };
                         fields.Children.Add(new TextBlock { Text = $"Удаление необратимо. Для подтверждения введите {vm.UserName} и пароль. При включённой MFA укажите свежий код.", TextWrapping = TextWrapping.Wrap });
                         fields.Children.Add(confirmation); fields.Children.Add(password); fields.Children.Add(factor);
-                        var result = await new ContentDialog { Title = "Удалить аккаунт?", Content = fields,
+                        var result = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Удалить аккаунт?", Content = fields,
                             PrimaryButtonText = "Удалить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
                         if (result != ContentDialogResult.Primary) return;
                         if (!string.Equals(confirmation.Text, vm.UserName, StringComparison.Ordinal) || string.IsNullOrEmpty(password.Password))
