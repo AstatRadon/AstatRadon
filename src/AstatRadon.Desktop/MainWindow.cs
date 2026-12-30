@@ -3302,7 +3302,7 @@ public sealed class MainWindow : Window
                 var result = await Task.Run(() => LocalTransformationRecipe.Execute(recipe, source, cancellation.Token, progress), cancellation.Token);
                 cancellation.Token.ThrowIfCancellationRequested();
                 output.Text = result.Output;
-                latestStructuredResult = ToolExecutionResult.FromResult("text.recipe", source.Length, result.Output, started);
+                latestStructuredResult = ToolExecutionResult.FromRecipe(result, source.Length, started);
                 status.Text = $"Выполнено шагов · {result.Steps.Count}. Результат доступен для экспорта.";
             }
             catch (OperationCanceledException) { status.Text = "Цепочка отменена."; }

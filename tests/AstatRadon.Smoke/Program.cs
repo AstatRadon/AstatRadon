@@ -2046,6 +2046,13 @@ foreach (var invalidRecipe in new[] {
 var recipeProgress = new List<TransformationProgress>();
 var recipeResult = LocalTransformationRecipe.Execute(LocalTransformationRecipe.Import(LocalTransformationRecipe.Export(recipeFixture)),
     Convert.ToBase64String(Encoding.UTF8.GetBytes("{\"ok\":true}")), progress: new InlineProgress<TransformationProgress>(recipeProgress.Add));
+var recipeEnvelope = ToolExecutionResult.FromRecipe(recipeResult, 42, DateTimeOffset.UnixEpoch);
+Check(recipeEnvelope.TransformationSteps is { Count: 2 } &&
+    recipeEnvelope.TransformationSteps.SequenceEqual(recipeResult.Steps) &&
+    recipeEnvelope.OperationId == "text.recipe", "Recipe export preserves step metadata");
+Check(ToolExecutionResult.FromResult("uuid", 0, "test", DateTimeOffset.UnixEpoch).TransformationSteps is null,
+    "Ordinary tool results do not contain recipe steps");
+
 Check(recipeProgress.Select(p => p.CompletedSteps).SequenceEqual(new[] { 1, 2 }) && recipeProgress.All(p => p.TotalSteps == 2), "Recipe reports completed steps");
 Check(recipeResult.Steps.Count == 2 && recipeResult.Output.Contains('\n') &&
     recipeResult.Steps[0].OutputCharacters == recipeResult.Steps[1].InputCharacters, "Local recipes execute ordered transformations");

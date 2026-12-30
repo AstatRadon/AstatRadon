@@ -4599,3 +4599,7 @@ The Java code template now uses a valid public class declaration. Smoke coverage
 ## ASTAT BLACK OPS — NEMESIS handoff
 
 Added a local Markdown handoff preview and export with the serialized plan hash and manual review. Regression checks added. Production unchanged.
+
+## ASTAT BLACK OPS — Arsenal recipe export
+
+Structured recipe exports now include step identifiers and input/output lengths. Regression checks added. Production unchanged.

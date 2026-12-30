@@ -13,6 +13,17 @@ public sealed record ToolExecutionResult(
     int ResultCharacters,
     string Result)
 {
+    public IReadOnlyList<TransformationStepResult>? TransformationSteps { get; init; }
+
+    public static ToolExecutionResult FromRecipe(TransformationRecipeResult recipe, int inputCharacters, DateTimeOffset startedAtUtc)
+    {
+        ArgumentNullException.ThrowIfNull(recipe);
+        return FromResult("text.recipe", inputCharacters, recipe.Output, startedAtUtc) with
+        {
+            TransformationSteps = recipe.Steps.ToArray()
+        };
+    }
+
     public static ToolExecutionResult FromResult(string operationId, int submittedTextCharacters, string result, DateTimeOffset startedAtUtc)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(operationId);
