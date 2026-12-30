@@ -12,8 +12,8 @@ for (const document of [terms, privacy]) {
   assert.match(document, /2026-12-27-draft-[34]/, 'the document version should be explicit');
   assert.match(document, /ЧЕРНОВИК — НЕ УТВЕРЖДЁН И НЕ ДЕЙСТВУЕТ/, 'unapproved legal copy must be visibly marked as a draft');
 }
-assert.match(model, /Terms = "2026-12-14-draft-1"/);
-assert.match(model, /Privacy = "2026-12-14-draft-1"/);
+assert.match(model, /Terms = "2026-12-27-draft-3"/);
+assert.match(model, /Privacy = "2026-12-27-draft-4"/);
 assert.match(desktop, /https:\/\/astatradon\.online\/terms\//);
 assert.match(desktop, /https:\/\/astatradon\.online\/privacy\//);
 console.log('PASS legal document draft versions match the Desktop consent links; both pages remain clearly marked unapproved');
