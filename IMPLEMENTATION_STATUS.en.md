@@ -362,3 +362,7 @@ Desktop validates unique non-empty IDs in approval, surface and material pages b
 ## ASTAT BLACK OPS — Report pagination validation
 
 Desktop validates unique IDs in report matrix, material and inventory pages. History pages require strictly descending positive IDs before cursor use. Regression checks added; final Windows verification pending. Production unchanged.
+
+## ASTAT BLACK OPS — Custody response binding
+
+Report generation checks that custody responses identify the requested material and contain unique fields, a verification flag and an events array. Smoke tests cover mismatched IDs and duplicate fields. CI verification pending. Production unchanged.
