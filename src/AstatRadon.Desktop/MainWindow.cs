@@ -6615,6 +6615,12 @@ try {
                         while (approvalsTruncated && approvals.Count < 5000)
                         {
                             var page = await ReadSection("approvals", () => account.GetBlackOperationsApprovalPageAsync(operation.Id, approvals.Count), emptyPage);
+                            if (!AstatRadon.Core.Diagnostics.ReportApprovalPage.TryAccept(approvals, page))
+                            {
+                                unavailableSections.Add("approvals");
+                                approvalsTruncated = false;
+                                break;
+                            }
                             approvals.AddRange(page);
                             approvalsTruncated = page.Count == 200;
                         }
