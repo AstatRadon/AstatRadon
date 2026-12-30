@@ -4120,6 +4120,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/shadow/dns-snapshots",asyn
         if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==HttpStatusCode.TooManyRequests?429:503);
         var bytes=await ReadBoundedResponseAsync(response.Content,256_000,ct);if(bytes is null)return Results.StatusCode(502);
         using var document=JsonDocument.Parse(bytes,new JsonDocumentOptions{MaxDepth=12});var root=document.RootElement;
+        if(!AstatRadon.Server.ShadowDnsQuestion.Matches(root,domain,type))return Results.StatusCode(502);
         var dnsStatus=root.TryGetProperty("Status",out var statusNode)&&statusNode.TryGetInt32(out var statusCode)?statusCode:-1;
         if(dnsStatus is <0 or >15)return Results.StatusCode(502);
         var records=root.TryGetProperty("Answer",out var answerNodes)&&answerNodes.ValueKind==JsonValueKind.Array?answerNodes.EnumerateArray().Take(50).Select(item=>item.TryGetProperty("data",out var dataNode)&&dataNode.ValueKind==JsonValueKind.String?dataNode.GetString()?.Trim():null).Where(value=>!string.IsNullOrWhiteSpace(value)&&value!.Length<=1024&&!value.Any(char.IsControl)).Select(value=>value!).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray():Array.Empty<string>();

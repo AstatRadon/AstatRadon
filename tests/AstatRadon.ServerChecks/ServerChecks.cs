@@ -39,6 +39,19 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        foreach (var (json, domain, type, expected) in new[]
+        {
+            ("""{"Question":[{"name":"example.org.","type":1}]}""", "EXAMPLE.ORG", "A", true),
+            ("""{"Question":[{"name":"other.org.","type":1}]}""", "example.org", "A", false),
+            ("""{"Question":[{"name":"example.org.","type":28}]}""", "example.org", "A", false),
+            ("""{"Question":[]}""", "example.org", "A", false),
+            ("""{"Question":[{"name":"example.org.","type":1,"type":28}]}""", "example.org", "A", false)
+        })
+        {
+            using var response = JsonDocument.Parse(json);
+            if (ShadowDnsQuestion.Matches(response.RootElement, domain, type) != expected)
+                throw new InvalidOperationException("SHADOW DNS response must match the requested question.");
+        }
         var requiredReportPermissions = ReportCitationPermissions.Required(
             ["MATERIAL|x", "TASK|x", "ENTITY|x", "LINK|y", "ASSET|x", "MESSAGE|1", "APPROVAL|x", "EVENT|1"])
             .ToArray();
