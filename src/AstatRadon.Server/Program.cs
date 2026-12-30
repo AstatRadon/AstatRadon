@@ -5370,7 +5370,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (G
     if (expectedVersion != version - 1)
         return Results.Conflict(new { error = "black_ops_report_changed_reload_required", currentVersion = version - 1 });
     await using (var insert = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_report_versions(operation,version,content,sha256,reason,created_by) VALUES($1,$2,$3,$4,$5,$6)", connection, transaction)) {
-        Add(insert, operationId, version, content, hash, reason, accountId.Value);
+        Add(insert, operationId, version, content, hash, reason!, accountId.Value);
         await insert.ExecuteNonQueryAsync(ct);
     }
     await using (var audit = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'report_version_created',$3)", connection, transaction)) {
