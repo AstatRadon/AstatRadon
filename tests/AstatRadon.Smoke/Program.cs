@@ -331,7 +331,7 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
     extraVersion["before"]!["unexpected"] = true;
     Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(extraVersion),
         id, 1, before, HashReport(before), 2, after, HashReport(after)), "Server comparison rejects unexpected version fields");
-    var duplicateResponse = serverResponse.GetRawText().Replace("{", "{\"operationId\":\"00000000-0000-0000-0000-000000000000\",", 1);
+    var duplicateResponse = "{\"operationId\":\"00000000-0000-0000-0000-000000000000\"," + serverResponse.GetRawText()[1..];
     using (var duplicateDoc = System.Text.Json.JsonDocument.Parse(duplicateResponse))
         Check(!ReportComparisonResponse.Verify(duplicateDoc.RootElement, id, 1, before, HashReport(before), 2, after, HashReport(after)),
             "Server comparison rejects duplicate fields");
