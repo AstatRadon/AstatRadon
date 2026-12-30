@@ -88,6 +88,14 @@ var reportFixture = JsonSerializer.SerializeToUtf8Bytes(new
 });
 using (var duplicateFieldsDoc = JsonDocument.Parse("""{"outer":[{"id":1,"ID":2}]}"""))
     Check(!UniqueJsonFields.AreUnique(duplicateFieldsDoc.RootElement), "Nested duplicate fields are rejected");
+    using var deepFields = System.Text.Json.JsonDocument.Parse(
+        new string('[', 2000) + "{\"key\":1,\"KEY\":2}" + new string(']', 2000),
+        new System.Text.Json.JsonDocumentOptions { MaxDepth = 2100 });
+    Check(!UniqueJsonFields.AreUnique(deepFields.RootElement), "Deep nested duplicate fields are rejected without recursion");
+    using var deepUnique = System.Text.Json.JsonDocument.Parse(
+        new string('[', 2000) + "null" + new string(']', 2000),
+        new System.Text.Json.JsonDocumentOptions { MaxDepth = 2100 });
+    Check(UniqueJsonFields.AreUnique(deepUnique.RootElement), "Deep unique JSON is accepted without recursion");
 try
 {
     var field = (char)34;
