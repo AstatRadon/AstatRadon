@@ -3516,3 +3516,8 @@ Desktop stops loading history when a page does not advance the version cursor an
 ## Privacy rights draft
 
 Bilingual privacy drafts describe applicable data rights and link to European Commission guidance. Quality 52647510823 and Portable x64 52647510827 passed for d2b85230a1c282c2e86f414074edd6f369dd22fe. Production unchanged.
+
+
+## Registration legal versions
+
+Registration consent now records the current terms and privacy draft versions. Quality 52651129554 and Portable x64 52651129526 passed for ac8abbaf85175ec44ca786921352d2a3b1f4cc41. Local full build was stopped after a prolonged compiler wait; CI completed successfully. Production unchanged.
