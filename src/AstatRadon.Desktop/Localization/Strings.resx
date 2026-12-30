@@ -150,4 +150,14 @@
   <data name="Profile.SystemsHint" xml:space="preserve"><value>Операционные системы · через запятую</value></data>
   <data name="Profile.InterestsHint" xml:space="preserve"><value>Профессиональные интересы · через запятую</value></data>
   <data name="Profile.CustomLinksHint" xml:space="preserve"><value>Дополнительные ссылки · до пяти HTTPS-адресов, по одному на строку</value></data>
+  <data name="Profile.BannerUpdated" xml:space="preserve"><value>Баннер профиля обновлён</value></data>
+  <data name="Profile.AvatarUpdated" xml:space="preserve"><value>Аватар профиля обновлён</value></data>
+  <data name="Profile.ImageError" xml:space="preserve"><value>Изображение профиля: </value></data>
+  <data name="Profile.DeleteBanner" xml:space="preserve"><value>Удалить баннер профиля?</value></data>
+  <data name="Profile.DeleteAvatar" xml:space="preserve"><value>Удалить аватар профиля?</value></data>
+  <data name="Profile.DeleteImageHint" xml:space="preserve"><value>Изображение будет удалено из общего профиля сайта и приложения.</value></data>
+  <data name="Profile.Delete" xml:space="preserve"><value>Удалить</value></data>
+  <data name="Profile.BannerDeleted" xml:space="preserve"><value>Баннер удалён из общего профиля</value></data>
+  <data name="Profile.AvatarDeleted" xml:space="preserve"><value>Аватар удалён из общего профиля</value></data>
+  <data name="Profile.DeleteImageError" xml:space="preserve"><value>Удаление изображения: </value></data>
 </root>

@@ -3096,29 +3096,29 @@ public sealed class MainWindow : Window
             var data = await PickProfileImageAsync(banner ? 1_000_000 : 360_000);
             if (data is null) return;
             await api.UpdateProfileAsync(new ProfileWriteRequest(p.DisplayName, p.About, p.Specialization, p.Skills, p.Languages, p.OperatingSystems, p.Interests, p.Github, p.Experience, banner ? p.AvatarData : data, p.Visibility ?? new Dictionary<string, bool>(), banner ? data : p.BannerData, p.FeaturedAchievements, p.CustomLinks));
-            status.Text = banner ? "Баннер профиля обновлён" : "Аватар профиля обновлён"; RenderPage();
+            status.Text = banner ? DesktopText.Get("Profile.BannerUpdated") : DesktopText.Get("Profile.AvatarUpdated"); RenderPage();
         }
-        catch (Exception ex) { status.Text = "Изображение профиля: " + Safe(ex.Message); }
+        catch (Exception ex) { status.Text = DesktopText.Get("Profile.ImageError") + Safe(ex.Message); }
     }
     private async Task ClearProfileImageAsync(PublicProfileDto p, bool banner)
     {
         var answer = await new ContentDialog
         {
             RequestedTheme = ElementTheme.Dark,
-            Title = banner ? "Удалить баннер профиля?" : "Удалить аватар профиля?",
-            Content = "Изображение будет удалено из общего профиля сайта и приложения.",
-            PrimaryButtonText = "Удалить",
-            CloseButtonText = "Отмена",
+            Title = banner ? DesktopText.Get("Profile.DeleteBanner") : DesktopText.Get("Profile.DeleteAvatar"),
+            Content = DesktopText.Get("Profile.DeleteImageHint"),
+            PrimaryButtonText = DesktopText.Get("Profile.Delete"),
+            CloseButtonText = DesktopText.Get("Profile.Cancel"),
             XamlRoot = Content.XamlRoot
         }.ShowAsync();
         if (answer != ContentDialogResult.Primary) return;
         try
         {
             await api.UpdateProfileAsync(new ProfileWriteRequest(p.DisplayName, p.About, p.Specialization, p.Skills, p.Languages, p.OperatingSystems, p.Interests, p.Github, p.Experience, banner ? p.AvatarData : null, p.Visibility ?? new Dictionary<string, bool>(), banner ? null : p.BannerData, p.FeaturedAchievements, p.CustomLinks));
-            status.Text = banner ? "Баннер удалён из общего профиля" : "Аватар удалён из общего профиля";
+            status.Text = banner ? DesktopText.Get("Profile.BannerDeleted") : DesktopText.Get("Profile.AvatarDeleted");
             RenderPage();
         }
-        catch (Exception ex) { status.Text = "Удаление изображения: " + Explain(ex); }
+        catch (Exception ex) { status.Text = DesktopText.Get("Profile.DeleteImageError") + Explain(ex); }
     }
     private async Task<string?> PickProfileImageAsync(int maxBytes)
     {
