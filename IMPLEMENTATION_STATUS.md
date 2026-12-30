@@ -3707,3 +3707,5 @@ Workflow task paging now rejects empty IDs before modifying the accumulated page
 Forensic timeline review identifies duplicate entries, conflicting descriptions and gaps of at least one hour. Gaps do not establish that no events occurred. Desktop offers a local review dialog. Core build succeeded. Smoke tests added.
 
 Forensic timeline review can export aggregate findings and a SHA-256 of the serialized timeline. The export omits note contents and titles. Core build succeeded. Smoke tests cover the export.
+
+Credential Security Lab exports manual storage-control self-assessments as JSON without passwords or hashes. Corrected the local length recommendation to match the 15-character threshold. Core build succeeded. Smoke tests added.

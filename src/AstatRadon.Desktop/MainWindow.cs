@@ -6147,6 +6147,24 @@ try {
             policyResult.Visibility = Visibility.Visible;
         }));
         body.Children.Add(policyResult);
+        body.Children.Add(Button("Экспорт самооценки политики", async () =>
+        {
+            try
+            {
+                var policy = CredentialPolicyAssessment.AssessStoragePolicy(policySaltedHash.IsChecked == true,
+                    policyRateLimit.IsChecked == true, policyBlocklist.IsChecked == true, policyManagers.IsChecked == true,
+                    policyCost.IsChecked == true, policyMfa.IsChecked == true);
+                var report = CredentialPolicyReport.Export(policy, DateTimeOffset.UtcNow);
+                var picker = new FileSavePicker { SuggestedFileName = "astat-credential-policy-review" };
+                picker.FileTypeChoices.Add("JSON файл", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var destination = await picker.PickSaveFileAsync();
+                if (destination is null) return;
+                await FileIO.WriteTextAsync(destination, report);
+                status.Text = "Самооценка сохранена без паролей и хешей.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось сохранить самооценку: " + Explain(ex); }
+        }));
         body.Children.Add(Button("Открыть рекомендации NIST SP 800-63B", async () => await Windows.System.Launcher.LaunchUriAsync(new Uri("https://pages.nist.gov/800-63-4/sp800-63b.html"))));
         Card("Учебная лаборатория метаданных хеш-хранилища", "Вставляйте только синтетические метаданные или сведения о собственной системе. Формат не принимает пароль, hash или digest. Проверка выполняется локально и оценивает только структуру, наличие соли и записи параметра стоимости; она не проверяет KDF и не доказывает безопасность.");
         var trainingHashMetadata = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "JSON метаданных · максимум 64 КиБ и 500 записей", PlaceholderText = "[{\"id\":\"lab-a\",\"scheme\":\"PBKDF2-SHA256\",\"saltHex\":\"0011223344556677\",\"workFactor\":1000}]", MaxLength = 65536, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 120 };

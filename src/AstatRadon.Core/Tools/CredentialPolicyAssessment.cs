@@ -49,7 +49,7 @@ public static class CredentialPolicyAssessment
         var hasObviousPattern = IsCommonPassword(password) || HasRepeatedRun(password) || HasSimpleSequence(password);
         var recommendations = new List<string>();
         if (!meetsLengthGuidance)
-            recommendations.Add("Используйте уникальную парольную фразу длиной не менее 14 символов.");
+            recommendations.Add("Используйте уникальную парольную фразу длиной не менее 15 символов.");
         if (hasObviousPattern)
             recommendations.Add("Замените распространённый пароль, повтор или простой последовательный шаблон.");
         recommendations.Add("Не используйте этот пароль повторно; храните уникальные пароли в менеджере паролей.");

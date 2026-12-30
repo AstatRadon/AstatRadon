@@ -4629,3 +4629,5 @@ Workflow task pages validate identifiers atomically and flag capped results for 
 Local forensic timeline review now identifies duplicates, conflicting descriptions and gaps without inferring missing activity.
 
 Forensic timeline review exports aggregate findings bound to a serialized timeline hash, without source notes.
+
+Credential Security Lab supports local export of manual control self-assessments without credentials.

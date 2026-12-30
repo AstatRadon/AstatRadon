@@ -2836,6 +2836,13 @@ var commonCredential = CredentialPolicyAssessment.Assess("password123");
 var repeatedCredential = CredentialPolicyAssessment.Assess("aaaaaa-not-real");
 var incompleteCredentialPolicy = CredentialPolicyAssessment.AssessStoragePolicy(false, false, false, false, false, false);
 var completeCredentialPolicy = CredentialPolicyAssessment.AssessStoragePolicy(true, true, true, true, true, true);
+var policyExport = CredentialPolicyReport.Export(incompleteCredentialPolicy, DateTimeOffset.UnixEpoch);
+using (var policyJson = JsonDocument.Parse(policyExport))
+    Check(!policyJson.RootElement.GetProperty("MeetsCoreGuidance").GetBoolean() &&
+          policyJson.RootElement.GetProperty("UnverifiedControls").GetArrayLength() == 6 &&
+          policyJson.RootElement.GetProperty("controls").EnumerateObject().Count() == 6,
+        "Credential policy export contains only manual control results");
+
 Check(shortCredential.CharacterCount == 5 && combiningCredential.CharacterCount == 2 && !shortCredential.MeetsLengthGuidance &&
       !fourteenCharacterCredential.MeetsLengthGuidance && fifteenCharacterCredential.MeetsLengthGuidance &&
       longCredential.MeetsLengthGuidance && !longCredential.HasObviousPattern &&
