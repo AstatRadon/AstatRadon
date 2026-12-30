@@ -3531,3 +3531,8 @@ The authenticated endpoint verifies password and enabled MFA, removes profile an
 ## Desktop account deletion
 
 Settings now offers confirmed account deletion with password and optional MFA proof. The client clears local session credentials after success and retains local notes. Quality 52664294426 and Portable x64 52664294446 passed for a70834aabf3bd292e07fa0ff826713ed5092500f. Interactive UI verification remains outstanding. Production unchanged.
+
+
+## Account deletion request protection
+
+The deletion endpoint now uses the bounded authentication rate limiter. Quality 52666037104 and Portable x64 52666037128 passed for 2dbd48acd993a0119a81c2e4993f8d1c73be410e. Production unchanged.
