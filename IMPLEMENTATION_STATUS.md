@@ -3507,3 +3507,7 @@ Oversized report input is rejected before Unicode scanning or citation parsing. 
 ## Report conflict recovery guidance
 
 Desktop explains how to regenerate a report after a save conflict and retains local export. Quality 52641266759 and Portable x64 52641266704 passed for 6ed51d0116447e3eceb4675a3eaf70e778ec8ffe. Production unchanged.
+
+## Report version pagination guard
+
+Desktop stops loading history when a page does not advance the version cursor and marks the history incomplete. Quality 52643328124 and Portable x64 52643328337 passed for 0cd2b9f8a8ec6ddd8951f9584fc463d7616ef040. Production unchanged.
