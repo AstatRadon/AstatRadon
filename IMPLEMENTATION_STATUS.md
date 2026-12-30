@@ -3549,3 +3549,7 @@ Desktop Support strings now use application resources. Accessibility and website
 ## Named support resources
 
 All 59 Desktop Support resources have descriptive keys. Resource references and uniqueness were checked. Website regressions, Quality 52681023124 and Portable x64 52681023084 passed for 19647730c7c7929118c53b9da1dcabcec9113729. Production unchanged.
+
+## Profile editor localization
+
+Profile editor labels, visibility settings and messages now use 28 named resources. Local website checks and resource reference validation passed. Quality 52682810336 and Portable x64 52682810803 passed for dc943a467ac07e744556b360c19ce4dbbc287849. Production unchanged.
