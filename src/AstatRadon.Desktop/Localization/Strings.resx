@@ -63,4 +63,63 @@
   <data name="Settings.LanguageDescription" xml:space="preserve"><value>Русский язык установлен по умолчанию. Другие языки пока не входят в доступный набор переводов.</value></data>
   <data name="Settings.LanguageDefault" xml:space="preserve"><value>Русский (по умолчанию)</value></data>
   <data name="Arsenal.ThreatIntelligence" xml:space="preserve"><value>Разведка угроз</value></data>
+  <data name="Support.Label1" xml:space="preserve"><value>Обращения сохраняются в общей базе сайта и настольного приложения. Их видят только владелец обращения и уполномоченная администрация.</value></data>
+  <data name="Support.Label2" xml:space="preserve"><value>＋ Создать обращение</value></data>
+  <data name="Support.Label3" xml:space="preserve"><value>Техническая проблема</value></data>
+  <data name="Support.Label4" xml:space="preserve"><value>Аккаунт</value></data>
+  <data name="Support.Label5" xml:space="preserve"><value>Безопасность</value></data>
+  <data name="Support.Label6" xml:space="preserve"><value>Предложение</value></data>
+  <data name="Support.Label7" xml:space="preserve"><value>Жалоба</value></data>
+  <data name="Support.Label8" xml:space="preserve"><value>Обжалование блокировки</value></data>
+  <data name="Support.Label9" xml:space="preserve"><value>Категория обращения в поддержку</value></data>
+  <data name="Support.Label10" xml:space="preserve"><value>Обычный</value></data>
+  <data name="Support.Label11" xml:space="preserve"><value>Низкий</value></data>
+  <data name="Support.Label12" xml:space="preserve"><value>Высокий</value></data>
+  <data name="Support.Label13" xml:space="preserve"><value>Срочный</value></data>
+  <data name="Support.Label14" xml:space="preserve"><value>Приоритет</value></data>
+  <data name="Support.Label15" xml:space="preserve"><value>Тема</value></data>
+  <data name="Support.Label16" xml:space="preserve"><value>Кратко опишите вопрос</value></data>
+  <data name="Support.Label17" xml:space="preserve"><value>Сообщение</value></data>
+  <data name="Support.Label18" xml:space="preserve"><value>Не отправляйте пароли, коды входа или секретные ключи.</value></data>
+  <data name="Support.Label19" xml:space="preserve"><value>Новое обращение</value></data>
+  <data name="Support.Label20" xml:space="preserve"><value>Отправить</value></data>
+  <data name="Support.Label21" xml:space="preserve"><value>Отмена</value></data>
+  <data name="Support.Label22" xml:space="preserve"><value>Обращение создано</value></data>
+  <data name="Support.Label23" xml:space="preserve"><value>Поддержка: </value></data>
+  <data name="Support.Label24" xml:space="preserve"><value>Уведомление аккаунта</value></data>
+  <data name="Support.Label25" xml:space="preserve"><value>Открыть обращение</value></data>
+  <data name="Support.Label26" xml:space="preserve"><value>Открыть BLACK OPS</value></data>
+  <data name="Support.Label27" xml:space="preserve"><value>Отметить прочитанным</value></data>
+  <data name="Support.Label28" xml:space="preserve"><value>Уведомления поддержки недоступны</value></data>
+  <data name="Support.Label29" xml:space="preserve"><value>Пока нет обращений</value></data>
+  <data name="Support.Label30" xml:space="preserve"><value>Создайте обращение, если нужна помощь.</value></data>
+  <data name="Support.Label31" xml:space="preserve"><value>Ответственный: не назначен</value></data>
+  <data name="Support.Label32" xml:space="preserve"><value>Ответственный: </value></data>
+  <data name="Support.Label33" xml:space="preserve"><value>Открыть переписку</value></data>
+  <data name="Support.Label34" xml:space="preserve"><value>Список обращений недоступен</value></data>
+  <data name="Support.Label35" xml:space="preserve"><value>Скачать вложение: </value></data>
+  <data name="Support.Label36" xml:space="preserve"><value>Ответ…</value></data>
+  <data name="Support.Label37" xml:space="preserve"><value>Отправить ответ</value></data>
+  <data name="Support.Label38" xml:space="preserve"><value>＋ Приложить .txt / .log / .csv / .json</value></data>
+  <data name="Support.Label39" xml:space="preserve"><value>Переоткрыть обращение</value></data>
+  <data name="Support.Label40" xml:space="preserve"><value>Обращение переоткрыто.</value></data>
+  <data name="Support.Label41" xml:space="preserve"><value>Не удалось переоткрыть обращение: </value></data>
+  <data name="Support.Label42" xml:space="preserve"><value>Оценка поддержки от 1 до 5</value></data>
+  <data name="Support.Label43" xml:space="preserve"><value>Оценка поддержки</value></data>
+  <data name="Support.Label44" xml:space="preserve"><value>Оцените решение обращения от 1 до 5.</value></data>
+  <data name="Support.Label45" xml:space="preserve"><value>Сохранить оценку</value></data>
+  <data name="Support.Label46" xml:space="preserve"><value>Выберите оценку от 1 до 5.</value></data>
+  <data name="Support.Label47" xml:space="preserve"><value>Не удалось сохранить оценку: </value></data>
+  <data name="Support.Label48" xml:space="preserve"><value>Новый статус обращения</value></data>
+  <data name="Support.Label49" xml:space="preserve"><value>Статус</value></data>
+  <data name="Support.Label50" xml:space="preserve"><value>Новый приоритет обращения</value></data>
+  <data name="Support.Label51" xml:space="preserve"><value>Ответственный за обращение</value></data>
+  <data name="Support.Label52" xml:space="preserve"><value>Без изменений</value></data>
+  <data name="Support.Label53" xml:space="preserve"><value>Снять ответственного</value></data>
+  <data name="Support.Label54" xml:space="preserve"><value>Список ответственных недоступен: </value></data>
+  <data name="Support.Label55" xml:space="preserve"><value>Ответственный сотрудник</value></data>
+  <data name="Support.Label56" xml:space="preserve"><value>Сохранить статус, приоритет и назначение</value></data>
+  <data name="Support.Label57" xml:space="preserve"><value>Обращение в поддержку</value></data>
+  <data name="Support.Label58" xml:space="preserve"><value>Закрыть</value></data>
+  <data name="Support.Label59" xml:space="preserve"><value>Обращение: </value></data>
 </root>
