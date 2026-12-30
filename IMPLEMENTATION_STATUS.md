@@ -3597,3 +3597,7 @@ The optional daily timer targets the verified deletion service. Quality 52710927
 ## SHADOW receipt validation
 
 Desktop checks the returned domain and DNS type against the requested target and rejects unknown change kinds. Quality 52715639135 and Portable x64 52715638990 passed for c857ed182ca372cc4eaea3c45b0d9fda0cacbe31. Production unchanged.
+
+## SHADOW receipt types
+
+Desktop distinguishes CT and DNS receipts. Quality 52718837598 and Portable x64 52718837593 passed for 925eefb518d48d89587b31eda83aa2c8577b255b. Production unchanged.
