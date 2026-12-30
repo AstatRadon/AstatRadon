@@ -3204,12 +3204,9 @@ app.MapGet("/black-ops/operations/{operationId:guid}/messages/{room}/events",asy
     room=room.Trim().ToLowerInvariant();
     if(room is not ("general" or "intelligence" or "coordination" or "reporting"))return Results.BadRequest();
     if(await SignedInAccountId(db,ctx,ct) is null)return Results.Unauthorized();
+    var sessionDigest = Digest(ctx.Request.Headers.Authorization.ToString()[7..]);
     async Task<bool> CanListen(){
-        var actor=await SignedInAccountId(db,ctx,ct);
-        if(actor is null||!await BlackOperationsPermissions.HasStreamAccessAsync(db,actor.Value,"Communicate",ct))return false;
-        await using var check=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)");
-        Add(check,operationId,actor.Value);
-        return await check.ExecuteScalarAsync(ct) is true;
+        return await BlackOperationsPermissions.HasOperationStreamAccessAsync(db,sessionDigest,operationId,"Communicate",ct);
     }
     if(!await CanListen())return Results.StatusCode(403);
     using var subscription=events.Subscribe($"blackops:{operationId:D}:{room}");

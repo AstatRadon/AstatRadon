@@ -3721,3 +3721,5 @@ Material review warnings now accept separate analyst sections, matching the repo
 Forensic timeline CSV exports use explicitly marked escaped columns to preserve original text on reimport while protecting spreadsheet cells. Legacy CSV headers remain supported. Exports enforce the import byte limit.
 
 TCP prefix analysis preserves buffered data when the same SYN is retransmitted. A new initial sequence still resets the stream.
+
+BLACK OPS room streams recheck the session, operation membership and capability in one database query at each poll. Integration coverage expires a fixture session while the stream is open.

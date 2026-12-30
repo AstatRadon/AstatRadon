@@ -869,6 +869,31 @@ $probe$;
         $roomRequest.Dispose(); $roomClient.Dispose(); $roomHandler.Dispose()
     }
     Write-Output 'PASS BLACK OPS room stream closes after operation membership removal'
+    # Expire only this fixture session while the stream is open, then restore it.
+    $streamDigest=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($outsiderAccess))).ToLowerInvariant()
+    $roomHandler=[Net.Http.HttpClientHandler]::new()
+    $roomHandler.ServerCertificateCustomValidationCallback=[Net.Http.HttpClientHandler]::DangerousAcceptAnyServerCertificateValidator
+    $roomClient=[Net.Http.HttpClient]::new($roomHandler)
+    $roomClient.Timeout=[Threading.Timeout]::InfiniteTimeSpan
+    $roomRequest=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get,($base+"black-ops/operations/$operationId/messages/general/events"))
+    $roomRequest.Headers.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$outsiderAccess)
+    $roomResponse=$null; $roomReader=$null; $expiredSession=$false
+    try {
+        $roomResponse=$roomClient.SendAsync($roomRequest,[Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+        if([int]$roomResponse.StatusCode -ne 200){throw 'Session expiry stream did not open.'}
+        $roomReader=[IO.StreamReader]::new($roomResponse.Content.ReadAsStream())
+        if($roomReader.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(10)).GetAwaiter().GetResult() -ne 'retry: 5000' -or $roomReader.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(10)).GetAwaiter().GetResult() -ne ''){throw 'Session stream marker missing.'}
+        Invoke-Sql "UPDATE astatradon.sessions SET expires=now()-interval '1 minute' WHERE access=decode('$streamDigest','hex')"
+        $expiredSession=$true
+        $line=$roomReader.ReadLineAsync()
+        if(!$line.Wait(25000) -or $null -ne $line.Result){throw 'Room stream did not close after session expiry.'}
+    } finally {
+        if($expiredSession){Invoke-Sql "UPDATE astatradon.sessions SET expires=now()+interval '1 hour' WHERE access=decode('$streamDigest','hex')"}
+        if($roomReader){$roomReader.Dispose()}
+        if($roomResponse){$roomResponse.Dispose()}
+        $roomRequest.Dispose(); $roomClient.Dispose(); $roomHandler.Dispose()
+    }
+    Write-Output 'PASS BLACK OPS room stream closes after session expiry'
     $messageList=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/messages") -SkipCertificateCheck -Headers $otherHeaders)
     $messageId=[long]($messageSent.Content|ConvertFrom-Json).id
     if(@($messageList|Where-Object{$_.id -eq $messageId -and $_.author -and $_.body -eq 'The approved operation begins with a passive review of the declared scope.'}).Count -ne 1){throw 'Operation member could not read the sent message with author attribution.'}

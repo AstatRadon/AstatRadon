@@ -591,6 +591,7 @@ internal static class ServerChecks
         var roomStream = programSource[roomStreamStart..roomStreamEnd];
         if (!roomStream.Contains("LatestMessage()", StringComparison.Ordinal) ||
             !roomStream.Contains("WHERE operation=$1 AND room=$2", StringComparison.Ordinal) ||
+            !roomStream.Contains("HasOperationStreamAccessAsync(db,sessionDigest,operationId,", StringComparison.Ordinal) ||
             !roomStream.Contains("if(!await CanListen())break;", StringComparison.Ordinal))
             throw new InvalidOperationException("Room stream must reconcile database state and recheck access.");
         Console.WriteLine("PASS BLACK OPS room streams reconcile database state and recheck access");
@@ -601,7 +602,7 @@ internal static class ServerChecks
             var routeEnd = index + 1 < blackOpsRouteMatches.Count ? blackOpsRouteMatches[index + 1].Index : programSource.Length;
             var routeSource = programSource[route.Index..routeEnd];
             if (!routeSource.Contains("BlackOperationsPermissions.HasAsync(", StringComparison.Ordinal) &&
-                !(route.Groups[1].Value.EndsWith("/events", StringComparison.Ordinal) && routeSource.Contains("BlackOperationsPermissions.HasStreamAccessAsync(", StringComparison.Ordinal)))
+                !(route.Groups[1].Value.EndsWith("/events", StringComparison.Ordinal) && routeSource.Contains("BlackOperationsPermissions.HasOperationStreamAccessAsync(", StringComparison.Ordinal)))
                 throw new InvalidOperationException($"BLACK OPS route lacks a capability check that also validates AccessBlackOperations, MFA, and account eligibility: {route.Groups[1].Value}");
         }
         if (blackOpsRouteMatches.Count == 0)

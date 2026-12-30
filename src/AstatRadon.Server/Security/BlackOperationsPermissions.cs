@@ -71,6 +71,34 @@ public static class BlackOperationsPermissions
         command.Parameters.AddWithValue(permission);
         return await command.ExecuteScalarAsync(ct) is true;
     }
+
+    // A stream must recheck the session, capability and operation membership
+    // together. No transaction or row lock survives the individual poll.
+    public static async Task<bool> HasOperationStreamAccessAsync(NpgsqlDataSource db, byte[] sessionDigest,
+        Guid operationId, string permission, CancellationToken ct)
+    {
+        if (sessionDigest.Length != 32 || operationId == Guid.Empty || !Catalog.Contains(permission, StringComparer.Ordinal)) return false;
+        await using var command = db.CreateCommand("""
+            SELECT EXISTS(
+                SELECT 1 FROM astatradon.sessions session
+                JOIN astatradon.accounts account ON account.id=session.account
+                JOIN astatradon.black_ops_access access ON access.account=account.id
+                JOIN astatradon.black_ops_roles role ON role.role_key=access.role_key
+                  AND role.is_system AND NOT role.assignable
+                  AND role.permissions @> ARRAY['AccessBlackOperations']::text[]
+                JOIN astatradon.account_mfa mfa ON mfa.account=account.id AND mfa.enabled_at IS NOT NULL
+                JOIN astatradon.black_ops_operation_members member ON member.account=account.id AND member.operation=$2
+                WHERE session.access=$1 AND session.expires>now() AND account.confirmed AND account.deleted_at IS NULL
+                  AND access.enabled AND access.role_key='BlackOperationsSpecialist' AND access.permissions @> ARRAY[$3]::text[]
+                  AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state state
+                      WHERE state.account=account.id AND (state.blocked OR state.suspended_until>now()))
+            )
+            """);
+        command.Parameters.AddWithValue(sessionDigest);
+        command.Parameters.AddWithValue(operationId);
+        command.Parameters.AddWithValue(permission);
+        return await command.ExecuteScalarAsync(ct) is true;
+    }
     public static async Task<bool> HasAsync(NpgsqlDataSource db, HttpContext context, Guid accountId, string permission, CancellationToken ct)
     {
         if (!Catalog.Contains(permission, StringComparer.Ordinal)) return false;
