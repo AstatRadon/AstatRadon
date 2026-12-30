@@ -9,8 +9,9 @@ public sealed record ShadowObservationReceipt(DateTimeOffset ObservedAt, string 
         var receipt = Parse(result);
         if (!result.TryGetProperty("domain", out var target) || target.ValueKind != JsonValueKind.String ||
             !string.Equals(target.GetString(), domain.Trim().TrimEnd('.'), StringComparison.OrdinalIgnoreCase) ||
+            ((recordType == "CT" && (!result.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array || result.TryGetProperty("type", out _))) ||
             (recordType != "CT" && (!result.TryGetProperty("type", out var type) ||
-                type.ValueKind != JsonValueKind.String || !string.Equals(type.GetString(), recordType, StringComparison.OrdinalIgnoreCase))))
+                type.ValueKind != JsonValueKind.String || !string.Equals(type.GetString(), recordType, StringComparison.OrdinalIgnoreCase)))))
             throw new InvalidDataException("Сервер вернул неполный снимок SHADOW.");
         return receipt;
     }

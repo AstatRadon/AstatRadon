@@ -5145,6 +5145,12 @@ finally
         """{"domain":"example.org","type":"A","observedAt":"2026-12-28T12:00:00Z","changeKind":"baseline","contentHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""");
     Check(ShadowObservationReceipt.ParseForTarget(targetReceipt.RootElement, "EXAMPLE.ORG", "A").ChangeKind == "baseline",
         "SHADOW receipt matches requested target");
+    try { ShadowObservationReceipt.ParseForTarget(targetReceipt.RootElement, "example.org", "CT"); throw new Exception("DNS accepted as CT"); }
+    catch (InvalidDataException) { }
+    using var ctReceipt = System.Text.Json.JsonDocument.Parse(
+        """{"domain":"example.org","results":[],"observedAt":"2026-12-28T12:00:00Z","changeKind":"baseline","contentHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""");
+    Check(ShadowObservationReceipt.ParseForTarget(ctReceipt.RootElement, "example.org", "CT").ChangeKind == "baseline",
+        "SHADOW CT receipt matches requested kind");
     try { ShadowObservationReceipt.ParseForTarget(targetReceipt.RootElement, "other.org", "A"); throw new Exception("Wrong domain accepted"); }
     catch (InvalidDataException) { }
     try { ShadowObservationReceipt.ParseForTarget(targetReceipt.RootElement, "example.org", "AAAA"); throw new Exception("Wrong type accepted"); }
