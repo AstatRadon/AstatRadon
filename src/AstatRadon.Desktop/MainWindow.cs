@@ -6647,8 +6647,17 @@ try {
                             var page = await ReadSection("matrix", () => account.GetBlackOperationsMatrixPageAsync(operation.Id, offset), JsonSerializer.SerializeToElement(new { entities = Array.Empty<int>(), links = Array.Empty<int>() }));
                             var entitiesPage = page.GetProperty("entities");
                             var linksPage = page.GetProperty("links");
-                            allEntities.AddRange(entitiesPage.EnumerateArray());
-                            allLinks.AddRange(linksPage.EnumerateArray());
+                            var entityRows = entitiesPage.EnumerateArray().ToArray();
+                            var linkRows = linksPage.EnumerateArray().ToArray();
+                            if (!AstatRadon.Core.Diagnostics.ReportGuidPage.TryAccept(allEntities, entityRows) ||
+                                !AstatRadon.Core.Diagnostics.ReportGuidPage.TryAccept(allLinks, linkRows))
+                            {
+                                unavailableSections.Add("matrix");
+                                matrixTruncated = false;
+                                break;
+                            }
+                            allEntities.AddRange(entityRows);
+                            allLinks.AddRange(linkRows);
                             matrixTruncated = entitiesPage.GetArrayLength() == 200 || linksPage.GetArrayLength() == 200;
                         }
                         var matrix = JsonSerializer.SerializeToElement(new { entities = allEntities, links = allLinks });
