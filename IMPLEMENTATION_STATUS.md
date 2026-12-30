@@ -3697,3 +3697,5 @@ HYDRA review imports now enforce a byte limit and strict UTF-8, reject duplicate
 HYDRA positions graph nodes by dependency depth. Independent steps share a row, and directed predecessors appear above successors. Core and Desktop builds succeeded. Smoke tests cover branching and independent steps.
 
 NEMESIS records whether a manual review occurred before, at or after its scheduled deadline. The timing appears in the handoff and plan comparison. Core build succeeded. Full CI verification pending.
+
+SPECTRE comparison now identifies each limitation, including truncated timelines, in the desktop view and JSON export. Core build succeeded. Regression coverage added.

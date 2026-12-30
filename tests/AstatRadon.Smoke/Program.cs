@@ -566,6 +566,10 @@ Check(comparison.Protocols.Single(p => p.Protocol == "TCP").Difference == -3 &&
     comparison.Protocols.Single(p => p.Protocol == "UDP").Difference == 2 &&
     comparison.BeforePackets == 3 && comparison.AfterPackets == 2 && comparison.Limited,
     "SPECTRE compares protocol totals and flags incomplete captures");
+Check(SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { TrafficTimelineTruncated = true }).Limitations.Count == 1 &&
+      SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { TrafficTimelineTruncated = true }).Limited &&
+      SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { TrafficTimelineTruncated = true }).BeforePackets == 3,
+    "SPECTRE marks comparisons with truncated timelines as limited");
 Check(comparison.BeforePacketsPerSecond == 3.0 / 120 && comparison.AfterPacketsPerSecond == 2.0 / 120,
     "SPECTRE normalizes observed packet rates by each capture span");
 var comparisonExport = SpectreComparisonExport.Create(spectreFixture, spectreFixture,

@@ -3521,7 +3521,7 @@ public sealed class MainWindow : Window
                 var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение захватов",
                     Content = new ScrollViewer { MaxHeight = 420, Content = new TextBlock {
                         Text = $"Пакетов в сводке: {comparison.BeforePackets} → {comparison.AfterPackets}.\n" +
-                            (comparison.Limited ? "Есть ограничения классификации или сводки.\n" : "") +
+                            (comparison.Limited ? string.Join("; ", comparison.Limitations) + "\n" : "") +
                             $"Средняя скорость по наблюдаемому интервалу: {FormatRate(comparison.BeforePacketsPerSecond)} → {FormatRate(comparison.AfterPacketsPerSecond)} пак./с.\n" +
                             "Интервал измеряется от первого до последнего пакета всего захвата. При нулевом интервале скорость неизвестна.\n\n" + rows,
                         TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) } },

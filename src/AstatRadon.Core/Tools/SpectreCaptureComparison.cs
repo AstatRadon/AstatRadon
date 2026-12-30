@@ -8,6 +8,7 @@ public sealed record SpectreProtocolChange(string Protocol, int Before, int Afte
 public sealed record SpectreCaptureComparison(IReadOnlyList<SpectreProtocolChange> Protocols,
     int BeforePackets, int AfterPackets, bool Limited)
 {
+    public IReadOnlyList<string> Limitations { get; init; } = [];
     public double? BeforePacketsPerSecond { get; init; }
     public double? AfterPacketsPerSecond { get; init; }
 }
@@ -32,11 +33,18 @@ public static class SpectreCaptureComparer
             .Order(StringComparer.Ordinal);
         var changes = keys.Select(key => new SpectreProtocolChange(key,
             before.ProtocolCounts.GetValueOrDefault(key), after.ProtocolCounts.GetValueOrDefault(key))).ToArray();
-        return new(changes, before.SummaryPacketCount, after.SummaryPacketCount,
-            before.DistinctSummaryLimitReached || after.DistinctSummaryLimitReached ||
-            before.TruncatedPacketCount > 0 || after.TruncatedPacketCount > 0 ||
-            before.UnclassifiedPacketCount > 0 || after.UnclassifiedPacketCount > 0)
+        var limitations = new List<string>();
+        if (before.DistinctSummaryLimitReached || after.DistinctSummaryLimitReached)
+            limitations.Add("Достигнут лимит различных записей");
+        if (before.TrafficTimelineTruncated || after.TrafficTimelineTruncated)
+            limitations.Add("Временная шкала усечена");
+        if (before.TruncatedPacketCount > 0 || after.TruncatedPacketCount > 0)
+            limitations.Add("Есть обрезанные пакеты");
+        if (before.UnclassifiedPacketCount > 0 || after.UnclassifiedPacketCount > 0)
+            limitations.Add("Есть неклассифицированные пакеты");
+        return new(changes, before.SummaryPacketCount, after.SummaryPacketCount, limitations.Count > 0)
         {
+            Limitations = limitations.AsReadOnly(),
             BeforePacketsPerSecond = Rate(before),
             AfterPacketsPerSecond = Rate(after)
         };

@@ -29,6 +29,7 @@ public static class SpectreComparisonExport
             comparison.BeforePacketsPerSecond,
             comparison.AfterPacketsPerSecond,
             comparison.Limited,
+            limitations = comparison.Limitations,
             protocols = comparison.Protocols.Select(p => new { p.Protocol, p.Before, p.After, p.Difference }),
             limitation = "Rates use observed packet spans. Aggregate differences do not establish an incident."
         }, new JsonSerializerOptions { WriteIndented = true });
