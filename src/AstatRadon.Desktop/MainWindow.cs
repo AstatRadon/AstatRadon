@@ -8830,7 +8830,7 @@ try {
                                     token.ThrowIfCancellationRequested();
                                     var result = await account.RecordBlackOperationsShadowDnsAsync(operation.Id, new BlackOperationsShadowDnsRequest(domain, dnsType, true), token);
                                     token.ThrowIfCancellationRequested();
-                                    var receipt = AstatRadon.Core.Tools.ShadowObservationReceipt.Parse(result);
+                                    var receipt = AstatRadon.Core.Tools.ShadowObservationReceipt.ParseForTarget(result, domain, dnsType);
                                     receipts.Add(receipt);
                                     var change = receipt.ChangeKind;
                                     var hash = receipt.ContentHash;
@@ -8882,7 +8882,7 @@ try {
                                     token.ThrowIfCancellationRequested();
                                     var result = await account.RecordBlackOperationsShadowCertificateAsync(operation.Id, new BlackOperationsShadowCertificateRequest(domain, true), token);
                                     token.ThrowIfCancellationRequested();
-                                    var receipt = AstatRadon.Core.Tools.ShadowObservationReceipt.Parse(result);
+                                    var receipt = AstatRadon.Core.Tools.ShadowObservationReceipt.ParseForTarget(result, domain, "CT");
                                     receipts.Add(receipt);
                                     var change = receipt.ChangeKind;
                                     var hash = receipt.ContentHash;

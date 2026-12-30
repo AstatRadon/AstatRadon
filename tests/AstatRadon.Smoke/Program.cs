@@ -5141,6 +5141,18 @@ finally
     catch (ArgumentException) { }
     try { ShadowSeriesSummary.Describe([receipt with { ObservedAt = default }]); throw new Exception("Missing series timestamp accepted"); }
     catch (ArgumentException) { }
+    using var targetReceipt = System.Text.Json.JsonDocument.Parse(
+        """{"domain":"example.org","type":"A","observedAt":"2026-12-28T12:00:00Z","changeKind":"baseline","contentHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""");
+    Check(ShadowObservationReceipt.ParseForTarget(targetReceipt.RootElement, "EXAMPLE.ORG", "A").ChangeKind == "baseline",
+        "SHADOW receipt matches requested target");
+    try { ShadowObservationReceipt.ParseForTarget(targetReceipt.RootElement, "other.org", "A"); throw new Exception("Wrong domain accepted"); }
+    catch (InvalidDataException) { }
+    try { ShadowObservationReceipt.ParseForTarget(targetReceipt.RootElement, "example.org", "AAAA"); throw new Exception("Wrong type accepted"); }
+    catch (InvalidDataException) { }
+    using var badKind = System.Text.Json.JsonDocument.Parse(
+        """{"observedAt":"2026-12-28T12:00:00Z","changeKind":"unexpected","contentHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""");
+    try { ShadowObservationReceipt.Parse(badKind.RootElement); throw new Exception("Unknown change kind accepted"); }
+    catch (InvalidDataException) { }
     Check(receipt.ContentHash == new string('A', 64),
         "SHADOW receipts normalize valid hashes");
     using var invalidReceipt = System.Text.Json.JsonDocument.Parse("""{"observedAt":"2026-12-28T12:00:00Z","changeKind":"unchanged","contentHash":"invalid"}""");
