@@ -3621,3 +3621,7 @@ Desktop checks the server receipt against the restored material ID, byte count a
 ## Tactical model response validation
 
 Local inference checks the returned model name and completion flag and rejects duplicate JSON fields. Quality 52737838625 and Portable x64 52737838605 passed for b99a73ddcc907a2851e302616993cc88246adb50. Production unchanged.
+
+## Tactical room history boundary
+
+Repeated refreshes retain the oldest unresolved history boundary for a room. Quality 52740584746 and Portable x64 52740584786 passed for 4bb8b5a6ef4c597ae47fc69e3782e934e73a52ff. Production unchanged.
