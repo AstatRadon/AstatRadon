@@ -6575,6 +6575,20 @@ try {
                         while (materialsTruncated && materials.Count < 5000)
                         {
                             var page = await ReadSection("materials", () => account.GetBlackOperationsMaterialPageAsync(operation.Id, materialTime, materialIdCursor), emptyPage);
+                            if (!AstatRadon.Core.Diagnostics.ReportGuidPage.TryAccept(materials, page))
+                            {
+                                unavailableSections.Add("materials");
+                                materialsTruncated = false;
+                                break;
+                            }
+                            if (page.Count == 200 && (!page[^1].TryGetProperty("submittedAt", out var submitted) ||
+                                submitted.ValueKind != JsonValueKind.String || !submitted.TryGetDateTime(out _) ||
+                                !page[^1].GetProperty("id").TryGetGuid(out _)))
+                            {
+                                unavailableSections.Add("materials");
+                                materialsTruncated = false;
+                                break;
+                            }
                             materials.AddRange(page);
                             materialsTruncated = page.Count == 200;
                             if (materialsTruncated)
