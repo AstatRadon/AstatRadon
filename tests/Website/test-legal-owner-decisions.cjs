@@ -9,7 +9,7 @@ for (const language of ['ru', 'en']) {
   const terms = read(`sites/astatradon/src/terms${suffix}/index.html`);
   const privacy = read(`sites/astatradon/src/privacy${suffix}/index.html`);
   for (const page of [terms, privacy]) {
-    assert.match(page, /2026-12-27-draft-3/);
+    assert.match(page, page === privacy ? /2026-12-27-draft-4/ : /2026-12-27-draft-3/);
     assert.match(page, language === 'ru' ? /ЧЕРНОВИК — НЕ УТВЕРЖДЁН И НЕ ДЕЙСТВУЕТ/ : /DRAFT - NOT APPROVED OR IN EFFECT/);
     assert.match(page, language === 'ru' ? /Чехии/ : /Czechia/);
     assert.match(page, /astatradoncommunity@gmail\.com/);
