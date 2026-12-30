@@ -22,6 +22,17 @@ public static class ToolInputGuides
             "recon.ip" => ("IPv4 или IPv6 адрес.", "192.0.2.1"),
             "recon.email" => ("Адрес электронной почты для проверки формата.", "analyst@example.org"),
             "recon.dns" => ("Имя домена для DNS-запроса.", "example.org"),
+            "recon.phone" => ("Номер телефона с кодом страны.", "+12025550123"),
+            "recon.username" => ("Имя пользователя для локальной проверки формата.", "analyst_01"),
+            "security.http-headers" => ("Две строки — HTTPS URL и точное имя хоста разрешённой области.", "https://example.org/\nexample.org"),
+            "security.tls-certificate" => ("Две строки — hostname цели и тот же hostname разрешённой области.", "example.org\nexample.org"),
+            "sha256" or "sha512" or "sha1" or "md5" => ("Текст для вычисления хеша в UTF-8.", "example"),
+            "base64.encode" or "hex.encode" or "url.encode" or "html.encode" or "json.escape" or
+            "unicode" or "utf8" or "analyze" or "trim" or "lines" or "upper" or "lower" =>
+                ("Текст для локальной обработки.", "Hello world"),
+            "url.decode" => ("Процентно-кодированная строка.", "Hello%20world"),
+            "html.decode" => ("Текст с HTML-сущностями.", "&lt;tag&gt;"),
+            "code.template" => ("Название языка для шаблона кода.", "python"),
             _ when !operation.RequiresInput => ("Ввод не требуется.", ""),
             _ => ("Текст для обработки выбранным инструментом.", "")
         };
