@@ -3545,3 +3545,7 @@ Desktop clears authenticated UI before removing saved session files and reports 
 ## Support localization and legal retention review
 
 Desktop Support strings now use application resources. Accessibility and website regression checks follow the resource references. All local website checks passed, as did backup rotation, journal and Nginx retention tests. Quality 52679853820 and Portable x64 52679853892 passed for e736813151a03d0075669974ac5a436affc5c04a. Czech law and the 30-day target are recorded in bilingual drafts. Actual VPS retention and schedule installation remain unverified. Production unchanged.
+
+## Named support resources
+
+All 59 Desktop Support resources have descriptive keys. Resource references and uniqueness were checked. Website regressions, Quality 52681023124 and Portable x64 52681023084 passed for 19647730c7c7929118c53b9da1dcabcec9113729. Production unchanged.
