@@ -283,3 +283,5 @@ No production state changed.
 ## ASTAT BLACK OPS — Локальный манифест Evidence Vault · 2026-12-24
 
 Desktop экспортирует JSON-манифест локальных записей Evidence Vault: имя, зарегистрированный размер, время добавления и ожидаемый SHA-256. Исходный путь не включается, файлы при экспорте не открываются, текущая целостность отдельно не проверяется. Проверка SHA-256 остаётся отдельной операцией. Обновлены описания Digital Forensics на обеих локализациях сайта. Сборка Release прошла без предупреждений и ошибок; публикация на production не выполнялась.
+
+RU/EN BLACK OPS pages describe SPECTRE comparison limitations, HYDRA dependency layout and review files, and NEMESIS review timing. Public source checks passed. Production publication remains separate.
