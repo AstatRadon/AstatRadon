@@ -4619,3 +4619,5 @@ Operation listings support a timestamp and ID cursor. Desktop loads successive p
 Desktop displays ten operations per page and preserves the selected operation when opening a linked record.
 
 HYDRA graph layout now follows directed dependencies, with separate positions for independent steps. Desktop build succeeded. Full CI verification pending.
+
+NEMESIS review results now include timing relative to the scheduled deadline in handoffs and comparisons.

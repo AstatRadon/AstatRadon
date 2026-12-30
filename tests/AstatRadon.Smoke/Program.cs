@@ -3326,6 +3326,12 @@ Check(IncidentResponsePlan.ReviewStatus(null, reviewClock) == "Не назнач
       IncidentResponsePlan.ReviewStatus(reviewDecision, reviewClock) == "Срок наступил" &&
       IncidentResponsePlan.ReviewStatus(reviewDecision, reviewClock.AddSeconds(1)) == "Срок наступил",
       "NEMESIS evaluates review deadlines against an explicit clock");
+var timingPlan = new IncidentResponseDocument(1, "Fixture incident", decidedOptions, reviewDecision);
+Check(IncidentResponsePlan.DescribeReviewTiming(timingPlan) == "Результат не записан" &&
+      IncidentResponsePlan.DescribeReviewTiming(timingPlan with { Review = new(reviewClock.AddMinutes(-1), "confirmed", "Reviewed") }) == "До назначенного срока" &&
+      IncidentResponsePlan.DescribeReviewTiming(timingPlan with { Review = new(reviewClock, "confirmed", "Reviewed") }) == "В назначенный срок" &&
+      IncidentResponsePlan.DescribeReviewTiming(timingPlan with { Review = new(reviewClock.AddMinutes(1), "confirmed", "Reviewed") }) == "После назначенного срока",
+    "NEMESIS reports recorded review timing against the scheduled deadline");
 var timedDecision = decision with { ReviewAtUtc = DateTimeOffset.Parse("2026-12-25T14:00:00+02:00") };
 Check(IncidentResponsePlan.Import(IncidentResponsePlan.Export(new(1, "Fixture incident", decidedOptions, timedDecision))).Decision == timedDecision &&
     IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, timedDecision).Contains("2026-12-25T12:00:00"), "NEMESIS preserves review time and displays UTC");

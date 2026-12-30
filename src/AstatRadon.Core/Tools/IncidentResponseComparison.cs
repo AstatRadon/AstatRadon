@@ -38,6 +38,7 @@ public static class IncidentResponseComparison
         Add("Срок проверки", before.Decision?.ReviewAtUtc?.ToUniversalTime().ToString("O"), after.Decision?.ReviewAtUtc?.ToUniversalTime().ToString("O"));
         Add("Повторная проверка", before.Review is null ? null : IncidentResponsePlan.DescribeReview(before),
             after.Review is null ? null : IncidentResponsePlan.DescribeReview(after));
+        Add("Срок повторной проверки", IncidentResponsePlan.DescribeReviewTiming(before), IncidentResponsePlan.DescribeReviewTiming(after));
         return changes.AsReadOnly();
     }
 }

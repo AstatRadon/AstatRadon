@@ -69,6 +69,17 @@ public static class IncidentResponsePlan
             throw new ArgumentException("Укажите дату ISO 8601 с часовым поясом.", nameof(input));
         return value.ToUniversalTime();
     }
+    /// <summary>Describes the timing of a recorded review relative to its scheduled deadline.</summary>
+    public static string DescribeReviewTiming(IncidentResponseDocument document)
+    {
+        ValidateDocument(document);
+        if (document.Review is not { } review) return "Результат не записан";
+        if (document.Decision?.ReviewAtUtc is not { } deadline) return "Проверка без назначенного срока";
+        var delta = review.ReviewedAtUtc.ToUniversalTime() - deadline.ToUniversalTime();
+        return delta == TimeSpan.Zero ? "В назначенный срок" :
+            delta < TimeSpan.Zero ? "До назначенного срока" : "После назначенного срока";
+    }
+
     /// <summary>Evaluates a recorded review deadline against an explicit clock.</summary>
     public static string ReviewStatus(ResponseDecision? decision, DateTimeOffset now)
     {

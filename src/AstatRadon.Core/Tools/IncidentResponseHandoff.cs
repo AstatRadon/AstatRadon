@@ -33,6 +33,7 @@ public static class IncidentResponseHandoff
         else text.AppendLine("Решение не записано.");
         text.AppendLine("\n## Повторная проверка\n");
         text.AppendLine(ReportMarkdown.Inline(IncidentResponsePlan.DescribeReview(plan)));
+        text.AppendLine(ReportMarkdown.Inline(IncidentResponsePlan.DescribeReviewTiming(plan)));
         text.AppendLine("\nПолномочия и результаты требуют проверки ответственным. Действия не выполнялись.");
         return text.ToString();
     }

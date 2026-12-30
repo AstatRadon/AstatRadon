@@ -5906,6 +5906,7 @@ try {
                 var description = IncidentResponsePlan.DescribeReview(plan);
                 recordedReview = candidate;
                 recordedReviewText.Text = description;
+                recordedReviewText.Text += " · " + IncidentResponsePlan.DescribeReviewTiming(plan);
             }
             catch (ArgumentException ex) { status.Text = ex.Message; }
         }));
