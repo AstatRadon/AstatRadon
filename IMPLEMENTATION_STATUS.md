@@ -3565,3 +3565,7 @@ Smoke checks now validate literal resource lookups, conditional branches, naviga
 ## Report comparison response validation
 
 Desktop rejects duplicate and unexpected comparison response fields, including version metadata. Regression checks cover these cases. Quality 52688674520 and Portable x64 52688674583 passed for 57f89ca7df90cb108f4decebb9abb4a741485d28. Production unchanged.
+
+## Iterative JSON field validation
+
+Duplicate field validation now walks nested JSON iteratively. Regression checks cover 2000 levels with and without duplicates. Quality 52690299780 and Portable x64 52690299816 passed for f69d0d3b86b85acdab275fcb77c39bce15c0fd99. Production unchanged.
