@@ -2035,6 +2035,7 @@ $probe$;
         @{method='Post';route='account/device-trust/revoke';body='{"deviceId":"00000000-0000-0000-0000-000000000001","password":"authorization probe"}'},
         @{method='Post';route='account/device-trust/revoke-all';body='{"password":"authorization probe"}'},
         @{method='Post';route='account/revoke-all'},
+        @{method='Post';route='account/delete';body='{}'},
         @{method='Get';route='account/profile'},
         @{method='Put';route='account/profile';body='{}'},
         @{method='Get';route='account/notifications'},
