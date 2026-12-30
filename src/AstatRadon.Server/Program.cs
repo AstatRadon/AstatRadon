@@ -494,6 +494,23 @@ if (args.Contains("--migrate"))
             PRIMARY KEY(operation,task,depends_on),
             CHECK(task<>depends_on));
         ALTER TABLE astatradon.black_ops_operation_task_dependencies ADD COLUMN IF NOT EXISTS template_protected boolean NOT NULL DEFAULT false;
+        -- Composite references enforce operation isolation even for direct database writes.
+        CREATE UNIQUE INDEX IF NOT EXISTS black_ops_tasks_operation_id_unique
+            ON astatradon.black_ops_operation_tasks(operation,id);
+        DO $$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='astatradon.black_ops_operation_task_dependencies'::regclass AND conname='black_ops_dependency_task_scope_fk') THEN
+                ALTER TABLE astatradon.black_ops_operation_task_dependencies
+                    ADD CONSTRAINT black_ops_dependency_task_scope_fk FOREIGN KEY(operation,task)
+                    REFERENCES astatradon.black_ops_operation_tasks(operation,id) ON DELETE CASCADE NOT VALID;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='astatradon.black_ops_operation_task_dependencies'::regclass AND conname='black_ops_dependency_parent_scope_fk') THEN
+                ALTER TABLE astatradon.black_ops_operation_task_dependencies
+                    ADD CONSTRAINT black_ops_dependency_parent_scope_fk FOREIGN KEY(operation,depends_on)
+                    REFERENCES astatradon.black_ops_operation_tasks(operation,id) ON DELETE CASCADE NOT VALID;
+            END IF;
+        END $$;
+        ALTER TABLE astatradon.black_ops_operation_task_dependencies VALIDATE CONSTRAINT black_ops_dependency_task_scope_fk;
+        ALTER TABLE astatradon.black_ops_operation_task_dependencies VALIDATE CONSTRAINT black_ops_dependency_parent_scope_fk;
         CREATE INDEX IF NOT EXISTS black_ops_task_dependencies_prerequisite ON astatradon.black_ops_operation_task_dependencies(operation,depends_on,task);
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_report_versions (
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,

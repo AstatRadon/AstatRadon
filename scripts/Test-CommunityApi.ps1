@@ -1257,6 +1257,27 @@ $probe$;
     Assert-Status $crossOperationDependency 400 'A task cannot depend on a task from another operation'
     if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND task='$taskId' AND depends_on='$secondTaskId'") -ne '0'){throw 'Cross-operation dependency probe created a dependency.'}
     Write-Output 'PASS cross-operation task identifiers cannot create prerequisite edges'
+    $dependencyScopeProbe=@"
+DO \$probe\$
+BEGIN
+    BEGIN
+        INSERT INTO astatradon.black_ops_operation_task_dependencies(operation,task,depends_on,created_by)
+        VALUES('$operationId','$taskId','$secondTaskId','$otherFixtureId');
+        RAISE EXCEPTION 'Cross-operation prerequisite was accepted by the database';
+    EXCEPTION WHEN foreign_key_violation THEN NULL;
+    END;
+    BEGIN
+        INSERT INTO astatradon.black_ops_operation_task_dependencies(operation,task,depends_on,created_by)
+        VALUES('$operationId','$secondTaskId','$taskId','$otherFixtureId');
+        RAISE EXCEPTION 'Cross-operation task was accepted by the database';
+    EXCEPTION WHEN foreign_key_violation THEN NULL;
+    END;
+END
+\$probe\$;
+"@
+    Invoke-Sql $dependencyScopeProbe
+    Write-Output 'PASS PostgreSQL enforces both task dependency operation scopes'
+
     $memberTasks=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/tasks") -SkipCertificateCheck -Headers $outsiderHeaders)
     if(@($memberTasks|Where-Object{$_.id -eq $taskId -and $_.assignedTo -eq $outsiderFixtureId -and $_.status -eq 'open' -and [Math]::Abs(([DateTimeOffset]$_.dueAt-[DateTimeOffset]$taskDueAt).TotalSeconds) -lt 1}).Count -ne 1){throw 'Assigned operation member could not read the task assignment and UTC deadline.'}
     $nonLeadDueAt=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/due-date") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{dueAt=$null;reason='Assigned member cannot change task deadline'}|ConvertTo-Json -Compress)
