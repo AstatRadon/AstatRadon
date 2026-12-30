@@ -10334,7 +10334,7 @@ try {
                         if (next.SelectedItem is not ComboBoxItem selected || selected.Tag is not string statusKey) { status.Text = "Выберите следующий статус."; return; }
                         try
                         {
-                            await account.SetBlackOperationsStatusAsync(operation.Id, statusKey, reason.Text.Trim());
+                            await account.SetBlackOperationsStatusAsync(operation.Id, statusKey, reason.Text.Trim(), operation.UpdatedAt);
                             status.Text = "Статус изменён; действие добавлено в историю операции.";
                             await LoadOperations();
                         }

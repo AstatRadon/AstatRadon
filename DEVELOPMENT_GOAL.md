@@ -4603,3 +4603,7 @@ Added a local Markdown handoff preview and export with the serialized plan hash 
 ## ASTAT BLACK OPS — Arsenal recipe export
 
 Structured recipe exports now include step identifiers and input/output lengths. Regression checks added. Production unchanged.
+
+## ASTAT BLACK OPS — Operation status concurrency
+
+Operation status changes require the current update timestamp, checked under the operation row lock. Stale requests receive a conflict. PostgreSQL regression coverage added.

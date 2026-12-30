@@ -99,6 +99,13 @@ function Read-Sql([string]$Sql) {
         return [string]$result
     } finally { Remove-Item -LiteralPath $sqlFile -Force -ErrorAction SilentlyContinue }
 }
+function New-OperationStatusBody([string]$Status,[string]$Reason,[string]$Version = '') {
+    if (!$Version) {
+        $Version=Read-Sql "SELECT replace(to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS.US'),' ','T') || 'Z' FROM astatradon.black_ops_operations WHERE id='$operationId'"
+    }
+    return @{status=$Status;reason=$Reason;expectedUpdatedAt=$Version}|ConvertTo-Json -Compress
+}
+
 function Assert-Status($Response,[int]$Expected,[string]$Name) {
     if([int]$Response.StatusCode -ne $Expected){throw "$Name returned HTTP $($Response.StatusCode), expected $Expected."}
     Write-Output "PASS $Name ($Expected)"
@@ -645,7 +652,7 @@ $probe$;
     Write-Output 'PASS BLACK OPS cross-operation task and material identifiers remain bound to their owning operation'
     $historyBefore=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($historyBefore|Where-Object{$_.action -eq 'operation_created'}).Count -ne 1){throw 'Operation creation was not recorded in its history.'}
-    $blockedActivation=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Attempt without approval'}|ConvertTo-Json -Compress)
+    $blockedActivation=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'active' 'Attempt without approval')
     Assert-Status $blockedActivation 409 'BLACK OPS draft activation requires an independent approval'
     if(($blockedActivation.Content|ConvertFrom-Json).error -ne 'approval_required'){throw 'Unapproved activation returned the wrong conflict reason.'}
     $approvalCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='Review the scope and authorization evidence before activation'}|ConvertTo-Json -Compress)
@@ -677,7 +684,7 @@ $probe$;
     $rejectedApprovalId=[string]($duplicateApproval.Content|ConvertFrom-Json).id
     $rejectedApproval=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals/$rejectedApprovalId/decision") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{decision='rejected';reason='Scope needs narrower and clearer boundaries'}|ConvertTo-Json -Compress)
     Assert-Status $rejectedApproval 200 'BLACK OPS reviewer can reject a subsequent approval request'
-    $staleApprovalActivation=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Must not rely on an older approval'}|ConvertTo-Json -Compress)
+    $staleApprovalActivation=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'active' 'Must not rely on an older approval')
     Assert-Status $staleApprovalActivation 409 'BLACK OPS activation cannot rely on an older approval after the latest request was rejected'
     if(($staleApprovalActivation.Content|ConvertFrom-Json).error -ne 'approval_required'){throw 'Activation accepted or misclassified a stale approval after the latest review was rejected.'}
     $finalApproval=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='Revised boundaries have now been reviewed for activation'}|ConvertTo-Json -Compress)
@@ -687,38 +694,41 @@ $probe$;
     Assert-Status $finalDecision 200 'BLACK OPS reviewer can approve the latest request'
     Invoke-Sql "UPDATE astatradon.black_ops_access SET changed_at=changed_at+interval '1 day' WHERE account=(SELECT requested_by FROM astatradon.black_ops_operation_approvals WHERE id='$finalApprovalId')"
     try {
-        $staleRequester=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Requester authorization changed'}|ConvertTo-Json -Compress)
+        $staleRequester=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'active' 'Requester authorization changed')
         Assert-Status $staleRequester 409 'Activation rejects a request made before an access change'
     } finally {
         Invoke-Sql "UPDATE astatradon.black_ops_access SET changed_at=changed_at-interval '1 day' WHERE account=(SELECT requested_by FROM astatradon.black_ops_operation_approvals WHERE id='$finalApprovalId')"
     }
     Invoke-Sql "UPDATE astatradon.black_ops_access SET enabled=false WHERE account='$outsiderFixtureId'"
     try {
-        $revokedReviewerActivation=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Reviewer access was revoked'}|ConvertTo-Json -Compress)
+        $revokedReviewerActivation=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'active' 'Reviewer access was revoked')
         Assert-Status $revokedReviewerActivation 409 'Activation rejects a reviewer whose access was revoked'
         if(($revokedReviewerActivation.Content|ConvertFrom-Json).error -ne 'approval_required'){throw 'Revoked reviewer approval was misclassified.'}
     } finally {
         Invoke-Sql "UPDATE astatradon.black_ops_access SET enabled=true WHERE account='$outsiderFixtureId'"
     }
     $statusBody=@{status='active';reason='Approved test transition'}|ConvertTo-Json -Compress
-    $statusChanged=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $statusBody
+    $statusChanged=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'active' 'Approved test transition')
     Assert-Status $statusChanged 200 'BLACK OPS lead can move a draft operation to active'
-    $pausedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='paused';reason='Pause for reviewer access regression'}|ConvertTo-Json -Compress)
+    $staleStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'paused' 'Reject stale operation version' '2000-01-01T00:00:00Z')
+    Assert-Status $staleStatus 409 'Operation status rejects stale versions'
+    if (($staleStatus.Content|ConvertFrom-Json).error -ne 'operation_changed_reload_required') { throw 'Unexpected stale operation conflict.' }
+    $pausedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'paused' 'Pause for reviewer access regression')
     Assert-Status $pausedStatus 200 'Operation can be paused'
     Invoke-Sql "UPDATE astatradon.black_ops_access SET enabled=false WHERE account='$outsiderFixtureId'"
     try {
-        $resumeDenied=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Reviewer no longer authorized'}|ConvertTo-Json -Compress)
+        $resumeDenied=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'active' 'Reviewer no longer authorized')
         Assert-Status $resumeDenied 409 'Resumption rejects revoked reviewer'
         if(($resumeDenied.Content|ConvertFrom-Json).error -ne 'approval_required'){throw 'Unexpected resume conflict.'}
     } finally { Invoke-Sql "UPDATE astatradon.black_ops_access SET enabled=true,changed_at=clock_timestamp() WHERE account='$outsiderFixtureId'" }
-    $oldApprovalResume=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Old approval must remain invalid after access changes'}|ConvertTo-Json -Compress)
+    $oldApprovalResume=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'active' 'Old approval must remain invalid after access changes')
     Assert-Status $oldApprovalResume 409 'Restoring access does not revive old approval'
     $resumeApproval=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='Request fresh review before resumption'}|ConvertTo-Json -Compress)
     Assert-Status $resumeApproval 201 'Paused operation accepts a fresh approval request'
     $resumeApprovalId=[string]($resumeApproval.Content|ConvertFrom-Json).id
     $resumeDecision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals/$resumeApprovalId/decision") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{decision='approved';reason='Review after access restoration completed'}|ConvertTo-Json -Compress)
     Assert-Status $resumeDecision 200 'Reviewer can approve resumption'
-    $resumedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Reviewer access restored for fixture'}|ConvertTo-Json -Compress)
+    $resumedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'active' 'Reviewer access restored for fixture')
     Assert-Status $resumedStatus 200 'Operation resumes with eligible reviewer'
     $terminalAuthorizationBody=@{commandKey='sha256';scopeFingerprint=$terminalFingerprint}|ConvertTo-Json -Compress
     $terminalAuthorized=Invoke-WebRequest ($base+"black-ops/operations/$operationId/terminal-authorizations") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $terminalAuthorizationBody
@@ -1869,13 +1879,13 @@ END
     $unfinishedTaskResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Closure gate task';description='Must be resolved before closure';priority=1}|ConvertTo-Json -Compress)
     Assert-Status $unfinishedTaskResponse 201 'BLACK OPS lead can create a task for closure-gate probe'
     $unfinishedTaskId=([string]($unfinishedTaskResponse.Content|ConvertFrom-Json).id)
-    $closeWithUnfinished=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='closed';reason='Attempt closure while task is unresolved'}|ConvertTo-Json -Compress)
+    $closeWithUnfinished=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'closed' 'Attempt closure while task is unresolved')
     Assert-Status $closeWithUnfinished 409 'BLACK OPS cannot close an operation with unresolved tasks'
     if(([string]($closeWithUnfinished.Content|ConvertFrom-Json).error) -ne 'black_ops_tasks_not_resolved'){throw 'Unresolved-task closure denial returned an unexpected reason.'}
     $cancelUnfinished=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$unfinishedTaskId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Cancel task after confirming scope change'}|ConvertTo-Json -Compress)
     Assert-Status $cancelUnfinished 200 'BLACK OPS lead can cancel an unresolved task before closure'
     $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
-    $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $closedStatusBody
+    $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'closed' 'Complete the integration transition')
     Assert-Status $closedStatus 200 'BLACK OPS lead can close an active operation'
     $closedReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content='Late report';reason='Closed operation report denial';expectedVersion=2}|ConvertTo-Json -Compress)
     Assert-Status $closedReport 403 'Closed operation rejects new report versions'
@@ -1892,7 +1902,7 @@ END
     $closedSurfaceWrite=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assetType='service';identifier='closed.example:443';details='This write must be rejected after operation closure.';scopeReference='Loopback test container only';classification='fact';confidence=1;sourceReference='fixture:closed'}|ConvertTo-Json -Compress)
     Assert-Status $closedSurfaceWrite 403 'Closed operation rejects Attack Surface inventory writes'
     $invalidStatusBody=@{status='active';reason='Invalid transition from closed'}|ConvertTo-Json -Compress
-    $invalidStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $invalidStatusBody
+    $invalidStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'active' 'Invalid transition from closed')
     Assert-Status $invalidStatus 409 'BLACK OPS rejects an invalid operation status transition'
     $historyAfter=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($historyAfter|Where-Object{$_.action -eq 'status_changed'}).Count -lt 1){throw 'Operation status changes were not recorded in its history.'}

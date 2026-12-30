@@ -5477,15 +5477,23 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
     string? currentStatus;
+    DateTime? currentUpdatedAt;
     await using (var current = new NpgsqlCommand("""
-        SELECT o.status FROM astatradon.black_ops_operations o
+        SELECT o.status,o.updated_at FROM astatradon.black_ops_operations o
         JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 AND m.member_role='lead'
         WHERE o.id=$1 FOR UPDATE OF o
         """, connection, transaction)) {
         Add(current, operationId, accountId.Value);
-        currentStatus = await current.ExecuteScalarAsync(ct) as string;
+        await using var reader = await current.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return Results.StatusCode(403);
+        currentStatus = reader.GetString(0);
+        currentUpdatedAt = reader.GetDateTime(1).ToUniversalTime();
     }
     if (currentStatus is null) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (request.ExpectedUpdatedAt is not { } expected)
+        return Results.BadRequest(new { error = "expected_operation_version_required" });
+    if (expected.UtcDateTime != currentUpdatedAt)
+        return Results.Conflict(new { error = "operation_changed_reload_required" });
     var allowedTransition = (currentStatus, nextStatus) is
         ("draft", "active") or ("draft", "closed") or
         ("active", "paused") or ("active", "closed") or
@@ -6599,7 +6607,7 @@ record AdminReauthenticationRequest(string? ReauthPassword,string? ReauthTotpCod
 record BlackOperationsAccessRequest(Guid AccountId,bool Enabled,string? Reason,string? ReauthPassword,string? ReauthTotpCode);
 record BlackOperationsPermissionsRequest(Guid AccountId,string[]? Permissions,string? Reason,string? ReauthPassword,string? ReauthTotpCode);
 record BlackOperationsCreateRequest(string? Title,string? Objective,string? AuthorizedScope,string? AuthorizationBasis,int Priority);
-record BlackOperationsStatusRequest(string? Status,string? Reason);
+record BlackOperationsStatusRequest(string? Status,string? Reason,DateTimeOffset? ExpectedUpdatedAt = null);
 record BlackOperationsReportVersionRequest(string? Content,string? Reason,int? ExpectedVersion = null);
 record BlackOperationsMessageRequest(string? Body,string? Room,Guid? MaterialId = null);
 record BlackOperationsMemberRequest(string? AccountIdentifier,string? Role,string? Reason);
