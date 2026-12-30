@@ -3541,3 +3541,7 @@ The deletion endpoint now uses the bounded authentication rate limiter. Quality 
 ## Local session cleanup after deletion
 
 Desktop clears authenticated UI before removing saved session files and reports local cleanup failures after server deletion. Both session file deletions are attempted. Quality 52667548908 and Portable x64 52667548937 passed for 01e50087f84e3959e594f2bec97f3e9d7cc37968. Production unchanged.
+
+## Support localization and legal retention review
+
+Desktop Support strings now use application resources. Accessibility and website regression checks follow the resource references. All local website checks passed, as did backup rotation, journal and Nginx retention tests. Quality 52679853820 and Portable x64 52679853892 passed for e736813151a03d0075669974ac5a436affc5c04a. Czech law and the 30-day target are recorded in bilingual drafts. Actual VPS retention and schedule installation remain unverified. Production unchanged.

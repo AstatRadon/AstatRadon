@@ -4481,3 +4481,7 @@ The deletion endpoint now uses the bounded authentication rate limiter. Quality 
 ## Local session cleanup after deletion
 
 Desktop clears authenticated UI before removing saved session files and reports local cleanup failures after server deletion. Both session file deletions are attempted. Quality 52667548908 and Portable x64 52667548937 passed for 01e50087f84e3959e594f2bec97f3e9d7cc37968. Production unchanged.
+
+## Поддержка Desktop — языковые ресурсы
+
+Тексты интерфейса поддержки перенесены в ресурсы приложения. Проверки доступности и выбора приоритетов учитывают эти ресурсы. GitHub Quality 52679853820 и Portable x64 52679853892 прошли для e736813151a03d0075669974ac5a436affc5c04a. Выбор права Чехии и целевого срока 30 дней отражён в правовых черновиках. Проверка действующей инфраструктуры остаётся открытой. Production не изменялся.
