@@ -3645,3 +3645,7 @@ Report generation checks that custody responses identify the requested material 
 ## ASTAT BLACK OPS — Arsenal input guidance
 
 Russian input guides now cover text transformations, hashes, local format checks and network security scope fields. Network guides show both required lines. Smoke coverage added; final CI pending. Production unchanged.
+
+## ASTAT BLACK OPS — Transfer report pages
+
+Report transfer history rejects invalid or repeated destination IDs before accepting a page. Smoke tests check atomic rejection of overlapping pages. CI verification pending. Production unchanged.
