@@ -4625,3 +4625,5 @@ NEMESIS review results now include timing relative to the scheduled deadline in 
 SPECTRE comparison lists the reasons for incomplete observations in the interface and exported report.
 
 Workflow task pages validate identifiers atomically and flag capped results for incomplete analysis.
+
+Local forensic timeline review now identifies duplicates, conflicting descriptions and gaps without inferring missing activity.

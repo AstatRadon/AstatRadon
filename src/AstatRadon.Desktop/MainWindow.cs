@@ -1550,6 +1550,23 @@ public sealed class MainWindow : Window
             var parts = note.Title.Split(" · ", 3, StringSplitOptions.TrimEntries);
             if (parts.Length == 3 && DateTimeOffset.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at)) events.Add((at, note));
         }
+        body.Children.Add(Button("Проверить временную шкалу", async () =>
+        {
+            try
+            {
+                var review = ForensicTimelineReview.Analyze(events.Select(x => new ImportedTimelineEvent(
+                    x.Time, x.Note.Title.Split(" · ", 3, StringSplitOptions.TrimEntries)[2], x.Note.Content, x.Note.UpdatedAt)), TimeSpan.FromHours(1));
+                var lines = new List<string> { $"Событий: {review.EventCount} · повторов: {review.DuplicateCount}",
+                    "Интервал без записей от одного часа не доказывает отсутствие событий." };
+                lines.AddRange(review.Gaps.Select(g => $"Пробел UTC · {g.FromUtc:O} — {g.ToUtc:O}"));
+                lines.AddRange(review.Conflicts.Select(c => $"Разные описания · {c.TimeUtc:O} · {c.Summary} · вариантов: {c.Variants}"));
+                await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка временной шкалы",
+                    Content = new ScrollViewer { MaxHeight = 450, Content = new TextBlock { Text = string.Join("\n", lines),
+                        TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
+                    CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+            }
+            catch (Exception ex) { status.Text = "Не удалось проверить шкалу: " + Explain(ex); }
+        }));
         body.Children.Add(Button("Экспортировать временную шкалу JSON", async () =>
         {
             try

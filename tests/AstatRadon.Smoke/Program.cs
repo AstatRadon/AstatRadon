@@ -944,6 +944,15 @@ try
 }
 catch (ArgumentException) { ambiguousTimelineRejected = true; }
 Check(ambiguousTimelineRejected, "Forensic timeline rejects timestamps without explicit time zones");
+var reviewEvents = new[] {
+    new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "A", "source 1"),
+    new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "A", "source 1"),
+    new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "A", "source 2"),
+    new ImportedTimelineEvent(DateTimeOffset.UnixEpoch.AddHours(2), "B", "source 3") };
+var timelineReview = ForensicTimelineReview.Analyze(reviewEvents, TimeSpan.FromHours(1));
+Check(timelineReview.DuplicateCount == 1 && timelineReview.Conflicts.Count == 1 &&
+      timelineReview.Conflicts[0].Variants == 2 && timelineReview.Gaps.Single().Duration == TimeSpan.FromHours(2),
+    "Forensic timeline identifies duplicate entries, conflicting sources and gaps");
 var timelineExport = ForensicTimelineImport.Export(timelineEvents, DateTimeOffset.UnixEpoch);
 Check(ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(timelineExport)).SequenceEqual(timelineEvents),
     "Timeline export round trips event times, summaries and sources");
