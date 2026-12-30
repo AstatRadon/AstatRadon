@@ -934,6 +934,14 @@ try
     throw new InvalidOperationException("Duplicate backup fields accepted.");
 }
 catch (InvalidDataException) { }
+var extraVaultEnvelope = JsonNode.Parse(vaultBackup)!.AsObject();
+extraVaultEnvelope["unexpected"] = true;
+try
+{
+    BlackVaultBackup.Open(Encoding.UTF8.GetBytes(extraVaultEnvelope.ToJsonString()), "long test password");
+    throw new InvalidOperationException("Unexpected backup fields accepted.");
+}
+catch (InvalidDataException) { }
 var vaultOpened = BlackVaultBackup.Open(vaultBackup, "long test password");
 Check(vaultOpened.Operation == vaultOperation && vaultOpened.Material == vaultMaterial && vaultOpened.Content.SequenceEqual(vaultFixture) && vaultOpened.Sha256 == vaultDigest, "Black Vault backup round-trips identity and verified content");
 CryptographicOperations.ZeroMemory(vaultOpened.Content);

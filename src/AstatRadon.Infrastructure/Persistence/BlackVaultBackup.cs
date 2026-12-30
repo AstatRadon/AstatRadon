@@ -68,6 +68,9 @@ public static class BlackVaultBackup
         if (envelopeDocument.RootElement.ValueKind != JsonValueKind.Object ||
             !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(envelopeDocument.RootElement))
             throw new InvalidDataException("Duplicate or invalid backup fields.");
+        var envelopeFields = envelopeDocument.RootElement.EnumerateObject().Select(field => field.Name).ToHashSet(StringComparer.Ordinal);
+        if (!envelopeFields.SetEquals(["Version", "Salt", "Nonce", "Tag", "Ciphertext"]))
+            throw new InvalidDataException("Unexpected or missing backup envelope fields.");
         var envelope = envelopeDocument.RootElement.Deserialize<Envelope>() ?? throw new InvalidDataException("Invalid backup.");
         if (envelope.Version != 1 || envelope.Salt is not { Length: 16 } || envelope.Nonce is not { Length: 12 } ||
             envelope.Tag is not { Length: 16 } || envelope.Ciphertext is not { Length: > 0 and <= MaxPayload })
@@ -82,6 +85,9 @@ public static class BlackVaultBackup
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root))
                 throw new InvalidDataException("Duplicate or invalid backup payload fields.");
+            var payloadFields = root.EnumerateObject().Select(field => field.Name).ToHashSet(StringComparer.Ordinal);
+            if (!payloadFields.SetEquals(["operation", "material", "fileName", "content", "sha256"]))
+                throw new InvalidDataException("Unexpected or missing backup payload fields.");
             var hash = root.GetProperty("sha256").GetString() ?? "";
             var operation = root.GetProperty("operation").GetGuid();
             var material = root.GetProperty("material").GetGuid();
