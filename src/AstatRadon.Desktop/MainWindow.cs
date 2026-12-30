@@ -10631,9 +10631,9 @@ try {
                 if (!vm.IsOwner)
                     body.Children.Add(Button("Удалить аккаунт", async () =>
                     {
-                        var confirmation = new TextBox { PlaceholderText = "Введите имя аккаунта", MaxLength = 32 };
-                        var password = new PasswordBox { PlaceholderText = "Пароль аккаунта", MaxLength = 256 };
-                        var factor = new TextBox { PlaceholderText = "Код MFA или резервный код", MaxLength = 64 };
+                        var confirmation = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Введите имя аккаунта", MaxLength = 32 };
+                        var password = new PasswordBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Пароль аккаунта", MaxLength = 256 };
+                        var factor = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Код MFA или резервный код", MaxLength = 64 };
                         var fields = new StackPanel { Spacing = 8 };
                         fields.Children.Add(new TextBlock { Text = $"Удаление необратимо. Для подтверждения введите {vm.UserName} и пароль. При включённой MFA укажите свежий код.", TextWrapping = TextWrapping.Wrap });
                         fields.Children.Add(confirmation); fields.Children.Add(password); fields.Children.Add(factor);
