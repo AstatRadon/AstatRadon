@@ -4549,3 +4549,7 @@ The server rejects DNS provider responses with a missing, duplicate or mismatche
 ## Report reason nullability
 
 The validated report reason is explicitly non-null at the database boundary. Server Release build passed without warnings. Quality 52727774606 and Portable x64 52727774663 passed for a77bcabbc41f068d372b26acc660fb45c066d02d. Production unchanged.
+
+## Black Vault backup format validation
+
+Backup import rejects unexpected or missing envelope and payload fields. Local Smoke was interrupted during compilation. Quality 52731283758 and Portable x64 52731283641 passed for 85388d40dfa98eb46cfa1932c9df9acb33804fff. Production unchanged.
