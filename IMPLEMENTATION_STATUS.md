@@ -3617,3 +3617,7 @@ Backup import rejects unexpected or missing envelope and payload fields. Local S
 ## Black Vault restore receipt
 
 Desktop checks the server receipt against the restored material ID, byte count and SHA-256. A mismatch prompts review before retrying. Quality 52734448162 and Portable x64 52734448200 passed for 6b19e3b3ac8fbb74004bee57197fb92c84cffc9e. Production unchanged.
+
+## Tactical model response validation
+
+Local inference checks the returned model name and completion flag and rejects duplicate JSON fields. Quality 52737838625 and Portable x64 52737838605 passed for b99a73ddcc907a2851e302616993cc88246adb50. Production unchanged.
