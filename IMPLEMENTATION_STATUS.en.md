@@ -374,3 +374,5 @@ Russian input guides now cover text transformations, hashes, local format checks
 ## ASTAT BLACK OPS — Transfer report pages
 
 Report transfer history rejects invalid or repeated destination IDs before accepting a page. Smoke tests check atomic rejection of overlapping pages. CI verification pending. Production unchanged.
+
+История передач в Desktop использует ту же проверку страниц, что и отчёт. При повторном или некорректном ID загрузка останавливается.
