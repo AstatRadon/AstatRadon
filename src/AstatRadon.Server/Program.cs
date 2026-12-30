@@ -5142,7 +5142,7 @@ app.MapPut("/black-ops/operations/{operationId:guid}", async (Guid operationId, 
     }
     await using (var update = new NpgsqlCommand("""
         UPDATE astatradon.black_ops_operations SET title=$2,objective=$3,authorized_scope=$4,
-          authorization_basis=$5,priority=$6,updated_at=now() WHERE id=$1
+          authorization_basis=$5,priority=$6,updated_at=greatest(clock_timestamp(),updated_at+interval '1 microsecond') WHERE id=$1
         """, connection, transaction)) {
         Add(update, operationId, title, objective, scope, basis, (short)request.Priority);
         await update.ExecuteNonQueryAsync(ct);
@@ -5554,7 +5554,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
         Add(approval,operationId); if(await approval.ExecuteScalarAsync(ct) is not Guid)return Results.Conflict(new{error="approval_required"});
     }
     await using (var update = new NpgsqlCommand("""
-        UPDATE astatradon.black_ops_operations SET status=$2,updated_at=now() WHERE id=$1
+        UPDATE astatradon.black_ops_operations SET status=$2,updated_at=greatest(clock_timestamp(),updated_at+interval '1 microsecond') WHERE id=$1
         """, connection, transaction)) {
         Add(update, operationId, nextStatus);
         await update.ExecuteNonQueryAsync(ct);

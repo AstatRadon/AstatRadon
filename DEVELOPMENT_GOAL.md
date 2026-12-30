@@ -4607,3 +4607,5 @@ Structured recipe exports now include step identifiers and input/output lengths.
 ## ASTAT BLACK OPS — Operation status concurrency
 
 Operation status changes require the current update timestamp, checked under the operation row lock. Stale requests receive a conflict. PostgreSQL regression coverage added.
+
+Operation version timestamps now advance monotonically by at least one microsecond under the row lock. The integration suite checks advancement.

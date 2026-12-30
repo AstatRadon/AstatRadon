@@ -708,8 +708,12 @@ $probe$;
         Invoke-Sql "UPDATE astatradon.black_ops_access SET enabled=true WHERE account='$outsiderFixtureId'"
     }
     $statusBody=@{status='active';reason='Approved test transition'}|ConvertTo-Json -Compress
+    $beforeStatusVersion=Read-Sql "SELECT extract(epoch from updated_at) FROM astatradon.black_ops_operations WHERE id='$operationId'"
     $statusChanged=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'active' 'Approved test transition')
     Assert-Status $statusChanged 200 'BLACK OPS lead can move a draft operation to active'
+    $afterStatusVersion=Read-Sql "SELECT extract(epoch from updated_at) FROM astatradon.black_ops_operations WHERE id='$operationId'"
+    if ([decimal]::Parse($afterStatusVersion,[Globalization.CultureInfo]::InvariantCulture) -le [decimal]::Parse($beforeStatusVersion,[Globalization.CultureInfo]::InvariantCulture)) { throw 'Operation version did not advance.' }
+
     $staleStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'paused' 'Reject stale operation version' '2000-01-01T00:00:00Z')
     Assert-Status $staleStatus 409 'Operation status rejects stale versions'
     if (($staleStatus.Content|ConvertFrom-Json).error -ne 'operation_changed_reload_required') { throw 'Unexpected stale operation conflict.' }
