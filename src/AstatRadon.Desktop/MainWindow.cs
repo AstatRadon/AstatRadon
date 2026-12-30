@@ -6320,7 +6320,8 @@ try {
                         // Reset the cache so backwards pagination can fill the gap.
                         if (previouslyViewed && RoomHistoryGap.MayHaveGap(previous, messages.Count, messages.Count > 0 ? messages[0].GetProperty("id").GetInt64() : 0))
                         {
-                            gapsByRoom[roomName] = previous;
+                            // Keep the oldest unresolved boundary, but reload pages after a new gap.
+                            gapsByRoom[roomName] = gapsByRoom.TryGetValue(roomName, out var boundary) ? Math.Min(boundary, previous) : previous;
                             cachedByRoom.Remove(roomName);
                         }
                         if (!cachedByRoom.TryGetValue(roomName, out var cached))
