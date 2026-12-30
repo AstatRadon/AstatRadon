@@ -4573,3 +4573,7 @@ Desktop rejects missing or repeated approval IDs before merging a report page. A
 ## ASTAT BLACK OPS — Report page validation
 
 Desktop validates unique non-empty IDs in approval, surface and material pages before merging them into the report. Invalid pages mark the section unavailable. Material cursors are checked before use. Portable x64 passed for 2792d219771a9f0f3c4c646153cd9bc6767dca60; Windows quality verification is pending. Production unchanged.
+
+## ASTAT BLACK OPS — Report pagination validation
+
+Desktop validates unique IDs in report matrix, material and inventory pages. History pages require strictly descending positive IDs before cursor use. Regression checks added; final Windows verification pending. Production unchanged.
