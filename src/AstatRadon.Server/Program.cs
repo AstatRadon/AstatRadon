@@ -2281,6 +2281,9 @@ app.MapPost("/auth/device/login",async(HttpContext ctx,DeviceTrustLoginRequest r
 });
 app.MapPost("/account/delete", async (HttpContext ctx, DeleteAccountRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
+    var authorization = ctx.Request.Headers.Authorization.ToString();
+    if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50)
+        return Results.Unauthorized();
     if (string.IsNullOrEmpty(request.Password) || request.Password.Length > 256 ||
         string.IsNullOrEmpty(request.Confirmation) || request.Confirmation.Length > 32)
         return Results.BadRequest();
