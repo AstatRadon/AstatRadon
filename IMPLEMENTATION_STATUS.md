@@ -3561,3 +3561,7 @@ Profile image actions and confirmations now use named resources. Resource refere
 ## Desktop resource reference validation
 
 Smoke checks now validate literal resource lookups, conditional branches, navigation groups and unique resource names. Quality 52686890839 and Portable x64 52686891043 passed for 69258d1f5192f05d894be0de08d06393d00fa281. Local build was interrupted after a prolonged wait. Production unchanged.
+
+## Report comparison response validation
+
+Desktop rejects duplicate and unexpected comparison response fields, including version metadata. Regression checks cover these cases. Quality 52688674520 and Portable x64 52688674583 passed for 57f89ca7df90cb108f4decebb9abb4a741485d28. Production unchanged.
