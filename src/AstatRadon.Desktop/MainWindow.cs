@@ -5817,6 +5817,40 @@ try {
             catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
             { status.Text = "Не удалось сохранить план: " + ex.Message; }
         }));
+        body.Children.Add(Button("Сравнить сохранённые планы NEMESIS", async () =>
+        {
+            try
+            {
+                async Task<IncidentResponseDocument?> PickPlan()
+                {
+                    var picker = new FileOpenPicker();
+                    picker.FileTypeFilter.Add(".json");
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var file = await picker.PickSingleFileAsync();
+                    if (file is null) return null;
+                    using var stream = await file.OpenStreamForReadAsync();
+                    return await IncidentResponsePlan.ImportAsync(stream);
+                }
+                status.Text = "Выберите первый план NEMESIS.";
+                var first = await PickPlan();
+                if (first is null) return;
+                status.Text = "Выберите второй план NEMESIS.";
+                var second = await PickPlan();
+                if (second is null) return;
+                var changes = IncidentResponseComparison.Compare(first, second);
+                var panel = new StackPanel { Spacing = 8 };
+                panel.Children.Add(new TextBlock { Text = "Варианты сравниваются по позиции в списке. Перестановка может выглядеть как изменение полей.", TextWrapping = TextWrapping.Wrap });
+                if (changes.Count == 0) panel.Children.Add(new TextBlock { Text = "Изменений нет." });
+                foreach (var change in changes)
+                    panel.Children.Add(new TextBlock { Text = $"{change.Field}
+{change.Before} → {change.After}", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+                await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение планов NEMESIS",
+                    Content = new ScrollViewer { Content = panel, MaxHeight = 450 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                status.Text = "Сравнение завершено. Локальный план не изменён.";
+            }
+            catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+            { status.Text = "Не удалось сравнить планы: " + ex.Message; }
+        }));
         var importedDecisionPreview = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = Brush(UiTokens.TextSecondary), Visibility = Visibility.Collapsed };
         body.Children.Add(importedDecisionPreview);
         body.Children.Add(Button("Загрузить локальный план NEMESIS", async () =>

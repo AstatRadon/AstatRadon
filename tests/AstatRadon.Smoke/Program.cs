@@ -3218,6 +3218,10 @@ foreach (var field in new[] { "reviewAtUtc", "reviewedAtUtc" })
     catch (ArgumentException) { rejected = true; }
     Check(rejected, "NEMESIS rejects unzoned imported " + field);
 }
+var responseChanges = IncidentResponseComparison.Compare(responseDocument,
+    responseDocument with { Options = [responseOption with { Urgency = 3 }] });
+Check(responseChanges.Count == 1 && responseChanges[0].After == "3", "NEMESIS compares changed option fields");
+Check(IncidentResponseComparison.Compare(responseDocument, responseDocument).Count == 0, "NEMESIS identifies identical plans");
 var responseRoundTrip = IncidentResponsePlan.Import(IncidentResponsePlan.Export(responseDocument));
 Check(responseRoundTrip.Incident == responseDocument.Incident && responseRoundTrip.Options.SequenceEqual(responseDocument.Options),
     "NEMESIS local plan JSON round-trips");

@@ -1,0 +1,43 @@
+namespace AstatRadon.Core.Tools;
+
+public sealed record ResponsePlanChange(string Field, string Before, string After);
+
+/// <summary>Compares validated local plans by option position. No actions are executed.</summary>
+public static class IncidentResponseComparison
+{
+    public static IReadOnlyList<ResponsePlanChange> Compare(IncidentResponseDocument before, IncidentResponseDocument after)
+    {
+        _ = IncidentResponsePlan.Export(before);
+        _ = IncidentResponsePlan.Export(after);
+        var changes = new List<ResponsePlanChange>();
+        void Add(string field, string? oldValue, string? newValue)
+        {
+            if (!string.Equals(oldValue, newValue, StringComparison.Ordinal))
+                changes.Add(new(field, oldValue ?? "—", newValue ?? "—"));
+        }
+        Add("Инцидент", before.Incident, after.Incident);
+        for (int i = 0; i < Math.Max(before.Options.Count, after.Options.Count); i++)
+        {
+            var a = i < before.Options.Count ? before.Options[i] : null;
+            var b = i < after.Options.Count ? after.Options[i] : null;
+            string prefix = $"Вариант №{i + 1} · ";
+            Add(prefix + "Объект", a?.Asset, b?.Asset);
+            Add(prefix + "Основание", a?.OwnershipBasis, b?.OwnershipBasis);
+            Add(prefix + "Действие", a?.Action, b?.Action);
+            Add(prefix + "Влияние", a?.Impact, b?.Impact);
+            Add(prefix + "Откат", a?.Rollback, b?.Rollback);
+            Add(prefix + "Ответственный", a?.Owner, b?.Owner);
+            Add(prefix + "Источник", a?.EvidenceReference, b?.EvidenceReference);
+            Add(prefix + "Полномочия", a?.Authorized.ToString(), b?.Authorized.ToString());
+            Add(prefix + "Восстановление", a?.RecoveryVerified.ToString(), b?.RecoveryVerified.ToString());
+            Add(prefix + "Срочность", a?.Urgency.ToString(), b?.Urgency.ToString());
+            Add(prefix + "Нарушение работы", a?.Disruption.ToString(), b?.Disruption.ToString());
+        }
+        Add("Выбранный вариант", before.Decision?.OptionIndex.ToString(), after.Decision?.OptionIndex.ToString());
+        Add("Основание решения", before.Decision?.Rationale, after.Decision?.Rationale);
+        Add("Срок проверки", before.Decision?.ReviewAtUtc?.ToUniversalTime().ToString("O"), after.Decision?.ReviewAtUtc?.ToUniversalTime().ToString("O"));
+        Add("Повторная проверка", before.Review is null ? null : IncidentResponsePlan.DescribeReview(before),
+            after.Review is null ? null : IncidentResponsePlan.DescribeReview(after));
+        return changes.AsReadOnly();
+    }
+}
