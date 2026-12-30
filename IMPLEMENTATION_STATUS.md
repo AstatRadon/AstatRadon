@@ -3613,3 +3613,7 @@ The validated report reason is explicitly non-null at the database boundary. Ser
 ## Black Vault backup format validation
 
 Backup import rejects unexpected or missing envelope and payload fields. Local Smoke was interrupted during compilation. Quality 52731283758 and Portable x64 52731283641 passed for 85388d40dfa98eb46cfa1932c9df9acb33804fff. Production unchanged.
+
+## Black Vault restore receipt
+
+Desktop checks the server receipt against the restored material ID, byte count and SHA-256. A mismatch prompts review before retrying. Quality 52734448162 and Portable x64 52734448200 passed for 6b19e3b3ac8fbb74004bee57197fb92c84cffc9e. Production unchanged.
