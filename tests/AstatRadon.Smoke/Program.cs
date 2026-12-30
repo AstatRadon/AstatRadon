@@ -1958,6 +1958,11 @@ Check(ToolEngine.Operations.All(op => ToolInputGuides.For(op) is { MaximumCharac
       ToolInputGuides.For(ToolEngine.Operations.Single(op => op.Id == "hex.decode")).Example == "48656C6C6F",
     "Every registered tool exposes a bounded input guide and specific formats include examples");
 
+Check(ToolEngine.Operations.Where(op => op.Id is "security.http-headers" or "security.tls-certificate" or "recon.phone" or "recon.username")
+      .All(op => ToolInputGuides.For(op).Example.Length > 0) &&
+      ToolInputGuides.For(ToolEngine.Operations.Single(op => op.Id == "security.http-headers")).Example.Split('\n').Length == 2 &&
+      ToolInputGuides.For(ToolEngine.Operations.Single(op => op.Id == "security.tls-certificate")).Example.Split('\n').Length == 2,
+      "Network security guides show both required scope lines");
 using (var validationCancellation = new CancellationTokenSource())
 {
     validationCancellation.Cancel();
