@@ -3593,3 +3593,7 @@ An opt-in service template verifies backup health before applying 30-day rotatio
 ## Backup retention timer
 
 The optional daily timer targets the verified deletion service. Quality 52710927405 and Portable x64 52710927411 passed for 7b1aec8ec1f3f636619455eff99aae04911aea24. No production service was installed.
+
+## SHADOW receipt validation
+
+Desktop checks the returned domain and DNS type against the requested target and rejects unknown change kinds. Quality 52715639135 and Portable x64 52715638990 passed for c857ed182ca372cc4eaea3c45b0d9fda0cacbe31. Production unchanged.
