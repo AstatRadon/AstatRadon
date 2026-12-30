@@ -3601,3 +3601,7 @@ Desktop checks the returned domain and DNS type against the requested target and
 ## SHADOW receipt types
 
 Desktop distinguishes CT and DNS receipts. Quality 52718837598 and Portable x64 52718837593 passed for 925eefb518d48d89587b31eda83aa2c8577b255b. Production unchanged.
+
+## SHADOW DNS question binding
+
+The server rejects DNS provider responses with a missing, duplicate or mismatched question. Local ServerChecks passed with one existing compiler warning. Quality 52723208189 and Portable x64 52723208133 passed for 8354dfd962725f88dd8ac37031dfe67b6759e031. Production unchanged.
