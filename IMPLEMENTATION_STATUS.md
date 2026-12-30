@@ -3553,3 +3553,7 @@ All 59 Desktop Support resources have descriptive keys. Resource references and 
 ## Profile editor localization
 
 Profile editor labels, visibility settings and messages now use 28 named resources. Local website checks and resource reference validation passed. Quality 52682810336 and Portable x64 52682810803 passed for dc943a467ac07e744556b360c19ce4dbbc287849. Production unchanged.
+
+## Profile image localization
+
+Profile image actions and confirmations now use named resources. Resource references and website regressions passed. Quality 52684552885 and Portable x64 52684552966 passed for c8429ffa0a1a207dc07840fad51564199f8f5ef8. Production unchanged.
