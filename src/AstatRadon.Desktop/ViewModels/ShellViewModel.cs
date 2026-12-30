@@ -1510,11 +1510,16 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		}, "Ссылка отправлена на новый адрес. До подтверждения прежний email остаётся действующим.");
 	}
 
-	public Task DeleteAccountAsync(string password, string confirmation)
+	public Task DeleteAccountAsync(string password, string confirmation, string? totpCode)
 	{
 		return AccountAction(async () =>
 		{
-			await account.DeleteAccountAsync(password, confirmation);
+			try { await account.DeleteAccountAsync(password, confirmation, totpCode); }
+            catch (AccountApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+            { throw new InvalidOperationException("Пароль или второй фактор отклонён. Проверьте данные и повторите.", ex); }
+            account.Restore(null);
+            await vault.SaveAsync(null);
+            await OnUiThreadAsync(() => ClearAuthenticatedUiState("Аккаунт удалён. Локальные заметки сохранены."));
 			ProfileText = "Серверный аккаунт удалён. Локальные заметки сохранены.";
 			Sessions.Clear();
 		}, "Аккаунт удалён на сервере.");

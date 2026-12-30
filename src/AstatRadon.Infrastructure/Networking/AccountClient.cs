@@ -231,9 +231,9 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		}
 	}
 
-	public async Task DeleteAccountAsync(string password, string confirmation, CancellationToken ct = default(CancellationToken))
+	public async Task DeleteAccountAsync(string password, string confirmation, string? totpCode = null, CancellationToken ct = default(CancellationToken))
 	{
-		using (await AuthorizedAsync(HttpMethod.Post, "account/delete", JsonContent.Create(new DeleteAccountRequest(password, confirmation)), ct))
+		using (await AuthorizedAsync(HttpMethod.Post, "account/delete", JsonContent.Create(new DeleteAccountRequest(password, confirmation, totpCode)), ct))
 		{
 			Session = null;
 		}
