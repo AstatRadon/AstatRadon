@@ -3605,3 +3605,7 @@ Desktop distinguishes CT and DNS receipts. Quality 52718837598 and Portable x64 
 ## SHADOW DNS question binding
 
 The server rejects DNS provider responses with a missing, duplicate or mismatched question. Local ServerChecks passed with one existing compiler warning. Quality 52723208189 and Portable x64 52723208133 passed for 8354dfd962725f88dd8ac37031dfe67b6759e031. Production unchanged.
+
+## Report reason nullability
+
+The validated report reason is explicitly non-null at the database boundary. Server Release build passed without warnings. Quality 52727774606 and Portable x64 52727774663 passed for a77bcabbc41f068d372b26acc660fb45c066d02d. Production unchanged.
