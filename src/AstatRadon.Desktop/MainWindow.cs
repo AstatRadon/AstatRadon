@@ -3319,8 +3319,8 @@ public sealed class MainWindow : Window
                 Content = new ScrollViewer { Content = editor, MaxHeight = 440 }, PrimaryButtonText = "Выполнить",
                 CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
             if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            if (activeRun is not null) { status.Text = "Дождитесь завершения текущей операции или отмените её."; return; }
             using var cancellation = new CancellationTokenSource();
-            activeRun?.Cancel();
             activeRun = cancellation;
             latestStructuredResult = null;
             output.Text = string.Empty;
