@@ -3589,3 +3589,7 @@ Task status, assignment, deadline and priority edits advance the revision timest
 ## Optional backup retention service
 
 An opt-in service template verifies backup health before applying 30-day rotation. The default service remains review-only. Local rotation and journal tests passed. Quality 52707481011 and Portable x64 52707481187 passed for ae3b602e02a60b89a4c1ee81f9c351572f333a4b. Installation and actual VPS retention remain unverified. Production unchanged.
+
+## Backup retention timer
+
+The optional daily timer targets the verified deletion service. Quality 52710927405 and Portable x64 52710927411 passed for 7b1aec8ec1f3f636619455eff99aae04911aea24. No production service was installed.
