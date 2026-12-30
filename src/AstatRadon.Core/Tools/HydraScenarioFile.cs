@@ -17,7 +17,7 @@ public static class HydraScenarioFile
             int count = await stream.ReadAsync(chunk.AsMemory(), cancellationToken);
             if (count == 0) break;
             if (buffer.Length + count > MaximumBytes)
-                throw new ArgumentException("Р¤Р°Р№Р» СЃС†РµРЅР°СЂРёСЏ HYDRA СЃР»РёС€РєРѕРј Р±РѕР»СЊС€РѕР№.", nameof(stream));
+                throw new ArgumentException("Файл сценария HYDRA слишком большой.", nameof(stream));
             buffer.Write(chunk, 0, count);
         }
         try
@@ -30,7 +30,7 @@ public static class HydraScenarioFile
         }
         catch (DecoderFallbackException ex)
         {
-            throw new ArgumentException("РЎС†РµРЅР°СЂРёР№ HYDRA РґРѕР»Р¶РµРЅ Р±С‹С‚СЊ РІ UTF-8.", nameof(stream), ex);
+            throw new ArgumentException("Сценарий HYDRA должен быть в UTF-8.", nameof(stream), ex);
         }
     }
 }

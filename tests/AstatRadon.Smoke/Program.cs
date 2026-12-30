@@ -3142,6 +3142,14 @@ foreach (var invalidHydra in new[] { customHydraJson.Replace(nameField, hydraJso
     try { HydraScenarioDefinition.ParseJson(invalidHydra); throw new InvalidOperationException("Invalid HYDRA JSON accepted."); }
     catch (ArgumentException) { }
 }
+foreach (var (bytes, expected) in new (byte[], string)[] {
+    (new byte[] { 0xff }, "UTF-8"),
+    (new byte[HydraScenarioFile.MaximumBytes + 1], "HYDRA") })
+{
+    using var stream = new MemoryStream(bytes);
+    try { _ = HydraScenarioFile.ReadAsync(stream).GetAwaiter().GetResult(); throw new InvalidOperationException("Invalid HYDRA file accepted."); }
+    catch (ArgumentException ex) { Check(ex.Message.Contains(expected), "HYDRA import reports the correct validation error"); }
+}
 var customHydraDefinition = HydraScenarioDefinition.ParseJson(customHydraJson);
 using (var canceledHydra = new MemoryStream([1, 2, 3]))
 {

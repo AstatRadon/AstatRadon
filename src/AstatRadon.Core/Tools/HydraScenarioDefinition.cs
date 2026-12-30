@@ -64,7 +64,7 @@ public sealed record HydraScenarioDefinition(string Name, IReadOnlyList<RedTeamT
             if (string.IsNullOrWhiteSpace(step.TechniqueName) || step.TechniqueName.Trim().Length > 120 ||
                 string.IsNullOrWhiteSpace(step.SyntheticEvent) || step.SyntheticEvent.Trim().Length > 400 ||
                 string.IsNullOrWhiteSpace(step.ReviewPrompt) || step.ReviewPrompt.Trim().Length > 400)
-                throw new ArgumentException("HYDRA step name must be 1вЂ“120 characters; synthetic event and review prompt must be 1вЂ“400 characters.", nameof(definition));
+                throw new ArgumentException("Название шага должно содержать 1–120 символов, событие и вопрос — 1–400.", nameof(definition));
 
             steps.Add(new(techniqueId.ToUpperInvariant(), step.TechniqueName.Trim(), step.SyntheticEvent.Trim(), step.ReviewPrompt.Trim()));
         }
@@ -72,7 +72,7 @@ public sealed record HydraScenarioDefinition(string Name, IReadOnlyList<RedTeamT
         IReadOnlyList<HydraScenarioLink>? links = null;
         if (definition.Links is not null)
         {
-            if (definition.Links.Count > 66) throw new ArgumentException("РЎР»РёС€РєРѕРј РјРЅРѕРіРѕ СЃРІСЏР·РµР№ HYDRA.", nameof(definition));
+            if (definition.Links.Count > 66) throw new ArgumentException("Слишком много связей HYDRA.", nameof(definition));
             var normalized = new List<HydraScenarioLink>();
             var seen = new HashSet<(string, string)>();
             foreach (var link in definition.Links)
@@ -80,7 +80,7 @@ public sealed record HydraScenarioDefinition(string Name, IReadOnlyList<RedTeamT
                 var from = link?.From?.Trim().ToUpperInvariant() ?? "";
                 var to = link?.To?.Trim().ToUpperInvariant() ?? "";
                 if (!ids.Contains(from) || !ids.Contains(to) || from == to || !seen.Add((from, to)))
-                    throw new ArgumentException("РЎРІСЏР·Рё HYDRA РґРѕР»Р¶РЅС‹ СЃРѕРµРґРёРЅСЏС‚СЊ СЂР°Р·РЅС‹Рµ РёР·РІРµСЃС‚РЅС‹Рµ С€Р°РіРё Р±РµР· РїРѕРІС‚РѕСЂРѕРІ.", nameof(definition));
+                    throw new ArgumentException("Связи HYDRA должны соединять разные известные шаги без повторов.", nameof(definition));
                 normalized.Add(new(from, to));
             }
             var visiting = new HashSet<string>();
@@ -95,7 +95,7 @@ public sealed record HydraScenarioDefinition(string Name, IReadOnlyList<RedTeamT
                 visited.Add(id);
                 return true;
             }
-            if (ids.Any(id => !Visit(id))) throw new ArgumentException("РЎРІСЏР·Рё HYDRA РЅРµ РґРѕР»Р¶РЅС‹ РѕР±СЂР°Р·РѕРІС‹РІР°С‚СЊ С†РёРєР».", nameof(definition));
+            if (ids.Any(id => !Visit(id))) throw new ArgumentException("Связи HYDRA не должны образовывать цикл.", nameof(definition));
             links = Array.AsReadOnly(normalized.ToArray());
         }
         return new(name, Array.AsReadOnly(steps.ToArray()), links);
