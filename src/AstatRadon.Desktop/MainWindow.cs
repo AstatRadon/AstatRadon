@@ -5516,8 +5516,8 @@ try {
             if (file is null) return;
             try
             {
-                if (new FileInfo(file.Path).Length > 16384) throw new ArgumentException("Файл оценки HYDRA слишком большой.");
-                var findings = HydraReviewFile.Import(await File.ReadAllTextAsync(file.Path), hydraDefinition);
+                using var stream = File.OpenRead(file.Path);
+                var findings = HydraReviewFile.Import(await HydraReviewFile.ReadAsync(stream, hydraDefinition), hydraDefinition);
                 for (int i = 0; i < findings.Count; i++)
                     tabletopFindings[i].SelectedItem = tabletopFindings[i].Items.OfType<ComboBoxItem>().First(item => Equals(item.Tag, findings[i]));
                 tabletopResult.Visibility = Visibility.Collapsed;
@@ -5539,8 +5539,8 @@ try {
                     InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                     var file = await picker.PickSingleFileAsync();
                     if (file is null) return null;
-                    if (new FileInfo(file.Path).Length > 16384) throw new ArgumentException("Файл оценки HYDRA слишком большой.");
-                    return await File.ReadAllTextAsync(file.Path);
+                    using var stream = File.OpenRead(file.Path);
+                    return await HydraReviewFile.ReadAsync(stream, hydraDefinition);
                 }
                 var before = await PickReview("Выберите исходную оценку.");
                 if (before is null) return;

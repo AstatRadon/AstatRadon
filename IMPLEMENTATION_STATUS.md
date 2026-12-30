@@ -3691,3 +3691,5 @@ Desktop limits operation cards to ten per page. Status filters and page navigati
 Arsenal показывает этапный прогресс зарегистрированных локальных операций. Во время выполнения с неизвестным объёмом индикатор остаётся неопределённым. Desktop собран без предупреждений.
 
 HYDRA показывает интерактивный граф ручного сценария со стрелками, выбором шага и подсветкой соседних связей. Последующие проверки отображаются в деталях. Desktop собран без ошибок и предупреждений.
+
+HYDRA review imports now enforce a byte limit and strict UTF-8, reject duplicate JSON fields and validate the scenario fingerprint before loading. Desktop uses the same bounded reader for comparisons. Desktop build succeeded. Smoke coverage includes malformed and oversized files.

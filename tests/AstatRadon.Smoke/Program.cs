@@ -3373,6 +3373,16 @@ try { HydraReviewFile.Import(hydraReview, branchedHydra with { Name = "Changed s
 catch (ArgumentException) { }
 try { HydraReviewFile.Import(hydraReview.Replace("Observed", "Unknown"), branchedHydra); throw new InvalidOperationException("Unknown finding accepted."); }
 catch (ArgumentException) { }
+using (var reviewStream = new MemoryStream(System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(hydraReview)).ToArray()))
+    Check(await HydraReviewFile.ReadAsync(reviewStream, branchedHydra) == hydraReview, "HYDRA review accepts UTF-8 BOM");
+foreach (var bytes in new[] { new byte[16385], new byte[] { 0xff, 0xfe, 0xff } })
+{
+    using var invalidReview = new MemoryStream(bytes);
+    try { await HydraReviewFile.ReadAsync(invalidReview, branchedHydra); throw new InvalidOperationException("Invalid review accepted."); }
+    catch (ArgumentException) { }
+}
+try { HydraReviewFile.Import("{\"version\":1," + hydraReview.TrimStart().Substring(1), branchedHydra); throw new InvalidOperationException("Duplicate field accepted."); }
+catch (ArgumentException) { }
 Check(HydraScenarioPlanner.GetAffectedReviews(branchedAssessment, branchedHydra.Steps[1].TechniqueId)
     .SequenceEqual([branchedHydra.Steps[0].TechniqueId]) &&
     HydraScenarioPlanner.GetAffectedReviews(branchedAssessment, branchedHydra.Steps[0].TechniqueId).Count == 0,
@@ -3598,7 +3608,7 @@ Check(mainWindowSource.Contains("int historyGeneration = 0;", StringComparison.O
 Check(mainWindowSource.Contains("members = Array.Empty<JsonElement>();", StringComparison.Ordinal) &&
       mainWindowSource.Contains("memberRows.Children.Add(new TextBlock", StringComparison.Ordinal),
     "Operation list retains independent sections when members cannot be loaded");
-Check(mainWindowSource.Contains("page.Any(item => item.GetProperty(\"id\").GetInt64() >= cursor)", StringComparison.Ordinal),
+Check(mainWindowSource.Contains("AstatRadon.Core.Diagnostics.ReportHistoryPage.TryAccept(cursor, page)", StringComparison.Ordinal),
     "Operation report history rejects non-advancing cursors");
 Check(mainWindowSource.Contains("entityGroups.Any(group => group.Count() > 1)", StringComparison.Ordinal),
     "Operation reports flag duplicate matrix identifiers without aborting");

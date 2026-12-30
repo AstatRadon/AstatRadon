@@ -38,12 +38,41 @@ public sealed record HydraReviewFile(int Version, string ScenarioSha256, IReadOn
         return steps.Select((step, index) => new ReviewChange(step.TechniqueId, before[index], after[index]))
             .Where(change => change.Before != change.After).ToArray();
     }
+    public static async Task<string> ReadAsync(Stream stream, HydraScenarioDefinition definition, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var buffer = new MemoryStream();
+        var chunk = new byte[4096];
+        while (true)
+        {
+            int count = await stream.ReadAsync(chunk.AsMemory(), cancellationToken);
+            if (count == 0) break;
+            if (buffer.Length + count > 16384)
+                throw new ArgumentException("Hydra review exceeds the byte limit.", nameof(stream));
+            buffer.Write(chunk, 0, count);
+        }
+        var bytes = buffer.ToArray();
+        int offset = bytes.AsSpan().StartsWith(new byte[] { 0xef, 0xbb, 0xbf }) ? 3 : 0;
+        string json;
+        try { json = new UTF8Encoding(false, true).GetString(bytes, offset, bytes.Length - offset); }
+        catch (DecoderFallbackException ex) { throw new ArgumentException("Hydra review must be UTF-8.", nameof(stream), ex); }
+        _ = Import(json, definition);
+        return json;
+    }
+
     public static IReadOnlyList<RedTeamTabletopFinding> Import(string json, HydraScenarioDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(json);
         if (json.Length > 16384) throw new ArgumentException("Файл оценки HYDRA слишком большой.");
         HydraReviewFile? review;
-        try { review = JsonSerializer.Deserialize<HydraReviewFile>(json, Options); }
+        try
+        {
+            using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 8 });
+            if (!AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(document.RootElement))
+                throw new ArgumentException("Duplicate Hydra review fields.");
+            review = document.RootElement.Deserialize<HydraReviewFile>(Options);
+        }
         catch (JsonException ex) { throw new ArgumentException("Некорректный файл оценки HYDRA.", ex); }
         if (review is null || review.Version != 1 || review.ScenarioSha256 != Fingerprint(definition) || review.Findings is null)
             throw new ArgumentException("Оценка относится к другому сценарию или версии.");
