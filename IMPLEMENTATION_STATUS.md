@@ -3573,3 +3573,7 @@ Duplicate field validation now walks nested JSON iteratively. Regression checks 
 ## Task dependency operation scope
 
 PostgreSQL composite foreign keys bind both tasks to the dependency operation. Integration checks reject direct cross-operation inserts in both directions. Existing invalid rows would require operator review before migration can validate. Quality 52696297397 and Portable x64 52696297381 passed for f2c1b82a1bdb17933d374c8298b5f7161b15102a. Production unchanged.
+
+## BLACK OPS site manifest validation
+
+The candidate verifier rejects unexpected root and file metadata fields. Local candidate packaging and negative tests passed. Quality 52699815500 and Portable x64 52699815468 passed for 4dde95a4df6d0c7922c09352230314cefac97b33. Production unchanged.
