@@ -1284,6 +1284,8 @@ END
     Assert-Status $nonLeadDueAt 403 'Assigned analyst cannot change task deadlines'
     $taskVersion=($memberTasks|Where-Object{$_.id -eq $taskId}).updatedAt
     if(!$taskVersion){throw 'Task version missing.'}
+    $staleStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status='in_progress';reason='Reject stale task status';expectedUpdatedAt='2000-01-01T00:00:00Z'}|ConvertTo-Json -Compress)
+    Assert-Status $staleStatus 409 'Stale task status rejected'
     $updatedDueAt=[DateTimeOffset]::UtcNow.AddDays(4).ToString('O')
     $dueDateUpdated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/due-date") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dueAt=$updatedDueAt;reason='Adjust deadline after review';expectedUpdatedAt=$taskVersion}|ConvertTo-Json -Compress)
     Assert-Status $dueDateUpdated 200 'BLACK OPS lead can update task deadline with a reason'

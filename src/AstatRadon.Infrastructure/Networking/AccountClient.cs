@@ -906,11 +906,11 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 	}
 
 	public async Task<JsonElement> SetBlackOperationsTaskStatusAsync(Guid operationId, Guid taskId, string nextStatus, string reason,
-		CancellationToken ct = default, string? reviewDecision = null)
+		CancellationToken ct = default, string? reviewDecision = null, DateTimeOffset? expectedUpdatedAt = null)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post,
 			$"black-ops/operations/{operationId:D}/tasks/{taskId:D}/status",
-			JsonContent.Create(new { status = nextStatus, reason, reviewDecision }), ct);
+			JsonContent.Create(new { status = nextStatus, reason, reviewDecision, expectedUpdatedAt }), ct);
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 

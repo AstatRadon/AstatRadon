@@ -4718,8 +4718,9 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status
     string? memberRole;
     string? operationStatus;
     bool requiresIndependentReview;
+    DateTime taskUpdatedAt;
     await using (var current = new NpgsqlCommand("""
-        SELECT t.status,t.assigned_to,m.member_role,o.status,t.requires_independent_review
+        SELECT t.status,t.assigned_to,m.member_role,o.status,t.requires_independent_review,t.updated_at
         FROM astatradon.black_ops_operation_tasks t
         JOIN astatradon.black_ops_operations o ON o.id=t.operation
         JOIN astatradon.black_ops_operation_members m ON m.operation=t.operation AND m.account=$3
@@ -4733,9 +4734,12 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status
         memberRole = reader.GetString(2);
         operationStatus = reader.GetString(3);
         requiresIndependentReview = reader.GetBoolean(4);
+        taskUpdatedAt = reader.GetDateTime(5);
     }
     if (memberRole != "lead" && assignedTo != accountId) return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (operationStatus == "closed") return Results.Conflict(new { error = "black_ops_operation_closed" });
+    if (request.ExpectedUpdatedAt is not null && request.ExpectedUpdatedAt.Value.UtcDateTime != taskUpdatedAt)
+        return Results.Conflict(new { error = "black_ops_task_changed_reload_required" });
     var reviewDecision = request.ReviewDecision?.Trim().ToLowerInvariant();
     if (requiresIndependentReview && nextStatus == "done" && reviewDecision is not ("approved" or "rejected"))
         return Results.BadRequest(new { error = "black_ops_review_decision_required" });
@@ -6599,7 +6603,7 @@ record BlackOperationsReportVersionRequest(string? Content,string? Reason,int? E
 record BlackOperationsMessageRequest(string? Body,string? Room,Guid? MaterialId = null);
 record BlackOperationsMemberRequest(string? AccountIdentifier,string? Role,string? Reason);
 record BlackOperationsTaskRequest(string? Title,string? Description,int Priority,Guid? AssignedTo,DateTimeOffset? DueAt);
-record BlackOperationsTaskStatusRequest(string? Status,string? Reason,string? ReviewDecision = null);
+record BlackOperationsTaskStatusRequest(string? Status,string? Reason,string? ReviewDecision = null,DateTimeOffset? ExpectedUpdatedAt = null);
 record BlackOperationsTaskAssigneeRequest(Guid? AssignedTo,string? Reason,DateTimeOffset? ExpectedUpdatedAt);
 record BlackOperationsTaskPriorityRequest(int Priority,string? Reason,DateTimeOffset? ExpectedUpdatedAt);
 record BlackOperationsTaskDueDateRequest(DateTimeOffset? DueAt,string? Reason,DateTimeOffset? ExpectedUpdatedAt);

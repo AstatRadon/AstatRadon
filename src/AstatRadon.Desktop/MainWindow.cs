@@ -9782,7 +9782,7 @@ try {
                                         var decision = requiresReviewDecision && taskStatusKey == "done" ? (decisionPicker.SelectedItem as ComboBoxItem)?.Tag as string : null;
                                         if (requiresReviewDecision && taskStatusKey == "done" && decision is null)
                                         { status.Text = "Выберите решение независимой проверки."; return; }
-                                        await account.SetBlackOperationsTaskStatusAsync(operation.Id, taskId, taskStatusKey, taskStatusReason.Text.Trim(), reviewDecision: decision);
+                                        await account.SetBlackOperationsTaskStatusAsync(operation.Id, taskId, taskStatusKey, taskStatusReason.Text.Trim(), reviewDecision: decision, expectedUpdatedAt: task.GetProperty("updatedAt").GetDateTimeOffset());
                                         status.Text = "Статус задачи обновлён и сохранён в истории операции.";
                                         await LoadOperations();
                                     }
