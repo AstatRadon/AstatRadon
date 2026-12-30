@@ -612,6 +612,15 @@ Check(ReportPreflight.Inspect(referenceLimitText).CanSave &&
     "Report preflight bounds distinct references and permits duplicates");
 var findingMap = ReportCitationValidator.MapFindingReferences("[EVENT 42] known\n[EVENT 43] unknown\nUnreferenced", ["EVENT|42"]);
 Check(ReportPreflight.Inspect(new string('x', ReportPreflight.MaximumCharacters + 1) + "[EVENT invalid]").TooLong && !ReportPreflight.Inspect(new string('x', ReportPreflight.MaximumCharacters + 1)).CanSave, "Oversized reports fail preflight before parsing");
+using (var historyPage = JsonDocument.Parse("""[{"id":12},{"id":9},{"id":3},{"id":null}]"""))
+{
+    var rows = historyPage.RootElement.EnumerateArray().ToArray();
+    Check(ReportHistoryPage.TryAccept(null, [rows[0], rows[1]]) &&
+          ReportHistoryPage.TryAccept(9, [rows[2]]) &&
+          !ReportHistoryPage.TryAccept(12, [rows[0]]) &&
+          !ReportHistoryPage.TryAccept(null, [rows[1], rows[0]]) &&
+          !ReportHistoryPage.TryAccept(null, [rows[3]]), "Report history requires descending valid IDs");
+}
 using (var approvalPage = JsonDocument.Parse("""[{"id":"11111111-1111-4111-8111-111111111111"},{"id":"22222222-2222-4222-8222-222222222222"},{"id":null}]"""))
 {
     var rows = approvalPage.RootElement.EnumerateArray().ToArray();

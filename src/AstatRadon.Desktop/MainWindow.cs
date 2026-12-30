@@ -6609,13 +6609,13 @@ try {
                         if (taskPages.HasDuplicates) unavailableSections.Add("tasks");
                         var tasks = taskPages.Items;
                         bool tasksTruncated = taskPages.MayHaveMore;
-                        var history = (await ReadSection("history", () => account.GetBlackOperationsHistoryAsync(operation.Id), emptyPage)).ToList();
-                        bool historyTruncated = history.Count == 200;
+                        var history = new List<JsonElement>();
+                        bool historyTruncated = true;
                         while (historyTruncated && history.Count < 5000)
                         {
-                            var cursor = history[^1].GetProperty("id").GetInt64();
+                            long? cursor = history.Count == 0 ? null : history[^1].GetProperty("id").GetInt64();
                             var page = await ReadSection("history", () => account.GetBlackOperationsHistoryAsync(operation.Id, cursor), emptyPage);
-                            if (page.Count > 0 && page.Any(item => item.GetProperty("id").GetInt64() >= cursor))
+                            if (!AstatRadon.Core.Diagnostics.ReportHistoryPage.TryAccept(cursor, page))
                             {
                                 unavailableSections.Add("history");
                                 historyTruncated = false;
