@@ -3719,3 +3719,5 @@ Tactical review excerpts preserve Unicode scalar boundaries when shortening titl
 Material review warnings now accept separate analyst sections, matching the report status check for long reports.
 
 Forensic timeline CSV exports use explicitly marked escaped columns to preserve original text on reimport while protecting spreadsheet cells. Legacy CSV headers remain supported. Exports enforce the import byte limit.
+
+TCP prefix analysis preserves buffered data when the same SYN is retransmitted. A new initial sequence still resets the stream.

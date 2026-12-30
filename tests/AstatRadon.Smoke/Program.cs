@@ -1522,6 +1522,11 @@ var splitFrame2 = BuildEthernetTcpFrame(splitPart2, 80, 90_000u + (uint)splitPar
 var middlePart = splitRequest[10..20];
 var middleFrame = BuildEthernetTcpFrame(middlePart, 80, 90_010);
 var firstTen = BuildEthernetTcpFrame(splitRequest[..10], 80, 90_000);
+var synFrame = BuildEthernetTcpFrame([], 80, 89_999);
+synFrame[47] = 0x02;
+var retransmittedSyn = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, synFrame, splitFrame1, synFrame, splitFrame2)));
+Check(retransmittedSyn.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }),
+    "A retransmitted SYN preserves the captured TCP prefix");
 var reordered = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, firstTen, splitFrame2, splitFrame2, middleFrame)));
 var reorderedNg = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([firstTen, splitFrame2, middleFrame])));
 var badPending = splitPart2.ToArray(); badPending[0] ^= 1;

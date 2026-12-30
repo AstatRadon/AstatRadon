@@ -21,7 +21,7 @@ internal sealed class PcapTcpStreamAssembler
             return false;
         if (!IsAnalyzedPort(sourcePort) && !IsAnalyzedPort(destinationPort)) return true;
 
-        if (syn)
+        if (syn && (!_streams.TryGetValue(flow, out var existing) || existing.SynSequence != sequence))
         {
             _blocked.Remove(flow);
             _streams.Remove(flow);
@@ -33,7 +33,7 @@ internal sealed class PcapTcpStreamAssembler
             if (_saturated) return true;
             if (payload.IsEmpty && !syn) return true;
             if (_streams.Count >= MaximumStreams) return true;
-            state = new StreamState { NextSequence = unchecked(sequence + (syn ? 1u : 0u)) };
+            state = new StreamState { NextSequence = unchecked(sequence + (syn ? 1u : 0u)), SynSequence = syn ? sequence : null };
             _streams.Add(flow, state);
         }
 
@@ -206,6 +206,7 @@ internal sealed class PcapTcpStreamAssembler
     private sealed class StreamState
     {
         public uint NextSequence { get; set; }
+        public uint? SynSequence { get; init; }
         public List<byte> Bytes { get; } = new(MaximumBytesPerStream);
         public List<(uint Sequence, byte[] Bytes)> Pending { get; } = [];
 
