@@ -3694,7 +3694,7 @@ var forumWebsiteSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "sites", "astatradon", "src", "forum", "forum.js"));
 Check(mainWindowSource.Contains("Параметры HTTPS · заголовки ответа", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сертификат TLS", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("DesktopText.Get(\"Support.Label23\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("DesktopText.Get(\"Support.ErrorPrefix\")", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("HTTPS configuration · response headers", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Support: " + '"', StringComparison.Ordinal),
     "Desktop HTTPS and Support status messages use Russian labels");

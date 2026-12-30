@@ -18,7 +18,7 @@ assert.match(html, /support\.js\?v=20261218-account-notifications-r1/,
 assert.match(website, /priority:\$\('#priority'\)\.value/,
   'Website ticket creation should send the selected priority');
 const resources = read('src/AstatRadon.Desktop/Localization/Strings.resx');
-for (const [key, label] of [['Label10','Normal'], ['Label11','Low'], ['Label12','High'], ['Label13','Urgent']]) {
+for (const [key, label] of [['PriorityNormal','Normal'], ['PriorityLow','Low'], ['PriorityHigh','High'], ['PriorityUrgent','Urgent']]) {
   assert.ok(desktopUi.includes('(DesktopText.Get("Support.' + key + '"), "' + label + '")'));
   assert.ok(resources.includes('name="Support.' + key + '" xml:space="preserve"><value>'));
 }

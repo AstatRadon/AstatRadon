@@ -12234,27 +12234,27 @@ try {
 
     private async Task BuildSupportAsync()
     {
-        Card("ASTAT Support", DesktopText.Get("Support.Label1"));
-        body.Children.Add(Button(DesktopText.Get("Support.Label2"), async () =>
+        Card("ASTAT Support", DesktopText.Get("Support.Description"));
+        body.Children.Add(Button(DesktopText.Get("Support.Create"), async () =>
         {
-            var categories = new[] { (DesktopText.Get("Support.Label3"), "Technical"), (DesktopText.Get("Support.Label4"), "Account"), (DesktopText.Get("Support.Label5"), "Security"), (DesktopText.Get("Support.Label6"), "Suggestion"), (DesktopText.Get("Support.Label7"), "Report"), (DesktopText.Get("Support.Label8"), "Appeal") };
+            var categories = new[] { (DesktopText.Get("Support.CategoryTechnical"), "Technical"), (DesktopText.Get("Support.CategoryAccount"), "Account"), (DesktopText.Get("Support.CategorySecurity"), "Security"), (DesktopText.Get("Support.CategorySuggestion"), "Suggestion"), (DesktopText.Get("Support.CategoryReport"), "Report"), (DesktopText.Get("Support.CategoryAppeal"), "Appeal") };
             var picker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), SelectedIndex = 0, MinWidth = 240 };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(picker, DesktopText.Get("Support.CategoryAccessible"));
             foreach (var item in categories) picker.Items.Add(new ComboBoxItem { Content = item.Item1, Tag = item.Item2 });
-            var priorities = new[] { (DesktopText.Get("Support.Label10"), "Normal"), (DesktopText.Get("Support.Label11"), "Low"), (DesktopText.Get("Support.Label12"), "High"), (DesktopText.Get("Support.Label13"), "Urgent") };
-            var priorityPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), SelectedIndex = 0, MinWidth = 240, Header = DesktopText.Get("Support.Label14") };
+            var priorities = new[] { (DesktopText.Get("Support.PriorityNormal"), "Normal"), (DesktopText.Get("Support.PriorityLow"), "Low"), (DesktopText.Get("Support.PriorityHigh"), "High"), (DesktopText.Get("Support.PriorityUrgent"), "Urgent") };
+            var priorityPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), SelectedIndex = 0, MinWidth = 240, Header = DesktopText.Get("Support.Priority") };
             foreach (var item in priorities) priorityPicker.Items.Add(new ComboBoxItem { Content = item.Item1, Tag = item.Item2 });
-            var subject = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = DesktopText.Get("Support.Label15"), PlaceholderText = DesktopText.Get("Support.Label16") };
-            var message = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = DesktopText.Get("Support.Label17"), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 110, PlaceholderText = DesktopText.Get("Support.Label18") };
+            var subject = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = DesktopText.Get("Support.Subject"), PlaceholderText = DesktopText.Get("Support.SubjectHint") };
+            var message = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = DesktopText.Get("Support.Message"), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 110, PlaceholderText = DesktopText.Get("Support.SecretWarning") };
             var panel = new StackPanel { Spacing = 12 }; panel.Children.Add(picker); panel.Children.Add(priorityPicker); panel.Children.Add(subject); panel.Children.Add(message);
-            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = DesktopText.Get("Support.Label19"), Content = panel, PrimaryButtonText = DesktopText.Get("Support.Label20"), CloseButtonText = DesktopText.Get("Support.Label21"), XamlRoot = Content.XamlRoot };
+            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = DesktopText.Get("Support.NewTitle"), Content = panel, PrimaryButtonText = DesktopText.Get("Support.Submit"), CloseButtonText = DesktopText.Get("Support.Cancel"), XamlRoot = Content.XamlRoot };
             if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
             try
             {
                 await api.CreateTicketAsync((picker.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Technical", subject.Text, message.Text, priority: (priorityPicker.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Normal");
-                status.Text = DesktopText.Get("Support.Label22"); page = "Support"; RenderPage();
+                status.Text = DesktopText.Get("Support.Created"); page = "Support"; RenderPage();
             }
-            catch (Exception ex) { status.Text = DesktopText.Get("Support.Label23") + Explain(ex); }
+            catch (Exception ex) { status.Text = DesktopText.Get("Support.ErrorPrefix") + Explain(ex); }
         }));
         try
         {
@@ -12267,29 +12267,29 @@ try {
                     var alert=new StackPanel{Background=Brush(UiTokens.AlertSurface),Padding=new Thickness(12),Spacing=5,Margin=new Thickness(0,4,0,4)};
                     var accountNotice=notification.Type=="account"||notification.TicketId<=0&&notification.OperationId is null;
                     var blackOpsNotice=notification.Type=="black_ops"&&notification.OperationId is not null;
-                    alert.Children.Add(new TextBlock{Text=blackOpsNotice?$"BLACK OPS · {notification.Subject}":accountNotice?DesktopText.Get("Support.Label24"):$"Уведомление · #{notification.TicketId} · {notification.Subject}",Foreground=Brush(UiTokens.AccentBright),TextWrapping=TextWrapping.Wrap});
+                    alert.Children.Add(new TextBlock{Text=blackOpsNotice?$"BLACK OPS · {notification.Subject}":accountNotice?DesktopText.Get("Support.Notifications"):$"Уведомление · #{notification.TicketId} · {notification.Subject}",Foreground=Brush(UiTokens.AccentBright),TextWrapping=TextWrapping.Wrap});
                     alert.Children.Add(new TextBlock{Text=$"{notification.Summary} · {notification.CreatedAt.ToLocalTime():g}",Foreground=Brush(UiTokens.AlertText),TextWrapping=TextWrapping.Wrap});
                     var target=accountNotice||blackOpsNotice?null:tickets.FirstOrDefault(ticket=>ticket.Id==notification.TicketId);
-                    if(target is not null)alert.Children.Add(Button(DesktopText.Get("Support.Label25"),async()=>{await api.MarkSupportNotificationReadAsync(notification.Id);await OpenSupportTicketAsync(target);page="Support";RenderPage();}));
-                    else if(blackOpsNotice)alert.Children.Add(Button(DesktopText.Get("Support.Label26"),async()=>{await api.MarkSupportNotificationReadAsync(notification.Id);requestedBlackOperationsOperation=notification.OperationId;page="BLACK OPS";RenderPage();}));
-                    else if(accountNotice)alert.Children.Add(Button(DesktopText.Get("Support.Label27"),async()=>{await api.MarkSupportNotificationReadAsync(notification.Id);page="Support";RenderPage();}));
+                    if(target is not null)alert.Children.Add(Button(DesktopText.Get("Support.OpenTicket"),async()=>{await api.MarkSupportNotificationReadAsync(notification.Id);await OpenSupportTicketAsync(target);page="Support";RenderPage();}));
+                    else if(blackOpsNotice)alert.Children.Add(Button(DesktopText.Get("Support.OpenBlackOps"),async()=>{await api.MarkSupportNotificationReadAsync(notification.Id);requestedBlackOperationsOperation=notification.OperationId;page="BLACK OPS";RenderPage();}));
+                    else if(accountNotice)alert.Children.Add(Button(DesktopText.Get("Support.MarkRead"),async()=>{await api.MarkSupportNotificationReadAsync(notification.Id);page="Support";RenderPage();}));
                     body.Children.Add(alert);
                 }
             }
-            catch(Exception ex){Card(DesktopText.Get("Support.Label28"),Explain(ex));}
-            if (tickets.Count == 0) Card(DesktopText.Get("Support.Label29"), DesktopText.Get("Support.Label30"));
+            catch(Exception ex){Card(DesktopText.Get("Support.NotificationsUnavailable"),Explain(ex));}
+            if (tickets.Count == 0) Card(DesktopText.Get("Support.EmptyTitle"), DesktopText.Get("Support.EmptyHint"));
             foreach (var ticket in tickets)
             {
                 var card = new StackPanel { Background = Brush(UiTokens.Surface), Padding = new Thickness(14), Spacing = 6, Margin = new Thickness(0, 5, 0, 5) };
                 card.Children.Add(new TextBlock { Text = $"#{ticket.Id}  •  {CommunityDisplayText.TicketStatus(ticket.Status)}  •  {CommunityDisplayText.TicketPriority(ticket.Priority)}", Foreground = Brush(UiTokens.AccentBright) });
                 card.Children.Add(new TextBlock { Text = ticket.Subject, FontSize = 18, Foreground = Brush(UiTokens.TextHigh) });
                 card.Children.Add(new TextBlock { Text = $"{CommunityDisplayText.TicketCategory(ticket.Category)} · обновлено {ticket.UpdatedAt.ToLocalTime():g} · сообщений {ticket.Messages}", Foreground = Brush(UiTokens.TextMuted) });
-                if(vm.CanManageSupport)card.Children.Add(new TextBlock{Text=ticket.Assignee is null?DesktopText.Get("Support.Label31"):DesktopText.Get("Support.Label32")+ticket.Assignee,Foreground=Brush(UiTokens.TextMuted)});
-                card.Children.Add(Button(DesktopText.Get("Support.Label33"), async () => await OpenSupportTicketAsync(ticket)));
+                if(vm.CanManageSupport)card.Children.Add(new TextBlock{Text=ticket.Assignee is null?DesktopText.Get("Support.Unassigned"):DesktopText.Get("Support.Assignee")+ticket.Assignee,Foreground=Brush(UiTokens.TextMuted)});
+                card.Children.Add(Button(DesktopText.Get("Support.OpenConversation"), async () => await OpenSupportTicketAsync(ticket)));
                 body.Children.Add(card);
             }
         }
-        catch (Exception ex) { Card(DesktopText.Get("Support.Label34"), Explain(ex)); }
+        catch (Exception ex) { Card(DesktopText.Get("Support.ListUnavailable"), Explain(ex)); }
     }
 
     private async Task OpenSupportTicketAsync(SupportTicketDto ticket)
@@ -12305,20 +12305,20 @@ try {
                 item.Children.Add(new TextBlock { Text = $"{message.Sender}  •  #{message.SenderAstatId:D15}  •  {message.CreatedAt.ToLocalTime():g}", Foreground = Brush(UiTokens.TextMuted) });
                 item.Children.Add(new TextBlock { Text = message.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextHigh) }); panel.Children.Add(item);
                 if(message.AttachmentId is long attachmentId&&message.AttachmentName is string attachmentName)
-                    panel.Children.Add(Button(DesktopText.Get("Support.Label35")+attachmentName,async()=>await DownloadSupportAttachmentAsync(ticket.Id,attachmentId,attachmentName)));
+                    panel.Children.Add(Button(DesktopText.Get("Support.DownloadAttachment")+attachmentName,async()=>await DownloadSupportAttachmentAsync(ticket.Id,attachmentId,attachmentName)));
             }
             if (ticket.Status is not ("Resolved" or "Closed"))
             {
-                var reply = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = DesktopText.Get("Support.Label36"), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
-                panel.Children.Add(reply); panel.Children.Add(Button(DesktopText.Get("Support.Label37"), async () => { await api.PostTicketMessageAsync(ticket.Id, reply.Text); await OpenSupportTicketAsync(ticket); }));
-                panel.Children.Add(Button(DesktopText.Get("Support.Label38"),async()=>await AttachSupportFileAsync(ticket)));
+                var reply = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = DesktopText.Get("Support.ReplyHint"), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
+                panel.Children.Add(reply); panel.Children.Add(Button(DesktopText.Get("Support.SendReply"), async () => { await api.PostTicketMessageAsync(ticket.Id, reply.Text); await OpenSupportTicketAsync(ticket); }));
+                panel.Children.Add(Button(DesktopText.Get("Support.AttachFile"),async()=>await AttachSupportFileAsync(ticket)));
             }
             else if (string.Equals(ticket.Owner, vm.UserName, StringComparison.OrdinalIgnoreCase))
             {
-                panel.Children.Add(Button(DesktopText.Get("Support.Label39"), async () =>
+                panel.Children.Add(Button(DesktopText.Get("Support.Reopen"), async () =>
                 {
-                    try { await api.ReopenTicketAsync(ticket.Id); status.Text = DesktopText.Get("Support.Label40"); page = "Support"; RenderPage(); }
-                    catch (Exception ex) { status.Text = DesktopText.Get("Support.Label41") + Explain(ex); }
+                    try { await api.ReopenTicketAsync(ticket.Id); status.Text = DesktopText.Get("Support.Reopened"); page = "Support"; RenderPage(); }
+                    catch (Exception ex) { status.Text = DesktopText.Get("Support.ReopenError") + Explain(ex); }
                 }));
                 var rating = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), MinWidth = 200 };
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(rating, DesktopText.Get("Support.RatingAccessible"));
@@ -12326,13 +12326,13 @@ try {
                 rating.SelectedItem = rating.Items.OfType<ComboBoxItem>().FirstOrDefault(option => Equals(option.Tag, ticket.Rating));
                 panel.Children.Add(new TextBlock { Text = DesktopText.Get("Support.RatingTitle"), Foreground = Brush(UiTokens.TextMuted) });
                 panel.Children.Add(rating);
-                var ratingStatus = new TextBlock { Text = ticket.Rating is int savedRating ? $"Текущая оценка: {savedRating} / 5" : DesktopText.Get("Support.Label44"), Foreground = Brush(UiTokens.TextMuted), TextWrapping = TextWrapping.Wrap };
+                var ratingStatus = new TextBlock { Text = ticket.Rating is int savedRating ? $"Текущая оценка: {savedRating} / 5" : DesktopText.Get("Support.RatingHint"), Foreground = Brush(UiTokens.TextMuted), TextWrapping = TextWrapping.Wrap };
                 panel.Children.Add(ratingStatus);
-                panel.Children.Add(Button(DesktopText.Get("Support.Label45"), async () =>
+                panel.Children.Add(Button(DesktopText.Get("Support.SaveRating"), async () =>
                 {
-                    if (rating.SelectedItem is not ComboBoxItem { Tag: int score }) { ratingStatus.Text = DesktopText.Get("Support.Label46"); return; }
+                    if (rating.SelectedItem is not ComboBoxItem { Tag: int score }) { ratingStatus.Text = DesktopText.Get("Support.RatingValidation"); return; }
                     try { await api.RateSupportTicketAsync(ticket.Id, score); ratingStatus.Text = $"Оценка {score} / 5 сохранена."; }
-                    catch (Exception ex) { ratingStatus.Text = DesktopText.Get("Support.Label47") + Explain(ex); }
+                    catch (Exception ex) { ratingStatus.Text = DesktopText.Get("Support.RatingError") + Explain(ex); }
                 }));
             }
             if (vm.CanManageSupport)
@@ -12340,26 +12340,26 @@ try {
                 var states = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), MinWidth = 200 };
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(states, DesktopText.Get("Support.StatusAccessible"));
                 foreach (var state in new[] { "Open", "In Progress", "Waiting for User", "Resolved", "Closed" }) states.Items.Add(new ComboBoxItem { Content = CommunityDisplayText.TicketStatus(state), Tag = state });
-                states.SelectedItem = states.Items.OfType<ComboBoxItem>().FirstOrDefault(option => Equals(option.Tag, ticket.Status)); panel.Children.Add(new TextBlock{Text=DesktopText.Get("Support.Label49"),Foreground=Brush(UiTokens.TextMuted)});panel.Children.Add(states);
+                states.SelectedItem = states.Items.OfType<ComboBoxItem>().FirstOrDefault(option => Equals(option.Tag, ticket.Status)); panel.Children.Add(new TextBlock{Text=DesktopText.Get("Support.Status"),Foreground=Brush(UiTokens.TextMuted)});panel.Children.Add(states);
                 var priorities=new ComboBox{ RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),MinWidth=200};
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(priorities, DesktopText.Get("Support.PriorityAccessible"));
-                foreach(var priority in new[]{"Low","Normal","High","Urgent"})priorities.Items.Add(new ComboBoxItem { Content = CommunityDisplayText.TicketPriority(priority), Tag = priority });priorities.SelectedItem=priorities.Items.OfType<ComboBoxItem>().FirstOrDefault(option => Equals(option.Tag, ticket.Priority));panel.Children.Add(new TextBlock{Text=DesktopText.Get("Support.Label14"),Foreground=Brush(UiTokens.TextMuted)});panel.Children.Add(priorities);
+                foreach(var priority in new[]{"Low","Normal","High","Urgent"})priorities.Items.Add(new ComboBoxItem { Content = CommunityDisplayText.TicketPriority(priority), Tag = priority });priorities.SelectedItem=priorities.Items.OfType<ComboBoxItem>().FirstOrDefault(option => Equals(option.Tag, ticket.Priority));panel.Children.Add(new TextBlock{Text=DesktopText.Get("Support.Priority"),Foreground=Brush(UiTokens.TextMuted)});panel.Children.Add(priorities);
                 var assignees=new ComboBox{ RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),MinWidth=300};
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(assignees, DesktopText.Get("Support.AssigneeAccessible"));
-                assignees.Items.Add(new ComboBoxItem{Content=DesktopText.Get("Support.Label52"),Tag="keep"});assignees.Items.Add(new ComboBoxItem{Content=DesktopText.Get("Support.Label53"),Tag="clear"});
+                assignees.Items.Add(new ComboBoxItem{Content=DesktopText.Get("Support.AssigneeKeep"),Tag="keep"});assignees.Items.Add(new ComboBoxItem{Content=DesktopText.Get("Support.AssigneeRemove"),Tag="clear"});
                 try
                 {
                     foreach(var candidate in await api.GetSupportAssigneesAsync())assignees.Items.Add(new ComboBoxItem{Content=$"{candidate.Username} · #{candidate.AstatId:D15} · {RoleCatalog.RussianName(candidate.Role)}",Tag=candidate.Id});
                     if(ticket.AssigneeId is Guid current){var selected=assignees.Items.OfType<ComboBoxItem>().FirstOrDefault(x=>x.Tag is Guid id&&id==current);if(selected is not null)assignees.SelectedItem=selected;}
                 }
-                catch(Exception ex){status.Text=DesktopText.Get("Support.Label54")+Explain(ex);}
-                if(assignees.SelectedItem is null)assignees.SelectedIndex=0;panel.Children.Add(new TextBlock{Text=DesktopText.Get("Support.Label55"),Foreground=Brush(UiTokens.TextMuted)});panel.Children.Add(assignees);
-                panel.Children.Add(Button(DesktopText.Get("Support.Label56"), async () => { var choice=assignees.SelectedItem as ComboBoxItem;var mode=choice?.Tag as string;var assigned=choice?.Tag is Guid chosen?chosen:(Guid?)null;var statusValue=(states.SelectedItem as ComboBoxItem)?.Tag as string??ticket.Status;var priorityValue=(priorities.SelectedItem as ComboBoxItem)?.Tag as string??ticket.Priority;await api.UpdateTicketAsync(ticket.Id,statusValue,priorityValue,assigned,string.Equals(mode,"clear",StringComparison.Ordinal)); page="Support";RenderPage(); }));
+                catch(Exception ex){status.Text=DesktopText.Get("Support.AssigneesUnavailable")+Explain(ex);}
+                if(assignees.SelectedItem is null)assignees.SelectedIndex=0;panel.Children.Add(new TextBlock{Text=DesktopText.Get("Support.AssigneeStaff"),Foreground=Brush(UiTokens.TextMuted)});panel.Children.Add(assignees);
+                panel.Children.Add(Button(DesktopText.Get("Support.SaveManagement"), async () => { var choice=assignees.SelectedItem as ComboBoxItem;var mode=choice?.Tag as string;var assigned=choice?.Tag is Guid chosen?chosen:(Guid?)null;var statusValue=(states.SelectedItem as ComboBoxItem)?.Tag as string??ticket.Status;var priorityValue=(priorities.SelectedItem as ComboBoxItem)?.Tag as string??ticket.Priority;await api.UpdateTicketAsync(ticket.Id,statusValue,priorityValue,assigned,string.Equals(mode,"clear",StringComparison.Ordinal)); page="Support";RenderPage(); }));
             }
-            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = DesktopText.Get("Support.Label57"), Content = new ScrollViewer { Content = panel, MaxHeight = 620 }, CloseButtonText = DesktopText.Get("Support.Label58"), XamlRoot = Content.XamlRoot };
+            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = DesktopText.Get("Support.TicketTitle"), Content = new ScrollViewer { Content = panel, MaxHeight = 620 }, CloseButtonText = DesktopText.Get("Support.Close"), XamlRoot = Content.XamlRoot };
             await dialog.ShowAsync();
         }
-        catch (Exception ex) { status.Text = DesktopText.Get("Support.Label59") + Explain(ex); }
+        catch (Exception ex) { status.Text = DesktopText.Get("Support.TicketPrefix") + Explain(ex); }
     }
 
     private async Task AttachSupportFileAsync(SupportTicketDto ticket)
