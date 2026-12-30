@@ -4521,3 +4521,7 @@ Smoke-проверка проверяет существование всех с
 ## Task status concurrency
 
 Desktop sends the task timestamp with status changes. The server rejects stale supplied timestamps; older clients may omit it. Quality 52702559979 and Portable x64 52702560021 passed for 25afbcfcd75b60c4dc7efb5034c205ffd0157edf. Production unchanged.
+
+## Task revision timestamps
+
+Task status, assignment, deadline and priority edits advance the revision timestamp monotonically. Quality 52705345572 and Portable x64 52705345645 passed for 0cf85e0914005b6e4b7a4ac42b6b52cbfc15bdac. Production unchanged.
