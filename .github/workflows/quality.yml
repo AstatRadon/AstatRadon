@@ -129,7 +129,7 @@ jobs:
   windows-release:
     name: Windows release build and regression checks
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     steps:
       - name: Check out source
