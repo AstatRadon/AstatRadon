@@ -3681,3 +3681,7 @@ JSON-экспорт цепочки Arsenal содержит идентифика
 ## ASTAT BLACK OPS - Operation listing
 
 Server supports paired timestamp and ID cursors for operations. Desktop loads up to 100 pages and detects duplicate IDs. Integration checks cover cursor boundaries and invalid cursors.
+
+## ASTAT BLACK OPS - Desktop operation navigation
+
+Desktop limits operation cards to ten per page. Status filters and page navigation reuse the loaded list. Opening a linked operation selects its page. Desktop build succeeded with four existing nullable warnings.

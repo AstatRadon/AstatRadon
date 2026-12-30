@@ -6305,11 +6305,15 @@ try {
         body.Children.Add(operationFilter);
         var operationRows = new StackPanel { Spacing = 8 };
         int operationLoadGeneration = 0;
-        async Task LoadOperations()
+        int operationPage = 0;
+        const int operationsPerPage = 10;
+        IReadOnlyList<BlackOperationsOperation>? cachedOperations = null;
+        async Task LoadOperations(bool refresh = true)
         {
             var generation = ++operationLoadGeneration;
-            var allOperations = await account.GetBlackOperationsAsync();
+            var allOperations = !refresh && cachedOperations is not null ? cachedOperations : await account.GetBlackOperationsAsync();
             if (generation != operationLoadGeneration) return;
+            cachedOperations = allOperations;
             operationRows.Children.Clear();
             if (requestedBlackOperationsOperation is Guid requested &&
                 allOperations.Any(operation => operation.Id == requested) &&
@@ -6317,9 +6321,17 @@ try {
                 operationFilter.SelectedIndex = 0;
             var filter = (operationFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
             var operations = allOperations.Where(operation => filter.Length == 0 || operation.Status == filter).ToArray();
+            if (requestedBlackOperationsOperation is Guid target)
+            {
+                var targetIndex = Array.FindIndex(operations, operation => operation.Id == target);
+                if (targetIndex >= 0) operationPage = targetIndex / operationsPerPage;
+            }
+            int pageCount = Math.Max(1, (operations.Length + operationsPerPage - 1) / operationsPerPage);
+            operationPage = Math.Clamp(operationPage, 0, pageCount - 1);
+            var visibleOperations = operations.Skip(operationPage * operationsPerPage).Take(operationsPerPage).ToArray();
             operationRows.Children.Add(new TextBlock
             {
-                Text = $"Показано операций: {operations.Length} из {allOperations.Count}.",
+                Text = $"Операций по фильтру: {operations.Length} из {allOperations.Count} · страница {operationPage + 1} из {pageCount}.",
                 Foreground = Brush(UiTokens.TextSecondary),
                 TextWrapping = TextWrapping.Wrap
             });
@@ -6330,7 +6342,24 @@ try {
                     Foreground = Brush(UiTokens.MutedText),
                     TextWrapping = TextWrapping.Wrap
                 });
-            foreach (var operation in operations)
+            if (pageCount > 1)
+            {
+                var navigation = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                var previous = Button("Предыдущая страница", async () =>
+                {
+                    if (operationPage > 0) { operationPage--; await Run(() => LoadOperations(false)); }
+                });
+                var nextPage = Button("Следующая страница", async () =>
+                {
+                    if (operationPage + 1 < pageCount) { operationPage++; await Run(() => LoadOperations(false)); }
+                });
+                previous.IsEnabled = operationPage > 0;
+                nextPage.IsEnabled = operationPage + 1 < pageCount;
+                navigation.Children.Add(previous);
+                navigation.Children.Add(nextPage);
+                operationRows.Children.Add(navigation);
+            }
+            foreach (var operation in visibleOperations)
             {
                 if (generation != operationLoadGeneration) return;
                 var row = new StackPanel { Spacing = 6, Padding = new Thickness(14), Background = Brush(UiTokens.Card) };
@@ -10363,7 +10392,7 @@ try {
             }
             catch (Exception ex) { status.Text = "Операция не создана: " + Explain(ex); }
         }));
-        operationFilter.SelectionChanged += (_, _) => { _ = Run(LoadOperations); };
+        operationFilter.SelectionChanged += (_, _) => { operationPage = 0; _ = Run(() => LoadOperations(false)); };
         body.Children.Add(Button("Обновить список операций", async () => { try { await LoadOperations(); } catch (Exception ex) { status.Text = Explain(ex); } }));
 
         Card("ASTAT Terminal · локальная лаборатория", "Выберите активную одобренную операцию и одну папку. Включите точный токен local-folder-sha256:<SHA-256 пути папки> в утверждённый scope операции; Desktop показывает и копирует токен после выбора. Перед каждой командой сервер проверяет UseTools, членство, активный статус и точное совпадение токена и записывает только ключ команды и токен. Путь, аргументы, содержимое и локальный вывод на сервер не отправляются. Доступны только help, pwd, ls, ограниченный UTF-8 cat и SHA-256. Shell, запуск процессов, изменение файлов, сеть и удалённые серверы недоступны. Локальный журнал результата ограничен 100 командами текущего сеанса.");

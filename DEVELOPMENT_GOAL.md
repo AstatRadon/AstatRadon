@@ -4613,3 +4613,7 @@ Operation version timestamps now advance monotonically by at least one microseco
 ## ASTAT BLACK OPS - Operation listing
 
 Operation listings support a timestamp and ID cursor. Desktop loads successive pages and rejects duplicate entries. Production unchanged.
+
+## ASTAT BLACK OPS - Desktop operation navigation
+
+Desktop displays ten operations per page and preserves the selected operation when opening a linked record.
