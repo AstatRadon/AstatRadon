@@ -3701,3 +3701,5 @@ NEMESIS records whether a manual review occurred before, at or after its schedul
 SPECTRE comparison now identifies each limitation, including truncated timelines, in the desktop view and JSON export. Core build succeeded. Regression coverage added.
 
 Public site source now describes SPECTRE limitations, HYDRA dependency layout and review files, and NEMESIS review timing in Russian and English. Production unchanged.
+
+Workflow task paging now rejects empty IDs before modifying the accumulated page and explicitly identifies capped results. Desktop marks capped task sections as incomplete. Core build succeeded. Added smoke tests.

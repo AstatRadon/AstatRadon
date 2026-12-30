@@ -4623,3 +4623,5 @@ HYDRA graph layout now follows directed dependencies, with separate positions fo
 NEMESIS review results now include timing relative to the scheduled deadline in handoffs and comparisons.
 
 SPECTRE comparison lists the reasons for incomplete observations in the interface and exported report.
+
+Workflow task pages validate identifiers atomically and flag capped results for incomplete analysis.

@@ -246,6 +246,16 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     completePages.AddPage(new[] { c }, 2);
     Check(!completePages.MayHaveMore && !completePages.HasDuplicates && completePages.Items.Count == 3,
         "Workflow task paging recognizes a complete final page");
+    var boundedPages = new WorkflowTaskPageAccumulator<Guid>(id => id, 3);
+    boundedPages.AddPage(new[] { a, b }, 2);
+    boundedPages.AddPage(new[] { c, Guid.NewGuid() }, 2);
+    Check(boundedPages.Items.Count == 3 && boundedPages.LimitReached && boundedPages.MayHaveMore,
+        "Workflow task paging reports a capped incomplete result");
+    var invalidPages = new WorkflowTaskPageAccumulator<Guid>(id => id);
+    try { invalidPages.AddPage(new[] { a, Guid.Empty }, 2); throw new Exception("Empty task ID accepted"); }
+    catch (InvalidDataException) { }
+    Check(invalidPages.Items.Count == 0 && invalidPages.MayHaveMore,
+        "Workflow task paging rejects invalid pages atomically");
     var independent = Guid.NewGuid(); var dependent = Guid.NewGuid();
     var mixed = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null), new(b, "open", [a], false, null),
         new(independent, "open", [], false, null), new(dependent, "open", [a], false, null)]);

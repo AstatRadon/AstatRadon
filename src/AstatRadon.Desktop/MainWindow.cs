@@ -6824,6 +6824,7 @@ try {
                             if (page.Count > 0) taskCursor = page[^1].GetProperty("id").GetGuid();
                         }
                         if (taskPages.HasDuplicates) unavailableSections.Add("tasks");
+                        if (taskPages.LimitReached) unavailableSections.Add("tasks");
                         var tasks = taskPages.Items;
                         bool tasksTruncated = taskPages.MayHaveMore;
                         var history = new List<JsonElement>();
