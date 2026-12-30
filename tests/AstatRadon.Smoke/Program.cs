@@ -2043,6 +2043,20 @@ foreach (var invalidRecipe in new[] {
     try { LocalTransformationRecipe.Import(invalidRecipe); } catch (ArgumentException) { rejected = true; }
     Check(rejected, "Local recipe rejects ambiguous JSON");
 }
+var recipeFileBytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(LocalTransformationRecipe.Export(recipeFixture))).ToArray();
+using (var recipeStream = new MemoryStream(recipeFileBytes))
+{
+    var importedRecipe = await LocalTransformationRecipe.ImportAsync(recipeStream);
+    Check(importedRecipe.Steps.SequenceEqual(recipeFixture.Steps), "Recipe file imports UTF-8 BOM");
+}
+foreach (var bytes in new[] { new byte[LocalTransformationRecipe.MaximumFileBytes + 1], new byte[] { 0xff, 0xfe, 0xff } })
+{
+    using var invalidStream = new MemoryStream(bytes);
+    bool rejectedFile = false;
+    try { await LocalTransformationRecipe.ImportAsync(invalidStream); }
+    catch (ArgumentException) { rejectedFile = true; }
+    Check(rejectedFile, "Recipe file rejects oversized or invalid UTF-8 input");
+}
 var recipeProgress = new List<TransformationProgress>();
 var recipeResult = LocalTransformationRecipe.Execute(LocalTransformationRecipe.Import(LocalTransformationRecipe.Export(recipeFixture)),
     Convert.ToBase64String(Encoding.UTF8.GetBytes("{\"ok\":true}")), progress: new InlineProgress<TransformationProgress>(recipeProgress.Add));

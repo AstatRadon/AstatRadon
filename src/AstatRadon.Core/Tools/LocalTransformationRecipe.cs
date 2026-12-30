@@ -29,6 +29,30 @@ public static class LocalTransformationRecipe
 
     public static IReadOnlyCollection<string> SupportedSteps => Allowed.Order(StringComparer.Ordinal).ToArray();
 
+    public const int MaximumFileBytes = 32768;
+
+    public static async Task<TransformationRecipe> ImportAsync(Stream stream, CancellationToken cancellation = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        cancellation.ThrowIfCancellationRequested();
+        using var buffer = new MemoryStream();
+        var chunk = new byte[4096];
+        int count;
+        while ((count = await stream.ReadAsync(chunk.AsMemory(), cancellation)) != 0)
+        {
+            if (buffer.Length + count > MaximumFileBytes)
+                throw new ArgumentException("Recipe file exceeds the size limit.", nameof(stream));
+            buffer.Write(chunk, 0, count);
+        }
+        try
+        {
+            var bytes = buffer.ToArray();
+            int offset = bytes.AsSpan().StartsWith(new byte[] { 0xef, 0xbb, 0xbf }) ? 3 : 0;
+            return Import(new UTF8Encoding(false, true).GetString(bytes, offset, bytes.Length - offset));
+        }
+        catch (DecoderFallbackException ex) { throw new ArgumentException("Recipe file must be UTF-8.", nameof(stream), ex); }
+    }
+
     public static TransformationRecipe Import(string json)
     {
         ArgumentNullException.ThrowIfNull(json);

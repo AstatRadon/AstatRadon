@@ -3289,11 +3289,8 @@ public sealed class MainWindow : Window
                     var file = await picker.PickSingleFileAsync();
                     if (file is null) return;
                     using var stream = await file.OpenStreamForReadAsync();
-                    if (stream.Length > 32768) throw new ArgumentException("Файл рецепта превышает лимит.");
-                    using var reader = new StreamReader(stream, new UTF8Encoding(false, true), true);
-                    var json = await reader.ReadToEndAsync();
-                    var imported = LocalTransformationRecipe.Import(json);
-                    recipeJson.Text = json;
+                    var imported = await LocalTransformationRecipe.ImportAsync(stream);
+                    recipeJson.Text = LocalTransformationRecipe.Export(imported);
                     steps.Clear(); steps.AddRange(imported.Steps); RenderSteps();
                     error.Text = "Рецепт загружен из файла.";
                 }
