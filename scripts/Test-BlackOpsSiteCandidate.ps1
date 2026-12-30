@@ -23,6 +23,14 @@ $manifestText = Get-Content -LiteralPath $manifestPath -Raw
 $jsonOptions = [System.Text.Json.JsonDocumentOptions]::new()
 $jsonOptions.MaxDepth = 8
 $parsed = [System.Text.Json.JsonDocument]::Parse([string]$manifestText, $jsonOptions)
+function Assert-JsonFields($element, [string[]]$expectedFields) {
+    if ($element.ValueKind -ne [System.Text.Json.JsonValueKind]::Object) { throw 'Expected JSON object.' }
+    $actualFields = @($element.EnumerateObject() | ForEach-Object { $_.Name })
+    if ($actualFields.Count -ne $expectedFields.Count) { throw 'Unexpected JSON fields.' }
+    foreach ($field in $actualFields) {
+        if ($field -cnotin $expectedFields) { throw 'Unexpected JSON field name.' }
+    }
+}
 function Assert-UniqueJsonNames([System.Text.Json.JsonElement]$element) {
     if ($element.ValueKind -eq [System.Text.Json.JsonValueKind]::Object) {
         $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -34,7 +42,13 @@ function Assert-UniqueJsonNames([System.Text.Json.JsonElement]$element) {
         foreach ($value in $element.EnumerateArray()) { Assert-UniqueJsonNames $value }
     }
 }
-try { Assert-UniqueJsonNames $parsed.RootElement } finally { $parsed.Dispose() }
+try {
+    Assert-UniqueJsonNames $parsed.RootElement
+    Assert-JsonFields $parsed.RootElement @('schema','files')
+    $fileArray = $parsed.RootElement.GetProperty('files')
+    if ($fileArray.ValueKind -ne [System.Text.Json.JsonValueKind]::Array) { throw 'Expected files array.' }
+    foreach ($entry in $fileArray.EnumerateArray()) { Assert-JsonFields $entry @('path','sha256','bytes') }
+} finally { $parsed.Dispose() }
 
 $manifest = $manifestText | ConvertFrom-Json
 if ($manifest.schema -cne 'astatradon.blackops.site-candidate.v1' -or @($manifest.files).Count -ne $expected.Count) {

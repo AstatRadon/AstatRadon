@@ -23,6 +23,16 @@ try {
         Write-Output "PASS $caseName"
     }
     $validJson = Get-Content -LiteralPath $manifestPath -Raw
+    $invalidRoot = $validJson | ConvertFrom-Json
+    $invalidRoot | Add-Member -NotePropertyName 'unexpected' -NotePropertyValue $true
+    $invalidRoot | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath
+    Assert-Rejected 'unexpected root metadata'
+    $invalidEntry = $validJson | ConvertFrom-Json
+    $invalidEntry.files[0] | Add-Member -NotePropertyName 'unexpected' -NotePropertyValue $true
+    $invalidEntry | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath
+    Assert-Rejected 'unexpected file metadata'
+    Set-Content -LiteralPath $manifestPath -Value $validJson
+
     $duplicateJson = $validJson.Replace('"schema":', '"SCHEMA": "ignored", "schema":')
     if ($duplicateJson -eq $validJson) { throw 'Duplicate-property fixture was not created.' }
     Set-Content -LiteralPath $manifestPath -Value $duplicateJson
