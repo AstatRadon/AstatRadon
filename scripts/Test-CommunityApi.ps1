@@ -470,6 +470,14 @@ $probe$;
     Assert-Status $createdOperation 201 'BLACK OPS lead can create a scoped draft operation'
     $operationId=([string]($createdOperation.Content|ConvertFrom-Json).id)
     $operationList=@(Invoke-RestMethod ($base+'black-ops/operations') -SkipCertificateCheck -Headers $otherHeaders)
+    $cursorResponse=Invoke-WebRequest ($base+'black-ops/operations') -SkipCertificateCheck -Headers $otherHeaders
+    $cursorItem=(ConvertFrom-Json -InputObject $cursorResponse.Content -DateKind String -NoEnumerate)[0]
+    $cursorTime=([DateTimeOffset]::Parse($cursorItem.updatedAt)).ToUniversalTime().ToString('O',[Globalization.CultureInfo]::InvariantCulture)
+    $cursorId=$operationList[0].id
+    $cursorPage=@(Invoke-RestMethod ($base+'black-ops/operations?beforeTime='+[Uri]::EscapeDataString($cursorTime)+'&beforeId='+$cursorId) -SkipCertificateCheck -Headers $otherHeaders)
+    if(@($cursorPage | Where-Object {$_.id -eq $cursorId}).Count -ne 0){throw 'Operation cursor repeated its boundary.'}
+    $invalidCursor=Invoke-WebRequest ($base+'black-ops/operations?beforeId='+$cursorId) -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    Assert-Status $invalidCursor 400 'Incomplete operation cursor is rejected'
     if(@($operationList|Where-Object{$_.id -eq $operationId}).Count -ne 1){throw 'Authorized BLACK OPS lead did not receive the operation they created.'}
     Invoke-Sql "INSERT INTO astatradon.account_mfa(account,secret,enabled_at) VALUES('$outsiderFixtureId',decode('00','hex'),now()) ON CONFLICT(account) DO UPDATE SET enabled_at=now(); INSERT INTO astatradon.black_ops_access(account,enabled,granted_by,reason,permissions) VALUES('$outsiderFixtureId',true,'$otherFixtureId','Isolated integration fixture',$blackOpsPermissionsSql) ON CONFLICT(account) DO UPDATE SET enabled=true,reason=EXCLUDED.reason,permissions=EXCLUDED.permissions"
     Invoke-Sql "INSERT INTO astatradon.account_mfa(account,secret,enabled_at) VALUES('$fixtureId',decode('00','hex'),now()) ON CONFLICT(account) DO UPDATE SET enabled_at=now(); INSERT INTO astatradon.black_ops_access(account,enabled,granted_by,reason,permissions) VALUES('$fixtureId',true,'$otherFixtureId','Isolated integration fixture',$blackOpsPermissionsSql) ON CONFLICT(account) DO UPDATE SET enabled=true,reason=EXCLUDED.reason,permissions=EXCLUDED.permissions"

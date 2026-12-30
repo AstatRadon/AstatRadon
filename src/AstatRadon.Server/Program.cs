@@ -3134,6 +3134,17 @@ app.MapGet("/account/admin/black-ops/access-history/{accountId:guid}", async (Gu
     return Results.Ok(entries);
 });
 app.MapGet("/black-ops/operations", async (HttpContext ctx, CancellationToken ct) => {
+    DateTimeOffset? beforeTime = null;
+    Guid? beforeId = null;
+    if (ctx.Request.Query.ContainsKey("beforeTime") || ctx.Request.Query.ContainsKey("beforeId")) {
+        if (!DateTimeOffset.TryParseExact(ctx.Request.Query["beforeTime"], "O", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var time) ||
+            !Guid.TryParse(ctx.Request.Query["beforeId"], out var id) || id == Guid.Empty)
+            return Results.BadRequest(new { error = "invalid_operation_cursor" });
+        beforeTime = time.ToUniversalTime();
+        beforeId = id;
+    }
+
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var authorization = ctx.Request.Headers.Authorization.ToString();
     if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50)
@@ -3158,9 +3169,12 @@ app.MapGet("/black-ops/operations", async (HttpContext ctx, CancellationToken ct
         FROM astatradon.black_ops_operations o
         JOIN astatradon.black_ops_operation_members member ON member.operation=o.id AND member.account=$1
         JOIN astatradon.accounts creator ON creator.id=o.created_by
+        WHERE ($2::timestamptz IS NULL OR o.updated_at < $2 OR (o.updated_at = $2 AND o.id > $3::uuid))
         ORDER BY o.updated_at DESC,o.id LIMIT 100
         """);
     Add(command, accountId.Value);
+    command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.TimestampTz, Value = (object?)beforeTime?.UtcDateTime ?? DBNull.Value });
+    command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Uuid, Value = (object?)beforeId ?? DBNull.Value });
     await using var reader = await command.ExecuteReaderAsync(ct);
     var operations = new List<object>();
     while (await reader.ReadAsync(ct)) operations.Add(new {

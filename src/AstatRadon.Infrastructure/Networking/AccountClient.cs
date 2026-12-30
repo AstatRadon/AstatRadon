@@ -410,8 +410,22 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 
 	public async Task<IReadOnlyList<BlackOperationsOperation>> GetBlackOperationsAsync(CancellationToken ct = default)
 	{
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "black-ops/operations", null, ct);
-		return (await response.Content.ReadFromJsonAsync<List<BlackOperationsOperation>>(ct)) ?? new List<BlackOperationsOperation>();
+        var operations = new List<BlackOperationsOperation>();
+        var seen = new HashSet<Guid>();
+        string route = "black-ops/operations";
+        for (int page = 0; page < 100; page++)
+        {
+            using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, route, null, ct);
+            var batch = await response.Content.ReadFromJsonAsync<List<BlackOperationsOperation>>(ct) ?? [];
+            if (batch.Count > 100 || batch.Any(item => item.Id == Guid.Empty || !seen.Add(item.Id)))
+                throw new InvalidDataException("Operation list changed. Reload the list.");
+            operations.AddRange(batch);
+            if (batch.Count < 100) return operations;
+            var last = batch[^1];
+            route = "black-ops/operations?beforeTime=" + Uri.EscapeDataString(last.UpdatedAt.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture))
+                + "&beforeId=" + last.Id.ToString("D");
+        }
+        throw new InvalidDataException("Operation list exceeds the loading limit.");
 	}
 
 	public async Task<JsonElement> AuthorizeBlackOperationsTerminalCommandAsync(Guid operationId, BlackOperationsTerminalAuthorizationRequest request, CancellationToken ct = default)

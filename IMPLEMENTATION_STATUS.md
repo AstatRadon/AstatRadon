@@ -3677,3 +3677,7 @@ JSON-экспорт цепочки Arsenal содержит идентифика
 Смена статуса требует актуальную версию операции. Сервер проверяет её под блокировкой строки и возвращает конфликт при устаревшей версии. Добавлена проверка PostgreSQL.
 
 Версия операции при редактировании и смене статуса строго увеличивается даже при одновременных запросах. Интеграционный тест проверяет продвижение версии.
+
+## ASTAT BLACK OPS - Operation listing
+
+Server supports paired timestamp and ID cursors for operations. Desktop loads up to 100 pages and detects duplicate IDs. Integration checks cover cursor boundaries and invalid cursors.
