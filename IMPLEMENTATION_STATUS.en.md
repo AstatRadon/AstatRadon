@@ -366,3 +366,7 @@ Desktop validates unique IDs in report matrix, material and inventory pages. His
 ## ASTAT BLACK OPS — Custody response binding
 
 Report generation checks that custody responses identify the requested material and contain unique fields, a verification flag and an events array. Smoke tests cover mismatched IDs and duplicate fields. CI verification pending. Production unchanged.
+
+## ASTAT BLACK OPS — Arsenal input guidance
+
+Russian input guides now cover text transformations, hashes, local format checks and network security scope fields. Network guides show both required lines. Smoke coverage added; final CI pending. Production unchanged.
