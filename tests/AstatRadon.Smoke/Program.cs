@@ -4460,11 +4460,11 @@ var accessibleInputNames = new[]
     "SetName(action, $\"Действие модерации для {user.UserName}\")",
     "SetName(periodFilter, \"Период рейтинга\")",
     "SetName(directionFilter, \"Раздел рейтинга\")",
-    "SetName(picker, DesktopText.Get(\"Support.LabelCategoryAccessible\"))",
-    "SetName(rating, DesktopText.Get(\"Support.LabelRatingAccessible\"))",
-    "SetName(states, DesktopText.Get(\"Support.LabelStatusAccessible\"))",
-    "SetName(priorities, DesktopText.Get(\"Support.LabelPriorityAccessible\"))",
-    "SetName(assignees, DesktopText.Get(\"Support.LabelAssigneeAccessible\"))",
+    "SetName(picker, DesktopText.Get(\"Support.CategoryAccessible\"))",
+    "SetName(rating, DesktopText.Get(\"Support.RatingAccessible\"))",
+    "SetName(states, DesktopText.Get(\"Support.StatusAccessible\"))",
+    "SetName(priorities, DesktopText.Get(\"Support.PriorityAccessible\"))",
+    "SetName(assignees, DesktopText.Get(\"Support.AssigneeAccessible\"))",
     "SetName(box, title)"
 };
 Check(accessibleInputNames.All(name => mainWindowSource.Contains(name, StringComparison.Ordinal)),
