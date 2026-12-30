@@ -6837,14 +6837,14 @@ try {
                                     while (more && offset < 1000)
                                     {
                                         var page = await account.GetBlackOperationsMaterialTransferCursorAsync(operation.Id, transferMaterial, transferCursor);
+                                        if (!AstatRadon.Core.Diagnostics.ReportTransferPage.TryAccept(transferIds, page))
+                                        {
+                                            report.AppendLine("  - История передач неполна: некорректные или повторяющиеся ID.");
+                                            more = false;
+                                            break;
+                                        }
                                         foreach (var transfer in page)
                                         {
-                                            if (!transfer.TryGetProperty("destinationMaterial", out var id) || !id.TryGetGuid(out var transferId) || !transferIds.Add(transferId))
-                                            {
-                                                report.AppendLine("  - История передач неполна из-за изменения выборки.");
-                                                more = false;
-                                                break;
-                                            }
                                             report.AppendLine($"  - Передача в операцию {Text(transfer, "destinationOperation")} · материал {Text(transfer, "destinationMaterial")} · {Timestamp(transfer, "createdAt")}");
                                             report.AppendLine($"    - Причина: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(transfer, "reason"))}");
                                             report.AppendLine($"    - Проверка: {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(transfer, "reviewStatus"))} · {Timestamp(transfer, "reviewedAt")} · {AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(Text(transfer, "reviewReason"))}");

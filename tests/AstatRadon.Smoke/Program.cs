@@ -612,6 +612,15 @@ Check(ReportPreflight.Inspect(referenceLimitText).CanSave &&
     "Report preflight bounds distinct references and permits duplicates");
 var findingMap = ReportCitationValidator.MapFindingReferences("[EVENT 42] known\n[EVENT 43] unknown\nUnreferenced", ["EVENT|42"]);
 Check(ReportPreflight.Inspect(new string('x', ReportPreflight.MaximumCharacters + 1) + "[EVENT invalid]").TooLong && !ReportPreflight.Inspect(new string('x', ReportPreflight.MaximumCharacters + 1)).CanSave, "Oversized reports fail preflight before parsing");
+using (var transferPage = JsonDocument.Parse("""[{"destinationMaterial":"11111111-1111-4111-8111-111111111111"},{"destinationMaterial":"22222222-2222-4222-8222-222222222222"}]"""))
+{
+    var rows = transferPage.RootElement.EnumerateArray().ToArray();
+    var seen = new HashSet<Guid>();
+    Check(ReportTransferPage.TryAccept(seen, [rows[0]]) &&
+          !ReportTransferPage.TryAccept(seen, rows) && seen.Count == 1 &&
+          ReportTransferPage.TryAccept(seen, [rows[1]]) && seen.Count == 2,
+          "Transfer report rejects overlapping pages without partially accepting them");
+}
 using (var custodyBinding = JsonDocument.Parse("""[{"materialId":"11111111-1111-4111-8111-111111111111","verified":true,"events":[]},{"materialId":"11111111-1111-4111-8111-111111111111","verified":true,"events":[],"events":[]}]"""))
 {
     var rows = custodyBinding.RootElement.EnumerateArray().ToArray();
