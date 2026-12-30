@@ -2595,6 +2595,28 @@ var desktopTextKeys = desktopTextResources.Root?.Elements("data")
     .Select(element => (string?)element.Attribute("name"))
     .Where(name => !string.IsNullOrWhiteSpace(name))
     .ToHashSet(StringComparer.Ordinal) ?? [];
+// Validate every literal resource lookup, including navigation switch arms and
+// both branches of the navigation-toggle conditional.
+var desktopSources = Directory.EnumerateFiles(
+    Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop"),
+    "*.cs", SearchOption.AllDirectories)
+    .Where(path => !path.Split(Path.DirectorySeparatorChar).Any(part => part is "obj" or "bin"))
+    .Select(File.ReadAllText).ToArray();
+var resourceLookupPattern = new System.Text.RegularExpressions.Regex(
+    @"DesktopText\.Get\(\s*(?:""(?<key>[^""]+)""|\w+\s*\?\s*""(?<key>[^""]+)""\s*:\s*""(?<key>[^""]+)"")\s*\)");
+var desktopLookupKeys = desktopSources.SelectMany(source => resourceLookupPattern.Matches(source)
+    .Cast<System.Text.RegularExpressions.Match>())
+    .SelectMany(match => match.Groups["key"].Captures.Cast<System.Text.RegularExpressions.Capture>())
+    .Select(capture => capture.Value).ToHashSet(StringComparer.Ordinal);
+var navigationGroupKeys = System.Text.RegularExpressions.Regex.Matches(mainWindowSource,
+    @"""(?<key>NavigationGroup\.[^""]+)""\s*,\s*\[")
+    .Cast<System.Text.RegularExpressions.Match>().Select(match => match.Groups["key"].Value);
+desktopLookupKeys.UnionWith(navigationGroupKeys);
+var missingDesktopKeys = desktopLookupKeys.Where(key => !desktopTextKeys.Contains(key)).Order().ToArray();
+Check(desktopLookupKeys.Count > 100 && missingDesktopKeys.Length == 0,
+    "All literal and navigation group desktop resource lookups exist: " + string.Join(", ", missingDesktopKeys));
+Check(desktopTextResources.Root!.Elements("data").Count() == desktopTextKeys.Count,
+    "Desktop resource names are unique");
 var requiredDesktopTextKeys = new[]
 {
     "Navigation.Workspace", "Navigation.Arsenal", "Navigation.Investigations", "Navigation.Intelligence Map",
