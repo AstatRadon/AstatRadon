@@ -5842,8 +5842,7 @@ try {
                 panel.Children.Add(new TextBlock { Text = "Варианты сравниваются по позиции в списке. Перестановка может выглядеть как изменение полей.", TextWrapping = TextWrapping.Wrap });
                 if (changes.Count == 0) panel.Children.Add(new TextBlock { Text = "Изменений нет." });
                 foreach (var change in changes)
-                    panel.Children.Add(new TextBlock { Text = $"{change.Field}
-{change.Before} → {change.After}", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+                    panel.Children.Add(new TextBlock { Text = $"{change.Field}\n{change.Before} → {change.After}", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
                 await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение планов NEMESIS",
                     Content = new ScrollViewer { Content = panel, MaxHeight = 450 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
                 status.Text = "Сравнение завершено. Локальный план не изменён.";
