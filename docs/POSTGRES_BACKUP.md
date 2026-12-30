@@ -100,4 +100,4 @@ The files in docs/systemd/astatradon-api.service.d and docs/systemd/journald@ast
 
 ## Optional deletion service
 
-The default retention service only reviews candidates. After operator approval, install the separate `astatradon-backup-retention-apply.service` and configure a timer explicitly for that unit instead of the review timer. It checks the newest backup first, then verifies expired pairs before deletion. The backup service account needs write access to the backup directory and read access to the identity. Test permissions and restore procedures before enabling it. No service is installed automatically.
+The default retention service only reviews candidates. After operator approval, install the separate `astatradon-backup-retention-apply.service` and enable the supplied `astatradon-backup-retention-apply.timer` instead of the review timer. It checks the newest backup first, then verifies expired pairs before deletion. The backup service account needs write access to the backup directory and read access to the identity. Test permissions and restore procedures before enabling it. No service is installed automatically.
