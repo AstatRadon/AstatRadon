@@ -4591,3 +4591,7 @@ Russian input guides now cover text transformations, hashes, local format checks
 Report transfer history rejects invalid or repeated destination IDs before accepting a page. Smoke tests check atomic rejection of overlapping pages. CI verification pending. Production unchanged.
 
 История передач в Desktop использует ту же проверку страниц, что и отчёт. При повторном или некорректном ID загрузка останавливается.
+
+## ASTAT BLACK OPS — Java template correction
+
+The Java code template now uses a valid public class declaration. Smoke coverage checks the declaration. CI verification pending. Production unchanged.
