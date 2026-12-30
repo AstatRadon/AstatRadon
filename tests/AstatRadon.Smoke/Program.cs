@@ -3680,7 +3680,7 @@ var communityEndpointsSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "CommunityEndpoints.cs"));
 Check(communityClientSource.Contains("RateSupportTicketAsync", StringComparison.Ordinal) &&
       communityClientSource.Contains("int? Rating=null", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Оценка поддержки", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("DesktopText.Get(\"Support.RatingTitle\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("RateSupportTicketAsync(ticket.Id, score)", StringComparison.Ordinal),
     "Desktop ticket owner can rate a completed support ticket and read its saved rating");
 Check(communityClientSource.Contains("const int maximumBytes=131072", StringComparison.Ordinal) &&
