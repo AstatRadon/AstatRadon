@@ -470,6 +470,8 @@ $probe$;
     Assert-Status $createdOperation 201 'BLACK OPS lead can create a scoped draft operation'
     $operationId=([string]($createdOperation.Content|ConvertFrom-Json).id)
     $operationList=@(Invoke-RestMethod ($base+'black-ops/operations') -SkipCertificateCheck -Headers $otherHeaders)
+    $operationIndex=Read-Sql "SELECT count(*) FROM pg_indexes WHERE schemaname='astatradon' AND indexname='black_ops_operations_updated_id' AND indexdef LIKE '%updated_at DESC, id%'"
+    if($operationIndex -ne '1'){throw 'Operation cursor index missing.'}
     $cursorResponse=Invoke-WebRequest ($base+'black-ops/operations') -SkipCertificateCheck -Headers $otherHeaders
     $cursorItem=(ConvertFrom-Json -InputObject $cursorResponse.Content -DateKind String -NoEnumerate)[0]
     $cursorTime=([DateTimeOffset]::Parse($cursorItem.updatedAt)).ToUniversalTime().ToString('O',[Globalization.CultureInfo]::InvariantCulture)

@@ -425,6 +425,8 @@ if (args.Contains("--migrate"))
             created_by uuid NOT NULL REFERENCES astatradon.accounts(id),
             created_at timestamptz NOT NULL DEFAULT now(),
             updated_at timestamptz NOT NULL DEFAULT now());
+        CREATE INDEX IF NOT EXISTS black_ops_operations_updated_id
+            ON astatradon.black_ops_operations(updated_at DESC,id ASC);
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_members (
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
             account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
