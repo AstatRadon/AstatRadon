@@ -350,3 +350,7 @@ Validation disposes its parsed JsonDocument immediately.
 ## Web Lab · lesson progress
 
 Desktop tracks the latest answer for each scenario, probe and protection mode in memory. Progress can be reset.
+
+## ASTAT BLACK OPS — Report approval pagination
+
+Desktop rejects missing or repeated approval IDs before merging a report page. An invalid page leaves the approvals section unavailable. Quality 52745245518 and Portable x64 52745245621 passed for 89f75942f905fde0833b55d20e1f2970279b5b1b. Production unchanged.

@@ -3625,3 +3625,7 @@ Local inference checks the returned model name and completion flag and rejects d
 ## Tactical room history boundary
 
 Repeated refreshes retain the oldest unresolved history boundary for a room. Quality 52740584746 and Portable x64 52740584786 passed for 4bb8b5a6ef4c597ae47fc69e3782e934e73a52ff. Production unchanged.
+
+## ASTAT BLACK OPS — Report approval pagination
+
+Desktop rejects missing or repeated approval IDs before merging a report page. An invalid page leaves the approvals section unavailable. Quality 52745245518 and Portable x64 52745245621 passed for 89f75942f905fde0833b55d20e1f2970279b5b1b. Production unchanged.
