@@ -34,16 +34,19 @@ public static class ForensicTimelineImport
         static string Cell(string value)
         {
             var trimmed = value.TrimStart();
-            if ((trimmed.Length > 0 && "=+-@".Contains(trimmed[0])) ||
+            if ((trimmed.Length > 0 && "'=+-@".Contains(trimmed[0])) ||
                 (value.Length > 0 && "\t\r\n".Contains(value[0]))) value = "'" + value;
             return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
-        var result = new System.Text.StringBuilder("event_time_utc,summary,details_and_source,note_saved_at_utc\n");
+        var result = new System.Text.StringBuilder("event_time_utc,summary_escaped,details_and_source_escaped,note_saved_at_utc\n");
         foreach (var item in items)
             result.Append(Cell(item.EventTime.UtcDateTime.ToString("O", CultureInfo.InvariantCulture))).Append(',')
                 .Append(Cell(item.Summary)).Append(',').Append(Cell(item.Details)).Append(',')
                 .Append(Cell(item.NoteSavedAtUtc?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture) ?? "")).Append('\n');
-        return result.ToString();
+        var csv = result.ToString();
+        if (System.Text.Encoding.UTF8.GetByteCount(csv) > MaximumBytes)
+            throw new ArgumentException("CSV превышает лимит 1 МиБ.");
+        return csv;
     }
 
     public static string Export(IEnumerable<ImportedTimelineEvent> events, DateTimeOffset exportedAtUtc)
@@ -127,8 +130,17 @@ public static class ForensicTimelineImport
         };
         parser.SetDelimiters(",");
         var header = parser.ReadFields();
-        if (header is null || !header.SequenceEqual(new[] { "event_time_utc", "summary", "details_and_source", "note_saved_at_utc" }))
+        bool escaped = header is not null && header.SequenceEqual(new[] { "event_time_utc", "summary_escaped", "details_and_source_escaped", "note_saved_at_utc" });
+        if (!escaped && (header is null || !header.SequenceEqual(new[] { "event_time_utc", "summary", "details_and_source", "note_saved_at_utc" })))
             throw new ArgumentException("Заголовок CSV не соответствует формату ASTAT.");
+        static string DecodeCell(string value)
+        {
+            if (!value.StartsWith('\'')) return value;
+            var original = value[1..];
+            var trimmed = original.TrimStart();
+            return (trimmed.Length > 0 && "'=+-@".Contains(trimmed[0])) ||
+                (original.Length > 0 && "\t\r\n".Contains(original[0])) ? original : value;
+        }
         var result = new List<ImportedTimelineEvent>();
         try
         {
@@ -147,10 +159,11 @@ public static class ForensicTimelineImport
                         stamp.Offset != TimeSpan.Zero) throw new ArgumentException("Некорректное время сохранения CSV.");
                     saved = stamp;
                 }
-                var title = fields[1].Trim();
-                if (title.Length is < 1 or > 160 || title.Any(char.IsControl) || fields[2].Length > 4000)
+                var title = (escaped ? DecodeCell(fields[1]) : fields[1]).Trim();
+                var details = escaped ? DecodeCell(fields[2]) : fields[2];
+                if (title.Length is < 1 or > 160 || title.Any(char.IsControl) || details.Length > 4000)
                     throw new ArgumentException("Некорректное название или описание CSV.");
-                result.Add(new(time, title, fields[2], saved));
+                result.Add(new(time, title, details, saved));
             }
         }
         catch (Microsoft.VisualBasic.FileIO.MalformedLineException ex)

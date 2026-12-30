@@ -938,8 +938,12 @@ catch (ArgumentException) { badCsvRejected = true; }
 Check(badCsvRejected, "Forensic CSV rejects unknown headers");
 var timelineCsv = ForensicTimelineImport.ExportCsv([new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "=formula", "a, \"quoted\"", null)]);
 Check(timelineCsv.Contains("\"'=formula\"", StringComparison.Ordinal) && timelineCsv.Contains("\"a, \"\"quoted\"\"\"", StringComparison.Ordinal) &&
-    timelineCsv.StartsWith("event_time_utc,summary,details_and_source,note_saved_at_utc", StringComparison.Ordinal),
+    timelineCsv.StartsWith("event_time_utc,summary_escaped,details_and_source_escaped,note_saved_at_utc", StringComparison.Ordinal),
     "Timeline CSV escapes fields and prevents spreadsheet formula evaluation");
+var formulaEvents = new[] { new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "=formula", "'original", null),
+    new ImportedTimelineEvent(DateTimeOffset.UnixEpoch.AddSeconds(1), "'literal", "  @formula", null) };
+Check(ForensicTimelineImport.ParseCsv(Encoding.UTF8.GetBytes(ForensicTimelineImport.ExportCsv(formulaEvents))).SequenceEqual(formulaEvents),
+    "Timeline CSV reverses spreadsheet escaping without changing original text");
 var ambiguousTimelineRejected = false;
 try
 {
