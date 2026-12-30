@@ -5614,15 +5614,16 @@ try {
             });
             // The graph uses only the manually authored scenario and review findings.
             const double nodeWidth = 210, nodeHeight = 62, gapX = 46, gapY = 44, margin = 20;
-            const int columns = 3;
-            var positions = hydra.Nodes.Select((node, index) => (node.TechniqueId,
-                X: margin + index % columns * (nodeWidth + gapX),
-                Y: margin + index / columns * (nodeHeight + gapY)))
-                .ToDictionary(item => item.TechniqueId);
+            var grid = HydraScenarioPlanner.GetGraphPositions(hydraDefinition);
+            int columns = grid.Values.Max(p => p.Column) + 1;
+            int rows = grid.Values.Max(p => p.Row) + 1;
+            var positions = grid.ToDictionary(item => item.Key, item => (
+                X: margin + item.Value.Column * (nodeWidth + gapX),
+                Y: margin + item.Value.Row * (nodeHeight + gapY)));
             var canvas = new Canvas
             {
                 Width = margin * 2 + columns * nodeWidth + (columns - 1) * gapX,
-                Height = margin * 2 + Math.Ceiling(hydra.Nodes.Count / (double)columns) * (nodeHeight + gapY),
+                Height = margin * 2 + rows * (nodeHeight + gapY),
                 Background = Brush(UiTokens.ContextSurface)
             };
             var edges = new List<(HydraScenarioEdge Edge, List<Line> Parts)>();

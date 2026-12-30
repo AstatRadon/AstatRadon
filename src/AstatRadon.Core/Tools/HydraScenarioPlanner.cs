@@ -17,6 +17,40 @@ public sealed record HydraScenarioAssessment(
 /// <summary>Builds a deterministic defensive graph from the fixed synthetic tabletop; it never models a real target.</summary>
 public static class HydraScenarioPlanner
 {
+    /// <summary>Places predecessors above their successors in a validated scenario.</summary>
+    public static IReadOnlyDictionary<string, (int Column, int Row)> GetGraphPositions(HydraScenarioDefinition definition)
+    {
+        var scenario = HydraScenarioDefinition.Validate(definition);
+        var assessment = Assess(scenario, Enumerable.Repeat(RedTeamTabletopFinding.NotReviewed, scenario.Steps.Count).ToArray());
+        var incoming = assessment.Nodes.ToDictionary(n => n.TechniqueId, _ => 0);
+        var depth = assessment.Nodes.ToDictionary(n => n.TechniqueId, _ => 0);
+        var outgoing = assessment.Edges.ToLookup(e => e.FromTechniqueId);
+        foreach (var edge in assessment.Edges) incoming[edge.ToTechniqueId]++;
+        var ready = new Queue<string>(assessment.Nodes.Where(n => incoming[n.TechniqueId] == 0).Select(n => n.TechniqueId));
+        int processed = 0;
+        while (ready.TryDequeue(out var id))
+        {
+            processed++;
+            foreach (var edge in outgoing[id])
+            {
+                depth[edge.ToTechniqueId] = Math.Max(depth[edge.ToTechniqueId], depth[id] + 1);
+                if (--incoming[edge.ToTechniqueId] == 0) ready.Enqueue(edge.ToTechniqueId);
+            }
+        }
+        if (processed != assessment.Nodes.Count)
+            throw new ArgumentException("Граф сценария содержит цикл.", nameof(definition));
+        var columns = new Dictionary<int, int>();
+        var positions = new Dictionary<string, (int Column, int Row)>();
+        foreach (var node in assessment.Nodes)
+        {
+            int row = depth[node.TechniqueId];
+            int column = columns.GetValueOrDefault(row);
+            positions.Add(node.TechniqueId, (column, row));
+            columns[row] = column + 1;
+        }
+        return positions;
+    }
+
     /// <summary>Summarizes manual review coverage without inferring real control effectiveness.</summary>
     public static (int Reviewed, int Pending, int Excluded) GetReviewCoverage(HydraScenarioAssessment assessment)
     {

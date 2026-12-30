@@ -3383,6 +3383,13 @@ foreach (var bytes in new[] { new byte[16385], new byte[] { 0xff, 0xfe, 0xff } }
 }
 try { HydraReviewFile.Import("{\"version\":1," + hydraReview.TrimStart().Substring(1), branchedHydra); throw new InvalidOperationException("Duplicate field accepted."); }
 catch (ArgumentException) { }
+var hydraPositions = HydraScenarioPlanner.GetGraphPositions(branchedHydra);
+Check(hydraPositions[branchedHydra.Steps[1].TechniqueId].Row < hydraPositions[branchedHydra.Steps[0].TechniqueId].Row &&
+      hydraPositions.Values.Distinct().Count() == branchedHydra.Steps.Count,
+    "HYDRA graph places predecessors above successors without overlapping nodes");
+var emptyLinksPositions = HydraScenarioPlanner.GetGraphPositions(branchedHydra with { Links = [] });
+Check(emptyLinksPositions.Values.All(p => p.Row == 0) && emptyLinksPositions.Values.Distinct().Count() == branchedHydra.Steps.Count,
+    "HYDRA graph keeps independent nodes on the same row");
 Check(HydraScenarioPlanner.GetAffectedReviews(branchedAssessment, branchedHydra.Steps[1].TechniqueId)
     .SequenceEqual([branchedHydra.Steps[0].TechniqueId]) &&
     HydraScenarioPlanner.GetAffectedReviews(branchedAssessment, branchedHydra.Steps[0].TechniqueId).Count == 0,

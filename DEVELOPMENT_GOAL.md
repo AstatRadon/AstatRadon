@@ -4617,3 +4617,5 @@ Operation listings support a timestamp and ID cursor. Desktop loads successive p
 ## ASTAT BLACK OPS - Desktop operation navigation
 
 Desktop displays ten operations per page and preserves the selected operation when opening a linked record.
+
+HYDRA graph layout now follows directed dependencies, with separate positions for independent steps. Desktop build succeeded. Full CI verification pending.

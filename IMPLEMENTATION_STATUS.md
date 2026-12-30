@@ -3693,3 +3693,5 @@ Arsenal показывает этапный прогресс зарегистр�
 HYDRA показывает интерактивный граф ручного сценария со стрелками, выбором шага и подсветкой соседних связей. Последующие проверки отображаются в деталях. Desktop собран без ошибок и предупреждений.
 
 HYDRA review imports now enforce a byte limit and strict UTF-8, reject duplicate JSON fields and validate the scenario fingerprint before loading. Desktop uses the same bounded reader for comparisons. Desktop build succeeded. Smoke coverage includes malformed and oversized files.
+
+HYDRA positions graph nodes by dependency depth. Independent steps share a row, and directed predecessors appear above successors. Core and Desktop builds succeeded. Smoke tests cover branching and independent steps.
