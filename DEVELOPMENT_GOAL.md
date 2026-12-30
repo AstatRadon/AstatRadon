@@ -4466,3 +4466,8 @@ Registration consent now records the current terms and privacy draft versions. Q
 ## Self-service account deletion API
 
 The authenticated endpoint verifies password and enabled MFA, removes profile and session credentials, and anonymizes the account while preserving audit references. Owner deletion is reserved for ownership transfer. Quality 52659411433 and Portable x64 52659411284 passed for 7b09b6fb4e8d32f38a081ca5148ceaf92de16578. Desktop entry point still requires UI verification. Production unchanged.
+
+
+## Desktop account deletion
+
+Settings now offers confirmed account deletion with password and optional MFA proof. The client clears local session credentials after success and retains local notes. Quality 52664294426 and Portable x64 52664294446 passed for a70834aabf3bd292e07fa0ff826713ed5092500f. Interactive UI verification remains outstanding. Production unchanged.
