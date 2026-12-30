@@ -4461,3 +4461,8 @@ Bilingual privacy drafts describe applicable data rights and link to European Co
 ## Registration legal versions
 
 Registration consent now records the current terms and privacy draft versions. Quality 52651129554 and Portable x64 52651129526 passed for ac8abbaf85175ec44ca786921352d2a3b1f4cc41. Local full build was stopped after a prolonged compiler wait; CI completed successfully. Production unchanged.
+
+
+## Self-service account deletion API
+
+The authenticated endpoint verifies password and enabled MFA, removes profile and session credentials, and anonymizes the account while preserving audit references. Owner deletion is reserved for ownership transfer. Quality 52659411433 and Portable x64 52659411284 passed for 7b09b6fb4e8d32f38a081ca5148ceaf92de16578. Desktop entry point still requires UI verification. Production unchanged.
