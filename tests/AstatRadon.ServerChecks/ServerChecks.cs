@@ -983,7 +983,7 @@ internal static class ServerChecks
         if (authenticationThrottleStart < 0 || authenticationThrottleEnd <= authenticationThrottleStart)
             throw new InvalidOperationException("Authentication rate-limit route list was not found.");
         var authenticationThrottleSource = programSource[authenticationThrottleStart..authenticationThrottleEnd];
-        foreach (var path in new[] { "/account/mfa/enroll", "/account/mfa/confirm", "/account/mfa/disable" })
+        foreach (var path in new[] { "/account/mfa/enroll", "/account/mfa/confirm", "/account/mfa/disable", "/account/delete" })
             if (!authenticationThrottleSource.Contains($"\"{path}\"", StringComparison.Ordinal))
                 throw new InvalidOperationException($"MFA endpoint {path} must use the stricter authentication rate limit.");
         foreach (var path in new[]
