@@ -3279,6 +3279,41 @@ public sealed class MainWindow : Window
                 try { var imported = LocalTransformationRecipe.Import(recipeJson.Text); steps.Clear(); steps.AddRange(imported.Steps); RenderSteps(); error.Text = ""; }
                 catch (ArgumentException ex) { error.Text = ex.Message; }
             }));
+            editor.Children.Add(Button("Импорт файла JSON…", async () =>
+            {
+                try
+                {
+                    var picker = new FileOpenPicker();
+                    picker.FileTypeFilter.Add(".json");
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var file = await picker.PickSingleFileAsync();
+                    if (file is null) return;
+                    using var stream = await file.OpenStreamForReadAsync();
+                    if (stream.Length > 32768) throw new ArgumentException("Файл рецепта превышает лимит.");
+                    using var reader = new StreamReader(stream, new UTF8Encoding(false, true), true);
+                    var json = await reader.ReadToEndAsync();
+                    var imported = LocalTransformationRecipe.Import(json);
+                    recipeJson.Text = json;
+                    steps.Clear(); steps.AddRange(imported.Steps); RenderSteps();
+                    error.Text = "Рецепт загружен из файла.";
+                }
+                catch (Exception ex) { error.Text = "Импорт не выполнен: " + Explain(ex); }
+            }));
+            editor.Children.Add(Button("Экспорт файла JSON…", async () =>
+            {
+                try
+                {
+                    var json = LocalTransformationRecipe.Export(new(1, steps.ToArray()));
+                    var picker = new FileSavePicker { SuggestedFileName = "astatradon-recipe" };
+                    picker.FileTypeChoices.Add("JSON", [".json"]);
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var file = await picker.PickSaveFileAsync();
+                    if (file is null) return;
+                    await FileIO.WriteTextAsync(file, json);
+                    error.Text = "Рецепт сохранён локально.";
+                }
+                catch (Exception ex) { error.Text = "Экспорт не выполнен: " + Explain(ex); }
+            }));
             editor.Children.Add(error); RenderSteps();
             var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Редактор цепочки",
                 Content = new ScrollViewer { Content = editor, MaxHeight = 440 }, PrimaryButtonText = "Выполнить",

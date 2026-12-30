@@ -3685,3 +3685,5 @@ Server supports paired timestamp and ID cursors for operations. Desktop loads up
 ## ASTAT BLACK OPS - Desktop operation navigation
 
 Desktop limits operation cards to ten per page. Status filters and page navigation reuse the loaded list. Opening a linked operation selects its page. Desktop build succeeded with four existing nullable warnings.
+
+Редактор цепочек Arsenal поддерживает импорт и экспорт JSON-файлов с проверкой размера и структуры перед заменой шагов. Сборка Desktop прошла без предупреждений.
