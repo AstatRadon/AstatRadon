@@ -3002,35 +3002,35 @@ public sealed class MainWindow : Window
             return editor;
         }
 
-        var display = AddField("Отображаемое имя", p.DisplayName);
-        var about = AddField("О себе", p.About, true);
-        var specialization = AddField("Специализация", p.Specialization);
-        var skills = AddField("Навыки · через запятую", string.Join(", ", p.Skills ?? []));
-        var languages = AddField("Языки программирования · через запятую", string.Join(", ", p.Languages ?? []));
-        var systems = AddField("Операционные системы · через запятую", string.Join(", ", p.OperatingSystems ?? []));
-        var interests = AddField("Профессиональные интересы · через запятую", string.Join(", ", p.Interests ?? []));
-        var github = AddField("Личный GitHub URL", p.Github);
-        var customLinks = AddField("Дополнительные ссылки · до пяти HTTPS-адресов, по одному на строку", string.Join(Environment.NewLine, p.CustomLinks ?? []), true);
-        var experience = AddField("Опыт", p.Experience, true);
+        var display = AddField(DesktopText.Get("Profile.DisplayName"), p.DisplayName);
+        var about = AddField(DesktopText.Get("Profile.About"), p.About, true);
+        var specialization = AddField(DesktopText.Get("Profile.Specialization"), p.Specialization);
+        var skills = AddField(DesktopText.Get("Profile.SkillsHint"), string.Join(", ", p.Skills ?? []));
+        var languages = AddField(DesktopText.Get("Profile.LanguagesHint"), string.Join(", ", p.Languages ?? []));
+        var systems = AddField(DesktopText.Get("Profile.SystemsHint"), string.Join(", ", p.OperatingSystems ?? []));
+        var interests = AddField(DesktopText.Get("Profile.InterestsHint"), string.Join(", ", p.Interests ?? []));
+        var github = AddField(DesktopText.Get("Profile.GithubUrl"), p.Github);
+        var customLinks = AddField(DesktopText.Get("Profile.CustomLinksHint"), string.Join(Environment.NewLine, p.CustomLinks ?? []), true);
+        var experience = AddField(DesktopText.Get("Profile.Experience"), p.Experience, true);
 
-        fields.Children.Add(new TextBlock { Text = "Публичная видимость", FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush(UiTokens.AccentBright), Margin = new Thickness(0, 8, 0, 0) });
-        fields.Children.Add(new TextBlock { Text = "Выберите, какие дополнительные поля будут доступны другим пользователям. Закрытые поля не передаются в публичную карточку.", Foreground = Brush(UiTokens.TextMuted), TextWrapping = TextWrapping.Wrap });
+        fields.Children.Add(new TextBlock { Text = DesktopText.Get("Profile.VisibilityTitle"), FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush(UiTokens.AccentBright), Margin = new Thickness(0, 8, 0, 0) });
+        fields.Children.Add(new TextBlock { Text = DesktopText.Get("Profile.VisibilityHint"), Foreground = Brush(UiTokens.TextMuted), TextWrapping = TextWrapping.Wrap });
         var visibilityControls = new Dictionary<string, CheckBox>(StringComparer.Ordinal)
         {
-            ["displayName"] = new() { Content = "Отображаемое имя", IsChecked = visibility.GetValueOrDefault("displayName", true) },
-            ["about"] = new() { Content = "О себе", IsChecked = visibility.GetValueOrDefault("about") },
-            ["specialization"] = new() { Content = "Специализация", IsChecked = visibility.GetValueOrDefault("specialization") },
-            ["skills"] = new() { Content = "Навыки", IsChecked = visibility.GetValueOrDefault("skills") },
-            ["languages"] = new() { Content = "Языки программирования", IsChecked = visibility.GetValueOrDefault("languages") },
-            ["operatingSystems"] = new() { Content = "Операционные системы", IsChecked = visibility.GetValueOrDefault("operatingSystems") },
-            ["interests"] = new() { Content = "Профессиональные интересы", IsChecked = visibility.GetValueOrDefault("interests") },
+            ["displayName"] = new() { Content = DesktopText.Get("Profile.DisplayName"), IsChecked = visibility.GetValueOrDefault("displayName", true) },
+            ["about"] = new() { Content = DesktopText.Get("Profile.About"), IsChecked = visibility.GetValueOrDefault("about") },
+            ["specialization"] = new() { Content = DesktopText.Get("Profile.Specialization"), IsChecked = visibility.GetValueOrDefault("specialization") },
+            ["skills"] = new() { Content = DesktopText.Get("Profile.Skills"), IsChecked = visibility.GetValueOrDefault("skills") },
+            ["languages"] = new() { Content = DesktopText.Get("Profile.Languages"), IsChecked = visibility.GetValueOrDefault("languages") },
+            ["operatingSystems"] = new() { Content = DesktopText.Get("Profile.Systems"), IsChecked = visibility.GetValueOrDefault("operatingSystems") },
+            ["interests"] = new() { Content = DesktopText.Get("Profile.Interests"), IsChecked = visibility.GetValueOrDefault("interests") },
             ["github"] = new() { Content = "GitHub", IsChecked = visibility.GetValueOrDefault("github") },
-            ["customLinks"] = new() { Content = "Дополнительные ссылки", IsChecked = visibility.GetValueOrDefault("customLinks") },
-            ["experience"] = new() { Content = "Опыт", IsChecked = visibility.GetValueOrDefault("experience") },
-            ["avatar"] = new() { Content = "Аватар", IsChecked = visibility.GetValueOrDefault("avatar") },
-            ["banner"] = new() { Content = "Баннер", IsChecked = visibility.GetValueOrDefault("banner") },
-            ["achievements"] = new() { Content = "Уровень и достижения", IsChecked = visibility.GetValueOrDefault("achievements") },
-            ["activity"] = new() { Content = "Публичная активность форума", IsChecked = visibility.GetValueOrDefault("activity") }
+            ["customLinks"] = new() { Content = DesktopText.Get("Profile.CustomLinks"), IsChecked = visibility.GetValueOrDefault("customLinks") },
+            ["experience"] = new() { Content = DesktopText.Get("Profile.Experience"), IsChecked = visibility.GetValueOrDefault("experience") },
+            ["avatar"] = new() { Content = DesktopText.Get("Profile.Avatar"), IsChecked = visibility.GetValueOrDefault("avatar") },
+            ["banner"] = new() { Content = DesktopText.Get("Profile.Banner"), IsChecked = visibility.GetValueOrDefault("banner") },
+            ["achievements"] = new() { Content = DesktopText.Get("Profile.Achievements"), IsChecked = visibility.GetValueOrDefault("achievements") },
+            ["activity"] = new() { Content = DesktopText.Get("Profile.Activity"), IsChecked = visibility.GetValueOrDefault("activity") }
         };
         var visibilityGrid = new Grid { ColumnSpacing = 20, RowSpacing = 2 };
         visibilityGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -3046,8 +3046,8 @@ public sealed class MainWindow : Window
         }
         fields.Children.Add(visibilityGrid);
 
-        fields.Children.Add(new TextBlock { Text = "Значки в компактной карточке", FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush(UiTokens.Accent), Margin = new Thickness(0, 8, 0, 0) });
-        fields.Children.Add(new TextBlock { Text = "Выберите до трёх полученных достижений. Они появятся в компактной карточке, только если включена публичная видимость достижений.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+        fields.Children.Add(new TextBlock { Text = DesktopText.Get("Profile.FeaturedTitle"), FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush(UiTokens.Accent), Margin = new Thickness(0, 8, 0, 0) });
+        fields.Children.Add(new TextBlock { Text = DesktopText.Get("Profile.FeaturedHint"), Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
         var selectedFeatured = (p.FeaturedAchievements ?? []).ToHashSet(StringComparer.Ordinal);
         var featuredControls = new List<CheckBox>();
         foreach (var badge in p.Achievements ?? [])
@@ -3056,7 +3056,7 @@ public sealed class MainWindow : Window
             check.Checked += (_, _) =>
             {
                 var checkedControls = featuredControls.Where(x => x.IsChecked == true).ToArray();
-                if (checkedControls.Length > 3) { check.IsChecked = false; status.Text = "В компактной карточке можно показать не более трёх достижений."; }
+                if (checkedControls.Length > 3) { check.IsChecked = false; status.Text = DesktopText.Get("Profile.FeaturedLimit"); }
             };
             featuredControls.Add(check);
             fields.Children.Add(check);
@@ -3065,10 +3065,10 @@ public sealed class MainWindow : Window
         var dialog = new ContentDialog
         {
             RequestedTheme = ElementTheme.Dark,
-            Title = "Редактирование ASTAT Identity",
+            Title = DesktopText.Get("Profile.DialogTitle"),
             Content = new ScrollViewer { Content = fields, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 620 },
-            PrimaryButtonText = "Сохранить профиль",
-            CloseButtonText = "Отмена",
+            PrimaryButtonText = DesktopText.Get("Profile.Save"),
+            CloseButtonText = DesktopText.Get("Profile.Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = Content.XamlRoot
         };
@@ -3083,7 +3083,7 @@ public sealed class MainWindow : Window
                 Split(systems.Text), Split(interests.Text), github.Text, experience.Text,
                 p.AvatarData, visibility, p.BannerData, featuredAchievements,
                 customLinks.Text.Split(new[] { '\r', '\n' }, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.OrdinalIgnoreCase).Take(5).ToArray()));
-            status.Text = "Профиль и настройки видимости сохранены.";
+            status.Text = DesktopText.Get("Profile.Saved");
             RenderPage();
         }
 

@@ -122,4 +122,32 @@
   <data name="Support.TicketTitle" xml:space="preserve"><value>Обращение в поддержку</value></data>
   <data name="Support.Close" xml:space="preserve"><value>Закрыть</value></data>
   <data name="Support.TicketPrefix" xml:space="preserve"><value>Обращение: </value></data>
+  <data name="Profile.DisplayName" xml:space="preserve"><value>Отображаемое имя</value></data>
+  <data name="Profile.About" xml:space="preserve"><value>О себе</value></data>
+  <data name="Profile.Specialization" xml:space="preserve"><value>Специализация</value></data>
+  <data name="Profile.Skills" xml:space="preserve"><value>Навыки</value></data>
+  <data name="Profile.Languages" xml:space="preserve"><value>Языки программирования</value></data>
+  <data name="Profile.Systems" xml:space="preserve"><value>Операционные системы</value></data>
+  <data name="Profile.Interests" xml:space="preserve"><value>Профессиональные интересы</value></data>
+  <data name="Profile.CustomLinks" xml:space="preserve"><value>Дополнительные ссылки</value></data>
+  <data name="Profile.GithubUrl" xml:space="preserve"><value>Личный GitHub URL</value></data>
+  <data name="Profile.Experience" xml:space="preserve"><value>Опыт</value></data>
+  <data name="Profile.VisibilityTitle" xml:space="preserve"><value>Публичная видимость</value></data>
+  <data name="Profile.VisibilityHint" xml:space="preserve"><value>Выберите, какие дополнительные поля будут доступны другим пользователям. Закрытые поля не передаются в публичную карточку.</value></data>
+  <data name="Profile.FeaturedTitle" xml:space="preserve"><value>Значки в компактной карточке</value></data>
+  <data name="Profile.FeaturedHint" xml:space="preserve"><value>Выберите до трёх полученных достижений. Они появятся в компактной карточке, только если включена публичная видимость достижений.</value></data>
+  <data name="Profile.DialogTitle" xml:space="preserve"><value>Редактирование ASTAT Identity</value></data>
+  <data name="Profile.Save" xml:space="preserve"><value>Сохранить профиль</value></data>
+  <data name="Profile.Cancel" xml:space="preserve"><value>Отмена</value></data>
+  <data name="Profile.Saved" xml:space="preserve"><value>Профиль и настройки видимости сохранены.</value></data>
+  <data name="Profile.FeaturedLimit" xml:space="preserve"><value>В компактной карточке можно показать не более трёх достижений.</value></data>
+  <data name="Profile.Achievements" xml:space="preserve"><value>Уровень и достижения</value></data>
+  <data name="Profile.Activity" xml:space="preserve"><value>Публичная активность форума</value></data>
+  <data name="Profile.Avatar" xml:space="preserve"><value>Аватар</value></data>
+  <data name="Profile.Banner" xml:space="preserve"><value>Баннер</value></data>
+  <data name="Profile.SkillsHint" xml:space="preserve"><value>Навыки · через запятую</value></data>
+  <data name="Profile.LanguagesHint" xml:space="preserve"><value>Языки программирования · через запятую</value></data>
+  <data name="Profile.SystemsHint" xml:space="preserve"><value>Операционные системы · через запятую</value></data>
+  <data name="Profile.InterestsHint" xml:space="preserve"><value>Профессиональные интересы · через запятую</value></data>
+  <data name="Profile.CustomLinksHint" xml:space="preserve"><value>Дополнительные ссылки · до пяти HTTPS-адресов, по одному на строку</value></data>
 </root>
