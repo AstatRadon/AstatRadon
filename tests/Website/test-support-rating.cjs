@@ -30,7 +30,7 @@ if (!/t\.assignee,assignee\.name,t\.rating/.test(api) || !/rating=rd\.IsDBNull\(
   throw new Error('Ticket listing must return the nullable saved rating.');
 if (!desktopClient.includes('RateSupportTicketAsync') || !desktopClient.includes('support/tickets/{id}/rating') || !desktopClient.includes('int? Rating=null'))
   throw new Error('Desktop support client/model is missing rating support.');
-if (!desktopUi.includes('Оценка поддержки') || !desktopUi.includes('RateSupportTicketAsync(ticket.Id, score)'))
+if (!desktopUi.includes('DesktopText.Get("Support.RatingTitle")') || !read('src/AstatRadon.Desktop/Localization/Strings.resx').includes('name="Support.RatingTitle"') || !desktopUi.includes('RateSupportTicketAsync(ticket.Id, score)'))
   throw new Error('Desktop ticket owner UI is missing rating controls.');
 if (!websiteUi.includes("'/support/tickets/'+ticket.id+'/rating'") || !websiteUi.includes('ticket.owner===currentUser?.userName'))
   throw new Error('Website ticket owner UI is missing the owner-scoped rating action.');

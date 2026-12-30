@@ -17,8 +17,11 @@ assert.match(html, /support\.js\?v=20261218-account-notifications-r1/,
   'Website should use a new cache key for the changed Support client');
 assert.match(website, /priority:\$\('#priority'\)\.value/,
   'Website ticket creation should send the selected priority');
-assert.match(desktopUi, /var priorities = new\[\] \{ \("Обычный", "Normal"\).*\("Срочный", "Urgent"\) \}/,
-  'Desktop ticket form should expose localized priority choices');
+const resources = read('src/AstatRadon.Desktop/Localization/Strings.resx');
+for (const [key, label] of [['Label10','Normal'], ['Label11','Low'], ['Label12','High'], ['Label13','Urgent']]) {
+  assert.ok(desktopUi.includes('(DesktopText.Get("Support.' + key + '"), "' + label + '")'));
+  assert.ok(resources.includes('name="Support.' + key + '" xml:space="preserve"><value>'));
+}
 assert.match(desktopUi, /CreateTicketAsync\([\s\S]*priorityPicker\.SelectedItem/,
   'Desktop ticket creation should send the selected priority');
 assert.match(desktopClient, /CreateTicketAsync\(string category, string subject, string body, CancellationToken ct = default, string priority = "Normal"/,
