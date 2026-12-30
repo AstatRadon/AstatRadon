@@ -942,6 +942,12 @@ try
     throw new InvalidOperationException("Unexpected backup fields accepted.");
 }
 catch (InvalidDataException) { }
+using (var receipt = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new { materialId = vaultMaterial, sha256 = vaultDigest, bytes = vaultFixture.Length })))
+{
+    Check(AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultMaterial, vaultDigest, vaultFixture.Length), "Vault restore receipt matches content");
+    Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, Guid.NewGuid(), vaultDigest, vaultFixture.Length), "Vault restore rejects wrong material receipt");
+    Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultMaterial, vaultDigest, vaultFixture.Length + 1), "Vault restore rejects wrong size receipt");
+}
 var vaultOpened = BlackVaultBackup.Open(vaultBackup, "long test password");
 Check(vaultOpened.Operation == vaultOperation && vaultOpened.Material == vaultMaterial && vaultOpened.Content.SequenceEqual(vaultFixture) && vaultOpened.Sha256 == vaultDigest, "Black Vault backup round-trips identity and verified content");
 CryptographicOperations.ZeroMemory(vaultOpened.Content);

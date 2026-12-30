@@ -7781,8 +7781,10 @@ try {
                                                         Content = "Проверенная копия будет отправлена в текущую операцию. Сервер отклонит запрос, если вложение уже существует.",
                                                         PrimaryButtonText = "Восстановить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
                                                     if (await approval.ShowAsync() != ContentDialogResult.Primary) return;
-                                                    await account.UploadBlackOperationsMaterialFileAsync(operation.Id, materialId,
+                                                    var restoreReceipt = await account.UploadBlackOperationsMaterialFileAsync(operation.Id, materialId,
                                                         opened.FileName, Convert.ToBase64String(content), opened.Sha256);
+                                                    if (!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(restoreReceipt, materialId, opened.Sha256, content.Length))
+                                                    { status.Text = "Сервер ответил, но подтверждение восстановления не совпало. Проверьте вложение перед повторной попыткой."; return; }
                                                     status.Text = "Вложение восстановлено на сервере. SHA-256: " + opened.Sha256;
                                                     return;
                                                 }
