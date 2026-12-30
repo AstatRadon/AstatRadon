@@ -108,9 +108,24 @@ public static class ReportCitationValidator
 
     public static MaterialReviewCoverage GetCitedMaterialReviews(string findings, IEnumerable<System.Text.Json.JsonElement> materials)
     {
-        if (findings.Length > 16002) throw new ArgumentException("Разделы отчёта превышают лимит.", nameof(findings));
-        var cited = ExtractReferences(findings).Where(r => r.StartsWith("MATERIAL|", StringComparison.Ordinal))
-            .Select(r => r[9..]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        ArgumentNullException.ThrowIfNull(findings);
+        return GetCitedMaterialReviews([findings], materials);
+    }
+
+    public static MaterialReviewCoverage GetCitedMaterialReviews(IEnumerable<string> sections, IEnumerable<System.Text.Json.JsonElement> materials)
+    {
+        ArgumentNullException.ThrowIfNull(sections);
+        ArgumentNullException.ThrowIfNull(materials);
+        var cited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var allReferences = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var section in sections)
+        {
+            ArgumentNullException.ThrowIfNull(section);
+            var references = ExtractReferences(section);
+            allReferences.UnionWith(references);
+            if (allReferences.Count > MaximumReferences) throw new ArgumentException("Слишком много ссылок в отчёте.", nameof(sections));
+            cited.UnionWith(references.Where(r => r.StartsWith("MATERIAL|", StringComparison.Ordinal)).Select(r => r[9..]));
+        }
         var statuses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var material in materials)
         {

@@ -7350,7 +7350,7 @@ try {
                                 var review = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Выводы без ссылок", Content = $"Строки выводов без ссылки на запись выгрузки: {string.Join(", ", unreferencedLines.Take(20))}. Ссылка помогает найти запись и не подтверждает вывод.", PrimaryButtonText = "Продолжить", CloseButtonText = "Исправить", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot }.ShowAsync();
                                 if (review != ContentDialogResult.Primary) continue;
                             }
-                            var analystSections = string.Join("\n", summaryInput.Text, findingsInput.Text, limitationsInput.Text);
+                            string[] analystSections = [summaryInput.Text, findingsInput.Text, limitationsInput.Text];
                             var citedReviews = AstatRadon.Core.Diagnostics.ReportCitationValidator.GetCitedMaterialReviews(analystSections, materials);
                             var reviewReferences = AstatRadon.Core.Diagnostics.ReportCitationValidator.FindMaterialReviewWarnings(analystSections, materials);
                             if (citedReviews.Pending + citedReviews.Rejected + citedReviews.Unknown > 0)
@@ -7400,7 +7400,7 @@ try {
                         report.AppendLine("Карта показывает расположение ссылок и требует ручной проверки выводов.");
                         report.AppendLine();
                         var materialReviews = AstatRadon.Core.Diagnostics.ReportCitationValidator.GetCitedMaterialReviews(
-                            string.Join("\n", summaryInput.Text, findingsInput.Text, limitationsInput.Text), materials);
+                            [summaryInput.Text, findingsInput.Text, limitationsInput.Text], materials);
                         report.AppendLine("## Проверка цитируемых материалов");
                         report.AppendLine($"Принято при проверке: {materialReviews.Accepted}; ожидают проверки: {materialReviews.Pending}; отклонено: {materialReviews.Rejected}; статус неизвестен: {materialReviews.Unknown}.");
                         report.AppendLine("Статус проверки материала не подтверждает истинность вывода.");

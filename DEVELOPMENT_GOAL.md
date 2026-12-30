@@ -4633,3 +4633,5 @@ Forensic timeline review exports aggregate findings bound to a serialized timeli
 Credential Security Lab supports local export of manual control self-assessments without credentials.
 
 Лаборатория хранения учётных данных экспортирует структурные замечания без идентификаторов и солей. Проверка не подтверждает безопасность KDF.
+
+Проверка статусов материалов обрабатывает разделы отчёта отдельно. Добавлен тест трёх длинных разделов.
