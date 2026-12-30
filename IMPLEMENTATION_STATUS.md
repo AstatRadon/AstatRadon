@@ -3557,3 +3557,7 @@ Profile editor labels, visibility settings and messages now use 28 named resourc
 ## Profile image localization
 
 Profile image actions and confirmations now use named resources. Resource references and website regressions passed. Quality 52684552885 and Portable x64 52684552966 passed for c8429ffa0a1a207dc07840fad51564199f8f5ef8. Production unchanged.
+
+## Desktop resource reference validation
+
+Smoke checks now validate literal resource lookups, conditional branches, navigation groups and unique resource names. Quality 52686890839 and Portable x64 52686891043 passed for 69258d1f5192f05d894be0de08d06393d00fa281. Local build was interrupted after a prolonged wait. Production unchanged.
