@@ -12239,7 +12239,7 @@ try {
         {
             var categories = new[] { (DesktopText.Get("Support.Label3"), "Technical"), (DesktopText.Get("Support.Label4"), "Account"), (DesktopText.Get("Support.Label5"), "Security"), (DesktopText.Get("Support.Label6"), "Suggestion"), (DesktopText.Get("Support.Label7"), "Report"), (DesktopText.Get("Support.Label8"), "Appeal") };
             var picker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), SelectedIndex = 0, MinWidth = 240 };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(picker, DesktopText.Get("Support.Label9"));
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(picker, DesktopText.Get("Support.CategoryAccessible"));
             foreach (var item in categories) picker.Items.Add(new ComboBoxItem { Content = item.Item1, Tag = item.Item2 });
             var priorities = new[] { (DesktopText.Get("Support.Label10"), "Normal"), (DesktopText.Get("Support.Label11"), "Low"), (DesktopText.Get("Support.Label12"), "High"), (DesktopText.Get("Support.Label13"), "Urgent") };
             var priorityPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), SelectedIndex = 0, MinWidth = 240, Header = DesktopText.Get("Support.Label14") };
@@ -12321,10 +12321,10 @@ try {
                     catch (Exception ex) { status.Text = DesktopText.Get("Support.Label41") + Explain(ex); }
                 }));
                 var rating = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), MinWidth = 200 };
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(rating, DesktopText.Get("Support.Label42"));
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(rating, DesktopText.Get("Support.RatingAccessible"));
                 for (var value = 1; value <= 5; value++) rating.Items.Add(new ComboBoxItem { Content = $"{value} / 5", Tag = value });
                 rating.SelectedItem = rating.Items.OfType<ComboBoxItem>().FirstOrDefault(option => Equals(option.Tag, ticket.Rating));
-                panel.Children.Add(new TextBlock { Text = DesktopText.Get("Support.Label43"), Foreground = Brush(UiTokens.TextMuted) });
+                panel.Children.Add(new TextBlock { Text = DesktopText.Get("Support.RatingTitle"), Foreground = Brush(UiTokens.TextMuted) });
                 panel.Children.Add(rating);
                 var ratingStatus = new TextBlock { Text = ticket.Rating is int savedRating ? $"Текущая оценка: {savedRating} / 5" : DesktopText.Get("Support.Label44"), Foreground = Brush(UiTokens.TextMuted), TextWrapping = TextWrapping.Wrap };
                 panel.Children.Add(ratingStatus);
@@ -12338,14 +12338,14 @@ try {
             if (vm.CanManageSupport)
             {
                 var states = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), MinWidth = 200 };
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(states, DesktopText.Get("Support.Label48"));
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(states, DesktopText.Get("Support.StatusAccessible"));
                 foreach (var state in new[] { "Open", "In Progress", "Waiting for User", "Resolved", "Closed" }) states.Items.Add(new ComboBoxItem { Content = CommunityDisplayText.TicketStatus(state), Tag = state });
                 states.SelectedItem = states.Items.OfType<ComboBoxItem>().FirstOrDefault(option => Equals(option.Tag, ticket.Status)); panel.Children.Add(new TextBlock{Text=DesktopText.Get("Support.Label49"),Foreground=Brush(UiTokens.TextMuted)});panel.Children.Add(states);
                 var priorities=new ComboBox{ RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),MinWidth=200};
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(priorities, DesktopText.Get("Support.Label50"));
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(priorities, DesktopText.Get("Support.PriorityAccessible"));
                 foreach(var priority in new[]{"Low","Normal","High","Urgent"})priorities.Items.Add(new ComboBoxItem { Content = CommunityDisplayText.TicketPriority(priority), Tag = priority });priorities.SelectedItem=priorities.Items.OfType<ComboBoxItem>().FirstOrDefault(option => Equals(option.Tag, ticket.Priority));panel.Children.Add(new TextBlock{Text=DesktopText.Get("Support.Label14"),Foreground=Brush(UiTokens.TextMuted)});panel.Children.Add(priorities);
                 var assignees=new ComboBox{ RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),MinWidth=300};
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(assignees, DesktopText.Get("Support.Label51"));
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(assignees, DesktopText.Get("Support.AssigneeAccessible"));
                 assignees.Items.Add(new ComboBoxItem{Content=DesktopText.Get("Support.Label52"),Tag="keep"});assignees.Items.Add(new ComboBoxItem{Content=DesktopText.Get("Support.Label53"),Tag="clear"});
                 try
                 {

@@ -71,7 +71,7 @@
   <data name="Support.Label6" xml:space="preserve"><value>Предложение</value></data>
   <data name="Support.Label7" xml:space="preserve"><value>Жалоба</value></data>
   <data name="Support.Label8" xml:space="preserve"><value>Обжалование блокировки</value></data>
-  <data name="Support.Label9" xml:space="preserve"><value>Категория обращения в поддержку</value></data>
+  <data name="Support.CategoryAccessible" xml:space="preserve"><value>Категория обращения в поддержку</value></data>
   <data name="Support.Label10" xml:space="preserve"><value>Обычный</value></data>
   <data name="Support.Label11" xml:space="preserve"><value>Низкий</value></data>
   <data name="Support.Label12" xml:space="preserve"><value>Высокий</value></data>
@@ -104,16 +104,16 @@
   <data name="Support.Label39" xml:space="preserve"><value>Переоткрыть обращение</value></data>
   <data name="Support.Label40" xml:space="preserve"><value>Обращение переоткрыто.</value></data>
   <data name="Support.Label41" xml:space="preserve"><value>Не удалось переоткрыть обращение: </value></data>
-  <data name="Support.Label42" xml:space="preserve"><value>Оценка поддержки от 1 до 5</value></data>
-  <data name="Support.Label43" xml:space="preserve"><value>Оценка поддержки</value></data>
+  <data name="Support.RatingAccessible" xml:space="preserve"><value>Оценка поддержки от 1 до 5</value></data>
+  <data name="Support.RatingTitle" xml:space="preserve"><value>Оценка поддержки</value></data>
   <data name="Support.Label44" xml:space="preserve"><value>Оцените решение обращения от 1 до 5.</value></data>
   <data name="Support.Label45" xml:space="preserve"><value>Сохранить оценку</value></data>
   <data name="Support.Label46" xml:space="preserve"><value>Выберите оценку от 1 до 5.</value></data>
   <data name="Support.Label47" xml:space="preserve"><value>Не удалось сохранить оценку: </value></data>
-  <data name="Support.Label48" xml:space="preserve"><value>Новый статус обращения</value></data>
+  <data name="Support.StatusAccessible" xml:space="preserve"><value>Новый статус обращения</value></data>
   <data name="Support.Label49" xml:space="preserve"><value>Статус</value></data>
-  <data name="Support.Label50" xml:space="preserve"><value>Новый приоритет обращения</value></data>
-  <data name="Support.Label51" xml:space="preserve"><value>Ответственный за обращение</value></data>
+  <data name="Support.PriorityAccessible" xml:space="preserve"><value>Новый приоритет обращения</value></data>
+  <data name="Support.AssigneeAccessible" xml:space="preserve"><value>Ответственный за обращение</value></data>
   <data name="Support.Label52" xml:space="preserve"><value>Без изменений</value></data>
   <data name="Support.Label53" xml:space="preserve"><value>Снять ответственного</value></data>
   <data name="Support.Label54" xml:space="preserve"><value>Список ответственных недоступен: </value></data>
