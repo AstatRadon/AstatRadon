@@ -4525,3 +4525,7 @@ Desktop sends the task timestamp with status changes. The server rejects stale s
 ## Task revision timestamps
 
 Task status, assignment, deadline and priority edits advance the revision timestamp monotonically. Quality 52705345572 and Portable x64 52705345645 passed for 0cf85e0914005b6e4b7a4ac42b6b52cbfc15bdac. Production unchanged.
+
+## Optional backup retention service
+
+An opt-in service template verifies backup health before applying 30-day rotation. The default service remains review-only. Local rotation and journal tests passed. Quality 52707481011 and Portable x64 52707481187 passed for ae3b602e02a60b89a4c1ee81f9c351572f333a4b. Installation and actual VPS retention remain unverified. Production unchanged.
