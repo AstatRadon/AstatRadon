@@ -3322,6 +3322,9 @@ public sealed class MainWindow : Window
             using var cancellation = new CancellationTokenSource();
             activeRun?.Cancel();
             activeRun = cancellation;
+            latestStructuredResult = null;
+            output.Text = string.Empty;
+            runProgress.IsIndeterminate = false; runProgress.Value = 0;
             cancelRun.Visibility = Visibility.Visible; runProgress.Visibility = Visibility.Visible;
             runIndicator.Text = "Выполняется цепочка"; runIndicator.Visibility = Visibility.Visible;
             try
@@ -3332,7 +3335,10 @@ public sealed class MainWindow : Window
                 var progress = new Progress<TransformationProgress>(step =>
                 {
                     if (ReferenceEquals(activeRun, cancellation) && !cancellation.IsCancellationRequested)
+                    {
+                        runProgress.Value = 100.0 * step.CompletedSteps / step.TotalSteps;
                         runIndicator.Text = $"Шаги {step.CompletedSteps}/{step.TotalSteps} · {step.OperationId}";
+                    }
                 });
                 var result = await Task.Run(() => LocalTransformationRecipe.Execute(recipe, source, cancellation.Token, progress), cancellation.Token);
                 cancellation.Token.ThrowIfCancellationRequested();
@@ -3347,7 +3353,7 @@ public sealed class MainWindow : Window
                 if (ReferenceEquals(activeRun, cancellation))
                 {
                     activeRun = null; cancelRun.Visibility = Visibility.Collapsed; runProgress.Visibility = Visibility.Collapsed;
-                    runIndicator.Visibility = Visibility.Collapsed;
+                    runIndicator.Visibility = Visibility.Collapsed; runProgress.IsIndeterminate = true;
                 }
             }
         }));
