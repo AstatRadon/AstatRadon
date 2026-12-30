@@ -323,6 +323,18 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
     changedResponse["comparison"]!["usedSingleRangeFallback"] = true;
     Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(changedResponse),
         id, 1, before, HashReport(before), 2, after, HashReport(after)), "Server comparison rejects altered differences");
+    var extraResponse = System.Text.Json.Nodes.JsonNode.Parse(serverResponse.GetRawText())!;
+    extraResponse["unexpected"] = true;
+    Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(extraResponse),
+        id, 1, before, HashReport(before), 2, after, HashReport(after)), "Server comparison rejects unexpected fields");
+    var extraVersion = System.Text.Json.Nodes.JsonNode.Parse(serverResponse.GetRawText())!;
+    extraVersion["before"]!["unexpected"] = true;
+    Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(extraVersion),
+        id, 1, before, HashReport(before), 2, after, HashReport(after)), "Server comparison rejects unexpected version fields");
+    var duplicateResponse = serverResponse.GetRawText().Replace("{", "{\"operationId\":\"00000000-0000-0000-0000-000000000000\",", 1);
+    using (var duplicateDoc = System.Text.Json.JsonDocument.Parse(duplicateResponse))
+        Check(!ReportComparisonResponse.Verify(duplicateDoc.RootElement, id, 1, before, HashReport(before), 2, after, HashReport(after)),
+            "Server comparison rejects duplicate fields");
     using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(artifact)))
         Check(await ReportContentIntegrity.VerifyExportAsync(stream, HashReport(artifact), maximumBytes: ReportComparisonArtifact.MaximumBytes),
             "Comparison export verifies complete UTF-8 bytes");

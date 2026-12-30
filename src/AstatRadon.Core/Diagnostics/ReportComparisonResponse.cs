@@ -12,9 +12,11 @@ public static class ReportComparisonResponse
             !ReportContentIntegrity.Verify(before, beforeHash) || !ReportContentIntegrity.Verify(after, afterHash)) return false;
         try
         {
-            if (response.GetProperty("operationId").GetGuid() != operationId) return false;
+            if (!UniqueJsonFields.AreUnique(response) ||
+                !HasFields(response, "operationId", "before", "after", "comparison") ||
+                response.GetProperty("operationId").GetGuid() != operationId) return false;
             static bool Matches(JsonElement version, int number, string? hash) =>
-                version.GetProperty("version").GetInt32() == number &&
+                HasFields(version, "version", "sha256") && version.GetProperty("version").GetInt32() == number &&
                 string.Equals(version.GetProperty("sha256").GetString(), hash, StringComparison.OrdinalIgnoreCase);
             if (!Matches(response.GetProperty("before"), beforeVersion, beforeHash) ||
                 !Matches(response.GetProperty("after"), afterVersion, afterHash)) return false;
@@ -22,9 +24,12 @@ public static class ReportComparisonResponse
                 new JsonSerializerOptions(JsonSerializerDefaults.Web));
             return JsonNode.DeepEquals(JsonNode.Parse(response.GetProperty("comparison").GetRawText()), expected);
         }
-        catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or FormatException or JsonException or ArgumentException)
+        catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or FormatException or JsonException or ArgumentException or OverflowException)
         {
             return false;
         }
     }
+    private static bool HasFields(JsonElement element, params string[] fields) =>
+        element.ValueKind == JsonValueKind.Object &&
+        element.EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal).SetEquals(fields);
 }
