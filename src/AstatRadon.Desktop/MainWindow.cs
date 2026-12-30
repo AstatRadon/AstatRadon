@@ -6615,7 +6615,7 @@ try {
                         while (approvalsTruncated && approvals.Count < 5000)
                         {
                             var page = await ReadSection("approvals", () => account.GetBlackOperationsApprovalPageAsync(operation.Id, approvals.Count), emptyPage);
-                            if (!AstatRadon.Core.Diagnostics.ReportApprovalPage.TryAccept(approvals, page))
+                            if (!AstatRadon.Core.Diagnostics.ReportGuidPage.TryAccept(approvals, page))
                             {
                                 unavailableSections.Add("approvals");
                                 approvalsTruncated = false;
@@ -6643,6 +6643,12 @@ try {
                         while (surfaceTruncated && surfaceAssets.Count < 5000)
                         {
                             var page = await ReadSection("surface", () => account.GetBlackOperationsSurfacePageAsync(operation.Id, surfaceAssets.Count), emptyPage);
+                            if (!AstatRadon.Core.Diagnostics.ReportGuidPage.TryAccept(surfaceAssets, page))
+                            {
+                                unavailableSections.Add("surface");
+                                surfaceTruncated = false;
+                                break;
+                            }
                             surfaceAssets.AddRange(page);
                             surfaceTruncated = page.Count == 200;
                         }

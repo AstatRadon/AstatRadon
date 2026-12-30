@@ -615,10 +615,10 @@ Check(ReportPreflight.Inspect(new string('x', ReportPreflight.MaximumCharacters 
 using (var approvalPage = JsonDocument.Parse("""[{"id":"11111111-1111-4111-8111-111111111111"},{"id":"22222222-2222-4222-8222-222222222222"},{"id":null}]"""))
 {
     var rows = approvalPage.RootElement.EnumerateArray().ToArray();
-    Check(ReportApprovalPage.TryAccept([rows[0]], [rows[1]]) &&
-          !ReportApprovalPage.TryAccept([rows[0]], [rows[0]]) &&
-          !ReportApprovalPage.TryAccept([], [rows[1], rows[1]]) &&
-          !ReportApprovalPage.TryAccept([], [rows[2]]), "Report approval pagination rejects repeated or missing IDs");
+    Check(ReportGuidPage.TryAccept([rows[0]], [rows[1]]) &&
+          !ReportGuidPage.TryAccept([rows[0]], [rows[0]]) &&
+          !ReportGuidPage.TryAccept([], [rows[1], rows[1]]) &&
+          !ReportGuidPage.TryAccept([], [rows[2]]), "Report approval pagination rejects repeated or missing IDs");
 }
 Check(ReportPreflight.IsValidReason("Reviewed source") && !ReportPreflight.IsValidReason("Reviewed\u202Esource") && !ReportPreflight.IsValidReason("Reviewed\nsource") && !ReportPreflight.IsValidReason("short"), "Report version reasons reject hidden controls and line breaks");
 Check(ReportPreflight.Inspect("valid \uD83D\uDE00").CanSave && !ReportPreflight.Inspect("bad \uD800").CanSave && !ReportPreflight.Inspect("bad \uDC00").CanSave, "Report preflight rejects invalid UTF-16 while allowing valid surrogate pairs");

@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace AstatRadon.Core.Diagnostics;
 
-public static class ReportApprovalPage
+public static class ReportGuidPage
 {
     // Reject a whole page before merging if IDs are missing or repeated.
     public static bool TryAccept(IEnumerable<JsonElement> existing, IReadOnlyList<JsonElement> page)
