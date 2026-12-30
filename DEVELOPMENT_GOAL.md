@@ -4476,3 +4476,8 @@ Settings now offers confirmed account deletion with password and optional MFA pr
 ## Account deletion request protection
 
 The deletion endpoint now uses the bounded authentication rate limiter. Quality 52666037104 and Portable x64 52666037128 passed for 2dbd48acd993a0119a81c2e4993f8d1c73be410e. Production unchanged.
+
+
+## Local session cleanup after deletion
+
+Desktop clears authenticated UI before removing saved session files and reports local cleanup failures after server deletion. Both session file deletions are attempted. Quality 52667548908 and Portable x64 52667548937 passed for 01e50087f84e3959e594f2bec97f3e9d7cc37968. Production unchanged.
