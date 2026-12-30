@@ -1567,6 +1567,23 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось проверить шкалу: " + Explain(ex); }
         }));
+        body.Children.Add(Button("Экспорт проверки шкалы", async () =>
+        {
+            try
+            {
+                var report = ForensicTimelineReviewExport.Create(events.Select(x => new ImportedTimelineEvent(
+                    x.Time, x.Note.Title.Split(" · ", 3, StringSplitOptions.TrimEntries)[2], x.Note.Content, x.Note.UpdatedAt)),
+                    TimeSpan.FromHours(1), DateTimeOffset.UtcNow);
+                var picker = new FileSavePicker { SuggestedFileName = "astat-timeline-review" };
+                picker.FileTypeChoices.Add("JSON файл", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var destination = await picker.PickSaveFileAsync();
+                if (destination is null) return;
+                await FileIO.WriteTextAsync(destination, report);
+                status.Text = "Проверка сохранена без текста заметок. Хеш относится к сериализованной шкале.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось экспортировать проверку: " + Explain(ex); }
+        }));
         body.Children.Add(Button("Экспортировать временную шкалу JSON", async () =>
         {
             try

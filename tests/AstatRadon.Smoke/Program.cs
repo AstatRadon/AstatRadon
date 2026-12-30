@@ -953,6 +953,13 @@ var timelineReview = ForensicTimelineReview.Analyze(reviewEvents, TimeSpan.FromH
 Check(timelineReview.DuplicateCount == 1 && timelineReview.Conflicts.Count == 1 &&
       timelineReview.Conflicts[0].Variants == 2 && timelineReview.Gaps.Single().Duration == TimeSpan.FromHours(2),
     "Forensic timeline identifies duplicate entries, conflicting sources and gaps");
+var reviewExport = ForensicTimelineReviewExport.Create(reviewEvents, TimeSpan.FromHours(1), DateTimeOffset.UnixEpoch);
+using (var reviewJson = JsonDocument.Parse(reviewExport))
+    Check(reviewJson.RootElement.GetProperty("DuplicateCount").GetInt32() == 1 &&
+          reviewJson.RootElement.GetProperty("conflicts").GetArrayLength() == 1 &&
+          reviewJson.RootElement.GetProperty("serializedTimelineSha256").GetString()?.Length == 64 &&
+          !reviewExport.Contains("source 1") && !reviewExport.Contains("source 2"),
+        "Timeline review export binds aggregate findings without source notes");
 var timelineExport = ForensicTimelineImport.Export(timelineEvents, DateTimeOffset.UnixEpoch);
 Check(ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(timelineExport)).SequenceEqual(timelineEvents),
     "Timeline export round trips event times, summaries and sources");

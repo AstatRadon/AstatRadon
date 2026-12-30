@@ -3705,3 +3705,5 @@ Public site source now describes SPECTRE limitations, HYDRA dependency layout an
 Workflow task paging now rejects empty IDs before modifying the accumulated page and explicitly identifies capped results. Desktop marks capped task sections as incomplete. Core build succeeded. Added smoke tests.
 
 Forensic timeline review identifies duplicate entries, conflicting descriptions and gaps of at least one hour. Gaps do not establish that no events occurred. Desktop offers a local review dialog. Core build succeeded. Smoke tests added.
+
+Forensic timeline review can export aggregate findings and a SHA-256 of the serialized timeline. The export omits note contents and titles. Core build succeeded. Smoke tests cover the export.
