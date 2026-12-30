@@ -3715,3 +3715,5 @@ Credential Security Lab exports structural metadata findings without identifiers
 Report material review now processes each analyst section separately, so three full sections can be reviewed without exceeding the combined input limit. Regression coverage includes long sections.
 
 Tactical review excerpts preserve Unicode scalar boundaries when shortening titles and source fields. Added regression coverage for supplementary characters.
+
+Material review warnings now accept separate analyst sections, matching the report status check for long reports.

@@ -86,7 +86,14 @@ public static class ReportCitationValidator
     public static IReadOnlyList<string> FindMaterialReviewWarnings(string findings, IEnumerable<System.Text.Json.JsonElement> materials)
     {
         if (findings.Length > 16002) throw new ArgumentException("Разделы отчёта превышают лимит.", nameof(findings));
-        var cited = ExtractReferences(findings).Where(r => r.StartsWith("MATERIAL|", StringComparison.Ordinal))
+        return FindMaterialReviewWarnings([findings], materials);
+    }
+
+    public static IReadOnlyList<string> FindMaterialReviewWarnings(IEnumerable<string> sections, IEnumerable<System.Text.Json.JsonElement> materials)
+    {
+        ArgumentNullException.ThrowIfNull(sections);
+        ArgumentNullException.ThrowIfNull(materials);
+        var cited = sections.SelectMany(ExtractReferences).Where(r => r.StartsWith("MATERIAL|", StringComparison.Ordinal))
             .Select(r => r[9..]).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var statuses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in materials)

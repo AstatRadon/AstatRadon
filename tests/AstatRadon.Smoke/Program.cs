@@ -695,6 +695,9 @@ using (var reviewMaterials = System.Text.Json.JsonDocument.Parse($$"""[{"id":"{{
     var conflicting = ReportCitationValidator.GetCitedMaterialReviews($"[MATERIAL {citationId}]", reviewMaterials.RootElement.EnumerateArray());
     var acrossSections = ReportCitationValidator.GetCitedMaterialReviews(
         [new string('x', 7900), new string('y', 7900), new string('z', 7900) + $"\n[MATERIAL {citationId}]"], reviewMaterials.RootElement.EnumerateArray());
+    Check(ReportCitationValidator.FindMaterialReviewWarnings(
+        [new string('x', 7900), new string('y', 7900), $"[MATERIAL {citationId}]"], reviewMaterials.RootElement.EnumerateArray()).Count <= 1,
+        "Material warnings accept separate full report sections");
     Check(acrossSections.Accepted + acrossSections.Pending + acrossSections.Rejected + acrossSections.Unknown == 1,
         "Report material review includes citations across combined analyst sections");
     Check(conflicting.Unknown == 1 && conflicting.Accepted == 0 &&
