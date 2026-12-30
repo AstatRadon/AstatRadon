@@ -3312,6 +3312,21 @@ $probe$;
     if(-not $deviceChallengeStatuses.Contains(429)){throw 'Device Trust enrollment challenge endpoint did not enforce the strict authentication request limit.'}
     Write-Output 'PASS trusted-device enrollment challenge endpoint enforces the strict per-IP authentication limit'
 
+    # Exercise self-service deletion on an isolated fixture only.
+    Invoke-Sql "UPDATE astatradon.accounts SET password_hash='$fixturePasswordHash' WHERE id='$outsiderFixtureId'; INSERT INTO astatradon.profiles(account,display_name) VALUES('$outsiderFixtureId','Deletion fixture') ON CONFLICT(account) DO NOTHING"
+    $deleteBody=@{password=$fixturePassword;confirmation=$outsiderUsername}|ConvertTo-Json -Compress
+    $noAuthDelete=Invoke-WebRequest ($base+'account/delete') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body $deleteBody -SkipHttpErrorCheck
+    Assert-Status $noAuthDelete 401 'Self deletion requires a session'
+    $wrongDelete=Invoke-WebRequest ($base+'account/delete') -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{password='incorrect';confirmation=$outsiderUsername}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $wrongDelete 401 'Self deletion requires fresh password'
+    $wrongName=Invoke-WebRequest ($base+'account/delete') -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{password=$fixturePassword;confirmation='wrong-name'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $wrongName 400 'Self deletion requires exact confirmation'
+    $deleted=Invoke-WebRequest ($base+'account/delete') -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $deleteBody -SkipHttpErrorCheck
+    Assert-Status $deleted 204 'Self deletion completes'
+    $remaining=Read-Sql "SELECT (SELECT count(*) FROM astatradon.profiles WHERE account='$outsiderFixtureId') + (SELECT count(*) FROM astatradon.sessions WHERE account='$outsiderFixtureId') + (SELECT count(*) FROM astatradon.accounts WHERE id='$outsiderFixtureId' AND deleted_at IS NULL)"
+    if ("$remaining".Trim() -ne '0') { throw 'Self deletion left active profile or session data.' }
+    $oldSession=Invoke-WebRequest ($base+'account/profile') -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
+    Assert-Status $oldSession 401 'Deleted account session is revoked'
     $authThrottleHandler=[System.Net.Http.HttpClientHandler]::new()
     $authThrottleHandler.ServerCertificateCustomValidationCallback=[System.Net.Http.HttpClientHandler]::DangerousAcceptAnyServerCertificateValidator
     $authThrottleClient=[System.Net.Http.HttpClient]::new($authThrottleHandler)

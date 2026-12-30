@@ -2279,6 +2279,49 @@ app.MapPost("/auth/device/login",async(HttpContext ctx,DeviceTrustLoginRequest r
     await using(var loginEvent=new NpgsqlCommand("INSERT INTO astatradon.account_login_history(account,session_family,login_type,device_name,operating_system,app_version,ip_address) VALUES($1,$2,'trusted_device',$3,$4,$5,$6::inet)",connection,transaction)){Add(loginEvent,account.Value,family,deviceName,operatingSystem,appVersion,(object?)ctx.Connection.RemoteIpAddress??DBNull.Value);await loginEvent.ExecuteNonQueryAsync(ct);}
     await transaction.CommitAsync(ct);return Results.Ok(new{session.AccessToken,session.RefreshToken,session.ExpiresAt,trustToken=rotatedTrustToken,account=new{email,role},deviceId=request.DeviceId});
 });
+app.MapPost("/account/delete", async (HttpContext ctx, DeleteAccountRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    if (string.IsNullOrEmpty(request.Password) || request.Password.Length > 256 ||
+        string.IsNullOrEmpty(request.Confirmation) || request.Confirmation.Length > 32)
+        return Results.BadRequest();
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    var actor = await ReadLockedActor(connection, transaction, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    // The platform owner must transfer ownership through the administrative process.
+    if (actor.Value.Id == ownerAccountId || actor.Value.Role == "Owner") return Results.StatusCode(403);
+    if (!string.Equals(actor.Value.Name, request.Confirmation, StringComparison.Ordinal)) return Results.BadRequest();
+    var verification = await AdminReauthentication.VerifyAsync(connection, transaction, actor.Value.Id,
+        request.Password, request.TotpCode, hasher, cfg["Security:TotpEncryptionKey"], ct);
+    if (AdminReauthentication.FailureResult(verification) is IResult failure) return failure;
+    var id = actor.Value.Id;
+    await using (var cleanup = new NpgsqlCommand("""
+        DELETE FROM astatradon.session_refresh_history WHERE family IN
+            (SELECT family FROM astatradon.sessions WHERE account=$1);
+        DELETE FROM astatradon.sessions WHERE account=$1;
+        DELETE FROM astatradon.account_mfa WHERE account=$1;
+        DELETE FROM astatradon.mfa_recovery_codes WHERE account=$1;
+        DELETE FROM astatradon.trusted_devices WHERE account=$1;
+        DELETE FROM astatradon.device_trust_challenges WHERE account=$1;
+        DELETE FROM astatradon.password_resets WHERE account=$1;
+        DELETE FROM astatradon.account_login_history WHERE account=$1;
+        DELETE FROM astatradon.profiles WHERE account=$1;
+        """, connection, transaction))
+    { Add(cleanup, id); await cleanup.ExecuteNonQueryAsync(ct); }
+    var name = "deleted-" + id.ToString("N");
+    var email = $"deleted+{id:N}@invalid.astatradon.local";
+    await using (var update = new NpgsqlCommand("""
+        UPDATE astatradon.accounts SET name=$1,email=$2,password_hash=$3,confirmed=false,
+          confirmation=NULL,code_hash=NULL,valid_until=NULL,sent_at=NULL,deleted_at=now()
+        WHERE id=$4 AND deleted_at IS NULL
+        """, connection, transaction))
+    {
+        Add(update, name, email, hasher.HashPassword(email, Token()), id);
+        if (await update.ExecuteNonQueryAsync(ct) != 1) return Results.Conflict();
+    }
+    await transaction.CommitAsync(ct);
+    return Results.NoContent();
+});
 app.MapPost("/account/revoke-all",async(HttpContext ctx,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
     var auth=ctx.Request.Headers.Authorization.ToString();
