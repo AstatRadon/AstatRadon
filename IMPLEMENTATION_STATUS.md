@@ -3577,3 +3577,7 @@ PostgreSQL composite foreign keys bind both tasks to the dependency operation. I
 ## BLACK OPS site manifest validation
 
 The candidate verifier rejects unexpected root and file metadata fields. Local candidate packaging and negative tests passed. Quality 52699815500 and Portable x64 52699815468 passed for 4dde95a4df6d0c7922c09352230314cefac97b33. Production unchanged.
+
+## Task status concurrency
+
+Desktop sends the task timestamp with status changes. The server rejects stale supplied timestamps; older clients may omit it. Quality 52702559979 and Portable x64 52702560021 passed for 25afbcfcd75b60c4dc7efb5034c205ffd0157edf. Production unchanged.

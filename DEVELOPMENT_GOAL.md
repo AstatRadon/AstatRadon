@@ -4517,3 +4517,7 @@ Smoke-проверка проверяет существование всех с
 ## Проверка манифеста сайта BLACK OPS
 
 Проверка отклоняет неожиданные поля корневого объекта и записей файлов. Локальная сборка пакета и отрицательные тесты прошли. Quality 52699815500 и Portable x64 52699815468 прошли для 4dde95a4df6d0c7922c09352230314cefac97b33. Production не изменялся.
+
+## Task status concurrency
+
+Desktop sends the task timestamp with status changes. The server rejects stale supplied timestamps; older clients may omit it. Quality 52702559979 and Portable x64 52702560021 passed for 25afbcfcd75b60c4dc7efb5034c205ffd0157edf. Production unchanged.
