@@ -1258,7 +1258,7 @@ $probe$;
     if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND task='$taskId' AND depends_on='$secondTaskId'") -ne '0'){throw 'Cross-operation dependency probe created a dependency.'}
     Write-Output 'PASS cross-operation task identifiers cannot create prerequisite edges'
     $dependencyScopeProbe=@"
-DO \$probe\$
+DO `$probe`$
 BEGIN
     BEGIN
         INSERT INTO astatradon.black_ops_operation_task_dependencies(operation,task,depends_on,created_by)
@@ -1273,7 +1273,7 @@ BEGIN
     EXCEPTION WHEN foreign_key_violation THEN NULL;
     END;
 END
-\$probe\$;
+`$probe`$;
 "@
     Invoke-Sql $dependencyScopeProbe
     Write-Output 'PASS PostgreSQL enforces both task dependency operation scopes'
