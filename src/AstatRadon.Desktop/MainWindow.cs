@@ -7708,13 +7708,13 @@ try {
                                         var transfers = await account.GetBlackOperationsMaterialTransferCursorAsync(operation.Id, materialId, transferCursor);
                                         if (offset == 0 && transfers.Count == 0)
                                             panel.Children.Add(new TextBlock { Text = "Нет передач в доступные вам операции.", TextWrapping = TextWrapping.Wrap });
+                                        if (!AstatRadon.Core.Diagnostics.ReportTransferPage.TryAccept(transferIds, transfers))
+                                        {
+                                            more.Visibility = Visibility.Collapsed;
+                                            throw new InvalidDataException("История передач изменилась. Откройте её повторно.");
+                                        }
                                         foreach (var transfer in transfers)
                                         {
-                                            if (!transfer.TryGetProperty("destinationMaterial", out var id) || !id.TryGetGuid(out var transferId) || !transferIds.Add(transferId))
-                                            {
-                                                more.Visibility = Visibility.Collapsed;
-                                                throw new InvalidDataException("История передач изменилась. Откройте её повторно.");
-                                            }
                                             string Field(string key) => transfer.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "—" : "—";
                                             panel.Children.Add(new TextBlock { Text = $"Операция {Field("destinationOperation")} · материал {Field("destinationMaterial")}\nРешение: {Field("reviewStatus")} · передано: {Field("createdAt")}\nПричина передачи: {Field("reason")}\nПричина решения: {Field("reviewReason")} · время: {Field("reviewedAt")}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) });
                                         }
