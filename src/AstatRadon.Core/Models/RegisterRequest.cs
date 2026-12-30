@@ -3,7 +3,7 @@ namespace AstatRadon.Core.Models;
 public static class LegalDocumentVersions
 {
     public const string Terms = "2026-12-27-draft-3";
-    public const string Privacy = "2026-12-27-draft-4";
+    public const string Privacy = "2026-12-27-draft-5";
 }
 
 public sealed record RegisterRequest(
