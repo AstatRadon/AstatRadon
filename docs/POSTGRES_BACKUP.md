@@ -97,3 +97,7 @@ cannot be combined with deletion.
 
 ## API journal retention template
 The files in docs/systemd/astatradon-api.service.d and docs/systemd/journald@astatradon.conf.d configure a dedicated API journal namespace with persistent storage, daily rotation and a 30-day maximum retention target. Install the drop-ins and verify systemd namespace support before enabling on a server. Journal vacuuming operates on archived files and can remove data earlier under disk pressure. Nginx, PostgreSQL, mail and hosting logs require separate review. Database audit records have separate retention rules.
+
+## Optional deletion service
+
+The default retention service only reviews candidates. After operator approval, install the separate `astatradon-backup-retention-apply.service` and configure a timer explicitly for that unit instead of the review timer. It checks the newest backup first, then verifies expired pairs before deletion. The backup service account needs write access to the backup directory and read access to the identity. Test permissions and restore procedures before enabling it. No service is installed automatically.

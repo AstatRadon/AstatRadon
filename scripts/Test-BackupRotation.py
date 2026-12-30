@@ -57,6 +57,18 @@ class RotationTests(unittest.TestCase):
         self.assertIn("ReadOnlyPaths=/var/backups/astatradon /etc/astatradon", service)
         self.assertIn("OnCalendar=daily", timer)
 
+    def test_optional_apply_unit_checks_health_first(self):
+        root = Path(__file__).resolve().parents[1]
+        service = (root / "docs/systemd/astatradon-backup-retention-apply.service").read_text()
+        commands = [line for line in service.splitlines() if line.startswith("ExecStart=")]
+        self.assertEqual(len(commands), 2)
+        self.assertIn("--check-health", commands[0])
+        self.assertNotIn("--apply", commands[0])
+        self.assertIn("--apply", commands[1])
+        self.assertIn("ReadWritePaths=/var/backups/astatradon", service)
+        self.assertIn("ReadOnlyPaths=/etc/astatradon", service)
+        self.assertNotIn("--apply", (root / "docs/systemd/astatradon-backup-retention.service").read_text())
+
     def test_changed_archive_or_manifest_aborts_before_deletion(self):
         import os
         for changed in ("old.age", "old.age.sha256", "new.age"):
