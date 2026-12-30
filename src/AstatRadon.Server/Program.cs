@@ -2298,19 +2298,23 @@ app.MapPost("/account/delete", async (HttpContext ctx, DeleteAccountRequest requ
         request.Password, request.TotpCode, hasher, cfg["Security:TotpEncryptionKey"], ct);
     if (AdminReauthentication.FailureResult(verification) is IResult failure) return failure;
     var id = actor.Value.Id;
-    await using (var cleanup = new NpgsqlCommand("""
-        DELETE FROM astatradon.session_refresh_history WHERE family IN
-            (SELECT family FROM astatradon.sessions WHERE account=$1);
-        DELETE FROM astatradon.sessions WHERE account=$1;
-        DELETE FROM astatradon.account_mfa WHERE account=$1;
-        DELETE FROM astatradon.mfa_recovery_codes WHERE account=$1;
-        DELETE FROM astatradon.trusted_devices WHERE account=$1;
-        DELETE FROM astatradon.device_trust_challenges WHERE account=$1;
-        DELETE FROM astatradon.password_resets WHERE account=$1;
-        DELETE FROM astatradon.account_login_history WHERE account=$1;
-        DELETE FROM astatradon.profiles WHERE account=$1;
-        """, connection, transaction))
-    { Add(cleanup, id); await cleanup.ExecuteNonQueryAsync(ct); }
+    foreach (var statement in new[]
+    {
+        "DELETE FROM astatradon.session_refresh_history WHERE family IN (SELECT family FROM astatradon.sessions WHERE account=$1)",
+        "DELETE FROM astatradon.sessions WHERE account=$1",
+        "DELETE FROM astatradon.account_mfa WHERE account=$1",
+        "DELETE FROM astatradon.mfa_recovery_codes WHERE account=$1",
+        "DELETE FROM astatradon.trusted_devices WHERE account=$1",
+        "DELETE FROM astatradon.device_trust_challenges WHERE account=$1",
+        "DELETE FROM astatradon.password_resets WHERE account=$1",
+        "DELETE FROM astatradon.account_login_history WHERE account=$1",
+        "DELETE FROM astatradon.profiles WHERE account=$1"
+    })
+    {
+        await using var cleanup = new NpgsqlCommand(statement, connection, transaction);
+        Add(cleanup, id);
+        await cleanup.ExecuteNonQueryAsync(ct);
+    }
     var name = "deleted-" + id.ToString("N");
     var email = $"deleted+{id:N}@invalid.astatradon.local";
     await using (var update = new NpgsqlCommand("""
