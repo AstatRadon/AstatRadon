@@ -7420,14 +7420,16 @@ try {
                                 var diff = AstatRadon.Core.Diagnostics.ReportVersionComparison.CompareChanges(before, after);
                                 var beforeVersion = verifiedVersions.Single(v => v.Number.ToString() == a);
                                 var afterVersion = verifiedVersions.Single(v => v.Number.ToString() == b);
+                                if (beforeVersion.Hash is not string beforeHash || afterVersion.Hash is not string afterHash)
+                                { diffText.Text = "Хеши отчётов недоступны."; return; }
                                 var serverComparison = await account.CompareBlackOperationsReportVersionsAsync(operation.Id, beforeVersion.Number, afterVersion.Number);
                                 if (from.SelectedItem as string != a || to.SelectedItem as string != b) return;
                                 if (!AstatRadon.Core.Diagnostics.ReportComparisonResponse.Verify(serverComparison, operation.Id,
-                                    beforeVersion.Number, before, beforeVersion.Hash, afterVersion.Number, after, afterVersion.Hash))
+                                    beforeVersion.Number, before, beforeHash, afterVersion.Number, after, afterHash))
                                 { diffText.Text = "Ответ сервера не соответствует проверенным версиям. Экспорт отключён."; return; }
                                 comparisonExport = AstatRadon.Core.Diagnostics.ReportComparisonArtifact.Create(
-                                    operation.Id, beforeVersion.Number, before, beforeVersion.Hash,
-                                    afterVersion.Number, after, afterVersion.Hash, DateTimeOffset.UtcNow);
+                                    operation.Id, beforeVersion.Number, before, beforeHash,
+                                    afterVersion.Number, after, afterHash, DateTimeOffset.UtcNow);
 
                                 var lines = diff.Changes.SelectMany(change =>
                                     new[] { $"Строки {change.BeforeLine} → {change.AfterLine}" }
