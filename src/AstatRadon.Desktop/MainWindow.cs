@@ -5850,6 +5850,27 @@ try {
             catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
             { status.Text = "Не удалось сравнить планы: " + ex.Message; }
         }));
+        body.Children.Add(Button("Подготовить отчёт NEMESIS", async () =>
+        {
+            try
+            {
+                _ = ResponseSummary();
+                var report = IncidentResponseHandoff.Create(CurrentPlan(), DateTimeOffset.UtcNow);
+                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка отчёта NEMESIS",
+                    Content = new ScrollViewer { MaxHeight = 450, Content = new TextBlock { Text = report, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
+                    PrimaryButtonText = "Сохранить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                var picker = new FileSavePicker { SuggestedFileName = "astat-nemesis-handoff" };
+                picker.FileTypeChoices.Add("Markdown", [".md"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return;
+                await FileIO.WriteTextAsync(file, report);
+                status.Text = "Отчёт сохранён локально. Действия не выполнялись.";
+            }
+            catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+            { status.Text = "Не удалось сохранить отчёт: " + ex.Message; }
+        }));
         var importedDecisionPreview = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = Brush(UiTokens.TextSecondary), Visibility = Visibility.Collapsed };
         body.Children.Add(importedDecisionPreview);
         body.Children.Add(Button("Загрузить локальный план NEMESIS", async () =>

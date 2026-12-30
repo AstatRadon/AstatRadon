@@ -4595,3 +4595,7 @@ Report transfer history rejects invalid or repeated destination IDs before accep
 ## ASTAT BLACK OPS — Java template correction
 
 The Java code template now uses a valid public class declaration. Smoke coverage checks the declaration. CI verification pending. Production unchanged.
+
+## ASTAT BLACK OPS — NEMESIS handoff
+
+Added a local Markdown handoff preview and export with the serialized plan hash and manual review. Regression checks added. Production unchanged.

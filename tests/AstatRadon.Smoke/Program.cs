@@ -3265,6 +3265,9 @@ var decision = new ResponseDecision(0, "Manual review completed");
     Check(IncidentResponsePlan.CreateMaterial(reviewedPlan).Summary.Contains("Пересмотреть") &&
           !IncidentResponsePlan.CreateMaterial(reviewedPlan with { Review = null }).Summary.Contains("Пересмотреть"),
           "NEMESIS transfer includes the recorded review");
+    var handoff = IncidentResponseHandoff.Create(reviewedPlan, DateTimeOffset.UnixEpoch);
+    Check(handoff.Contains("SHA-256") && handoff.Contains("Review again") && handoff.Contains("Fixture incident"),
+        "NEMESIS handoff includes plan hash and manual review");
     var restored = IncidentResponsePlan.Import(IncidentResponsePlan.Export(reviewedPlan));
     Check(restored.Review == reviewedPlan.Review && IncidentResponsePlan.DescribeReview(restored).Contains("Пересмотреть"),
         "NEMESIS preserves manual review outcomes");
