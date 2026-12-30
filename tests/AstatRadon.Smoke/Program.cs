@@ -2094,6 +2094,9 @@ Check(invalidJsonMessage.Contains("Некорректный JSON", StringCompari
 var formattedXml = ToolEngine.Execute("xml.pretty", "<root><item id=\"1\">ok</item></root>");
 Check(formattedXml.Contains('\n') && XDocument.Parse(formattedXml).Root?.Element("item")?.Value == "ok",
     "XML formatter validates input and emits readable formatted XML");
+Check(ToolEngine.Execute("code.template", "java").Contains("public class Main", StringComparison.Ordinal) &&
+      !ToolEngine.Execute("code.template", "java").Contains("partial class", StringComparison.Ordinal),
+      "Java template uses valid class declaration syntax");
 Check(ToolEngine.Execute("code.template", "python").Contains("if __name__ == \"__main__\":", StringComparison.Ordinal),
     "Python code template is available through the shared tool engine");
 

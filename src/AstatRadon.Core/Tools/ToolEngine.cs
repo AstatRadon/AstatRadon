@@ -522,7 +522,7 @@ public static partial class ToolEngine
 		case "python":
 			return "def main():\n    print(\"Hello, world!\")\n\nif __name__ == \"__main__\":\n    main()";
 		case "java":
-			return "public partial class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello, world!\");\n    }\n}";
+			return "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello, world!\");\n    }\n}";
 		case "go":
 		case "golang":
 			return "package main\n\nimport \"fmt\"\n\nfunc main() {\n    fmt.Println(\"Hello, world!\")\n}";
