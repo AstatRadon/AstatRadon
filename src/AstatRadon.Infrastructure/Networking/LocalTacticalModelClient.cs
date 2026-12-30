@@ -45,7 +45,19 @@ public sealed class LocalTacticalModelClient
             buffer.Write(chunk, 0, count);
         }
         using var json = JsonDocument.Parse(buffer.ToArray());
-        var result = json.RootElement.GetProperty("response").GetString();
+        return ParseResponse(json.RootElement, model);
+    }
+
+    public static string ParseResponse(JsonElement root, string model)
+    {
+        if (!IsValidModel(model) || root.ValueKind != JsonValueKind.Object ||
+            !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root) ||
+            !root.TryGetProperty("done", out var done) || done.ValueKind != JsonValueKind.True ||
+            !root.TryGetProperty("model", out var returnedModel) || returnedModel.ValueKind != JsonValueKind.String ||
+            !string.Equals(returnedModel.GetString(), model.Contains(':') ? model : model + ":latest", StringComparison.Ordinal) ||
+            !root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.String)
+            throw new InvalidDataException("Invalid or incomplete local model response.");
+        var result = response.GetString();
         if (string.IsNullOrWhiteSpace(result) || result.Length > TacticalReviewResponseValidator.MaximumResponseCharacters)
             throw new InvalidDataException("Invalid local response length.");
         return result;

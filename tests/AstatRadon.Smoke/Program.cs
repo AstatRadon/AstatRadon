@@ -19,6 +19,21 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+using (var response = JsonDocument.Parse("""{"model":"llama3.2:latest","done":true,"response":"Review complete"}"""))
+{
+    Check(LocalTacticalModelClient.ParseResponse(response.RootElement, "llama3.2") == "Review complete", "Local model response binds model and completion");
+}
+foreach (var fixture in new[]
+{
+    """{"model":"other:latest","done":true,"response":"text"}""",
+    """{"model":"llama3.2:latest","done":false,"response":"text"}""",
+    """{"model":"llama3.2:latest","done":true,"done":false,"response":"text"}"""
+})
+{
+    using var response = JsonDocument.Parse(fixture);
+    try { LocalTacticalModelClient.ParseResponse(response.RootElement, "llama3.2"); throw new InvalidOperationException("Invalid model response accepted."); }
+    catch (InvalidDataException) { }
+}
 if (!LocalTacticalModelClient.IsValidModel("llama3.2:latest") ||
     LocalTacticalModelClient.IsValidModel("../remote") ||
     LocalTacticalModelClient.IsValidModel("model\n") ||
