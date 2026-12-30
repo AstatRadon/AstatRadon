@@ -4631,3 +4631,5 @@ Local forensic timeline review now identifies duplicates, conflicting descriptio
 Forensic timeline review exports aggregate findings bound to a serialized timeline hash, without source notes.
 
 Credential Security Lab supports local export of manual control self-assessments without credentials.
+
+Лаборатория хранения учётных данных экспортирует структурные замечания без идентификаторов и солей. Проверка не подтверждает безопасность KDF.

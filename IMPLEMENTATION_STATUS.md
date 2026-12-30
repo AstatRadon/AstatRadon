@@ -3709,3 +3709,5 @@ Forensic timeline review identifies duplicate entries, conflicting descriptions 
 Forensic timeline review can export aggregate findings and a SHA-256 of the serialized timeline. The export omits note contents and titles. Core build succeeded. Smoke tests cover the export.
 
 Credential Security Lab exports manual storage-control self-assessments as JSON without passwords or hashes. Corrected the local length recommendation to match the 15-character threshold. Core build succeeded. Smoke tests added.
+
+Credential Security Lab exports structural metadata findings without identifiers or salts. The export does not verify KDF security.
