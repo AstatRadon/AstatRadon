@@ -3207,6 +3207,7 @@ public sealed class MainWindow : Window
         PcapMetadataReport? latestCaptureReport = null;
         string? latestCaptureSha256 = null;
         PcapMetadataReport? baselineCaptureReport = null;
+        string? baselineCaptureSha256 = null;
         var captureGraphButton = Button("Показать граф соединений", async () => { if (latestCaptureGraph is { } graph) await ShowCaptureGraphAsync(graph); });
         captureGraphButton.Visibility = Visibility.Collapsed;
         var resultActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 12) };
@@ -3449,7 +3450,26 @@ public sealed class MainWindow : Window
         {
             if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте захват."; return; }
             baselineCaptureReport = report;
+            baselineCaptureSha256 = latestCaptureSha256;
             status.Text = "Базовая сводка сохранена до закрытия страницы. Проанализируйте второй захват.";
+        }));
+        resultActions.Children.Add(Button("Экспорт сравнения SPECTRE", async () =>
+        {
+            if (baselineCaptureReport is not { } baseline || latestCaptureReport is not { } current ||
+                baselineCaptureSha256 is not { } firstHash || latestCaptureSha256 is not { } secondHash)
+            { status.Text = "Запомните базовый захват и проанализируйте второй."; return; }
+            try
+            {
+                var json = SpectreComparisonExport.Create(baseline, current, firstHash, secondHash, DateTimeOffset.UtcNow);
+                var picker = new FileSavePicker { SuggestedFileName = "astatradon-spectre-comparison" };
+                picker.FileTypeChoices.Add("JSON", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return;
+                await FileIO.WriteTextAsync(file, json);
+                status.Text = "Сравнение сохранено без адресов и содержимого пакетов.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось экспортировать сравнение: " + Explain(ex); }
         }));
         static string FormatRate(double? rate) => rate?.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) ?? "неизвестно";
         resultActions.Children.Add(Button("Сравнить захваты SPECTRE", async () =>

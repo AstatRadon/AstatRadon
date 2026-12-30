@@ -568,6 +568,13 @@ Check(comparison.Protocols.Single(p => p.Protocol == "TCP").Difference == -3 &&
     "SPECTRE compares protocol totals and flags incomplete captures");
 Check(comparison.BeforePacketsPerSecond == 3.0 / 120 && comparison.AfterPacketsPerSecond == 2.0 / 120,
     "SPECTRE normalizes observed packet rates by each capture span");
+var comparisonExport = SpectreComparisonExport.Create(spectreFixture, spectreFixture,
+    new string('a', 64), new string('b', 64), DateTimeOffset.UnixEpoch);
+Check(comparisonExport.Contains("astatradon.spectre.comparison.v1") &&
+    comparisonExport.Contains(new string('a', 64).ToUpperInvariant()) &&
+    !comparisonExport.Contains("192.0.2.1"), "SPECTRE exports hash-bound aggregate comparison without endpoints");
+try { _ = SpectreComparisonExport.Create(spectreFixture, spectreFixture, "invalid", new string('b', 64), DateTimeOffset.UnixEpoch); throw new Exception("Invalid comparison hash accepted"); }
+catch (ArgumentException) { }
 var noSpan = SpectreCaptureComparer.Compare(spectreFixture,
     spectreFixture with { LastPacketUtc = spectreFixture.FirstPacketUtc });
 Check(noSpan.AfterPacketsPerSecond is null, "SPECTRE does not invent a rate for zero duration");

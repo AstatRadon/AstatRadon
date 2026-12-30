@@ -3655,3 +3655,7 @@ Report transfer history rejects invalid or repeated destination IDs before accep
 ## ASTAT BLACK OPS — Java template correction
 
 The Java code template now uses a valid public class declaration. Smoke coverage checks the declaration. CI verification pending. Production unchanged.
+
+## ASTAT BLACK OPS — экспорт сравнения SPECTRE
+
+Desktop экспортирует сравнение двух локальных захватов в JSON с SHA-256 обоих файлов, количествами протоколов и скоростями по наблюдаемому интервалу. Адреса и содержимое пакетов исключены. Совпадение фильтров и канального уровня проверяется до экспорта.
