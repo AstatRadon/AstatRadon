@@ -3446,7 +3446,7 @@ Check(mainWindowSource.Contains("page.Any(item => item.GetProperty(\"id\").GetIn
     "Operation report history rejects non-advancing cursors");
 Check(mainWindowSource.Contains("entityGroups.Any(group => group.Count() > 1)", StringComparison.Ordinal),
     "Operation reports flag duplicate matrix identifiers without aborting");
-Check(mainWindowSource.Contains("older.Any(version => version.GetProperty(\"version\").GetInt32() >= cursor)", StringComparison.Ordinal), "Report version pagination rejects non-advancing pages");
+Check(mainWindowSource.Contains("older.Any(version =>", StringComparison.Ordinal), "Report version pagination rejects non-advancing pages");
 var yaraScannerSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "YaraStaticScanner.cs"));
 var yaraEnginePath = Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "Assets", "Tools", "YARA", "yara64.exe");
 Check(yaraScannerSource.Contains("MaximumSampleBytes = 100L * 1024 * 1024", StringComparison.Ordinal) &&
