@@ -84,7 +84,11 @@ public static class TacticalReviewPromptBuilder
     private static string Clip(string? value, int maximum)
     {
         var text = (value ?? string.Empty).Trim();
-        return text.Length > maximum ? text[..maximum] : text;
+        if (text.Length <= maximum) return text;
+        // Avoid splitting a Unicode scalar at the excerpt boundary.
+        var length = maximum;
+        if (char.IsHighSurrogate(text[length - 1]) && char.IsLowSurrogate(text[length])) length--;
+        return text[..length];
     }
 
     private static bool IsSha256(string? value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);

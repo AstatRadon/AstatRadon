@@ -3535,6 +3535,11 @@ using (var clippedJson = JsonDocument.Parse(clippedBrief[(clippedBrief.IndexOf('
     Check(clippedJson.RootElement[0].GetProperty("truncatedFields").EnumerateArray().Select(x => x.GetString()).SequenceEqual(["summary"]),
         "Tactical review identifies clipped evidence fields");
 var verificationReport = TacticalReviewReport.Create(tacticalReviewResponse, [tacticalReviewAllowedId], DateTimeOffset.UnixEpoch);
+var unicodeBrief = TacticalReviewPromptBuilder.Build([new TacticalReviewMaterial(tacticalReviewAllowedId,
+    new string('x', 159) + "😀", "Source", "Reference", "Summary", "lead", 2, "accepted", "")]);
+using (var unicodeJson = JsonDocument.Parse(unicodeBrief[unicodeBrief.IndexOf('[')..]))
+    Check(unicodeJson.RootElement[0].GetProperty("title").GetString() == new string('x', 159),
+        "Tactical review excerpts do not split Unicode surrogate pairs");
 Check(TacticalReviewReport.Verify(verificationReport), "Tactical review verifies its export");
 Check(!TacticalReviewReport.Verify(verificationReport.Replace("\"schemaVersion\": 1", "\"schemaVersion\": 1, \"schemaVersion\": 1")), "Tactical review rejects duplicate fields");
 var alteredTacticalExport = System.Text.Json.Nodes.JsonNode.Parse(verificationReport)!;

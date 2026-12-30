@@ -3713,3 +3713,5 @@ Credential Security Lab exports manual storage-control self-assessments as JSON 
 Credential Security Lab exports structural metadata findings without identifiers or salts. The export does not verify KDF security.
 
 Report material review now processes each analyst section separately, so three full sections can be reviewed without exceeding the combined input limit. Regression coverage includes long sections.
+
+Tactical review excerpts preserve Unicode scalar boundaries when shortening titles and source fields. Added regression coverage for supplementary characters.
