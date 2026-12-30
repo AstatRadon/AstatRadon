@@ -6796,11 +6796,7 @@ try {
                                 try
                                 {
                                     var custody = await account.GetBlackOperationsMaterialCustodyAsync(operation.Id, reportMaterialId);
-                                    if (custody.ValueKind != JsonValueKind.Object ||
-                                        !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(custody) ||
-                                        !custody.TryGetProperty("materialId", out var custodyId) ||
-                                        custodyId.ValueKind != JsonValueKind.String || !custodyId.TryGetGuid(out var receivedId) ||
-                                        receivedId != reportMaterialId)
+                                    if (!AstatRadon.Core.Diagnostics.CustodyResponseBinding.Matches(custody, reportMaterialId))
                                         throw new InvalidDataException("Custody material mismatch.");
                                     var verified = custody.TryGetProperty("verified", out var verifiedValue) && verifiedValue.ValueKind == JsonValueKind.True;
                                     var custodyEvents = custody.TryGetProperty("events", out var custodyArray) && custodyArray.ValueKind == JsonValueKind.Array ? custodyArray.EnumerateArray().ToArray() : Array.Empty<JsonElement>();

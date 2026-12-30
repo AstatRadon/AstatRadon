@@ -612,6 +612,14 @@ Check(ReportPreflight.Inspect(referenceLimitText).CanSave &&
     "Report preflight bounds distinct references and permits duplicates");
 var findingMap = ReportCitationValidator.MapFindingReferences("[EVENT 42] known\n[EVENT 43] unknown\nUnreferenced", ["EVENT|42"]);
 Check(ReportPreflight.Inspect(new string('x', ReportPreflight.MaximumCharacters + 1) + "[EVENT invalid]").TooLong && !ReportPreflight.Inspect(new string('x', ReportPreflight.MaximumCharacters + 1)).CanSave, "Oversized reports fail preflight before parsing");
+using (var custodyBinding = JsonDocument.Parse("""[{"materialId":"11111111-1111-4111-8111-111111111111","verified":true,"events":[]},{"materialId":"11111111-1111-4111-8111-111111111111","verified":true,"events":[],"events":[]}]"""))
+{
+    var rows = custodyBinding.RootElement.EnumerateArray().ToArray();
+    var material = Guid.Parse("11111111-1111-4111-8111-111111111111");
+    Check(CustodyResponseBinding.Matches(rows[0], material) &&
+          !CustodyResponseBinding.Matches(rows[0], Guid.NewGuid()) &&
+          !CustodyResponseBinding.Matches(rows[1], material), "Custody response must match material and have unique fields");
+}
 using (var historyPage = JsonDocument.Parse("""[{"id":12},{"id":9},{"id":3},{"id":null}]"""))
 {
     var rows = historyPage.RootElement.EnumerateArray().ToArray();
