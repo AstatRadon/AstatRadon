@@ -7366,6 +7366,13 @@ try {
                                     {
                                         var cursor = versions.Min(v => v.GetProperty("version").GetInt32());
                                         var older = await account.GetOlderBlackOperationsReportVersionsAsync(operation.Id, cursor);
+                                        if (older.Any(version => version.GetProperty("version").GetInt32() >= cursor))
+                                        {
+                                            historyEnded = true;
+                                            RenderVersions();
+                                            status.Text = "\u0418\u0441\u0442\u043e\u0440\u0438\u044f \u0432\u0435\u0440\u0441\u0438\u0439 \u043d\u0435\u043f\u043e\u043b\u043d\u0430: \u0441\u0435\u0440\u0432\u0435\u0440 \u0432\u0435\u0440\u043d\u0443\u043b \u043f\u043e\u0432\u0442\u043e\u0440\u044f\u044e\u0449\u0443\u044e\u0441\u044f \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0443.";
+                                            return;
+                                        }
                                         versions.AddRange(older);
                                         historyEnded = older.Count < 20;
                                         RenderVersions();
