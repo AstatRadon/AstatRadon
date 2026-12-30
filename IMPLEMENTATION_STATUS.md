@@ -3569,3 +3569,7 @@ Desktop rejects duplicate and unexpected comparison response fields, including v
 ## Iterative JSON field validation
 
 Duplicate field validation now walks nested JSON iteratively. Regression checks cover 2000 levels with and without duplicates. Quality 52690299780 and Portable x64 52690299816 passed for f69d0d3b86b85acdab275fcb77c39bce15c0fd99. Production unchanged.
+
+## Task dependency operation scope
+
+PostgreSQL composite foreign keys bind both tasks to the dependency operation. Integration checks reject direct cross-operation inserts in both directions. Existing invalid rows would require operator review before migration can validate. Quality 52696297397 and Portable x64 52696297381 passed for f2c1b82a1bdb17933d374c8298b5f7161b15102a. Production unchanged.
