@@ -4781,7 +4781,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status
         ("open", "in_progress") or ("open", "cancelled") or
         ("in_progress", "open") or ("in_progress", "done") or ("in_progress", "cancelled");
     if (!allowedTransition) return Results.Conflict(new { error = "invalid_black_ops_task_status_transition", currentStatus });
-    await using (var update = new NpgsqlCommand("UPDATE astatradon.black_ops_operation_tasks SET status=$2,review_decision=$3,updated_at=now() WHERE id=$1", connection, transaction)) {
+    await using (var update = new NpgsqlCommand("UPDATE astatradon.black_ops_operation_tasks SET status=$2,review_decision=$3,updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond') WHERE id=$1", connection, transaction)) {
         Add(update, taskId, nextStatus, (object?)reviewDecision ?? DBNull.Value);
         await update.ExecuteNonQueryAsync(ct);
     }
@@ -4849,7 +4849,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/assign
     if (request.ExpectedUpdatedAt is null || request.ExpectedUpdatedAt.Value.UtcDateTime != updatedAt)
         return Results.Conflict(new { error = "black_ops_task_changed_reload_required" });
     if (currentAssignee == request.AssignedTo) return Results.Conflict(new { error = "black_ops_task_assignee_unchanged" });
-    await using (var update = new NpgsqlCommand("UPDATE astatradon.black_ops_operation_tasks SET assigned_to=$2,updated_at=now() WHERE id=$1", connection, transaction)) {
+    await using (var update = new NpgsqlCommand("UPDATE astatradon.black_ops_operation_tasks SET assigned_to=$2,updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond') WHERE id=$1", connection, transaction)) {
         Add(update, taskId, (object?)request.AssignedTo ?? DBNull.Value);
         await update.ExecuteNonQueryAsync(ct);
     }
@@ -4924,7 +4924,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/due-da
         return Results.Conflict(new { error = "black_ops_task_changed_reload_required" });
     var nextDueAt = request.DueAt?.UtcDateTime;
     if (previousDueAt == nextDueAt) return Results.BadRequest(new { error = "black_ops_task_due_date_unchanged" });
-    await using (var update = new NpgsqlCommand("UPDATE astatradon.black_ops_operation_tasks SET due_at=$2,updated_at=now() WHERE id=$1", connection, transaction)) {
+    await using (var update = new NpgsqlCommand("UPDATE astatradon.black_ops_operation_tasks SET due_at=$2,updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond') WHERE id=$1", connection, transaction)) {
         Add(update, taskId, (object?)nextDueAt ?? DBNull.Value);
         await update.ExecuteNonQueryAsync(ct);
     }
@@ -4980,7 +4980,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/priori
         return Results.Conflict(new { error = "black_ops_task_changed_reload_required" });
     if (request.Priority is < 1 or > 3) return Results.BadRequest(new { error = "invalid_black_ops_task_priority" });
     if (previousPriority == request.Priority) return Results.BadRequest(new { error = "black_ops_task_priority_unchanged" });
-    await using (var update = new NpgsqlCommand("UPDATE astatradon.black_ops_operation_tasks SET priority=$2,updated_at=now() WHERE id=$1", connection, transaction)) {
+    await using (var update = new NpgsqlCommand("UPDATE astatradon.black_ops_operation_tasks SET priority=$2,updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond') WHERE id=$1", connection, transaction)) {
         Add(update, taskId, (short)request.Priority);
         await update.ExecuteNonQueryAsync(ct);
     }
