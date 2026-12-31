@@ -5643,6 +5643,49 @@ try {
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             { hydraScenarioStatus.Text = "Не удалось сравнить оценки: " + ex.Message; }
         }));
+        hydraReviewActions.Children.Add(Button("Экспорт пакета HYDRA", async () =>
+        {
+            try
+            {
+                var findings = tabletopFindings.Select(item => item.SelectedItem is ComboBoxItem selected && selected.Tag is RedTeamTabletopFinding value ? value : RedTeamTabletopFinding.NotReviewed).ToArray();
+                var json = HydraAssessmentPackage.Create(hydraDefinition, findings);
+                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Пакет HYDRA",
+                    Content = "Пакет содержит сценарий и ручные оценки. Сохранить локально? SHA-256 не удостоверяет автора.",
+                    PrimaryButtonText = "Сохранить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                var picker = new FileSavePicker { SuggestedFileName = "astat-hydra-assessment" };
+                picker.FileTypeChoices.Add("JSON", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return;
+                await FileIO.WriteTextAsync(file, json);
+                hydraScenarioStatus.Text = "Пакет сохранён локально.";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            { hydraScenarioStatus.Text = "Не удалось сохранить пакет: " + ex.Message; }
+        }));
+        hydraReviewActions.Children.Add(Button("Проверить пакет HYDRA", async () =>
+        {
+            var picker = new FileOpenPicker();
+            picker.FileTypeFilter.Add(".json");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var file = await picker.PickSingleFileAsync();
+            if (file is null) return;
+            try
+            {
+                using var stream = await file.OpenStreamForReadAsync();
+                var result = await HydraAssessmentPackage.VerifyAsync(stream);
+                var coverage = HydraScenarioPlanner.GetReviewCoverage(HydraScenarioPlanner.Assess(result.Scenario, result.Findings));
+                await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Пакет проверен",
+                    Content = new ScrollViewer { MaxHeight = 450, Content = new TextBlock {
+                        Text = HydraScenarioPlanner.CreateReviewSummary(result.Scenario, result.Findings) +
+                            "\nЦелостность проверена. Авторство не удостоверено. Текущий сценарий не изменён.",
+                        TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
+                    CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            { hydraScenarioStatus.Text = "Пакет не прошёл проверку: " + ex.Message; }
+        }));
         body.Children.Add(hydraReviewActions);
         void RenderHydraSteps()
         {

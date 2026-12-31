@@ -3539,6 +3539,18 @@ Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { 
 var branchedHydra = customHydraDefinition with { Links = [new(customHydraDefinition.Steps[1].TechniqueId, customHydraDefinition.Steps[0].TechniqueId)] };
 var branchedAssessment = HydraScenarioPlanner.Assess(branchedHydra, Enumerable.Repeat(RedTeamTabletopFinding.NotReviewed, branchedHydra.Steps.Count).ToArray());
 var hydraFindings = Enumerable.Repeat(RedTeamTabletopFinding.Observed, branchedHydra.Steps.Count).ToArray();
+var hydraPackage = HydraAssessmentPackage.Create(branchedHydra, hydraFindings);
+var verifiedHydraPackage = HydraAssessmentPackage.Verify(hydraPackage);
+Check(verifiedHydraPackage.Findings.SequenceEqual(hydraFindings) &&
+      HydraReviewFile.Fingerprint(verifiedHydraPackage.Scenario) == HydraReviewFile.Fingerprint(branchedHydra),
+    "HYDRA handoff preserves scenario and manual findings");
+var changedHydraPackage = System.Text.Json.Nodes.JsonNode.Parse(hydraPackage)!;
+changedHydraPackage["Summary"] = "altered";
+try { HydraAssessmentPackage.Verify(changedHydraPackage.ToJsonString()); throw new Exception("Altered HYDRA package accepted."); }
+catch (ArgumentException) { }
+using (var hydraPackageStream = new MemoryStream(Encoding.UTF8.GetBytes(hydraPackage)))
+    Check((await HydraAssessmentPackage.VerifyAsync(hydraPackageStream)).Findings.SequenceEqual(hydraFindings),
+        "HYDRA handoff streams a verified package");
 var hydraReview = HydraReviewFile.Export(branchedHydra, hydraFindings);
 var changedHydraFindings = hydraFindings.ToArray();
 changedHydraFindings[0] = changedHydraFindings[0] == RedTeamTabletopFinding.Observed
