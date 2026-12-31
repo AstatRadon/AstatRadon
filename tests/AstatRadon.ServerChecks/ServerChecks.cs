@@ -60,6 +60,7 @@ internal static class ServerChecks
             ("""{"Question":[{"name":"example.org.","type":1}]}""", "EXAMPLE.ORG", "A", true),
             ("""{"Question":[{"name":"other.org.","type":1}]}""", "example.org", "A", false),
             ("""{"Question":[{"name":"example.org.","type":28}]}""", "example.org", "A", false),
+            ("""{"Question":[{"name":"example.org.","type":"1"}]}""", "example.org", "A", false),
             ("""{"Question":[]}""", "example.org", "A", false),
             ("""{"Question":[{"name":"example.org.","type":1,"type":28}]}""", "example.org", "A", false)
         })

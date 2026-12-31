@@ -30,6 +30,7 @@ public static class ShadowDnsQuestion
         return question.ValueKind == JsonValueKind.Object &&
             question.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String &&
             string.Equals(name.GetString()?.TrimEnd('.'), domain.TrimEnd('.'), StringComparison.OrdinalIgnoreCase) &&
-            question.TryGetProperty("type", out var type) && type.TryGetInt32(out var code) && code == expected;
+            question.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.Number &&
+            type.TryGetInt32(out var code) && code == expected;
     }
 }
