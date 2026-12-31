@@ -14,13 +14,15 @@ public sealed record ToolExecutionResult(
     string Result)
 {
     public IReadOnlyList<TransformationStepResult>? TransformationSteps { get; init; }
+    public double? ElapsedMilliseconds { get; init; }
 
     public static ToolExecutionResult FromRecipe(TransformationRecipeResult recipe, int inputCharacters, DateTimeOffset startedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(recipe);
         return FromResult("text.recipe", inputCharacters, recipe.Output, startedAtUtc) with
         {
-            TransformationSteps = recipe.Steps.ToArray()
+            TransformationSteps = recipe.Steps.ToArray(),
+            ElapsedMilliseconds = recipe.Steps.Sum(step => step.ElapsedMilliseconds)
         };
     }
 

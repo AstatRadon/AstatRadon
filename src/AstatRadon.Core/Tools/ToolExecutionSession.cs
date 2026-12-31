@@ -23,6 +23,7 @@ public static class ToolExecutionSession
         IProgress<ToolRunProgress>? progress = null, CancellationToken cancellation = default)
     {
         cancellation.ThrowIfCancellationRequested();
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         progress?.Report(new(ToolRunStage.Validating, "Проверка входных данных"));
         var result = await Task.Run(() =>
         {
@@ -35,6 +36,6 @@ public static class ToolExecutionSession
         }, cancellation).ConfigureAwait(false);
         cancellation.ThrowIfCancellationRequested();
         progress?.Report(new(ToolRunStage.Completed, "Операция завершена"));
-        return result;
+        return result with { ElapsedMilliseconds = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds };
     }
 }

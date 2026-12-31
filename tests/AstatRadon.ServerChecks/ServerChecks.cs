@@ -46,6 +46,9 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        var timedExecution = await AstatRadon.Core.Tools.ToolExecutionSession.RunAsync("upper", "test");
+        if (timedExecution.Result != "TEST" || timedExecution.ElapsedMilliseconds is null or < 0)
+            throw new InvalidOperationException("Tool execution must include elapsed time.");
         var timedRecipe = AstatRadon.Core.Tools.LocalTransformationRecipe.Execute(new(1, ["upper", "lower"]), "Test");
         if (timedRecipe.Output != "test" || timedRecipe.Steps.Count != 2 || timedRecipe.Steps.Any(s => s.ElapsedMilliseconds < 0))
             throw new InvalidOperationException("Recipe results must retain per-step elapsed time.");

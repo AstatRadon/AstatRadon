@@ -424,3 +424,7 @@ Desktop checks up to 32 exported inventories against configured key IDs. File re
 ## Tool Engine — transformation timing
 
 Structured recipe results include elapsed milliseconds per step. Desktop displays their sum. Local checks passed.
+
+## Tool Engine — execution timing
+
+Local sessions record elapsed time including validation. Recipes report summed step times. Local checks passed.
