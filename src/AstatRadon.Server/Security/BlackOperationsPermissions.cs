@@ -166,6 +166,17 @@ public static class BlackOperationsPermissions
             command.Parameters.AddWithValue(accountId);
             command.Parameters.AddWithValue(permission);
             var allowed = await command.ExecuteScalarAsync(ct) is Guid;
+            // A moderation row can be inserted while the account lock is being
+            // acquired. Recheck in a new READ COMMITTED statement after locking.
+            if (allowed)
+            {
+                await using var eligibility = new NpgsqlCommand("""
+                    SELECT NOT EXISTS (SELECT 1 FROM astatradon.moderation_state
+                        WHERE account=$1 AND (blocked OR suspended_until>now()))
+                    """, connection, transaction);
+                eligibility.Parameters.AddWithValue(accountId);
+                allowed = await eligibility.ExecuteScalarAsync(ct) is true;
+            }
             if (!allowed)
             {
                 if (existingLease is null)

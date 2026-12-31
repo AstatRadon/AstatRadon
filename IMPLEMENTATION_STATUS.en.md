@@ -404,3 +404,7 @@ Desktop supports configurable burst thresholds and JSON export with capture hash
 ## Vulnerability Hunter — lookup scope
 
 Vendor, product and version reject embedded wildcards and percent escapes. Server checks passed.
+
+## BLACK OPS — account restrictions
+
+Account moderation is rechecked after acquiring the account lock. A PostgreSQL integration case covers blocked specialists. Local server checks passed.

@@ -317,6 +317,11 @@ try {
     $destOp = [Guid]::NewGuid().ToString()
     Invoke-Sql "INSERT INTO astatradon.black_ops_operations(id,title,objective,authorized_scope,authorization_basis,created_by) VALUES('$sourceOp','Source fixture','Test source operation','Owned test fixture','Isolated test fixture','$ownerId'),('$destOp','Destination fixture','Test destination operation','Owned test fixture','Isolated test fixture','$ownerId'); INSERT INTO astatradon.black_ops_operation_members(operation,account,member_role,added_by) VALUES('$sourceOp','$ownerId','lead','$ownerId'),('$sourceOp','$memberId','analyst','$ownerId'),('$destOp','$ownerId','lead','$ownerId')" | Out-Null
     $material = Invoke-Api $memberToken 'POST' "black-ops/operations/$sourceOp/materials" @{ title='Fixture evidence'; sourceLabel='Local fixture'; sourceReference='test'; summary='Synthetic test evidence'; confidence=1; classification='hypothesis' }
+    Invoke-Sql "INSERT INTO astatradon.moderation_state(account,blocked) VALUES('$memberId',true) ON CONFLICT(account) DO UPDATE SET blocked=true" | Out-Null
+    try {
+        Assert-Status (Invoke-Api $memberToken 'GET' "black-ops/operations/$sourceOp/materials") 401 'Blocked specialist cannot read materials'
+    }
+    finally { Invoke-Sql "UPDATE astatradon.moderation_state SET blocked=false WHERE account='$memberId'" | Out-Null }
     Assert-Status $material 201 'Submit source material'
     $materialId = ($material.Content | ConvertFrom-Json).id
     $bytes = [Text.Encoding]::UTF8.GetBytes('Synthetic attachment transfer fixture')
