@@ -1077,6 +1077,9 @@ $probe$;
     Assert-Status $heldRetention 200 'Lead records retention hold'
     $held=Invoke-RestMethod $retentionUrl -SkipCertificateCheck -Headers $outsiderHeaders
     if(!$held.legalHold -or $held.reviewDue){throw 'Retention hold not reflected.'}
+    $savedHoldVersion=($heldRetention.Content|ConvertFrom-Json).updatedAt
+    if(!$savedHoldVersion -or [DateTimeOffset]$savedHoldVersion -ne [DateTimeOffset]$held.updatedAt -or
+       [DateTimeOffset]$held.updatedAt -le [DateTimeOffset]$dueRetention.updatedAt){throw 'Retention version did not advance or match the saved value.'}
     $heldList=Invoke-RestMethod ($base+"black-ops/operations/$operationId/retention-reviews") -SkipCertificateCheck -Headers $outsiderHeaders
     if($heldList.held -ne ($coverage.held+1) -or $heldList.due -ne ($coverage.due-1)){throw 'Retention counts did not reflect hold.'}
     if(@($heldList.items|Where-Object{$_.materialId -eq $materialId}).Count -ne 0){throw 'Held material appeared in due reviews.'}

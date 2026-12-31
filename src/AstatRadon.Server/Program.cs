@@ -3578,12 +3578,16 @@ app.MapPut("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
         else if(request.ExpectedUpdatedAt is not null)
             return Results.Conflict(new{error="retention_changed_reload_required"});
     }
+    DateTimeOffset retentionUpdatedAt;
     await using(var update=new NpgsqlCommand("""
         INSERT INTO astatradon.black_ops_material_retention(material,review_due_at,legal_hold,reason,updated_by)
         VALUES($1,$2,$3,$4,$5) ON CONFLICT(material) DO UPDATE SET
-        review_due_at=EXCLUDED.review_due_at,legal_hold=EXCLUDED.legal_hold,reason=EXCLUDED.reason,updated_by=EXCLUDED.updated_by,updated_at=now()
+        review_due_at=EXCLUDED.review_due_at,legal_hold=EXCLUDED.legal_hold,reason=EXCLUDED.reason,updated_by=EXCLUDED.updated_by,
+        updated_at=greatest(clock_timestamp(),astatradon.black_ops_material_retention.updated_at+interval '1 microsecond')
+        RETURNING updated_at
         """,connection,transaction)){
-        Add(update,materialId,request.ReviewDueAt.ToUniversalTime(),request.LegalHold,reason,actor.Value);await update.ExecuteNonQueryAsync(ct);
+        Add(update,materialId,request.ReviewDueAt.ToUniversalTime(),request.LegalHold,reason,actor.Value);
+        retentionUpdatedAt=new DateTimeOffset((DateTime)(await update.ExecuteScalarAsync(ct) ?? throw new InvalidOperationException("Missing retention version.")));
     }
     await BlackVaultCustody.AppendAsync(connection,transaction,materialId,"retention_updated",actor.Value,
         $"review {request.ReviewDueAt.ToUniversalTime():O} · hold {request.LegalHold} · {reason}",DateTimeOffset.UtcNow,ct);
@@ -3591,7 +3595,7 @@ app.MapPut("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
         Add(audit,operationId,actor.Value,$"{materialId:D} · review {request.ReviewDueAt:O} · hold {request.LegalHold} · {reason}");await audit.ExecuteNonQueryAsync(ct);
     }
     await transaction.CommitAsync(ct);ctx.Response.Headers.CacheControl="no-store";
-    return Results.Ok(new{materialId,reviewDueAt=request.ReviewDueAt,legalHold=request.LegalHold});
+    return Results.Ok(new{materialId,reviewDueAt=request.ReviewDueAt,legalHold=request.LegalHold,updatedAt=retentionUpdatedAt});
 });
 app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/custody",async(Guid operationId,Guid materialId,HttpContext ctx,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,"ReadMaterials",ct))return Results.StatusCode(403);
