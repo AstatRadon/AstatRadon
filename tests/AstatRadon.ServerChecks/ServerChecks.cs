@@ -46,6 +46,18 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        var yaraPath = Path.Combine(FindSourceRoot(), "AstatRadon.Desktop", "Assets", "Tools", "YARA", "yara64.exe");
+        using (var yaraEngine = File.OpenRead(yaraPath))
+            await AstatRadon.Core.Tools.YaraStaticScanner.VerifyEngineAsync(yaraEngine);
+        using (var alteredEngine = new MemoryStream([1, 2, 3]))
+        {
+            try
+            {
+                await AstatRadon.Core.Tools.YaraStaticScanner.VerifyEngineAsync(alteredEngine);
+                throw new InvalidOperationException("Modified YARA engine must be rejected.");
+            }
+            catch (InvalidDataException) { }
+        }
         var timedExecution = await AstatRadon.Core.Tools.ToolExecutionSession.RunAsync("upper", "test");
         if (timedExecution.Result != "TEST" || timedExecution.ElapsedMilliseconds is null or < 0)
             throw new InvalidOperationException("Tool execution must include elapsed time.");

@@ -7,6 +7,7 @@ namespace AstatRadon.Core.Tools;
 public static class YaraStaticScanner
 {
     public const string EngineVersion = "4.6.0";
+    public const string EngineSha256 = "6B4897B945F408080645EC06E2D2540F067A57A68D5E5830781CDC1D88FC41E2";
     public const long MaximumSampleBytes = 100L * 1024 * 1024;
     public const long MaximumRuleBytes = 1024 * 1024;
     public static readonly TimeSpan MaximumRunTime = TimeSpan.FromSeconds(20);
@@ -21,6 +22,12 @@ public static class YaraStaticScanner
         cancellationToken.ThrowIfCancellationRequested();
 
         if (!File.Exists(enginePath)) throw new FileNotFoundException("Локальный компонент YARA не найден.", enginePath);
+        var engine = new FileInfo(enginePath);
+        if ((engine.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+            throw new InvalidDataException("Компонент YARA должен быть обычным файлом.");
+        // Keep the verified executable locked against replacement until the process exits.
+        await using var engineLock = new FileStream(enginePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous);
+        await VerifyEngineAsync(engineLock, cancellationToken);
         var rules = new FileInfo(rulePath);
         var sample = new FileInfo(samplePath);
         if (!rules.Exists) throw new FileNotFoundException("Файл правил не найден.", rulePath);
@@ -97,4 +104,11 @@ public static class YaraStaticScanner
     }
 
     private static string Limit(string text, int maximum) => text.Length <= maximum ? text : text[..maximum] + "\n… вывод сокращён";
+
+    public static async Task VerifyEngineAsync(Stream stream, CancellationToken cancellationToken = default)
+    {
+        var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken));
+        if (!string.Equals(hash, EngineSha256, StringComparison.Ordinal))
+            throw new InvalidDataException("Контрольная сумма YARA не совпадает с проверенной версией 4.6.0. Запуск отменён.");
+    }
 }
