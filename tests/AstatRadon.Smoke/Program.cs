@@ -880,6 +880,18 @@ try
     throw new Exception("Invalid recheck status accepted.");
 }
 catch (ArgumentException) { }
+try
+{
+    ForensicIntegrityBatch.ExportRecheck([new("file.txt", "file_missing")], recheckReportHash, DateTimeOffset.UnixEpoch);
+    throw new Exception("Missing recorded hash accepted for a missing file.");
+}
+catch (ArgumentException) { }
+try
+{
+    ForensicIntegrityBatch.ExportRecheck([new("file.txt", "not_in_report") { RecordedSha256 = integrityHash }], recheckReportHash, DateTimeOffset.UnixEpoch);
+    throw new Exception("Recorded hash accepted for an unreported file.");
+}
+catch (ArgumentException) { }
 var missingRechecks = await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, []);
 Check(missingRechecks[0].Status == "file_missing", "Rechecking reports unselected files");
 var extraRechecks = await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, [

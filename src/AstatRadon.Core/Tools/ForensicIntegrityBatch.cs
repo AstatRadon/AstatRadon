@@ -61,6 +61,8 @@ public static class ForensicIntegrityBatch
                     ? r.RecordedSha256 is null || r.ObservedSha256 is null || r.ObservedBytes is null
                     : r.ObservedSha256 is not null || r.ObservedBytes is not null) ||
                 (r.Status == "matches_report" && !string.Equals(r.RecordedSha256, r.ObservedSha256, StringComparison.OrdinalIgnoreCase)) ||
+                (r.Status == "not_in_report" && r.RecordedSha256 is not null) ||
+                (r.Status is "file_missing" or "read_failed" && r.RecordedSha256 is null) ||
                 (r.Status == "no_recorded_hash" && r.RecordedSha256 is not null)))
             throw new ArgumentException("Некорректный результат повторной сверки.");
         return System.Text.Json.JsonSerializer.Serialize(new
