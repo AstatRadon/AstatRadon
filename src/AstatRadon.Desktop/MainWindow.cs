@@ -9021,6 +9021,46 @@ try {
                                         vulnerabilitySnapshots.Remove(vulnerabilitySnapshots.Keys.First());
                                     vulnerabilitySnapshots[snapshotKey] = snapshotRows.Clone();
                                     var snapshotActions = new StackPanel { Spacing = 6 };
+                                    if (total > 20)
+                                    {
+                                        var pageIndex = lookup.TryGetProperty("startIndex", out var indexValue) && indexValue.TryGetInt32(out var parsedIndex) ? parsedIndex : Math.Max(total - 20, 0);
+                                        var pagePanel = new StackPanel { Spacing = 6 };
+                                        var pageText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) };
+                                        void ShowPage(JsonElement page)
+                                        {
+                                            var count = page.TryGetProperty("totalResults", out var countNode) && countNode.TryGetInt32(out var n) ? n : 0;
+                                            pageIndex = page.TryGetProperty("startIndex", out var indexNode) && indexNode.TryGetInt32(out var i) ? i : 0;
+                                            var lines = new StringBuilder($"NVD · позиция {pageIndex + 1} · всего {count}\n");
+                                            if (page.TryGetProperty("results", out var items) && items.ValueKind == JsonValueKind.Array)
+                                                foreach (var item in VulnerabilityReviewOrder.Sort(items.EnumerateArray()))
+                                                {
+                                                    string Field(string key) => item.TryGetProperty(key, out var value) && value.ValueKind != JsonValueKind.Null ? value.ToString() : "—";
+                                                    lines.AppendLine($"{Field("id")} · CVSS {Field("score")} · EPSS {Field("epss")} · KEV {Field("isKnownExploited")}");
+                                                    lines.AppendLine(Field("description"));
+                                                }
+                                            pageText.Text = lines.ToString();
+                                        }
+                                        async Task LoadPage(int index)
+                                        {
+                                            try
+                                            {
+                                                var page = await account.LookupBlackOperationsSurfaceCpeAsync(operation.Id, surfaceAssetId, cpe, startIndex: index);
+                                                if (!page.TryGetProperty("cpe", out var pageCpe) || !string.Equals(pageCpe.GetString(), cpe, StringComparison.OrdinalIgnoreCase))
+                                                    throw new InvalidDataException("CPE актива изменился.");
+                                                ShowPage(page);
+                                            }
+                                            catch (Exception ex) { pageText.Text = "Не удалось загрузить страницу: " + Explain(ex); }
+                                        }
+                                        ShowPage(lookup);
+                                        pagePanel.Children.Add(pageText);
+                                        pagePanel.Children.Add(Button("Предыдущая страница", async () => await LoadPage(Math.Max(0, pageIndex - 20))));
+                                        pagePanel.Children.Add(Button("Следующая страница", async () => await LoadPage(Math.Min(Math.Max(total - 20, 0), pageIndex + 20))));
+                                        snapshotActions.Children.Add(Button("Просмотреть остальные совпадения NVD", async () =>
+                                        {
+                                            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Совпадения NVD", Content = new ScrollViewer { Content = pagePanel, MaxHeight = 480 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                                            await dialog.ShowAsync();
+                                        }));
+                                    }
                                     snapshotActions.Children.Add(Button("Экспорт снимка JSON", async () =>
                                     {
                                         var picker = new FileSavePicker { SuggestedFileName = "astat-cve-snapshot" };

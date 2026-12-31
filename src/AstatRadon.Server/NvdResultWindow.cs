@@ -16,6 +16,8 @@ public static class NvdResultWindow
         return false;
     }
 
+    public static bool IsValidRequestedIndex(int? index) => index is null or >= 0 and <= 1000000;
+
     public static int StartIndex(int totalResults, int pageSize)
     {
         if (totalResults < 0) throw new ArgumentOutOfRangeException(nameof(totalResults));

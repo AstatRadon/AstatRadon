@@ -828,6 +828,7 @@ internal static class ServerChecks
         foreach (var (total, size, expected) in new[] { (0, 12, 0), (12, 12, 0), (13, 12, 1), (42, 12, 30), (8, 8, 0), (20, 8, 12) })
             if (NvdResultWindow.StartIndex(total, size) != expected)
                 throw new InvalidOperationException($"NVD latest-result window mismatch for total={total}, pageSize={size}.");
+        if (!NvdResultWindow.IsValidRequestedIndex(null) || !NvdResultWindow.IsValidRequestedIndex(0) || !NvdResultWindow.IsValidRequestedIndex(1000000) || NvdResultWindow.IsValidRequestedIndex(-1) || NvdResultWindow.IsValidRequestedIndex(1000001)) throw new Exception("Invalid NVD page index bounds.");
         if (!ThrowsArgumentOutOfRange(() => NvdResultWindow.StartIndex(-1, 12)) ||
             !ThrowsArgumentOutOfRange(() => NvdResultWindow.StartIndex(10, 0)))
             throw new InvalidOperationException("NVD latest-result window must reject invalid bounds.");
