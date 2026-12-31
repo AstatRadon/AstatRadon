@@ -9426,15 +9426,24 @@ try {
                             }
                             catch (Exception ex) { shadowOutput.Text = "Не удалось оценить сроки CT: " + Explain(ex); }
                         }));
+                        async Task<IReadOnlyList<JsonElement>> LoadShadowHistoryPage(int offset, JsonElement? last)
+                        {
+                            if (offset == 0) return await account.GetFilteredBlackOperationsShadowHistoryAsync(operation.Id, null, null);
+                            if (last is not { } cursor) throw new InvalidDataException("Отсутствует курсор SHADOW.");
+                            return await account.GetShadowHistoryBeforeAsync(operation.Id, null, null,
+                                cursor.GetProperty("observedAt").GetDateTimeOffset(), cursor.GetProperty("id").GetInt64(),
+                                cursor.GetProperty("type").GetString() ?? "");
+                        }
                         row.Children.Add(Button("Проверить целостность истории SHADOW", async () =>
                         {
                             try
                             {
                                 var checks = new List<ShadowSnapshotComparison.SnapshotIntegrity>();
                                 var historyPages = new AstatRadon.Core.Tools.ShadowHistoryPage();
+                                JsonElement? lastShadowSnapshot = null;
                                 for (int offset = 0; offset < 1000; offset += 100)
                                 {
-                                    var page = await account.GetFilteredBlackOperationsShadowHistoryAsync(operation.Id, null, null, offset);
+                                    var page = await LoadShadowHistoryPage(offset, lastShadowSnapshot);
                                     if (!historyPages.TryAccept(page.Select(item => (
                                         item.GetProperty("type").GetString() ?? "", item.GetProperty("id").GetInt64()))))
                                         throw new InvalidDataException("История содержит повторяющиеся или некорректные записи.");
@@ -9450,6 +9459,7 @@ try {
                                         checks.Add(integrity with { SnapshotId = id, ObservedAtUtc = observed });
                                     }
                                     if (page.Count < 100) break;
+                                    lastShadowSnapshot = page[^1];
                                 }
                                 shadowOutput.Text = $"Проверено снимков: {checks.Count} (предел 1000).\n" +
                                     string.Join("\n", ShadowSnapshotComparison.SummarizeIntegrity(checks).Select(g =>
@@ -9474,14 +9484,16 @@ try {
                             {
                                 var history = new List<JsonElement>();
                                 var historyPages = new AstatRadon.Core.Tools.ShadowHistoryPage();
+                                JsonElement? lastShadowSnapshot = null;
                                 for (var offset = 0; offset < 1000; offset += 100)
                                 {
-                                    var page = await account.GetFilteredBlackOperationsShadowHistoryAsync(operation.Id, null, null, offset);
+                                    var page = await LoadShadowHistoryPage(offset, lastShadowSnapshot);
                                     if (!historyPages.TryAccept(page.Select(item => (
                                         item.GetProperty("type").GetString() ?? "", item.GetProperty("id").GetInt64()))))
                                         throw new InvalidDataException("История содержит повторяющиеся или некорректные записи.");
                                     history.AddRange(page);
                                     if (page.Count < 100) break;
+                                    lastShadowSnapshot = page[^1];
                                 }
                                 var snapshots = history.Where(h => h.TryGetProperty("domain", out _) && h.TryGetProperty("type", out _) &&
                                     h.TryGetProperty("contentHash", out _) && h.TryGetProperty("records", out var r) && r.ValueKind == JsonValueKind.Array).ToArray();

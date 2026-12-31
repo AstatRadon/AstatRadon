@@ -964,6 +964,14 @@ $probe$;
     $dnsShadowHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/shadow/history?domain=example.org&type=A") -SkipCertificateCheck -Headers $outsiderHeaders)
     if($dnsShadowHistory.Count -eq 1 -and $dnsShadowHistory[0] -is [array]){$dnsShadowHistory=@($dnsShadowHistory[0])}
     if($dnsShadowHistory.Count -ne 1 -or $dnsShadowHistory[0].dnsStatus -ne 3){throw 'SHADOW DNS history lost the DNS response code.'}
+    $shadowCursor=$dnsShadowHistory[0]
+    $shadowTime=[uri]::EscapeDataString(([DateTimeOffset]$shadowCursor.observedAt).ToUniversalTime().ToString('O'))
+    $shadowCursorUrl=$base+"black-ops/operations/$operationId/shadow/history?domain=example.org&type=A&beforeTime=$shadowTime&beforeId=$($shadowCursor.id)&beforeType=A"
+    $shadowOlder=Invoke-WebRequest $shadowCursorUrl -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    Assert-Status $shadowOlder 200 'SHADOW keyset cursor accepted'
+    if(@($shadowOlder.Content|ConvertFrom-Json|Where-Object {$_.id -eq $shadowCursor.id -and $_.type -eq 'A'}).Count -ne 0){throw 'SHADOW keyset cursor repeated boundary.'}
+    $partialShadowCursor=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history?beforeId=1") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    Assert-Status $partialShadowCursor 400 'SHADOW rejects incomplete keyset cursor'
     if($ctHistory[0].dnsStatus -ne $null){throw 'CT history must not report a DNS response code.'}
     $foreignShadowTarget=[guid]::NewGuid().ToString()
     Invoke-Sql "INSERT INTO astatradon.black_ops_shadow_ct_targets(id,operation,domain) VALUES('$foreignShadowTarget','$secondOperationId','foreign.example.org'); INSERT INTO astatradon.black_ops_shadow_ct_observations(target,operation,actor,content_hash,records,change_kind) VALUES('$foreignShadowTarget','$operationId','$otherFixtureId',repeat('B',64),'$shadowFixtureJson'::jsonb,'baseline')"

@@ -766,6 +766,18 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 
+	public async Task<IReadOnlyList<JsonElement>> GetShadowHistoryBeforeAsync(Guid operationId, string? domain, string? type,
+		DateTimeOffset beforeTime, long beforeId, string beforeType, CancellationToken ct = default)
+	{
+		if (beforeId <= 0 || beforeType is not ("A" or "AAAA" or "CNAME" or "MX" or "NS" or "TXT" or "CT"))
+			throw new ArgumentException("Некорректный курсор SHADOW.");
+		var query = $"?domain={Uri.EscapeDataString(domain ?? "")}&type={Uri.EscapeDataString(type ?? "")}" +
+			$"&beforeTime={Uri.EscapeDataString(beforeTime.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture))}" +
+			$"&beforeId={beforeId.ToString(System.Globalization.CultureInfo.InvariantCulture)}&beforeType={Uri.EscapeDataString(beforeType)}";
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/shadow/history{query}", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
 	public async Task<JsonElement> LookupBlackOperationsThreatFoxAsync(Guid operationId, string ioc, CancellationToken ct = default)
 	{
 		var path = $"black-ops/operations/{operationId:D}/ioc/threatfox";
