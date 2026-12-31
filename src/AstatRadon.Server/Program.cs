@@ -754,7 +754,7 @@ if (args.Contains("--migrate"))
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
             actor uuid NOT NULL REFERENCES astatradon.accounts(id),
             domain text NOT NULL CHECK(length(domain) BETWEEN 3 AND 253),
-            record_type text NOT NULL CHECK(record_type IN ('A','AAAA','CNAME','MX','NS','TXT')),
+            record_type text NOT NULL CHECK(record_type IN ('A','AAAA','CNAME','MX','NS','TXT','CT')),
             interval_minutes integer NOT NULL CHECK(interval_minutes BETWEEN 15 AND 1440),
             consent_at timestamptz NOT NULL DEFAULT now(),
             expires_at timestamptz NOT NULL,
@@ -768,6 +768,9 @@ if (args.Contains("--migrate"))
             UNIQUE(operation,domain,record_type));
         CREATE INDEX IF NOT EXISTS black_ops_shadow_schedules_due
             ON astatradon.black_ops_shadow_schedules(next_at) WHERE enabled;
+        ALTER TABLE astatradon.black_ops_shadow_schedules DROP CONSTRAINT IF EXISTS black_ops_shadow_schedules_record_type_check;
+        ALTER TABLE astatradon.black_ops_shadow_schedules ADD CONSTRAINT black_ops_shadow_schedules_record_type_check
+            CHECK(record_type IN ('A','AAAA','CNAME','MX','NS','TXT','CT'));
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_audit (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
@@ -4158,7 +4161,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/shadow/schedules",async(Gu
     if(!request.ConfirmedExternalLookup || domain.Length is <3 or >253 || !domain.Contains('.') ||
        domain.Split('.').Any(label=>label.Length is 0 or >63 || !Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant)) ||
        Regex.IsMatch(domain,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant) ||
-       type is not ("A" or "AAAA" or "CNAME" or "MX" or "NS" or "TXT") ||
+       type is not ("A" or "AAAA" or "CNAME" or "MX" or "NS" or "TXT" or "CT") ||
        request.IntervalMinutes is <15 or >1440 ||
        !AstatRadon.Core.Tools.ShadowMonitorSchedule.IsValidConsent(DateTimeOffset.UtcNow,request.ExpiresAt,TimeSpan.FromMinutes(request.IntervalMinutes)))
         return Results.BadRequest(new{error="invalid_shadow_schedule"});

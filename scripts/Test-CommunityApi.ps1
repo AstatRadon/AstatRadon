@@ -971,6 +971,14 @@ $probe$;
         } while($enabled -eq 't' -and [DateTimeOffset]::UtcNow -lt $deadline)
         if($enabled -ne 'f'){throw 'SHADOW worker failed to disable a schedule for a nonmember.'}
         if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_shadow_dns_observations o JOIN astatradon.black_ops_shadow_dns_targets t ON t.id=o.target WHERE o.operation='$operationId' AND o.actor='$fixtureId' AND t.domain='example.org' AND t.record_type='AAAA'") -ne '0'){throw 'Revoked actor produced a DNS observation.'}
+        $ctSchedule=[guid]::NewGuid().ToString()
+        Invoke-Sql "INSERT INTO astatradon.black_ops_shadow_schedules(id,operation,actor,domain,record_type,interval_minutes,expires_at) VALUES('$ctSchedule','$operationId','$fixtureId','example.org','CT',15,now()+interval '1 hour')"
+        $deadline=[DateTimeOffset]::UtcNow.AddSeconds(50)
+        do {
+            Start-Sleep -Seconds 2
+            $enabled=Read-Sql "SELECT enabled FROM astatradon.black_ops_shadow_schedules WHERE id='$ctSchedule'"
+        } while($enabled -eq 't' -and [DateTimeOffset]::UtcNow -lt $deadline)
+        if($enabled -ne 'f' -or (Read-Sql "SELECT count(*) FROM astatradon.black_ops_shadow_ct_observations WHERE operation='$operationId' AND actor='$fixtureId'") -ne '0'){throw 'Revoked actor produced a CT observation or retained a schedule.'}
     } finally {
         Invoke-Sql "UPDATE astatradon.black_ops_operations SET authorized_scope='$(($originalScope -replace "'","''"))' WHERE id='$operationId'"
     }

@@ -56,27 +56,60 @@ public sealed class ShadowMonitorWorker(IServiceProvider services, IHttpClientFa
         try
         {
             if (!await AuthorizedAsync(db, id, lease, ct)) { await FinishAsync(db,id,lease,expires,interval,failures,true,ct); return true; }
-            using var response = await clients.CreateClient("PublicDns").GetAsync(
-                "https://cloudflare-dns.com/dns-query?name="+Uri.EscapeDataString(domain)+"&type="+type,
-                HttpCompletionOption.ResponseHeadersRead, ct);
-            response.EnsureSuccessStatusCode();
-            using var stream = await response.Content.ReadAsStreamAsync(ct);
-            using var buffer = new MemoryStream();
-            var chunk = new byte[8192];
-            int read;
-            while ((read = await stream.ReadAsync(chunk, ct)) > 0)
+            string hash;
+            int status=0;
+            string[] records=Array.Empty<string>();
+            string? certificateJson=null;
+            if(type=="CT")
             {
-                if (buffer.Length + read > 256000) throw new InvalidDataException();
-                buffer.Write(chunk, 0, read);
+                using var response=await clients.CreateClient("CertTransparency").GetAsync(
+                    "https://crt.sh/?q="+Uri.EscapeDataString("%."+domain)+"&output=json",HttpCompletionOption.ResponseHeadersRead,ct);
+                response.EnsureSuccessStatusCode();
+                using var stream=await response.Content.ReadAsStreamAsync(ct);
+                using var buffer=new MemoryStream();
+                var chunk=new byte[8192];int read;
+                while((read=await stream.ReadAsync(chunk,ct))>0)
+                {
+                    if(buffer.Length+read>2000000)throw new InvalidDataException();
+                    buffer.Write(chunk,0,read);
+                }
+                using var json=JsonDocument.Parse(buffer.ToArray(),new JsonDocumentOptions{MaxDepth=24});
+                if(!ShadowCertificateResponse.TryRead(json.RootElement,domain,out var certificates))throw new InvalidDataException();
+                certificateJson=JsonSerializer.Serialize(certificates);
+                hash=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(certificateJson)));
             }
-            using var json = JsonDocument.Parse(buffer.ToArray(), new JsonDocumentOptions { MaxDepth=12 });
-            if (!ShadowDnsQuestion.Matches(json.RootElement,domain,type) ||
-                !ShadowDnsQuestion.TryGetObservableStatus(json.RootElement,out var status) ||
-                !ShadowDnsQuestion.TryReadRecords(json.RootElement,status,out var records)) throw new InvalidDataException();
-            var hash=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(status.ToString(System.Globalization.CultureInfo.InvariantCulture)+"\n"+string.Join("\n",records))));
+            else
+            {
+                using var response = await clients.CreateClient("PublicDns").GetAsync(
+                    "https://cloudflare-dns.com/dns-query?name="+Uri.EscapeDataString(domain)+"&type="+type,
+                    HttpCompletionOption.ResponseHeadersRead, ct);
+                response.EnsureSuccessStatusCode();
+                using var stream = await response.Content.ReadAsStreamAsync(ct);
+                using var buffer = new MemoryStream();
+                var chunk = new byte[8192];int read;
+                while ((read = await stream.ReadAsync(chunk, ct)) > 0)
+                {
+                    if (buffer.Length + read > 256000) throw new InvalidDataException();
+                    buffer.Write(chunk, 0, read);
+                }
+                using var json = JsonDocument.Parse(buffer.ToArray(), new JsonDocumentOptions { MaxDepth=12 });
+                if (!ShadowDnsQuestion.Matches(json.RootElement,domain,type) ||
+                    !ShadowDnsQuestion.TryGetObservableStatus(json.RootElement,out status) ||
+                    !ShadowDnsQuestion.TryReadRecords(json.RootElement,status,out records)) throw new InvalidDataException();
+                hash=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(status.ToString(System.Globalization.CultureInfo.InvariantCulture)+"\n"+string.Join("\n",records))));
+            }
             await using var connection=await db.OpenConnectionAsync(ct);
             await using var tx=await connection.BeginTransactionAsync(ct);
             if (!await AuthorizedAsync(connection,tx,id,lease,ct)) { await tx.RollbackAsync(ct); await FinishAsync(db,id,lease,expires,interval,failures,true,ct); return true; }
+            if(type=="CT")
+            {
+                await SaveCertificateAsync(connection,tx,operation,actor,domain,hash,certificateJson!,ct);
+            }
+            else
+            {
+
+
+
             Guid targetId;
             await using(var ensure=new NpgsqlCommand("""
                 INSERT INTO astatradon.black_ops_shadow_dns_targets(id,operation,domain,record_type)
@@ -136,6 +169,8 @@ public sealed class ShadowMonitorWorker(IServiceProvider services, IHttpClientFa
                 foreach(var value in new object[]{operation,observation,domain,type}) notify.Parameters.AddWithValue(value);
                 await notify.ExecuteNonQueryAsync(ct);
             }
+
+            }
             await FinishAsync(connection,tx,id,lease,expires,interval,0,false,ct);
             await tx.CommitAsync(ct);
         }
@@ -146,6 +181,72 @@ public sealed class ShadowMonitorWorker(IServiceProvider services, IHttpClientFa
             await FinishAsync(db,id,lease,expires,interval,Math.Min(100,failures+1),failures>=5,ct);
         }
         return true;
+    }
+
+    private static async Task SaveCertificateAsync(NpgsqlConnection connection,NpgsqlTransaction tx,
+        Guid operation,Guid actor,string domain,string hash,string json,CancellationToken ct)
+    {
+        await using(var ensure=new NpgsqlCommand("""
+            INSERT INTO astatradon.black_ops_shadow_ct_targets(id,operation,domain)
+            VALUES($1,$2,$3) ON CONFLICT(operation,domain) DO NOTHING
+            """,connection,tx))
+        {
+            foreach(var value in new object[]{Guid.NewGuid(),operation,domain})ensure.Parameters.AddWithValue(value);
+            await ensure.ExecuteNonQueryAsync(ct);
+        }
+        Guid targetId;string? previous;
+        await using(var target=new NpgsqlCommand("""
+            SELECT id,current_hash FROM astatradon.black_ops_shadow_ct_targets
+            WHERE operation=$1 AND domain=$2 FOR UPDATE
+            """,connection,tx))
+        {
+            target.Parameters.AddWithValue(operation);target.Parameters.AddWithValue(domain);
+            await using var reader=await target.ExecuteReaderAsync(ct);
+            if(!await reader.ReadAsync(ct))throw new InvalidOperationException("Missing CT target");
+            targetId=reader.GetGuid(0);previous=reader.IsDBNull(1)?null:reader.GetString(1).Trim();
+        }
+        var change=previous is null?"baseline":previous==hash?"unchanged":"changed";
+        long observation;
+        await using(var insert=new NpgsqlCommand("""
+            INSERT INTO astatradon.black_ops_shadow_ct_observations(target,operation,actor,previous_hash,content_hash,records,change_kind)
+            VALUES($1,$2,$3,$4,$5,$6::jsonb,$7) RETURNING id
+            """,connection,tx))
+        {
+            foreach(var value in new object[]{targetId,operation,actor})insert.Parameters.AddWithValue(value);
+            insert.Parameters.Add(new NpgsqlParameter{NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Text,Value=(object?)previous??DBNull.Value});
+            foreach(var value in new object[]{hash,json,change})insert.Parameters.AddWithValue(value);
+            observation=(long)(await insert.ExecuteScalarAsync(ct)??throw new InvalidOperationException());
+        }
+        await using(var update=new NpgsqlCommand("""
+            UPDATE astatradon.black_ops_shadow_ct_targets SET current_hash=$2,current_records=$3::jsonb,last_observed_at=now() WHERE id=$1
+            """,connection,tx))
+        {
+            foreach(var value in new object[]{targetId,hash,json})update.Parameters.AddWithValue(value);
+            await update.ExecuteNonQueryAsync(ct);
+        }
+        await using(var audit=new NpgsqlCommand("""
+            INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail)
+            VALUES($1,$2,'shadow_scheduled_certificate',$3)
+            """,connection,tx))
+        {
+            foreach(var value in new object[]{operation,actor,$"{domain} · CT · {change} · SHA-256 {hash}"})audit.Parameters.AddWithValue(value);
+            await audit.ExecuteNonQueryAsync(ct);
+        }
+        if(change!="changed")return;
+        await using var notify=new NpgsqlCommand("""
+            INSERT INTO astatradon.support_notifications(account,ticket,operation,event_key,summary)
+            SELECT m.account,NULL,$1,'blackops:shadow:scheduled:ct:'||$2::text,
+              'SHADOW обнаружил изменение публичных записей CT для '||$3||'.'
+            FROM astatradon.black_ops_operation_members m
+            JOIN astatradon.accounts a ON a.id=m.account AND a.confirmed AND a.deleted_at IS NULL
+            JOIN astatradon.black_ops_access x ON x.account=m.account AND x.enabled AND x.role_key='BlackOperationsSpecialist' AND x.permissions @> ARRAY['UseTools']::text[]
+            JOIN astatradon.black_ops_roles r ON r.role_key=x.role_key AND r.is_system AND NOT r.assignable AND r.permissions @> ARRAY['AccessBlackOperations']::text[]
+            JOIN astatradon.account_mfa f ON f.account=m.account AND f.enabled_at IS NOT NULL
+            WHERE m.operation=$1 AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state s WHERE s.account=m.account AND (s.blocked OR s.suspended_until>now()))
+            ON CONFLICT(account,event_key) DO NOTHING
+            """,connection,tx);
+        foreach(var value in new object[]{operation,observation,domain})notify.Parameters.AddWithValue(value);
+        await notify.ExecuteNonQueryAsync(ct);
     }
 
     private static async Task<bool> AuthorizedAsync(NpgsqlDataSource db,Guid id,Guid lease,CancellationToken ct)

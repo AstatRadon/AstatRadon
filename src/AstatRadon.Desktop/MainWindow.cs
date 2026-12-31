@@ -9443,7 +9443,22 @@ try {
                             }
                             catch (Exception ex) { status.Text = "Не удалось включить мониторинг: " + Explain(ex); }
                         }));
-                        row.Children.Add(Button("Показать и остановить мониторинг DNS", async () =>
+                        row.Children.Add(Button("Включить серверный мониторинг CT", async () =>
+                        {
+                            var domain = reconDomainInput.Text.Trim();
+                            if (string.IsNullOrWhiteSpace(domain)) { status.Text = "Введите точный домен."; return; }
+                            var consent = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Включить мониторинг CT на 24 часа?",
+                                Content = $"Сервер будет запрашивать crt.sh для {domain} каждые 15 минут, даже после закрытия приложения. Снимки сохраняются в операции. Мониторинг можно остановить в этом разделе.",
+                                PrimaryButtonText = "Включить", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot }.ShowAsync();
+                            if (consent != ContentDialogResult.Primary) return;
+                            try
+                            {
+                                await account.EnableShadowScheduleAsync(operation.Id, new BlackOperationsShadowScheduleRequest(domain, "CT", 15, DateTimeOffset.UtcNow.AddDays(1), true));
+                                status.Text = "Серверный мониторинг CT включён на 24 часа.";
+                            }
+                            catch (Exception ex) { status.Text = "Не удалось включить CT: " + Explain(ex); }
+                        }));
+                        row.Children.Add(Button("Показать и остановить мониторинг DNS и CT", async () =>
                         {
                             try
                             {
