@@ -39,6 +39,21 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        foreach(var (json,expected) in new[]
+        {
+            ("""{"query_status":"ok","data":[{"ioc":"example.org","confidence_level":80}]}""",true),
+            ("""{"query_status":"no_result"}""",true),
+            ("""{"query_status":"ok","data":[{"ioc":"other.org"}]}""",false),
+            ("""{"query_status":"ok","data":[null]}""",false),
+            ("""{"query_status":"error"}""",false),
+            ("""{"query_status":"ok","query_status":"no_result"}""",false),
+            ("""{"query_status":"ok"}""",false)
+        })
+        {
+            using var response=JsonDocument.Parse(json);
+            if(ThreatFoxReport.TryMap(response.RootElement,"example.org",DateTimeOffset.UtcNow).HasValue!=expected)
+                throw new InvalidOperationException("ThreatFox responses must bind the exact queried indicator.");
+        }
         var now = DateTimeOffset.Parse("2026-12-31T12:00:00Z");
         var interval = TimeSpan.FromMinutes(15);
         var expiry = now.AddDays(1);
