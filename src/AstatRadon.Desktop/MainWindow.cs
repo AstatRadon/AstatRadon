@@ -3628,15 +3628,37 @@ public sealed class MainWindow : Window
             if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте захват."; return; }
             try
             {
-                var bursts = PcapTrafficTimeline.FindBursts(report.TrafficTimeline);
+                var minimumText = await Prompt("Минимум пакетов за минуту", "100");
+                if (minimumText is null) return;
+                if (!int.TryParse(minimumText, out var minimumPackets) || minimumPackets is < 1 or > 1000000)
+                { status.Text = "Введите число пакетов от 1 до 1000000."; return; }
+                var ratioText = await Prompt("Минимальное превышение медианы (целое число 1–100)", "3");
+                if (ratioText is null) return;
+                if (!int.TryParse(ratioText, out var minimumRatio) || minimumRatio is < 1 or > 100)
+                { status.Text = "Введите множитель от 1 до 100."; return; }
+                var bursts = PcapTrafficTimeline.FindBursts(report.TrafficTimeline, minimumPackets, minimumRatio);
                 var details = bursts.Count == 0 ? "Всплесков по заданному порогу нет." :
                     string.Join("\n", bursts.Select(b => $"{b.MinuteUtc:u} · {b.Packets} пакетов · {b.Ratio:F1}× медианы"));
                 var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Всплески трафика",
                     Content = new ScrollViewer { MaxHeight = 420, Content = new TextBlock { Text =
-                        $"Порог: от 100 пакетов и 3× медианы наблюдаемых минут. Найдено: {bursts.Count}.\n" +
+                        $"Порог: от {minimumPackets} пакетов и {minimumRatio}× медианы наблюдаемых минут. Найдено: {bursts.Count}.\n" +
                         $"Фильтры захвата сохраняются. {(report.TrafficTimelineTruncated ? "Хронология неполная. " : "")}Всплеск сам по себе не доказывает инцидент.\n\n" + details,
                         TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) } }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
                 await dialog.ShowAsync();
+                if (latestCaptureSha256 is { } hash)
+                {
+                    var export = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Экспорт проверки всплесков",
+                        Content = "Сохранить параметры и результаты проверки без адресов и содержимого пакетов?",
+                        PrimaryButtonText = "Сохранить", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                    if (await export.ShowAsync() == ContentDialogResult.Primary)
+                    {
+                        var save = new FileSavePicker { SuggestedFileName = "astat-spectre-bursts" };
+                        save.FileTypeChoices.Add("JSON", [".json"]);
+                        InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                        var file = await save.PickSaveFileAsync();
+                        if (file is not null) await FileIO.WriteTextAsync(file, PcapTrafficTimeline.ExportBurstReview(report, hash, minimumPackets, minimumRatio, DateTimeOffset.UtcNow));
+                    }
+                }
             }
             catch (Exception ex) { status.Text = "Не удалось оценить всплески: " + Explain(ex); }
         }));

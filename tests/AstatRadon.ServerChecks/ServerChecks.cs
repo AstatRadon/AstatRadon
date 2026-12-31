@@ -39,6 +39,19 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        var burstReport = new AstatRadon.Core.Tools.PcapMetadataReport("PCAP", "Ethernet", 400, 0, 0, null, null,
+            new Dictionary<string, int>(), [], [], [], "test")
+        {
+            TrafficTimeline = [new(DateTimeOffset.UnixEpoch, 10), new(DateTimeOffset.UnixEpoch.AddMinutes(1), 10),
+                new(DateTimeOffset.UnixEpoch.AddMinutes(2), 380)]
+        };
+        using (var burstExport = JsonDocument.Parse(AstatRadon.Core.Tools.PcapTrafficTimeline.ExportBurstReview(
+            burstReport, new string('A', 64), 100, 3, DateTimeOffset.UnixEpoch)))
+        {
+            if (burstExport.RootElement.GetProperty("bursts").GetArrayLength() != 1 ||
+                burstExport.RootElement.GetProperty("minimumPackets").GetInt32() != 100)
+                throw new InvalidOperationException("SPECTRE burst review must retain thresholds and findings.");
+        }
         var hashA = new string('A', 64);
         var hashB = new string('B', 64);
         var recheckA = AstatRadon.Core.Tools.ForensicIntegrityBatch.ExportRecheck([

@@ -396,3 +396,7 @@ Two recheck reports can be compared when their source report hashes match. Statu
 ## NEMESIS — review freshness
 
 Editing the outcome or notes invalidates the recorded review until it is recorded again. Desktop build passed.
+
+## SPECTRE — burst review export
+
+Desktop supports configurable burst thresholds and JSON export with capture hash and limitations. Local checks passed.

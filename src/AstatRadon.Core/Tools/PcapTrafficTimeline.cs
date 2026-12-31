@@ -32,6 +32,25 @@ public sealed class PcapTrafficTimeline
 
     public sealed record TrafficBurst(DateTimeOffset MinuteUtc, int Packets, double Baseline, double Ratio);
 
+    public static string ExportBurstReview(PcapMetadataReport report, string captureSha256, int minimumPackets, double minimumRatio, DateTimeOffset reviewedAt)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        if (captureSha256 is not { Length: 64 } || !captureSha256.All(Uri.IsHexDigit))
+            throw new ArgumentException("Нужен SHA-256 исходного захвата.", nameof(captureSha256));
+        var bursts = FindBursts(report.TrafficTimeline, minimumPackets, minimumRatio);
+        return System.Text.Json.JsonSerializer.Serialize(new
+        {
+            schema = "astatradon.spectre.bursts.v1",
+            reviewedAtUtc = reviewedAt.ToUniversalTime(),
+            captureSha256 = captureSha256.ToUpperInvariant(),
+            minimumPackets, minimumRatio,
+            report.TrafficTimelineTruncated,
+            observedMinutes = report.TrafficTimeline.Count,
+            bursts,
+            limitation = "Порог применяется к наблюдаемым минутам с учётом фильтров захвата. Всплеск не доказывает инцидент. Происхождение захвата не проверено."
+        }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+    }
+
     /// <summary>Flags unusually busy observed minutes against the median of observed minutes.</summary>
     public static IReadOnlyList<TrafficBurst> FindBursts(IReadOnlyList<PcapTrafficMinute> minutes, int minimumPackets = 100, double minimumRatio = 3)
     {
