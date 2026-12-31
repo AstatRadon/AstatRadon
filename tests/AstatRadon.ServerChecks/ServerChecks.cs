@@ -46,6 +46,9 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        if (!AstatRadon.Core.Diagnostics.ReportPreflight.UnsafeLineNumbers("safe\r\nhidden\u202Etext\nlast\0line")
+            .SequenceEqual(new[] { 2, 3 }))
+            throw new InvalidOperationException("Report preflight must identify unsafe line numbers.");
         var limiterClock = new ManualLimiterClock();
         var timedLimiter = new BoundedWindowRateLimiter(1, limiterClock);
         if (!timedLimiter.TryAcquire("test", 1, TimeSpan.FromSeconds(60)) ||

@@ -412,3 +412,7 @@ Account moderation is rechecked after acquiring the account lock. A PostgreSQL i
 ## Rate limiter clock boundaries
 
 Window initialization is independent of the timestamp value. Deterministic boundary checks passed.
+
+## Operation Report — hidden characters
+
+Desktop identifies up to 50 lines containing unsafe hidden characters during preflight. Server checks and Desktop build passed.

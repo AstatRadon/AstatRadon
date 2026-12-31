@@ -7778,7 +7778,8 @@ try {
                             var preflight = new ContentDialog
                             {
                                 RequestedTheme = ElementTheme.Dark, Title = "Проверка отчёта перед сохранением",
-                                Content = $"Размер: {reportPreflight.Characters} / 250000 символов. Некорректных ссылок: {reportPreflight.MalformedReferences}. Пустой текст: {reportPreflight.Empty}; нулевые символы: {reportPreflight.HasNull}; скрытые управляющие символы: {reportPreflight.HasUnsafeControls}; превышен лимит уникальных ссылок: {reportPreflight.TooManyReferences}. Локальный экспорт остаётся доступным.",
+                                Content = $"Размер: {reportPreflight.Characters} / 250000 символов. Некорректных ссылок: {reportPreflight.MalformedReferences}. Пустой текст: {reportPreflight.Empty}; нулевые символы: {reportPreflight.HasNull}; скрытые управляющие символы: {reportPreflight.HasUnsafeControls}; превышен лимит уникальных ссылок: {reportPreflight.TooManyReferences}. " +
+                                    (reportPreflight.HasUnsafeControls && !reportPreflight.TooLong ? "Строки со скрытыми символами: " + string.Join(", ", AstatRadon.Core.Diagnostics.ReportPreflight.UnsafeLineNumbers(reportText).Take(50)) + ". " : "") + "Локальный экспорт остаётся доступным.",
                                 CloseButtonText = "Продолжить", XamlRoot = Content.XamlRoot
                             };
                             await preflight.ShowAsync();

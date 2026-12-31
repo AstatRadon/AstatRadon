@@ -10,6 +10,17 @@ public static class ReportPreflight
 {
     public const int MaximumCharacters = 250000;
 
+    // Return line numbers only, without exposing potentially sensitive report text.
+    public static IReadOnlyList<int> UnsafeLineNumbers(string content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (content.Length > MaximumCharacters) throw new ArgumentException("Отчёт превышает лимит.", nameof(content));
+        var lines = content.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\u0085', '\n')
+            .Replace('\u2028', '\n').Replace('\u2029', '\n').Split('\n');
+        return lines.Select((line, index) => (line, index)).Where(x => HasUnsafeText(x.line))
+            .Select(x => x.index + 1).ToArray();
+    }
+
     public static bool IsValidReason(string? reason)
     {
         if (string.IsNullOrWhiteSpace(reason)) return false;
