@@ -4092,16 +4092,16 @@ public sealed class MainWindow : Window
                             var source = await sourcePicker.PickSingleFileAsync();
                             if (source is not null)
                             {
-                                using var stream = await source.OpenStreamForReadAsync();
-                                using var buffer = new MemoryStream();
+                                using var sourceReportStream = await source.OpenStreamForReadAsync();
+                                using var sourceReportBuffer = new MemoryStream();
                                 var chunk = new byte[8192];
                                 int count;
-                                while ((count = await stream.ReadAsync(chunk, runToken)) > 0)
+                                while ((count = await sourceReportStream.ReadAsync(chunk, runToken)) > 0)
                                 {
-                                    if (buffer.Length + count > 1_048_576) throw new ArgumentException("Отчёт превышает 1 МиБ.");
-                                    buffer.Write(chunk, 0, count);
+                                    if (sourceReportBuffer.Length + count > 1_048_576) throw new ArgumentException("Отчёт превышает 1 МиБ.");
+                                    sourceReportBuffer.Write(chunk, 0, count);
                                 }
-                                var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(buffer.ToArray()));
+                                var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(sourceReportBuffer.ToArray()));
                                 output.Text += hash == parsed.SourceReportSha256
                                     ? "\nХеш выбранного отчёта совпадает."
                                     : "\nХеш выбранного отчёта отличается.";
