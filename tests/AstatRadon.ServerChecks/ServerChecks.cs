@@ -49,6 +49,24 @@ internal static class ServerChecks
         var timedExecution = await AstatRadon.Core.Tools.ToolExecutionSession.RunAsync("upper", "test");
         if (timedExecution.Result != "TEST" || timedExecution.ElapsedMilliseconds is null or < 0)
             throw new InvalidOperationException("Tool execution must include elapsed time.");
+        var archiveJson = JsonSerializer.Serialize(timedExecution);
+        using (var archiveStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(archiveJson)))
+        {
+            var restored = await AstatRadon.Core.Tools.ToolExecutionArchive.ImportAsync(archiveStream);
+            if (restored.Result != timedExecution.Result || restored.OperationId != timedExecution.OperationId)
+                throw new InvalidOperationException("Tool result archive must round-trip.");
+        }
+        foreach (var invalid in new[] { archiveJson.Replace("\"ResultCharacters\":4", "\"ResultCharacters\":3"),
+                     archiveJson.Insert(1, "\"SchemaVersion\":1,"), archiveJson.Replace("\"upper\"", "\"unknown\"") })
+        {
+            using var invalidStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(invalid));
+            try
+            {
+                await AstatRadon.Core.Tools.ToolExecutionArchive.ImportAsync(invalidStream);
+                throw new InvalidOperationException("Invalid tool result archive must be rejected.");
+            }
+            catch (ArgumentException) { }
+        }
         var timedRecipe = AstatRadon.Core.Tools.LocalTransformationRecipe.Execute(new(1, ["upper", "lower"]), "Test");
         if (timedRecipe.Output != "test" || timedRecipe.Steps.Count != 2 || timedRecipe.Steps.Any(s => s.ElapsedMilliseconds < 0))
             throw new InvalidOperationException("Recipe results must retain per-step elapsed time.");

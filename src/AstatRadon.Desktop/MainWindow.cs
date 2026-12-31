@@ -3281,6 +3281,31 @@ public sealed class MainWindow : Window
             if (file is null) return;
             await FileIO.WriteTextAsync(file, JsonSerializer.Serialize(latestStructuredResult, new JsonSerializerOptions { WriteIndented = true })); status.Text = "Структурированный результат сохранён локально; исходный ввод не включён.";
         }));
+        resultActions.Children.Add(Button("Открыть JSON результата…", async () =>
+        {
+            try
+            {
+                var picker = new FileOpenPicker(); picker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSingleFileAsync();
+                if (file is null) return;
+                using var stream = await file.OpenStreamForReadAsync();
+                var archive = await ToolExecutionArchive.ImportAsync(stream);
+                var preview = new ContentDialog
+                {
+                    XamlRoot = Content.XamlRoot,
+                    Title = "Сохранённый результат",
+                    CloseButtonText = "Закрыть",
+                    Content = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+                        MaxHeight = 450, Text = $"{archive.OperationId}\n{archive.StartedAtUtc:O} — {archive.CompletedAtUtc:O}\n" +
+                        $"Ввод: {archive.SubmittedTextCharacters} · результат: {archive.ResultCharacters}\n" +
+                        "Файл не подписан. Подлинность не подтверждена.\n\n" + archive.Result }
+                };
+                await preview.ShowAsync();
+                status.Text = "Результат открыт для просмотра.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось открыть результат: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Цепочка преобразований…", async () =>
         {
             var steps = new List<string> { "base64.decode", "json.pretty" };
