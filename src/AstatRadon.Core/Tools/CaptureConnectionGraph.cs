@@ -6,6 +6,25 @@ public sealed record CaptureGraph(IReadOnlyList<CaptureGraphNode> Nodes, IReadOn
 
 public static class CaptureConnectionGraph
 {
+    public sealed record Arrow(double X1, double Y1, double X2, double Y2, double Wing1X, double Wing1Y, double Wing2X, double Wing2Y);
+
+    // Intersect node rectangles so the arrowhead remains visible outside each node.
+    public static Arrow? DirectedArrow(CaptureGraphNode source, CaptureGraphNode destination)
+    {
+        const double halfWidth = 100, halfHeight = 20;
+        var sx = source.X + halfWidth; var sy = source.Y + halfHeight;
+        var dx = destination.X - source.X; var dy = destination.Y - source.Y;
+        var length = Math.Sqrt(dx * dx + dy * dy);
+        if (!double.IsFinite(length) || length == 0) return null;
+        var ux = dx / length; var uy = dy / length;
+        var inset = Math.Min(ux == 0 ? double.PositiveInfinity : halfWidth / Math.Abs(ux),
+            uy == 0 ? double.PositiveInfinity : halfHeight / Math.Abs(uy));
+        if (length <= 2 * inset + 12) return null;
+        var x1 = sx + ux * inset; var y1 = sy + uy * inset;
+        var x2 = sx + dx - ux * (inset + 2); var y2 = sy + dy - uy * (inset + 2);
+        return new(x1, y1, x2, y2, x2 - ux * 10 - uy * 5, y2 - uy * 10 + ux * 5,
+            x2 - ux * 10 + uy * 5, y2 - uy * 10 - ux * 5);
+    }
     public static IReadOnlyList<CaptureGraphEdge> Filter(CaptureGraph graph, int? nodeIndex, string? protocol)
     {
         ArgumentNullException.ThrowIfNull(graph);

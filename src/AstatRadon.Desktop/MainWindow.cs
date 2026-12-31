@@ -1424,8 +1424,13 @@ public sealed class MainWindow : Window
             foreach (var edge in edges)
             {
                 var a = graph.Nodes[edge.SourceIndex]; var b = graph.Nodes[edge.DestinationIndex];
-                canvas.Children.Add(new Line { X1 = a.X + 100, Y1 = a.Y + 20, X2 = b.X + 100, Y2 = b.Y + 20,
-                    Stroke = Brush(UiTokens.Accent), StrokeThickness = Math.Min(5, 1 + Math.Log10(edge.Packets)), Opacity = 0.65 });
+                if (CaptureConnectionGraph.DirectedArrow(a, b) is not { } arrow) continue;
+                void DrawSegment(double x1, double y1, double x2, double y2) =>
+                    canvas.Children.Add(new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2,
+                        Stroke = Brush(UiTokens.Accent), StrokeThickness = Math.Min(5, 1 + Math.Log10(edge.Packets)), Opacity = 0.8 });
+                DrawSegment(arrow.X1, arrow.Y1, arrow.X2, arrow.Y2);
+                DrawSegment(arrow.X2, arrow.Y2, arrow.Wing1X, arrow.Wing1Y);
+                DrawSegment(arrow.X2, arrow.Y2, arrow.Wing2X, arrow.Wing2Y);
             }
             for (int i = 0; i < graph.Nodes.Count; i++)
             {

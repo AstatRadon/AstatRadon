@@ -3167,6 +3167,12 @@ var rejectedShortcut = new MatrixConnection(Guid.NewGuid(), matrixA, matrixC, "h
 Check(MatrixPathFinder.Find(matrixNodes, matrixEdges.Append(rejectedShortcut).ToArray(), matrixA, matrixC, false)?.All(e => e.Id != rejectedShortcut.Id) == true &&
       MatrixPathFinder.Find(matrixNodes, [rejectedShortcut], matrixA, matrixC, false) is null,
     "Target Matrix excludes rejected links even when hypotheses are included");
+var arrowForward = CaptureConnectionGraph.DirectedArrow(new("a", 0, 0), new("b", 220, 0));
+var arrowReverse = CaptureConnectionGraph.DirectedArrow(new("b", 220, 0), new("a", 0, 0));
+Check(arrowForward is not null && arrowReverse is not null && arrowForward.X2 < 220 &&
+      arrowReverse.X2 > 200 && arrowForward.Wing1Y != arrowForward.Wing2Y &&
+      CaptureConnectionGraph.DirectedArrow(new("a", 0, 0), new("a", 0, 0)) is null,
+    "Capture graph arrows indicate direction and avoid degenerate edges");
 var connectionCsv = CaptureConnectionGraph.ExportConnectionsCsv([new("TCP", "=formula", "a,b", 2)]);
 Check(connectionCsv.Contains("\"'=formula\",\"a,b\",2\n"), "Connection CSV escapes fields and spreadsheet formulas");
 
