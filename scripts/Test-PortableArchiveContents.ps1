@@ -16,6 +16,18 @@ try {
         }
     }
     foreach ($name in $required) { if (!$names.Contains($name)) { throw "Missing portable component: $name" } }
+    $yaraPath = 'artifacts/owner-profile/desktop/Assets/Tools/YARA/yara64.exe'
+    $yaraLicense = 'artifacts/owner-profile/desktop/Assets/Tools/YARA/LICENSE.txt'
+    $yara = $zip.GetEntry($yaraPath)
+    if ($null -eq $yara -or $null -eq $zip.GetEntry($yaraLicense)) { throw 'Missing bundled YARA or license.' }
+    $yaraStream = $yara.Open()
+    try {
+        $yaraSha = [Security.Cryptography.SHA256]::Create()
+        try { $yaraHash = [Convert]::ToHexString($yaraSha.ComputeHash($yaraStream)) } finally { $yaraSha.Dispose() }
+    } finally { $yaraStream.Dispose() }
+    if ($yaraHash -ne '6B4897B945F408080645EC06E2D2540F067A57A68D5E5830781CDC1D88FC41E2') {
+        throw 'Bundled YARA hash mismatch.'
+    }
     $manifestEntry = $zip.GetEntry('artifacts/startup/files.tsv')
     $reader = [IO.StreamReader]::new($manifestEntry.Open())
     try { $lines = $reader.ReadToEnd() -split "\r?\n" } finally { $reader.Dispose() }
