@@ -6579,9 +6579,18 @@ try {
                     r.Archive + " · " + (r.Status == "duplicate" ? "повтор ID" : "проверено") +
                     "\n" + r.Operation + " / " + r.Material + " · " + r.Bytes + " байт\nSHA-256 " + r.Sha256).ToList();
                 lines.Add("Проверены выбранные копии в памяти. Полнота резервного набора и авторство не подтверждены.");
-                await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Результаты проверки",
+                var resultDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Результаты проверки",
                     Content = new ScrollViewer { MaxHeight = 450, Content = new TextBlock { Text = string.Join("\n\n", lines), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
-                    CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                    PrimaryButtonText = "Экспорт JSON", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                if (await resultDialog.ShowAsync() == ContentDialogResult.Primary)
+                {
+                    var json = AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Export(results, DateTimeOffset.UtcNow);
+                    var save = new FileSavePicker { SuggestedFileName = "black-vault-recovery-report" };
+                    save.FileTypeChoices.Add("JSON", [".json"]);
+                    InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                    var destination = await save.PickSaveFileAsync();
+                    if (destination is not null) await FileIO.WriteTextAsync(destination, json);
+                }
             }
             catch (Exception ex) { status.Text = "Не удалось проверить копии: " + Explain(ex); }
             finally { foreach (var item in streams) item.Stream.Dispose(); password.Password = ""; }

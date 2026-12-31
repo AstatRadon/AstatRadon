@@ -1144,6 +1144,13 @@ using (var invalidAudit = new MemoryStream(Encoding.UTF8.GetBytes("{}")))
 {
     var audit = await AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryAudit.VerifyAsync(
         [("first", firstAudit), ("duplicate", duplicateAudit), ("invalid", invalidAudit)], "long test password");
+    var report = AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Export(audit, DateTimeOffset.UnixEpoch);
+    using var reportJson = JsonDocument.Parse(report);
+    Check(reportJson.RootElement.GetProperty("Results").GetArrayLength() == 3, "Vault recovery report exports all checked archives");
+    var invalidReport = audit.ToArray();
+    invalidReport[0] = invalidReport[0] with { Status = "duplicate" };
+    try { AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Export(invalidReport, DateTimeOffset.UnixEpoch); throw new Exception("Invalid duplicate accepted."); }
+    catch (ArgumentException) { }
     Check(audit.Count == 3 && audit[0].Status == "verified" && audit[0].Material == vaultMaterial &&
           audit[1].Status == "duplicate" && audit[2].Status == "failed",
         "Vault recovery audit verifies backups, detects duplicate identities and isolates invalid archives");
