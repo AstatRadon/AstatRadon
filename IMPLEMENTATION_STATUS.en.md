@@ -392,3 +392,7 @@ The timeline review and export accept a gap threshold of 1–10080 minutes, defa
 ## Digital Forensics — recheck comparison
 
 Two recheck reports can be compared when their source report hashes match. Status, observed hash and size changes are shown. Authenticity remains unverified. Local checks and Desktop build passed.
+
+## NEMESIS — review freshness
+
+Editing the outcome or notes invalidates the recorded review until it is recorded again. Desktop build passed.

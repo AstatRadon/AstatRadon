@@ -5984,6 +5984,14 @@ try {
         IncidentResponseDocument CurrentPlan() => new(1, incidentName.Text,
             responseOptions.Count == 0 ? new[] { CurrentResponseOption() } : responseOptions.ToArray(), CurrentDecision(), recordedReview);
         var recordedReviewText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) };
+        void InvalidateEditedReview()
+        {
+            if (recordedReview is null) return;
+            recordedReview = null;
+            recordedReviewText.Text = "Результат изменён. Запишите повторную проверку заново.";
+        }
+        reviewOutcome.SelectionChanged += (_, _) => InvalidateEditedReview();
+        reviewNotes.TextChanged += (_, _) => InvalidateEditedReview();
         void ClearRecordedReview()
         {
             recordedReview = null;
