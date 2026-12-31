@@ -58,7 +58,9 @@ assert.match(read('BLACK_OPS.en.md'), /\| 24 \| ASTAT HYDRA[\s\S]*edit, import, 
 assert.match(ruPage, /<small>25<\/small><span class="bo-status bo-partial">Частично<\/span><\/header><h3>ASTAT NEMESIS<\/h3><p>Lead-only последовательность из пяти аудируемых задач[\s\S]*Автоизоляции, блокировки или отправки данных нет/);
 assert.match(enPage, /<small>25<\/small><span class="bo-status bo-partial">Partial<\/span><\/header><h3>ASTAT NEMESIS<\/h3><p>A lead-only five-task audited workflow[\s\S]*No automatic isolation, blocking, or data sending/);
 assert.match(moduleCatalog, /\| 25 \| ASTAT NEMESIS[\s\S]*Частично: отдельный lead-only серверный шаблон[\s\S]*Автоизоляции, блокировки/);
-assert.match(moduleCatalog, /\| 21 \| ASTAT SHADOW[\s\S]*DNS и Certificate Transparency доступны после подтверждения[\s\S]*фонового мониторинга нет/);
+assert.match(moduleCatalog, /\| 21 \| ASTAT SHADOW[\s\S]*DNS и Certificate Transparency доступны после подтверждения[\s\S]*Серверный DNS-мониторинг включается с согласия/);
+assert.match(ruPage, /ASTAT SHADOW[\s\S]*Серверный DNS-мониторинг включается с согласия на 24 часа/);
+assert.match(enPage, /ASTAT SHADOW[\s\S]*Desktop can enable server DNS monitoring for 24 hours/);
 assert.match(moduleCatalog, /Статус «Частично» описывает только перечисленные возможности и не означает готовность всего модуля или подразделения/);
 assert.match(read('BLACK_OPS.en.md'), /\| 22 \| ASTAT SPECTRE[\s\S]*classic PCAP 2\.4 and PCAP-NG 1\.x files up to 100 MiB/);
 assert.match(ruPage, /ASTAT SPECTRE[\s\S]*до 20 направленных пар адресов\/портов/);
