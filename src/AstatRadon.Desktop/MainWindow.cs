@@ -6581,8 +6581,37 @@ try {
                 lines.Add("Проверены выбранные копии в памяти. Полнота резервного набора и авторство не подтверждены.");
                 var resultDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Результаты проверки",
                     Content = new ScrollViewer { MaxHeight = 450, Content = new TextBlock { Text = string.Join("\n\n", lines), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
-                    PrimaryButtonText = "Экспорт JSON", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
-                if (await resultDialog.ShowAsync() == ContentDialogResult.Primary)
+                    PrimaryButtonText = "Экспорт JSON", SecondaryButtonText = "Сравнить отчёт", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                var resultChoice = await resultDialog.ShowAsync();
+                if (resultChoice == ContentDialogResult.Secondary)
+                {
+                    var open = new FileOpenPicker();
+                    open.FileTypeFilter.Add(".json");
+                    InitializeWithWindow.Initialize(open, WindowNative.GetWindowHandle(this));
+                    var previous = await open.PickSingleFileAsync();
+                    if (previous is null) return;
+                    using var previousStream = await previous.OpenStreamForReadAsync();
+                    using var buffer = new MemoryStream();
+                    var chunk = new byte[8192];
+                    int read;
+                    while ((read = await previousStream.ReadAsync(chunk.AsMemory())) > 0)
+                    {
+                        if (buffer.Length + read > 262144) throw new InvalidDataException("Отчёт слишком большой.");
+                        buffer.Write(chunk, 0, read);
+                    }
+                    var earlier = AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Read(new UTF8Encoding(false, true).GetString(buffer.ToArray()));
+                    var changes = AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Compare(earlier, results);
+                    var differences = changes.Select(c => $"{c.Operation} / {c.Material} · " + (c.Change switch
+                    {
+                        "new" => "новая проверенная копия", "missing" => "нет среди текущих проверенных копий", _ => "изменился размер или SHA-256"
+                    })).ToList();
+                    if (differences.Count == 0) differences.Add("Различий среди проверенных копий нет.");
+                    differences.Add("Сравниваются только успешно проверенные копии. Авторство отчёта не удостоверено.");
+                    await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение восстановления",
+                        Content = new ScrollViewer { MaxHeight = 450, Content = new TextBlock { Text = string.Join("\n", differences), TextWrapping = TextWrapping.Wrap } },
+                        CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                }
+                if (resultChoice == ContentDialogResult.Primary)
                 {
                     var json = AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Export(results, DateTimeOffset.UtcNow);
                     var save = new FileSavePicker { SuggestedFileName = "black-vault-recovery-report" };

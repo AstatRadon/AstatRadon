@@ -1147,6 +1147,11 @@ using (var invalidAudit = new MemoryStream(Encoding.UTF8.GetBytes("{}")))
     var report = AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Export(audit, DateTimeOffset.UnixEpoch);
     using var reportJson = JsonDocument.Parse(report);
     Check(reportJson.RootElement.GetProperty("Results").GetArrayLength() == 3, "Vault recovery report exports all checked archives");
+    var restoredReport = AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Read(report);
+    Check(AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Compare(restoredReport, audit).Count == 0,
+        "Vault recovery report round-trips and compares unchanged verified copies");
+    Check(AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Compare(restoredReport, [audit[2]]).Single().Change == "missing",
+        "Vault recovery comparison identifies missing verified copies");
     var invalidReport = audit.ToArray();
     invalidReport[0] = invalidReport[0] with { Status = "duplicate" };
     try { AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Export(invalidReport, DateTimeOffset.UnixEpoch); throw new Exception("Invalid duplicate accepted."); }
