@@ -6558,6 +6558,34 @@ try {
             }
             catch (Exception ex) { status.Text = "Сводка ключей недоступна: " + Explain(ex); }
         }));
+        body.Children.Add(Button("Проверить несколько копий Black Vault", async () =>
+        {
+            var picker = new FileOpenPicker();
+            picker.FileTypeFilter.Add(".arvb");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var files = await picker.PickMultipleFilesAsync();
+            if (files.Count == 0) return;
+            if (files.Count > 32) { status.Text = "Выберите до 32 копий."; return; }
+            var password = new PasswordBox { Header = "Общий пароль копий", RequestedTheme = ElementTheme.Dark };
+            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка восстановления",
+                Content = password, PrimaryButtonText = "Проверить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) { password.Password = ""; return; }
+            var streams = new List<(string Name, Stream Stream)>();
+            try
+            {
+                foreach (var file in files) streams.Add((file.Name, await file.OpenStreamForReadAsync()));
+                var results = await AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryAudit.VerifyAsync(streams, password.Password);
+                var lines = results.Select(r => r.Status == "failed" ? r.Archive + " · проверка не пройдена" :
+                    r.Archive + " · " + (r.Status == "duplicate" ? "повтор ID" : "проверено") +
+                    "\n" + r.Operation + " / " + r.Material + " · " + r.Bytes + " байт\nSHA-256 " + r.Sha256).ToList();
+                lines.Add("Проверены выбранные копии в памяти. Полнота резервного набора и авторство не подтверждены.");
+                await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Результаты проверки",
+                    Content = new ScrollViewer { MaxHeight = 450, Content = new TextBlock { Text = string.Join("\n\n", lines), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
+                    CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+            }
+            catch (Exception ex) { status.Text = "Не удалось проверить копии: " + Explain(ex); }
+            finally { foreach (var item in streams) item.Stream.Dispose(); password.Password = ""; }
+        }));
         body.Children.Add(Button("Сравнить сводки ключей Black Vault", async () =>
         {
             try

@@ -1138,6 +1138,16 @@ using (var receipt = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSe
     Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, Guid.NewGuid(), vaultDigest, vaultFixture.Length), "Vault restore rejects wrong material receipt");
     Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultMaterial, vaultDigest, vaultFixture.Length + 1), "Vault restore rejects wrong size receipt");
 }
+using (var firstAudit = new MemoryStream(vaultBackup))
+using (var duplicateAudit = new MemoryStream(vaultBackup))
+using (var invalidAudit = new MemoryStream(Encoding.UTF8.GetBytes("{}")))
+{
+    var audit = await AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryAudit.VerifyAsync(
+        [("first", firstAudit), ("duplicate", duplicateAudit), ("invalid", invalidAudit)], "long test password");
+    Check(audit.Count == 3 && audit[0].Status == "verified" && audit[0].Material == vaultMaterial &&
+          audit[1].Status == "duplicate" && audit[2].Status == "failed",
+        "Vault recovery audit verifies backups, detects duplicate identities and isolates invalid archives");
+}
 var vaultOpened = BlackVaultBackup.Open(vaultBackup, "long test password");
 Check(vaultOpened.Operation == vaultOperation && vaultOpened.Material == vaultMaterial && vaultOpened.Content.SequenceEqual(vaultFixture) && vaultOpened.Sha256 == vaultDigest, "Black Vault backup round-trips identity and verified content");
 CryptographicOperations.ZeroMemory(vaultOpened.Content);
