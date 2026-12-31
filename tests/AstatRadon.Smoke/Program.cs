@@ -1624,6 +1624,9 @@ synFrame[47] = 0x02;
 var retransmittedSyn = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, synFrame, splitFrame1, synFrame, splitFrame2)));
 Check(retransmittedSyn.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }),
     "A retransmitted SYN preserves the captured TCP prefix");
+var completedRetransmit = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, synFrame, splitFrame1, splitFrame2, synFrame, splitFrame1, splitFrame2)));
+Check(completedRetransmit.ApplicationMetadata.Single(x => x.Kind == "HTTP request").Value == "GET · split.example · 1 пак.",
+    "Completed TCP prefixes ignore retransmissions including the original SYN");
 var reordered = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, firstTen, splitFrame2, splitFrame2, middleFrame)));
 var reorderedNg = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([firstTen, splitFrame2, middleFrame])));
 var badPending = splitPart2.ToArray(); badPending[0] ^= 1;

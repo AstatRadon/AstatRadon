@@ -12,6 +12,7 @@ internal sealed class PcapTcpStreamAssembler
     private const int MaximumPendingSegments = 8;
     private readonly Dictionary<Flow, StreamState> _streams = [];
     private readonly HashSet<Flow> _blocked = [];
+    private readonly Dictionary<Flow, uint?> _completed = [];
     private bool _saturated;
 
     public bool TryAnalyze(ReadOnlySpan<byte> frame, uint linkType, out PcapApplicationMetadata? metadata)
@@ -20,6 +21,14 @@ internal sealed class PcapTcpStreamAssembler
         if (!TryReadTcp(frame, linkType, out var flow, out var sequence, out var syn, out var fin, out var rst, out var sourcePort, out var destinationPort, out var payload))
             return false;
         if (!IsAnalyzedPort(sourcePort) && !IsAnalyzedPort(destinationPort)) return true;
+
+        if (_completed.TryGetValue(flow, out var completedSyn))
+        {
+            // A completed prefix must not be interpreted again as a new stream.
+            if (!syn || completedSyn == sequence)
+                return true;
+            _completed.Remove(flow);
+        }
 
         if (syn && (!_streams.TryGetValue(flow, out var existing) || existing.SynSequence != sequence))
         {
@@ -108,7 +117,12 @@ internal sealed class PcapTcpStreamAssembler
                     state.NextSequence = unchecked(state.NextSequence + (uint)(pending.Bytes.Length - shared));
                     metadata = PcapApplicationHeaderAnalyzer.AnalyzeTcpPayload(sourcePort, destinationPort, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(state.Bytes));
                 }
-                if (metadata is not null) _streams.Remove(flow);
+                if (metadata is not null)
+                {
+                    _streams.Remove(flow);
+                    if (_completed.Count >= MaximumStreams) _completed.Remove(_completed.Keys.First());
+                    _completed[flow] = state.SynSequence;
+                }
             }
         }
 
