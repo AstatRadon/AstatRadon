@@ -4145,7 +4145,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/shadow/dns-snapshots",asyn
         using var document=JsonDocument.Parse(bytes,new JsonDocumentOptions{MaxDepth=12});var root=document.RootElement;
         if(!AstatRadon.Server.ShadowDnsQuestion.Matches(root,domain,type))return Results.StatusCode(502);
         if(!AstatRadon.Server.ShadowDnsQuestion.TryGetObservableStatus(root,out var dnsStatus))return Results.StatusCode(502);
-        var records=root.TryGetProperty("Answer",out var answerNodes)&&answerNodes.ValueKind==JsonValueKind.Array?answerNodes.EnumerateArray().Take(50).Select(item=>item.TryGetProperty("data",out var dataNode)&&dataNode.ValueKind==JsonValueKind.String?dataNode.GetString()?.Trim():null).Where(value=>!string.IsNullOrWhiteSpace(value)&&value!.Length<=1024&&!value.Any(char.IsControl)).Select(value=>value!).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray():Array.Empty<string>();
+        if(!AstatRadon.Server.ShadowDnsQuestion.TryReadRecords(root,dnsStatus,out var records))return Results.StatusCode(502);
         var canonical=Encoding.UTF8.GetBytes(dnsStatus.ToString(System.Globalization.CultureInfo.InvariantCulture)+"\n"+string.Join("\n",records));var contentHash=Convert.ToHexString(SHA256.HashData(canonical));var observedAt=DateTimeOffset.UtcNow;
         await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
         if(!await LockShadowScopeAsync(connection,transaction,operationId,actor.Value,domain,ct))return Results.StatusCode(403);

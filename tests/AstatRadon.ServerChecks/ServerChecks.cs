@@ -39,6 +39,22 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        foreach (var (json, status, expected, count) in new[]
+        {
+            ("""{}""", 0, true, 0),
+            ("""{"Answer":[]}""", 3, true, 0),
+            ("""{"Answer":[{"data":"ABC"},{"data":"abc"},{"data":"ABC"}]}""", 0, true, 2),
+            ("""{"Answer":[null]}""", 0, false, 0),
+            ("""{"Answer":[{"data":42}]}""", 0, false, 0),
+            ("""{"Answer":{}}""", 0, false, 0),
+            ("""{"Answer":[{"data":"x"}]}""", 3, false, 0)
+        })
+        {
+            using var response = JsonDocument.Parse(json);
+            var actual = ShadowDnsQuestion.TryReadRecords(response.RootElement, status, out var records);
+            if (actual != expected || records.Length != count)
+                throw new InvalidOperationException("SHADOW must reject malformed DNS answers and preserve case-sensitive records.");
+        }
         foreach (var (json, expected) in new[]
         {
             ("""{"Status":0,"TC":false}""", true),

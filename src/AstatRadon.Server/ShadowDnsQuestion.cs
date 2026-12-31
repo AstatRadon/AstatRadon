@@ -4,6 +4,27 @@ namespace AstatRadon.Server;
 
 public static class ShadowDnsQuestion
 {
+    public static bool TryReadRecords(JsonElement response, int status, out string[] records)
+    {
+        records = Array.Empty<string>();
+        if (response.ValueKind != JsonValueKind.Object || status is not (0 or 3)) return false;
+        if (!response.TryGetProperty("Answer", out var answers)) return true;
+        if (answers.ValueKind != JsonValueKind.Array || answers.GetArrayLength() > 50 ||
+            (status == 3 && answers.GetArrayLength() != 0)) return false;
+        var values = new List<string>();
+        foreach (var answer in answers.EnumerateArray())
+        {
+            if (answer.ValueKind != JsonValueKind.Object ||
+                !answer.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.String)
+                return false;
+            var value = data.GetString()?.Trim();
+            if (string.IsNullOrWhiteSpace(value) || value.Length > 1024 || value.Any(char.IsControl)) return false;
+            values.Add(value);
+        }
+        records = values.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        return true;
+    }
+
     public static bool TryGetObservableStatus(JsonElement response, out int status)
     {
         status = -1;
