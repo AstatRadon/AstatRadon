@@ -6519,8 +6519,19 @@ try {
                 using var json = System.Text.Json.JsonDocument.Parse(buffer.ToArray());
                 var usage = AstatRadon.Core.Tools.VaultKeyUsage.Parse(await account.GetBlackVaultKeyUsageAsync());
                 var checks = usage.CheckRecoveryInventory(json.RootElement);
+                var assessments = usage.Keys.OrderBy(k => k.KeyId, StringComparer.Ordinal)
+                    .Select(k => usage.AssessRetirement(k.KeyId, json.RootElement)).ToArray();
                 var lines = checks.Select(k => $"{k.KeyId} · файлов в снимке: {k.BackupFiles} · " +
                     (k.AvailableForRecovery ? "ключ настроен" : "ключ отсутствует в конфигурации")).ToList();
+                lines.Add("Оценка вывода ключей:");
+                foreach (var assessment in assessments)
+                    lines.Add($"{assessment.KeyId} · " + (assessment.Status switch
+                    {
+                        "active" => "активный ключ",
+                        "live_files" => "используется текущей базой",
+                        "backup_references" => "используется в выбранной сводке",
+                        _ => "нужна независимая проверка восстановления"
+                    }));
                 lines.Add("Проверены только ID ключей из выбранной сводки. Для восстановления нужны сами архивы и проверка расшифрования.");
                 var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка ключей восстановления",
                     Content = new TextBlock { Text = string.Join("\n", lines), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) },

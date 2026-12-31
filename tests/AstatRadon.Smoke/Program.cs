@@ -5403,6 +5403,12 @@ finally
     var intervals = new List<TimeSpan>();
     using var keyUsageJson = System.Text.Json.JsonDocument.Parse("""{"activeKeyId":"new","keys":[{"keyId":"new","configured":true,"active":true,"fileCount":2},{"keyId":"old","configured":true,"active":false,"fileCount":0}]}""");
     var usage = VaultKeyUsage.Parse(keyUsageJson.RootElement);
+    Check(usage.AssessRetirement("new", null).Status == "active" &&
+          usage.AssessRetirement("old", null).Status == "backup_inventory_required" &&
+          usage.AssessRetirement("old", keyUsageJson.RootElement).Status == "independent_recovery_check_required" &&
+          new VaultKeyUsage("new", [new("new", true, true, 0), new("old", true, false, 1)])
+              .AssessRetirement("old", keyUsageJson.RootElement).Status == "live_files",
+        "Key retirement assessment never authorizes removal from inventory alone");
     using var usageExport = System.Text.Json.JsonDocument.Parse(usage.Export(DateTimeOffset.UnixEpoch));
     var changedInventory = new VaultKeyUsage("next", [new("next", true, true, 1), new("new", true, false, 1)]);
     using var changedExport = System.Text.Json.JsonDocument.Parse(changedInventory.Export(DateTimeOffset.UnixEpoch.AddDays(1)));

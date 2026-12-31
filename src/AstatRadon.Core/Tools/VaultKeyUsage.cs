@@ -5,9 +5,27 @@ namespace AstatRadon.Core.Tools;
 public sealed record VaultKeyEntry(string KeyId, bool Configured, bool Active, int FileCount);
 public sealed record VaultKeyRecoveryCheck(string KeyId, int BackupFiles, bool AvailableForRecovery);
 public sealed record VaultKeyCountChange(string KeyId, int? EarlierCount, int? LaterCount);
+public sealed record VaultKeyRetirementAssessment(string KeyId, string Status);
 
 public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEntry> Keys)
 {
+    // Inventories alone cannot authorize key removal. A missing backup inventory is unknown.
+    public VaultKeyRetirementAssessment AssessRetirement(string keyId, JsonElement? backupInventory)
+    {
+        var key = Keys.SingleOrDefault(k => k.KeyId == keyId)
+            ?? throw new ArgumentException("Ключ отсутствует в текущей сводке.");
+        if (key.Active) return new(keyId, "active");
+        if (key.FileCount > 0) return new(keyId, "live_files");
+        if (backupInventory is null) return new(keyId, "backup_inventory_required");
+        var historical = backupInventory.Value;
+        if (historical.ValueKind != JsonValueKind.Object || !historical.TryGetProperty("format", out var format) ||
+            format.ValueKind != JsonValueKind.String || format.GetString() != "astatradon-black-vault-key-usage-v1")
+            throw new InvalidDataException("Ожидается экспорт сводки ключей Black Vault.");
+        var backup = Parse(historical);
+        if (backup.Keys.Any(k => k.KeyId == keyId && k.FileCount > 0))
+            return new(keyId, "backup_references");
+        return new(keyId, "independent_recovery_check_required");
+    }
     public static IReadOnlyList<VaultKeyCountChange> CompareInventories(JsonElement earlier, JsonElement later)
     {
         static VaultKeyUsage ReadExport(JsonElement root)
