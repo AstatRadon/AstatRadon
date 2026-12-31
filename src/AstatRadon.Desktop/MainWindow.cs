@@ -4336,6 +4336,25 @@ public sealed class MainWindow : Window
                             if (hash is null) return;
                             batch.Add(new(selectedFile.Name, hash, () => selectedFile.OpenStreamForReadAsync()));
                         }
+                        if (references is null)
+                        {
+                            var saveReferences = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Список эталонов",
+                                Content = "Сохранить введённые имена и эталонные SHA-256 для повторного использования?",
+                                PrimaryButtonText = "Сохранить", CloseButtonText = "Продолжить",
+                                DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot }.ShowAsync();
+                            if (saveReferences == ContentDialogResult.Primary)
+                            {
+                                var referenceMap = batch.ToDictionary(i => i.Name,
+                                    i => ForensicIntegrityComparison.ValidateReference(i.ExpectedSha256).ToUpperInvariant(),
+                                    StringComparer.OrdinalIgnoreCase);
+                                var save = new FileSavePicker { SuggestedFileName = "astat-sha256-references" };
+                                save.FileTypeChoices.Add("JSON", [".json"]);
+                                InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                                var destination = await save.PickSaveFileAsync();
+                                if (destination is not null)
+                                    await FileIO.WriteTextAsync(destination, ForensicReferenceList.Export(referenceMap));
+                            }
+                        }
                         var batchProgress = new Progress<IntegrityBatchProgress>(p =>
                             status.Text = $"Обработано файлов {p.CompletedFiles} из {p.TotalFiles} · проверено {p.VerifiedBytes:N0} байт · текущий файл {p.CurrentFileBytes:N0} байт");
                         var results = await ForensicIntegrityBatch.CompareAsync(batch, runToken, batchProgress);

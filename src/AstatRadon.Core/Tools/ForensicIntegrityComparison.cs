@@ -43,7 +43,7 @@ public static class ForensicIntegrityComparison
         finally { CryptographicOperations.ZeroMemory(buffer); }
     }
 
-    internal static string ValidateReference(string expectedSha256)
+    public static string ValidateReference(string expectedSha256)
     {
         var expected = expectedSha256?.Trim() ?? "";
         if (expected.Length != 64 || !expected.All(Uri.IsHexDigit))
