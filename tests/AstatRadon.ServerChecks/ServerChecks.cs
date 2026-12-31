@@ -39,6 +39,13 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        var baseline = new AstatRadon.Core.Tools.CerberusObservationSummary(3, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch,
+            new Dictionary<string, int> { ["file added"] = 2, ["monitor started"] = 1 }, false, "baseline", []);
+        var current = baseline with { Counts = new Dictionary<string, int> { ["process added"] = 1, ["monitor started"] = 1 } };
+        var comparison = AstatRadon.Core.Tools.CerberusObservationReport.Compare(baseline, current);
+        if (comparison.Changes.Count != 2 || comparison.Changes[0].Difference != -2 || comparison.Changes[1].Difference != 1 ||
+            AstatRadon.Core.Tools.CerberusObservationReport.Compare(baseline, baseline).Changes.Count != 0)
+            throw new InvalidOperationException("CERBERUS comparison must include removed and added categories.");
         var hydraSteps=AstatRadon.Core.Tools.RedTeamTabletopSimulator.GetScenario();
         var hydraDefinition=new AstatRadon.Core.Tools.HydraScenarioDefinition("Review rounds",hydraSteps);
         var rounds=AstatRadon.Core.Tools.HydraScenarioPlanner.GetReviewRounds(hydraDefinition,

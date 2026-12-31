@@ -5,6 +5,12 @@ namespace AstatRadon.Core.Tools;
 
 public sealed record CerberusTimelineEntry(DateTimeOffset AtUtc, string Kind);
 public sealed record CerberusActivityMinute(DateTimeOffset StartUtc, int Observations);
+public sealed record CerberusCountChange(string Kind, int Baseline, int Current)
+{
+    public int Difference => Current - Baseline;
+}
+public sealed record CerberusComparison(string BaselineSha256, string CurrentSha256,
+    bool BaselineEnded, bool CurrentEnded, IReadOnlyList<CerberusCountChange> Changes);
 
 public sealed record CerberusObservationSummary(int Events, DateTimeOffset FirstUtc, DateTimeOffset LastUtc,
     IReadOnlyDictionary<string, int> Counts, bool EndObserved, string SourceSha256,
@@ -17,6 +23,17 @@ public sealed record CerberusObservationSummary(int Events, DateTimeOffset First
 /// <summary>Reads a manually exported guest observation log as untrusted data.</summary>
 public static class CerberusObservationReport
 {
+    public static CerberusComparison Compare(CerberusObservationSummary baseline, CerberusObservationSummary current)
+    {
+        ArgumentNullException.ThrowIfNull(baseline);
+        ArgumentNullException.ThrowIfNull(current);
+        var changes = baseline.Counts.Keys.Union(current.Counts.Keys, StringComparer.Ordinal)
+            .OrderBy(key => key, StringComparer.Ordinal)
+            .Select(key => new CerberusCountChange(key, baseline.Counts.GetValueOrDefault(key), current.Counts.GetValueOrDefault(key)))
+            .Where(change => change.Difference != 0).ToArray();
+        return new(baseline.SourceSha256, current.SourceSha256, baseline.EndObserved, current.EndObserved, changes);
+    }
+
     /// <summary>Summarizes an already imported guest log for independent review.</summary>
     public static AstatRadon.Core.Models.BlackOperationsMaterialCreateRequest CreateMaterial(CerberusObservationSummary report)
     {

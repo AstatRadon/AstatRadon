@@ -3707,6 +3707,28 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось передать сводку: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("Сравнить CERBERUS…", async () =>
+        {
+            if (latestCerberusReport is not { } current) { status.Text = "Сначала импортируйте текущий журнал CERBERUS."; return; }
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".jsonl");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSingleFileAsync();
+                if (file is null) return;
+                using var stream = await file.OpenStreamForReadAsync();
+                var baseline = await CerberusObservationReport.ReadAsync(stream);
+                var comparison = CerberusObservationReport.Compare(baseline, current);
+                var message = $"Базовый SHA-256: {comparison.BaselineSha256}\nТекущий SHA-256: {comparison.CurrentSha256}\n" +
+                    $"Завершение отмечено: {comparison.BaselineEnded} / {comparison.CurrentEnded}\n\n" +
+                    (comparison.Changes.Count == 0 ? "Количество событий по категориям совпадает." : string.Join("\n", comparison.Changes.Select(c => $"{c.Kind}: {c.Baseline} → {c.Current} ({c.Difference:+0;-0;0})"))) +
+                    "\n\nСравниваются только количества. Подлинность журналов не подтверждена.";
+                await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение CERBERUS", Content = new ScrollViewer { MaxHeight = 440, Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap } }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                status.Text = "Журналы CERBERUS сравнены локально.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось сравнить журналы: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Экспорт CERBERUS…", async () =>
         {
             if (latestCerberusReport is not { } report) { status.Text = "Сначала импортируйте отчёт CERBERUS."; return; }

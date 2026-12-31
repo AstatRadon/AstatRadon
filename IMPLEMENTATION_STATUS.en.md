@@ -380,3 +380,7 @@ Report transfer history rejects invalid or repeated destination IDs before accep
 ## ASTAT BLACK OPS — Java template correction
 
 The Java code template now uses a valid public class declaration. Smoke coverage checks the declaration. CI verification pending. Production unchanged.
+
+## CERBERUS log comparison
+
+Desktop compares event counts by category across two locally imported logs and shows their SHA-256 hashes and completion markers. Log authenticity is unverified. Desktop build and local checks passed.
