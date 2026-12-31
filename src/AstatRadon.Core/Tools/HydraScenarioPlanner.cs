@@ -17,6 +17,22 @@ public sealed record HydraScenarioAssessment(
 /// <summary>Builds a deterministic defensive graph from the fixed synthetic tabletop; it never models a real target.</summary>
 public static class HydraScenarioPlanner
 {
+    /// <summary>Groups manual reviews into dependency-ordered rounds for a tabletop discussion.</summary>
+    public static IReadOnlyList<IReadOnlyList<string>> GetReviewRounds(HydraScenarioDefinition definition,
+        IReadOnlyList<RedTeamTabletopFinding> findings)
+    {
+        var assessment = Assess(definition, findings);
+        var positions = GetGraphPositions(definition);
+        return assessment.Nodes
+            .Where(n => n.Finding is RedTeamTabletopFinding.NotReviewed or RedTeamTabletopFinding.NotObserved)
+            .GroupBy(n => positions[n.TechniqueId].Row)
+            .OrderBy(group => group.Key)
+            .Select(group => (IReadOnlyList<string>)Array.AsReadOnly(group
+                .OrderBy(n => positions[n.TechniqueId].Column)
+                .Select(n => n.TechniqueId).ToArray()))
+            .ToArray();
+    }
+
     /// <summary>Places predecessors above their successors in a validated scenario.</summary>
     public static IReadOnlyDictionary<string, (int Column, int Row)> GetGraphPositions(HydraScenarioDefinition definition)
     {

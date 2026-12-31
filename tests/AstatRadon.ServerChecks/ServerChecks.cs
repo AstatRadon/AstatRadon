@@ -39,6 +39,14 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        var hydraSteps=AstatRadon.Core.Tools.RedTeamTabletopSimulator.GetScenario();
+        var hydraDefinition=new AstatRadon.Core.Tools.HydraScenarioDefinition("Review rounds",hydraSteps);
+        var rounds=AstatRadon.Core.Tools.HydraScenarioPlanner.GetReviewRounds(hydraDefinition,
+            Enumerable.Repeat(AstatRadon.Core.Tools.RedTeamTabletopFinding.NotReviewed,hydraSteps.Count).ToArray());
+        if(rounds.Count!=hydraSteps.Count || rounds.SelectMany(x=>x).Distinct().Count()!=hydraSteps.Count ||
+           AstatRadon.Core.Tools.HydraScenarioPlanner.GetReviewRounds(hydraDefinition,
+               Enumerable.Repeat(AstatRadon.Core.Tools.RedTeamTabletopFinding.Observed,hydraSteps.Count).ToArray()).Count!=0)
+            throw new InvalidOperationException("HYDRA review rounds must preserve dependencies and omit completed reviews.");
         foreach(var (json,query,isHash,expected) in new[]
         {
             ("""{"query_status":"ok","url":"https://example.org/a"}""","https://example.org/a",false,true),

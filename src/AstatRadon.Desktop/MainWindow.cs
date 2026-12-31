@@ -5812,6 +5812,13 @@ try {
             hydraGraph.Children.Add(detail);
             hydraGraph.Children.Add(Button("Показать все связи", () => SelectStep(null)));
             var coverage = HydraScenarioPlanner.GetReviewCoverage(hydra);
+            var rounds = HydraScenarioPlanner.GetReviewRounds(hydraDefinition, findings);
+            foreach (var (round, index) in rounds.Select((round, index) => (round, index)))
+                hydraGraph.Children.Add(new TextBlock
+                {
+                    Text = $"Раунд обсуждения {index + 1} · {string.Join(", ", round)}",
+                    Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap
+                });
             var applicable = coverage.Reviewed + coverage.Pending;
             hydraGraph.Children.Add(new TextBlock
             {
