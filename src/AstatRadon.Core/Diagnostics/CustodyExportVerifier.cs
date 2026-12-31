@@ -15,6 +15,11 @@ public static class CustodyExportVerifier
     {
         if (!VerifyForMaterial(earlier, material, null, out message) ||
             !VerifyForMaterial(later, material, null, out message)) return false;
+        // The operation identifier is export metadata, not part of the event hash.
+        // Reject inconsistent metadata even when both event chains are valid.
+        if (!TryOperation(earlier, out var firstOperation) || !TryOperation(later, out var secondOperation) ||
+            firstOperation != secondOperation)
+        { message = "Идентификаторы операций в экспортах отсутствуют, некорректны или различаются."; return false; }
         var first = earlier.GetProperty("events");
         var second = later.GetProperty("events");
         if (first.GetArrayLength() > second.GetArrayLength())
@@ -26,6 +31,15 @@ public static class CustodyExportVerifier
             { message = $"Цепочки расходятся на событии {i + 1}."; return false; }
         }
         message = $"Общий префикс: {first.GetArrayLength()} событий. Добавлено: {second.GetArrayLength() - first.GetArrayLength()}. Источник экспортов не подтверждён.";
+        return true;
+    }
+
+    private static bool TryOperation(JsonElement export, out Guid? operation)
+    {
+        operation = null;
+        if (!export.TryGetProperty("operationId", out var value)) return true;
+        if (value.ValueKind != JsonValueKind.String || !value.TryGetGuid(out var id) || id == Guid.Empty) return false;
+        operation = id;
         return true;
     }
 

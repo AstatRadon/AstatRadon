@@ -799,6 +799,20 @@ using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
           !CustodyExportVerifier.CompareHistory(extended.RootElement, custodyDoc.RootElement, custodyMaterial, out _) &&
           !CustodyExportVerifier.CompareHistory(custodyDoc.RootElement, extended.RootElement, Guid.NewGuid(), out _),
         "Custody history comparison verifies prefix, ordering and material identity");
+    var earlierWithOperation = System.Text.Json.Nodes.JsonNode.Parse(custodyDoc.RootElement.GetRawText())!;
+    var laterWithOperation = System.Text.Json.Nodes.JsonNode.Parse(extended.RootElement.GetRawText())!;
+    var custodyOperation = Guid.NewGuid();
+    earlierWithOperation["operationId"] = custodyOperation;
+    laterWithOperation["operationId"] = custodyOperation;
+    using var earlierOperationDoc = JsonDocument.Parse(earlierWithOperation.ToJsonString());
+    using var laterOperationDoc = JsonDocument.Parse(laterWithOperation.ToJsonString());
+    Check(CustodyExportVerifier.CompareHistory(earlierOperationDoc.RootElement, laterOperationDoc.RootElement, custodyMaterial, out _) &&
+          !CustodyExportVerifier.CompareHistory(custodyDoc.RootElement, laterOperationDoc.RootElement, custodyMaterial, out _),
+        "Custody history comparison checks operation metadata");
+    laterWithOperation["operationId"] = Guid.NewGuid();
+    using var differentOperationDoc = JsonDocument.Parse(laterWithOperation.ToJsonString());
+    Check(!CustodyExportVerifier.CompareHistory(earlierOperationDoc.RootElement, differentOperationDoc.RootElement, custodyMaterial, out _),
+        "Custody history comparison rejects different operations");
     var receiptJson = CustodyHistoryReceipt.Create(custodyDoc.RootElement, extended.RootElement, custodyMaterial, DateTimeOffset.UtcNow);
     using var receiptDoc = JsonDocument.Parse(receiptJson);
     Check(CustodyHistoryReceipt.Verify(receiptDoc.RootElement, custodyDoc.RootElement, extended.RootElement, custodyMaterial) &&
