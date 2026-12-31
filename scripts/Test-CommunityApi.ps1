@@ -961,6 +961,16 @@ $probe$;
         $stopped=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/schedules/$scheduleId") -Method Delete -SkipCertificateCheck -Headers $outsiderHeaders
         Assert-Status $stopped 204 'SHADOW schedule can be stopped'
         if((Read-Sql "SELECT enabled FROM astatradon.black_ops_shadow_schedules WHERE id='$scheduleId'") -ne 'f'){throw 'Stopped schedule remains enabled.'}
+        # A revoked/nonmember actor must never trigger an external lookup.
+        $revokedSchedule=[guid]::NewGuid().ToString()
+        Invoke-Sql "INSERT INTO astatradon.black_ops_shadow_schedules(id,operation,actor,domain,record_type,interval_minutes,expires_at) VALUES('$revokedSchedule','$operationId','$fixtureId','example.org','AAAA',15,now()+interval '1 hour')"
+        $deadline=[DateTimeOffset]::UtcNow.AddSeconds(50)
+        do {
+            Start-Sleep -Seconds 2
+            $enabled=Read-Sql "SELECT enabled FROM astatradon.black_ops_shadow_schedules WHERE id='$revokedSchedule'"
+        } while($enabled -eq 't' -and [DateTimeOffset]::UtcNow -lt $deadline)
+        if($enabled -ne 'f'){throw 'SHADOW worker failed to disable a schedule for a nonmember.'}
+        if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_shadow_dns_observations o JOIN astatradon.black_ops_shadow_dns_targets t ON t.id=o.target WHERE o.operation='$operationId' AND o.actor='$fixtureId' AND t.domain='example.org' AND t.record_type='AAAA'") -ne '0'){throw 'Revoked actor produced a DNS observation.'}
     } finally {
         Invoke-Sql "UPDATE astatradon.black_ops_operations SET authorized_scope='$(($originalScope -replace "'","''"))' WHERE id='$operationId'"
     }
