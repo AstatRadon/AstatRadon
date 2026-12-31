@@ -763,6 +763,11 @@ Check(incompleteCitations.Malformed.Count == 3 && incompleteCitations.Unknown.Co
     "Report citations detect missing closing brackets across lines");
 
 var custodyMaterial = Guid.NewGuid();
+Check(ReportVersionPage.IsValid([42, 41, 40]) && ReportVersionPage.IsValid([39, 38], 40) &&
+      ReportVersionPage.IsValid([], 1) && !ReportVersionPage.IsValid([39, 39], 40) &&
+      !ReportVersionPage.IsValid([38], 40) && !ReportVersionPage.IsValid([0]) &&
+      !ReportVersionPage.IsValid(Enumerable.Range(1, 21).Reverse().ToArray()),
+    "Report version pages reject duplicates, gaps and invalid cursors");
 var custodyActor = Guid.NewGuid();
 var custodyAt = DateTimeOffset.FromUnixTimeMilliseconds(1700000000000);
 var custodyGenesis = new string('0', 64);
