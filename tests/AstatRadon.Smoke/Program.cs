@@ -862,6 +862,18 @@ using (var recheckExport = System.Text.Json.JsonDocument.Parse(ForensicIntegrity
           recheckExport.RootElement.GetProperty("records")[1].GetProperty("observedBytes").GetInt64() == 1,
         "Recheck export binds results to the supplied report hash");
 }
+var recheckBytes = Encoding.UTF8.GetBytes(ForensicIntegrityBatch.ExportRecheck(rechecks, recheckReportHash, DateTimeOffset.UnixEpoch));
+var importedRecheck = ForensicIntegrityBatch.ParseRecheck(recheckBytes);
+Check(importedRecheck.SourceReportSha256 == recheckReportHash &&
+      importedRecheck.Records[0].ObservedSha256 == integrityHash && importedRecheck.Records[1].Status == "differs_from_report",
+    "Forensic recheck report round trips with recorded and observed hashes");
+try
+{
+    ForensicIntegrityBatch.ParseRecheck(Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(recheckBytes)
+        .Replace("\"status\":", "\"status\":\"matches_report\",\"status\":")));
+    throw new Exception("Duplicate recheck fields accepted.");
+}
+catch (ArgumentException) { }
 try
 {
     ForensicIntegrityBatch.ExportRecheck([new("file.txt", "unknown")], recheckReportHash, DateTimeOffset.UnixEpoch);

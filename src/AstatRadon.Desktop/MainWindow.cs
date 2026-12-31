@@ -4076,6 +4076,39 @@ public sealed class MainWindow : Window
                     }
                     var bytes = memory.ToArray();
                     using var json = System.Text.Json.JsonDocument.Parse(bytes, new System.Text.Json.JsonDocumentOptions { MaxDepth = 8 });
+                    if (json.RootElement.TryGetProperty("format", out var recheckFormat) && recheckFormat.GetString() == "astatradon-integrity-recheck-v1")
+                    {
+                        var parsed = ForensicIntegrityBatch.ParseRecheck(bytes);
+                        output.Text = $"Повторная сверка · {parsed.CheckedAtUtc:O}\nSHA-256 исходного отчёта: {parsed.SourceReportSha256}\n" +
+                            string.Join("\n\n", parsed.Records.Select(r => $"{r.Name} · {r.Status}\nЗаписанный SHA-256: {r.RecordedSha256 ?? "нет"}\nВычисленный SHA-256: {r.ObservedSha256 ?? "нет"}\nБайт: {r.ObservedBytes?.ToString() ?? "нет"}")) +
+                            "\n\nПодлинность отчёта не подтверждена.";
+                        var verify = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Исходный отчёт",
+                            Content = "Выбрать исходный отчёт для проверки его SHA-256?", PrimaryButtonText = "Выбрать", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                        if (await verify.ShowAsync() == ContentDialogResult.Primary)
+                        {
+                            var sourcePicker = new FileOpenPicker();
+                            sourcePicker.FileTypeFilter.Add(".json");
+                            InitializeWithWindow.Initialize(sourcePicker, WindowNative.GetWindowHandle(this));
+                            var source = await sourcePicker.PickSingleFileAsync();
+                            if (source is not null)
+                            {
+                                using var stream = await source.OpenStreamForReadAsync();
+                                using var buffer = new MemoryStream();
+                                var chunk = new byte[8192];
+                                int count;
+                                while ((count = await stream.ReadAsync(chunk, runToken)) > 0)
+                                {
+                                    if (buffer.Length + count > 1_048_576) throw new ArgumentException("Отчёт превышает 1 МиБ.");
+                                    buffer.Write(chunk, 0, count);
+                                }
+                                var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(buffer.ToArray()));
+                                output.Text += hash == parsed.SourceReportSha256
+                                    ? "\nХеш выбранного отчёта совпадает."
+                                    : "\nХеш выбранного отчёта отличается.";
+                            }
+                        }
+                        return;
+                    }
                     if (json.RootElement.TryGetProperty("format", out var format) && format.GetString() == "astatradon-integrity-batch-v1")
                     {
                         var parsed = ForensicIntegrityBatch.Parse(bytes);

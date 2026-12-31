@@ -76,6 +76,51 @@ public static class ForensicIntegrityBatch
 
     private static bool ValidHash(string value) => value.Length == 64 && value.All(Uri.IsHexDigit);
 
+    public static (DateTimeOffset CheckedAtUtc, string SourceReportSha256, IReadOnlyList<RecheckResult> Records)
+        ParseRecheck(ReadOnlyMemory<byte> bytes)
+    {
+        if (bytes.Length is < 1 or > 1_048_576) throw new ArgumentException("Некорректный размер отчёта.");
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(bytes, new System.Text.Json.JsonDocumentOptions { MaxDepth = 5 });
+            static void Fields(System.Text.Json.JsonElement element, params string[] expected)
+            {
+                if (element.ValueKind != System.Text.Json.JsonValueKind.Object) throw new ArgumentException("Ожидается объект.");
+                var names = element.EnumerateObject().Select(p => p.Name).ToArray();
+                if (names.Length != expected.Length || names.Distinct(StringComparer.Ordinal).Count() != names.Length ||
+                    names.Except(expected, StringComparer.Ordinal).Any()) throw new ArgumentException("Некорректные поля.");
+            }
+            var root = document.RootElement;
+            Fields(root, "format", "checkedAtUtc", "sourceReportSha256", "records", "limitation");
+            if (root.GetProperty("format").GetString() != "astatradon-integrity-recheck-v1" ||
+                !root.GetProperty("checkedAtUtc").TryGetDateTimeOffset(out var time) ||
+                root.GetProperty("limitation").ValueKind != System.Text.Json.JsonValueKind.String)
+                throw new ArgumentException("Некорректный формат отчёта.");
+            var hash = root.GetProperty("sourceReportSha256").GetString() ?? "";
+            var records = root.GetProperty("records");
+            if (records.ValueKind != System.Text.Json.JsonValueKind.Array || records.GetArrayLength() is < 1 or > MaximumFiles * 2)
+                throw new ArgumentException("Некорректное число записей.");
+            var results = new List<RecheckResult>();
+            foreach (var record in records.EnumerateArray())
+            {
+                Fields(record, "fileName", "status", "recordedSha256", "observedSha256", "observedBytes");
+                var size = record.GetProperty("observedBytes");
+                results.Add(new(record.GetProperty("fileName").GetString() ?? "", record.GetProperty("status").GetString() ?? "")
+                {
+                    RecordedSha256 = record.GetProperty("recordedSha256").GetString(),
+                    ObservedSha256 = record.GetProperty("observedSha256").GetString(),
+                    ObservedBytes = size.ValueKind == System.Text.Json.JsonValueKind.Null ? null : size.GetInt64()
+                });
+            }
+            _ = ExportRecheck(results, hash, time);
+            return (time.ToUniversalTime(), hash.ToUpperInvariant(), results);
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or FormatException or OverflowException or KeyNotFoundException)
+        {
+            throw new ArgumentException("Некорректный отчёт повторной сверки.", ex);
+        }
+    }
+
     public static async Task<IReadOnlyList<RecheckResult>> RecheckAsync(
         IReadOnlyList<IntegrityBatchResult> report, IEnumerable<IntegrityBatchItem> files, CancellationToken cancellation = default)
     {
