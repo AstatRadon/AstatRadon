@@ -3291,6 +3291,18 @@ public sealed class MainWindow : Window
                 if (file is null) return;
                 using var stream = await file.OpenStreamForReadAsync();
                 var archive = await ToolExecutionArchive.ImportAsync(stream);
+                var details = new StringBuilder();
+                if (archive.ElapsedMilliseconds is double elapsed)
+                    details.AppendLine($"Время выполнения: {elapsed:F1} мс");
+                if (archive.TransformationSteps is { } steps)
+                {
+                    details.AppendLine("Шаги преобразования");
+                    for (int i = 0; i < steps.Count; i++)
+                    {
+                        var step = steps[i];
+                        details.AppendLine($"{i + 1}. {step.OperationId} · {step.InputCharacters} → {step.OutputCharacters} · {step.ElapsedMilliseconds:F1} мс");
+                    }
+                }
                 var preview = new ContentDialog
                 {
                     XamlRoot = Content.XamlRoot,
@@ -3299,7 +3311,7 @@ public sealed class MainWindow : Window
                     Content = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
                         MaxHeight = 450, Text = $"{archive.OperationId}\n{archive.StartedAtUtc:O} — {archive.CompletedAtUtc:O}\n" +
                         $"Ввод: {archive.SubmittedTextCharacters} · результат: {archive.ResultCharacters}\n" +
-                        "Файл не подписан. Подлинность не подтверждена.\n\n" + archive.Result }
+                        details.ToString() + "Файл не подписан. Подлинность не подтверждена.\n\n" + archive.Result }
                 };
                 await preview.ShowAsync();
                 status.Text = "Результат открыт для просмотра.";
