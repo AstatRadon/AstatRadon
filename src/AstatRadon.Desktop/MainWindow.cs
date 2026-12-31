@@ -4318,7 +4318,7 @@ public sealed class MainWindow : Window
                             batch.Add(new(selectedFile.Name, hash, () => selectedFile.OpenStreamForReadAsync()));
                         }
                         var batchProgress = new Progress<IntegrityBatchProgress>(p =>
-                            status.Text = $"Проверено файлов {p.CompletedFiles} из {p.TotalFiles} · {p.VerifiedBytes:N0} байт");
+                            status.Text = $"Обработано файлов {p.CompletedFiles} из {p.TotalFiles} · проверено {p.VerifiedBytes:N0} байт · текущий файл {p.CurrentFileBytes:N0} байт");
                         var results = await ForensicIntegrityBatch.CompareAsync(batch, runToken, batchProgress);
                         output.Text = string.Join("\n\n", results.Select(item => item.Comparison is { } c
                             ? $"{item.Name} · {(c.Matches ? "совпадает" : "расхождение")}\nБайт: {c.BytesRead}\nSHA-256: {c.ActualSha256}\nЭталон: {c.ExpectedSha256}"

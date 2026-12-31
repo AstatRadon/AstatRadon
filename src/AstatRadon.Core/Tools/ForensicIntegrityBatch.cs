@@ -2,7 +2,7 @@ namespace AstatRadon.Core.Tools;
 
 public sealed record IntegrityBatchItem(string Name, string ExpectedSha256, Func<Task<Stream>> Open);
 public sealed record IntegrityBatchResult(string Name, ForensicIntegrityResult? Comparison, string? Error);
-public sealed record IntegrityBatchProgress(int CompletedFiles, int TotalFiles, long VerifiedBytes);
+public sealed record IntegrityBatchProgress(int CompletedFiles, int TotalFiles, long VerifiedBytes, long CurrentFileBytes = 0);
 
 public static class ForensicIntegrityBatch
 {
@@ -258,7 +258,9 @@ public static class ForensicIntegrityBatch
                     throw new InvalidDataException("Недоступен размер или превышен общий лимит.");
                 // Reserve the available budget on failure to account for partial reads.
                 consumed += available;
-                var result = await ForensicIntegrityComparison.CompareAsync(source, reference, cancellation, maximumBytes: available);
+                var currentProgress = progress is null ? null : new CurrentFileProgress(bytes =>
+                    progress.Report(new(results.Count, selected.Length, verified, bytes)));
+                var result = await ForensicIntegrityComparison.CompareAsync(source, reference, cancellation, currentProgress, available);
                 consumed -= available - result.BytesRead;
                 verified += result.BytesRead;
                 results.Add(new(item.Name, result, null));
@@ -270,5 +272,10 @@ public static class ForensicIntegrityBatch
             progress?.Report(new(results.Count, selected.Length, verified));
         }
         return results;
+    }
+
+    private sealed class CurrentFileProgress(Action<long> report) : IProgress<long>
+    {
+        public void Report(long value) => report(value);
     }
 }

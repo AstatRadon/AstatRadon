@@ -53,8 +53,9 @@ internal static class ServerChecks
             [new("one.txt", fixtureHash, () => Task.FromResult<Stream>(new MemoryStream(fixtureBytes))),
              new("two.txt", "invalid", () => Task.FromResult<Stream>(new MemoryStream(fixtureBytes)))],
             progress: new InlineBatchProgress(batchUpdates));
-        if (batchResults.Count != 2 || batchUpdates.Count != 3 || batchUpdates[0].CompletedFiles != 0 ||
-            batchUpdates[2].CompletedFiles != 2 || batchUpdates[2].VerifiedBytes != fixtureBytes.Length)
+        if (batchResults.Count != 2 || batchUpdates.Count != 4 || batchUpdates[0].CompletedFiles != 0 ||
+            batchUpdates[1].CompletedFiles != 0 || batchUpdates[1].CurrentFileBytes != fixtureBytes.Length || batchUpdates[1].VerifiedBytes != 0 ||
+            batchUpdates[^1].CompletedFiles != 2 || batchUpdates[^1].VerifiedBytes != fixtureBytes.Length)
             throw new InvalidOperationException("Batch progress must count completed files and verified bytes.");
         var yaraPath = Path.Combine(FindSourceRoot(), "AstatRadon.Desktop", "Assets", "Tools", "YARA", "yara64.exe");
         using (var yaraEngine = File.OpenRead(yaraPath))
