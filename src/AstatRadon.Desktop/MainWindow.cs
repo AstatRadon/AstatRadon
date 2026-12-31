@@ -4100,6 +4100,19 @@ public sealed class MainWindow : Window
                                 "not_in_report" => "выбранный файл отсутствует в отчёте",
                                 _ => "ошибка чтения"
                             }}"));
+                            var export = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Повторная сверка",
+                                Content = "Сохранить неподписанный отчёт сверки с SHA-256 исходного отчёта?",
+                                PrimaryButtonText = "Сохранить", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                            if (await export.ShowAsync() == ContentDialogResult.Primary)
+                            {
+                                var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+                                var resultJson = ForensicIntegrityBatch.ExportRecheck(checks, hash, DateTimeOffset.UtcNow);
+                                var save = new FileSavePicker { SuggestedFileName = "astat-integrity-recheck" };
+                                save.FileTypeChoices.Add("JSON", [".json"]);
+                                InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                                var destination = await save.PickSaveFileAsync();
+                                if (destination is not null) await FileIO.WriteTextAsync(destination, resultJson);
+                            }
                         }
                     }
                     else

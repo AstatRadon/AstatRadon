@@ -40,11 +40,32 @@ public static class ForensicIntegrityBatch
 
     public sealed record RecheckResult(string Name, string Status);
 
+    public static string ExportRecheck(IReadOnlyList<RecheckResult> results, string reportSha256, DateTimeOffset checkedAt)
+    {
+        ArgumentNullException.ThrowIfNull(results);
+        if (reportSha256 is not { Length: 64 } || !reportSha256.All(Uri.IsHexDigit) ||
+            results.Count is < 1 or > MaximumFiles * 2 ||
+            results.Any(r => r is null || string.IsNullOrWhiteSpace(r.Name) || r.Name.Length > 255 ||
+                r.Name.Any(char.IsControl) || r.Name.Contains('/') || r.Name.Contains('\\') || r.Name is "." or ".." ||
+                r.Status is not ("no_recorded_hash" or "file_missing" or "read_failed" or "matches_report" or "differs_from_report" or "not_in_report")) ||
+            results.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != results.Count)
+            throw new ArgumentException("Некорректный результат повторной сверки.");
+        return System.Text.Json.JsonSerializer.Serialize(new
+        {
+            format = "astatradon-integrity-recheck-v1",
+            checkedAtUtc = checkedAt.ToUniversalTime(),
+            sourceReportSha256 = reportSha256.ToUpperInvariant(),
+            records = results.Select(r => new { fileName = r.Name, status = r.Status }),
+            limitation = "Unsigned comparison with the supplied report. Report authenticity and custody are unverified."
+        }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+    }
+
     public static async Task<IReadOnlyList<RecheckResult>> RecheckAsync(
         IReadOnlyList<IntegrityBatchResult> report, IEnumerable<IntegrityBatchItem> files, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(files);
+        cancellation.ThrowIfCancellationRequested();
         var selected = files.Take(MaximumFiles + 1).ToArray();
         if (report.Count is < 1 or > MaximumFiles || selected.Length > MaximumFiles ||
             selected.Any(f => f is null || string.IsNullOrWhiteSpace(f.Name) || f.Name.Length > 255 ||

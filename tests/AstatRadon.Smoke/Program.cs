@@ -852,6 +852,19 @@ var rechecks = await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, [
 ]);
 Check(rechecks[0].Status == "matches_report" && rechecks[1].Status == "differs_from_report" &&
       rechecks[2].Status == "no_recorded_hash", "Rechecking files detects changes and missing hashes");
+var recheckReportHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(batchJsonBytes));
+using (var recheckExport = System.Text.Json.JsonDocument.Parse(ForensicIntegrityBatch.ExportRecheck(rechecks, recheckReportHash, DateTimeOffset.UnixEpoch)))
+{
+    Check(recheckExport.RootElement.GetProperty("sourceReportSha256").GetString() == recheckReportHash &&
+          recheckExport.RootElement.GetProperty("records")[0].GetProperty("status").GetString() == "matches_report",
+        "Recheck export binds results to the supplied report hash");
+}
+try
+{
+    ForensicIntegrityBatch.ExportRecheck([new("file.txt", "unknown")], recheckReportHash, DateTimeOffset.UnixEpoch);
+    throw new Exception("Invalid recheck status accepted.");
+}
+catch (ArgumentException) { }
 var missingRechecks = await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, []);
 Check(missingRechecks[0].Status == "file_missing", "Rechecking reports unselected files");
 var extraRechecks = await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, [
