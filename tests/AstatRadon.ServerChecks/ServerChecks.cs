@@ -39,6 +39,22 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        foreach (var (json, expected) in new[]
+        {
+            ("""{"Status":0,"TC":false}""", true),
+            ("""{"Status":3}""", true),
+            ("""{"Status":2}""", false),
+            ("""{"Status":5}""", false),
+            ("""{"Status":0,"TC":true}""", false),
+            ("""{"Status":0,"TC":"false"}""", false),
+            ("""{"Status":"0"}""", false),
+            ("""{}""", false)
+        })
+        {
+            using var response = JsonDocument.Parse(json);
+            if (ShadowDnsQuestion.TryGetObservableStatus(response.RootElement, out _) != expected)
+                throw new InvalidOperationException("SHADOW must not record failed or truncated DNS responses as changes.");
+        }
         foreach (var (json, domain, type, expected) in new[]
         {
             ("""{"Question":[{"name":"example.org.","type":1}]}""", "EXAMPLE.ORG", "A", true),

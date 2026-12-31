@@ -4,6 +4,18 @@ namespace AstatRadon.Server;
 
 public static class ShadowDnsQuestion
 {
+    public static bool TryGetObservableStatus(JsonElement response, out int status)
+    {
+        status = -1;
+        if (response.ValueKind != JsonValueKind.Object ||
+            !response.TryGetProperty("Status", out var code) || code.ValueKind != JsonValueKind.Number || !code.TryGetInt32(out var value) ||
+            value is not (0 or 3)) return false;
+        if (response.TryGetProperty("TC", out var truncated) && truncated.ValueKind != JsonValueKind.False)
+            return false;
+        status = value;
+        return true;
+    }
+
     public static bool Matches(JsonElement response, string domain, string recordType)
     {
         int expected = recordType switch
