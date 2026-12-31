@@ -10,7 +10,11 @@ public sealed record CerberusCountChange(string Kind, int Baseline, int Current)
     public int Difference => Current - Baseline;
 }
 public sealed record CerberusComparison(string BaselineSha256, string CurrentSha256,
-    bool BaselineEnded, bool CurrentEnded, IReadOnlyList<CerberusCountChange> Changes);
+    bool BaselineEnded, bool CurrentEnded, IReadOnlyList<CerberusCountChange> Changes)
+{
+    public TimeSpan BaselineDuration { get; init; }
+    public TimeSpan CurrentDuration { get; init; }
+}
 
 public sealed record CerberusObservationSummary(int Events, DateTimeOffset FirstUtc, DateTimeOffset LastUtc,
     IReadOnlyDictionary<string, int> Counts, bool EndObserved, string SourceSha256,
@@ -31,7 +35,11 @@ public static class CerberusObservationReport
             .OrderBy(key => key, StringComparer.Ordinal)
             .Select(key => new CerberusCountChange(key, baseline.Counts.GetValueOrDefault(key), current.Counts.GetValueOrDefault(key)))
             .Where(change => change.Difference != 0).ToArray();
-        return new(baseline.SourceSha256, current.SourceSha256, baseline.EndObserved, current.EndObserved, changes);
+        return new(baseline.SourceSha256, current.SourceSha256, baseline.EndObserved, current.EndObserved, changes)
+        {
+            BaselineDuration = baseline.LastUtc - baseline.FirstUtc,
+            CurrentDuration = current.LastUtc - current.FirstUtc
+        };
     }
 
     /// <summary>Summarizes an already imported guest log for independent review.</summary>
