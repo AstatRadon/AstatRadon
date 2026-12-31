@@ -3,7 +3,10 @@ using System.Text;
 
 namespace AstatRadon.Core.Tools;
 
-public sealed record PcapApplicationMetadata(string Kind, string Value);
+public sealed record PcapApplicationMetadata(string Kind, string Value)
+{
+    public int PacketOccurrences { get; init; } = 1;
+}
 
 /// <summary>Extracts a small allow-list of application metadata from an in-memory packet prefix.</summary>
 public static class PcapApplicationHeaderAnalyzer

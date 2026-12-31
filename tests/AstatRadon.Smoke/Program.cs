@@ -560,6 +560,18 @@ using (var assessmentDoc = JsonDocument.Parse(assessmentJson))
 var observedSignals = SpectreObservedSignals.Evaluate(signalFixture);
 Check(observedSignals.Count == 2 && observedSignals.All(s => s.Limitation.Length > 0),
     "SPECTRE flags observed DNS and HTTP errors with explicit limitations");
+var weightedSignals = SpectreObservedSignals.Evaluate(signalFixture with
+{
+    ApplicationMetadata = [
+        new("DNS response", "NXDOMAIN.example · A · NOERROR · 4 пак.") { PacketOccurrences = 4 },
+        new("DNS response", "example.org · A · SERVFAIL · 7 пак.") { PacketOccurrences = 7 },
+        new("HTTP response", "503 · 12 пак.") { PacketOccurrences = 12 },
+        new("HTTP response", "5xx · 1 пак.")
+    ]
+});
+Check(weightedSignals.Count == 2 && weightedSignals.Single(s => s.Category == "Ошибка DNS").PacketOccurrences == 7 &&
+      weightedSignals.Single(s => s.Category == "Ошибка HTTP").PacketOccurrences == 12,
+    "SPECTRE distinguishes response codes from names and preserves packet counts");
 var spectreFixture = new PcapMetadataReport("PCAP", "Ethernet", 3, 0, 0, DateTimeOffset.UnixEpoch,
     DateTimeOffset.UnixEpoch.AddMinutes(2), new Dictionary<string, int> { ["TCP"] = 3 },
     [new("192.0.2.1", 3)], [], [], "bounded") { SummaryPacketCount = 3,
