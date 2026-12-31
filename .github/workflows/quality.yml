@@ -184,6 +184,12 @@ jobs:
           python sites/astatradon/tools/test-transparency.py
           python sites/astatradon/tools/verify-trust-candidate.py
 
+      - name: Verify BLACK OPS public disclosures
+        run: |
+          node sites/astatradon/tools/test-blackops-public-source.cjs
+          node sites/astatradon/tools/test-black-ops-material-status.cjs
+          node sites/astatradon/tools/test-blackops-cve-disclosure.cjs
+
       - name: Verify BLACK OPS responsive accessibility
         run: node sites/astatradon/tools/test-blackops-browser.cjs
 
