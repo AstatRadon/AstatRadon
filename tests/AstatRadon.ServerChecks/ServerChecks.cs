@@ -46,6 +46,9 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        var timedRecipe = AstatRadon.Core.Tools.LocalTransformationRecipe.Execute(new(1, ["upper", "lower"]), "Test");
+        if (timedRecipe.Output != "test" || timedRecipe.Steps.Count != 2 || timedRecipe.Steps.Any(s => s.ElapsedMilliseconds < 0))
+            throw new InvalidOperationException("Recipe results must retain per-step elapsed time.");
         var vaultUsage = new AstatRadon.Core.Tools.VaultKeyUsage("current", [new("current", true, true, 0), new("old", false, false, 0)]);
         using (var inventoryOne = JsonDocument.Parse(new AstatRadon.Core.Tools.VaultKeyUsage("old", [new("old", true, true, 3)]).Export(DateTimeOffset.UnixEpoch)))
         using (var inventoryTwo = JsonDocument.Parse(new AstatRadon.Core.Tools.VaultKeyUsage("current", [new("current", true, true, 1), new("old", true, false, 2)]).Export(DateTimeOffset.UnixEpoch)))

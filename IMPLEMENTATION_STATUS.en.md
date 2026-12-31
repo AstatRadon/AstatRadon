@@ -420,3 +420,7 @@ Desktop identifies up to 50 lines containing unsafe hidden characters during pre
 ## Black Vault — backup key coverage
 
 Desktop checks up to 32 exported inventories against configured key IDs. File references may overlap between backups and do not prove decryption. Local checks and Desktop build passed.
+
+## Tool Engine — transformation timing
+
+Structured recipe results include elapsed milliseconds per step. Desktop displays their sum. Local checks passed.

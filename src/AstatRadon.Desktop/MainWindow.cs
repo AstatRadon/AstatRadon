@@ -3388,7 +3388,7 @@ public sealed class MainWindow : Window
                 cancellation.Token.ThrowIfCancellationRequested();
                 output.Text = result.Output;
                 latestStructuredResult = ToolExecutionResult.FromRecipe(result, source.Length, started);
-                status.Text = $"Выполнено шагов · {result.Steps.Count}. Результат доступен для экспорта.";
+                status.Text = $"Выполнено шагов · {result.Steps.Count} · {result.Steps.Sum(s => s.ElapsedMilliseconds):F1} мс. Результат доступен для экспорта.";
             }
             catch (OperationCanceledException) { status.Text = "Цепочка отменена."; }
             catch (Exception ex) { status.Text = "Рецепт не выполнен · " + Explain(ex); }

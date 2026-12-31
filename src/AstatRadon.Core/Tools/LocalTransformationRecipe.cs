@@ -5,7 +5,10 @@ using System.Text.Json.Serialization;
 namespace AstatRadon.Core.Tools;
 
 public sealed record TransformationRecipe(int SchemaVersion, string[] Steps);
-public sealed record TransformationStepResult(string OperationId, int InputCharacters, int OutputCharacters);
+public sealed record TransformationStepResult(string OperationId, int InputCharacters, int OutputCharacters)
+{
+    public double ElapsedMilliseconds { get; init; }
+}
 public sealed record TransformationRecipeResult(string Output, IReadOnlyList<TransformationStepResult> Steps);
 public sealed record TransformationProgress(int CompletedSteps, int TotalSteps, string OperationId);
 
@@ -98,11 +101,15 @@ public static class LocalTransformationRecipe
         foreach (var step in recipe.Steps)
         {
             cancellation.ThrowIfCancellationRequested();
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
             var validation = ToolEngine.ValidateInput(step, current, cancellation);
             if (!validation.IsValid) throw new ArgumentException($"Шаг {results.Count + 1} ({step}) · {validation.Message}");
             var next = ToolEngine.Execute(step, current, cancellation);
             if (next.Length > ToolEngine.MaxInput) throw new ArgumentException($"Результат шага {results.Count + 1} превышает лимит.");
-            results.Add(new(step, current.Length, next.Length));
+            results.Add(new(step, current.Length, next.Length)
+            {
+                ElapsedMilliseconds = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds
+            });
             current = next;
             progress?.Report(new(results.Count, recipe.Steps.Length, step));
         }
