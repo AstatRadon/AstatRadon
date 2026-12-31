@@ -39,6 +39,21 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        foreach (var (json, expected, count) in new[]
+        {
+            ("""[{"id":123,"name_value":"*.example.org\nwww.example.org"}]""", true, 1),
+            ("""[{"id":123,"name_value":"notexample.org"}]""", true, 0),
+            ("""[{"id":123}]""", false, 0),
+            ("""[null]""", false, 0),
+            ("""[{"id":123,"id":456,"name_value":"example.org"}]""", false, 0),
+            ("""[{"id":"invalid","name_value":"example.org"}]""", false, 0)
+        })
+        {
+            using var response = JsonDocument.Parse(json);
+            var actual = ShadowCertificateResponse.TryRead(response.RootElement, "example.org", out var records);
+            if (actual != expected || records.Length != count)
+                throw new InvalidOperationException("SHADOW must validate certificate responses and bind names to the requested domain.");
+        }
         foreach (var (json, status, expected, count) in new[]
         {
             ("""{}""", 0, true, 0),
