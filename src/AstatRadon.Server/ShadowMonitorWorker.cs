@@ -18,6 +18,12 @@ public sealed class ShadowMonitorWorker(IServiceProvider services, IHttpClientFa
         {
             try
             {
+                await using (var expire=db.CreateCommand("""
+                    UPDATE astatradon.black_ops_shadow_schedules
+                    SET enabled=false,lease_id=NULL,lease_until=NULL
+                    WHERE enabled AND expires_at<=now()
+                    """))
+                    await expire.ExecuteNonQueryAsync(stoppingToken);
                 for (int i = 0; i < 10 && await RunOneAsync(db, stoppingToken); i++) { }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
