@@ -39,6 +39,27 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        var hashA = new string('A', 64);
+        var hashB = new string('B', 64);
+        var recheckA = AstatRadon.Core.Tools.ForensicIntegrityBatch.ExportRecheck([
+            new("file.txt", "matches_report") { RecordedSha256 = hashA, ObservedSha256 = hashA, ObservedBytes = 1 }
+        ], hashA, DateTimeOffset.UnixEpoch);
+        var recheckB = AstatRadon.Core.Tools.ForensicIntegrityBatch.ExportRecheck([
+            new("file.txt", "differs_from_report") { RecordedSha256 = hashA, ObservedSha256 = hashB, ObservedBytes = 2 }
+        ], hashA, DateTimeOffset.UnixEpoch.AddDays(1));
+        var recheckChanges = AstatRadon.Core.Tools.ForensicIntegrityBatch.CompareRechecks(
+            System.Text.Encoding.UTF8.GetBytes(recheckA), System.Text.Encoding.UTF8.GetBytes(recheckB));
+        if (recheckChanges.Count != 1 || !recheckChanges[0].ObservedContentChanged || recheckChanges[0].CurrentStatus != "differs_from_report")
+            throw new InvalidOperationException("Recheck comparison must detect changed content.");
+        try
+        {
+            var other = AstatRadon.Core.Tools.ForensicIntegrityBatch.ExportRecheck([
+                new("file.txt", "file_missing") { RecordedSha256 = hashA }
+            ], hashB, DateTimeOffset.UnixEpoch);
+            AstatRadon.Core.Tools.ForensicIntegrityBatch.CompareRechecks(System.Text.Encoding.UTF8.GetBytes(recheckA), System.Text.Encoding.UTF8.GetBytes(other));
+            throw new InvalidOperationException("Unrelated source reports must be rejected.");
+        }
+        catch (ArgumentException) { }
         var baseline = new AstatRadon.Core.Tools.CerberusObservationSummary(3, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch,
             new Dictionary<string, int> { ["file added"] = 2, ["monitor started"] = 1 }, false, "baseline", []);
         var current = baseline with { Counts = new Dictionary<string, int> { ["process added"] = 1, ["monitor started"] = 1 } };

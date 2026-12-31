@@ -45,6 +45,27 @@ public static class ForensicIntegrityBatch
         public long? ObservedBytes { get; init; }
     }
 
+    public sealed record RecheckChange(string Name, string PreviousStatus, string CurrentStatus, bool ObservedContentChanged);
+
+    public static IReadOnlyList<RecheckChange> CompareRechecks(ReadOnlyMemory<byte> previous, ReadOnlyMemory<byte> current)
+    {
+        var a = ParseRecheck(previous);
+        var b = ParseRecheck(current);
+        if (!string.Equals(a.SourceReportSha256, b.SourceReportSha256, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Отчёты сверки относятся к разным исходным отчётам.");
+        var first = a.Records.ToDictionary(r => r.Name, StringComparer.OrdinalIgnoreCase);
+        var second = b.Records.ToDictionary(r => r.Name, StringComparer.OrdinalIgnoreCase);
+        return first.Keys.Union(second.Keys, StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)
+            .Select(name =>
+            {
+                var before = first.GetValueOrDefault(name);
+                var after = second.GetValueOrDefault(name);
+                bool changed = !string.Equals(before?.ObservedSha256, after?.ObservedSha256, StringComparison.OrdinalIgnoreCase) ||
+                    before?.ObservedBytes != after?.ObservedBytes;
+                return new RecheckChange(name, before?.Status ?? "absent", after?.Status ?? "absent", changed);
+            }).Where(c => c.PreviousStatus != c.CurrentStatus || c.ObservedContentChanged).ToArray();
+    }
+
     public static string ExportRecheck(IReadOnlyList<RecheckResult> results, string reportSha256, DateTimeOffset checkedAt)
     {
         ArgumentNullException.ThrowIfNull(results);

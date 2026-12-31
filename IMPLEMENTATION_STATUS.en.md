@@ -388,3 +388,7 @@ Desktop compares event counts by category across two locally imported logs and s
 ## Digital Forensics — configurable gaps
 
 The timeline review and export accept a gap threshold of 1–10080 minutes, defaulting to 60. A gap does not prove inactivity.
+
+## Digital Forensics — recheck comparison
+
+Two recheck reports can be compared when their source report hashes match. Status, observed hash and size changes are shown. Authenticity remains unverified. Local checks and Desktop build passed.

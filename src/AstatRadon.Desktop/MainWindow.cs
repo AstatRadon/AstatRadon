@@ -4119,8 +4119,29 @@ public sealed class MainWindow : Window
                             string.Join("\n\n", parsed.Records.Select(r => $"{r.Name} · {r.Status}\nЗаписанный SHA-256: {r.RecordedSha256 ?? "нет"}\nВычисленный SHA-256: {r.ObservedSha256 ?? "нет"}\nБайт: {r.ObservedBytes?.ToString() ?? "нет"}")) +
                             "\n\nПодлинность отчёта не подтверждена.";
                         var verify = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Исходный отчёт",
-                            Content = "Выбрать исходный отчёт для проверки его SHA-256?", PrimaryButtonText = "Выбрать", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
-                        if (await verify.ShowAsync() == ContentDialogResult.Primary)
+                            Content = "Проверить исходный отчёт или сравнить с другой сверкой?", PrimaryButtonText = "Исходный", SecondaryButtonText = "Сравнить", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                        var verifyChoice = await verify.ShowAsync();
+                        if (verifyChoice == ContentDialogResult.Secondary)
+                        {
+                            var comparePicker = new FileOpenPicker();
+                            comparePicker.FileTypeFilter.Add(".json");
+                            InitializeWithWindow.Initialize(comparePicker, WindowNative.GetWindowHandle(this));
+                            var previous = await comparePicker.PickSingleFileAsync();
+                            if (previous is null) return;
+                            using var previousStream = await previous.OpenStreamForReadAsync();
+                            using var previousBuffer = new MemoryStream();
+                            var chunk = new byte[8192];
+                            int count;
+                            while ((count = await previousStream.ReadAsync(chunk, runToken)) > 0)
+                            {
+                                if (previousBuffer.Length + count > 1_048_576) throw new ArgumentException("Отчёт превышает 1 МиБ.");
+                                previousBuffer.Write(chunk, 0, count);
+                            }
+                            var changes = ForensicIntegrityBatch.CompareRechecks(previousBuffer.ToArray(), bytes);
+                            output.Text += "\n\nИзменения относительно выбранной сверки\n" + (changes.Count == 0 ? "Изменений нет." :
+                                string.Join("\n", changes.Select(c => $"{c.Name} · {c.PreviousStatus} → {c.CurrentStatus} · содержимое изменилось: {c.ObservedContentChanged}")));
+                        }
+                        if (verifyChoice == ContentDialogResult.Primary)
                         {
                             var sourcePicker = new FileOpenPicker();
                             sourcePicker.FileTypeFilter.Add(".json");
