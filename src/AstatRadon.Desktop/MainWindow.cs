@@ -1559,10 +1559,14 @@ public sealed class MainWindow : Window
         {
             try
             {
+                var gapText = await Prompt("Минимальный пробел между записями (минуты, 1–10080)", "60");
+                if (gapText is null) return;
+                if (!int.TryParse(gapText, out var gapMinutes) || gapMinutes is < 1 or > 10080)
+                { status.Text = "Введите целое число минут от 1 до 10080."; return; }
                 var review = ForensicTimelineReview.Analyze(events.Select(x => new ImportedTimelineEvent(
-                    x.Time, x.Note.Title.Split(" · ", 3, StringSplitOptions.TrimEntries)[2], x.Note.Content, x.Note.UpdatedAt)), TimeSpan.FromHours(1));
+                    x.Time, x.Note.Title.Split(" · ", 3, StringSplitOptions.TrimEntries)[2], x.Note.Content, x.Note.UpdatedAt)), TimeSpan.FromMinutes(gapMinutes));
                 var lines = new List<string> { $"Событий: {review.EventCount} · повторов: {review.DuplicateCount}",
-                    "Интервал без записей от одного часа не доказывает отсутствие событий." };
+                    $"Интервал без записей от {gapMinutes} мин. не доказывает отсутствие событий." };
                 lines.AddRange(review.Gaps.Select(g => $"Пробел UTC · {g.FromUtc:O} — {g.ToUtc:O}"));
                 lines.AddRange(review.Conflicts.Select(c => $"Разные описания · {c.TimeUtc:O} · {c.Summary} · вариантов: {c.Variants}"));
                 await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка временной шкалы",
@@ -1576,9 +1580,13 @@ public sealed class MainWindow : Window
         {
             try
             {
+                var gapText = await Prompt("Минимальный пробел между записями (минуты, 1–10080)", "60");
+                if (gapText is null) return;
+                if (!int.TryParse(gapText, out var gapMinutes) || gapMinutes is < 1 or > 10080)
+                { status.Text = "Введите целое число минут от 1 до 10080."; return; }
                 var report = ForensicTimelineReviewExport.Create(events.Select(x => new ImportedTimelineEvent(
                     x.Time, x.Note.Title.Split(" · ", 3, StringSplitOptions.TrimEntries)[2], x.Note.Content, x.Note.UpdatedAt)),
-                    TimeSpan.FromHours(1), DateTimeOffset.UtcNow);
+                    TimeSpan.FromMinutes(gapMinutes), DateTimeOffset.UtcNow);
                 var picker = new FileSavePicker { SuggestedFileName = "astat-timeline-review" };
                 picker.FileTypeChoices.Add("JSON файл", [".json"]);
                 InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));

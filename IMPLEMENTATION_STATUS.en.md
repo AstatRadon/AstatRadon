@@ -384,3 +384,7 @@ The Java code template now uses a valid public class declaration. Smoke coverage
 ## CERBERUS log comparison
 
 Desktop compares event counts by category across two locally imported logs and shows their SHA-256 hashes and completion markers. Log authenticity is unverified. Desktop build and local checks passed.
+
+## Digital Forensics — configurable gaps
+
+The timeline review and export accept a gap threshold of 1–10080 minutes, defaulting to 60. A gap does not prove inactivity.
