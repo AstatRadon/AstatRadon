@@ -771,6 +771,8 @@ if (args.Contains("--migrate"))
         ALTER TABLE astatradon.black_ops_shadow_schedules DROP CONSTRAINT IF EXISTS black_ops_shadow_schedules_record_type_check;
         ALTER TABLE astatradon.black_ops_shadow_schedules ADD CONSTRAINT black_ops_shadow_schedules_record_type_check
             CHECK(record_type IN ('A','AAAA','CNAME','MX','NS','TXT','CT'));
+        ALTER TABLE astatradon.black_ops_shadow_schedules ADD COLUMN IF NOT EXISTS last_result text;
+        ALTER TABLE astatradon.black_ops_shadow_schedules ADD COLUMN IF NOT EXISTS last_checked_at timestamptz;
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_audit (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
@@ -4176,7 +4178,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/shadow/schedules",async(Gu
         INSERT INTO astatradon.black_ops_shadow_schedules(id,operation,actor,domain,record_type,interval_minutes,expires_at)
         VALUES($1,$2,$3,$4,$5,$6,$7)
         ON CONFLICT(operation,domain,record_type) DO UPDATE SET actor=EXCLUDED.actor,interval_minutes=EXCLUDED.interval_minutes,
-        consent_at=now(),expires_at=EXCLUDED.expires_at,next_at=now(),enabled=true,failures=0,lease_id=NULL,lease_until=NULL
+        consent_at=now(),expires_at=EXCLUDED.expires_at,next_at=now(),enabled=true,failures=0,lease_id=NULL,lease_until=NULL,last_result=NULL,last_checked_at=NULL
         RETURNING id
         """,connection,tx)){
         Add(insert,id,operationId,actor.Value,domain,type,request.IntervalMinutes,request.ExpiresAt.ToUniversalTime());
@@ -4193,7 +4195,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/shadow/schedules",async(Gui
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
     if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"UseTools",ct))return Results.StatusCode(403);
     await using var command=db.CreateCommand("""
-        SELECT s.id,s.domain,s.record_type,s.interval_minutes,s.expires_at,s.next_at,s.enabled,s.failures
+        SELECT s.id,s.domain,s.record_type,s.interval_minutes,s.expires_at,s.next_at,s.enabled,s.failures,s.last_result,s.last_checked_at
         FROM astatradon.black_ops_shadow_schedules s
         JOIN astatradon.black_ops_operation_members m ON m.operation=s.operation AND m.account=$2
         WHERE s.operation=$1 ORDER BY s.domain,s.record_type
@@ -4202,7 +4204,8 @@ app.MapGet("/black-ops/operations/{operationId:guid}/shadow/schedules",async(Gui
     await using var reader=await command.ExecuteReaderAsync(ct);
     var rows=new List<object>();
     while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetGuid(0),domain=reader.GetString(1),type=reader.GetString(2),
-        intervalMinutes=reader.GetInt32(3),expiresAt=reader.GetDateTime(4),nextAt=reader.GetDateTime(5),enabled=reader.GetBoolean(6),failures=reader.GetInt32(7)});
+        intervalMinutes=reader.GetInt32(3),expiresAt=reader.GetDateTime(4),nextAt=reader.GetDateTime(5),enabled=reader.GetBoolean(6),failures=reader.GetInt32(7),
+        lastResult=reader.IsDBNull(8)?null:reader.GetString(8),lastCheckedAt=reader.IsDBNull(9)?(DateTime?)null:reader.GetDateTime(9)});
     ctx.Response.Headers.CacheControl="no-store";return Results.Ok(rows);
 });
 
@@ -4212,7 +4215,7 @@ app.MapDelete("/black-ops/operations/{operationId:guid}/shadow/schedules/{schedu
     if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"UseTools",ct))return Results.StatusCode(403);
     await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
     await using(var stop=new NpgsqlCommand("""
-        UPDATE astatradon.black_ops_shadow_schedules s SET enabled=false,lease_id=NULL,lease_until=NULL
+        UPDATE astatradon.black_ops_shadow_schedules s SET enabled=false,lease_id=NULL,lease_until=NULL,last_result='stopped'
         WHERE s.id=$1 AND s.operation=$2 AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members m WHERE m.operation=$2 AND m.account=$3)
         """,connection,tx)){
         Add(stop,scheduleId,operationId,actor.Value);if(await stop.ExecuteNonQueryAsync(ct)==0)return Results.StatusCode(404);

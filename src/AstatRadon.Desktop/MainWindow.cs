@@ -9464,7 +9464,12 @@ try {
                             {
                                 var schedules = await account.GetShadowSchedulesAsync(operation.Id);
                                 if (schedules.Count == 0) { shadowOutput.Text = "Расписаний нет."; return; }
-                                var labels = schedules.Select(s => $"{s.GetProperty("domain").GetString()} · {s.GetProperty("type").GetString()} · {(s.GetProperty("enabled").GetBoolean() ? "включён" : "остановлен")}").ToArray();
+                                var labels = schedules.Select(s =>
+                                {
+                                    var result = s.TryGetProperty("lastResult", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
+                                    var checkedAt = s.TryGetProperty("lastCheckedAt", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
+                                    return $"{s.GetProperty("domain").GetString()} · {s.GetProperty("type").GetString()} · {(s.GetProperty("enabled").GetBoolean() ? "включён" : "остановлен")} · {result ?? "ожидает"} · {checkedAt ?? "—"}";
+                                }).ToArray();
                                 var list = new ComboBox { RequestedTheme = ElementTheme.Dark, ItemsSource = labels, SelectedIndex = 0, MinWidth = 280 };
                                 var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Расписания SHADOW", Content = list,
                                     PrimaryButtonText = "Остановить выбранное", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };

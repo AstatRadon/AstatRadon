@@ -20,7 +20,7 @@ public sealed class ShadowMonitorWorker(IServiceProvider services, IHttpClientFa
             {
                 await using (var expire=db.CreateCommand("""
                     UPDATE astatradon.black_ops_shadow_schedules
-                    SET enabled=false,lease_id=NULL,lease_until=NULL
+                    SET enabled=false,lease_id=NULL,lease_until=NULL,last_result='expired'
                     WHERE enabled AND expires_at<=now()
                     """))
                     await expire.ExecuteNonQueryAsync(stoppingToken);
@@ -287,10 +287,12 @@ public sealed class ShadowMonitorWorker(IServiceProvider services, IHttpClientFa
     {
         var next=ShadowMonitorSchedule.Next(DateTimeOffset.UtcNow,expires,TimeSpan.FromMinutes(interval),failures);
         await using var command=new NpgsqlCommand("""
-            UPDATE astatradon.black_ops_shadow_schedules SET enabled=$3,next_at=$4,failures=$5,lease_id=NULL,lease_until=NULL
+            UPDATE astatradon.black_ops_shadow_schedules SET enabled=$3,next_at=$4,failures=$5,lease_id=NULL,lease_until=NULL,
+                last_result=$6,last_checked_at=now()
             WHERE id=$1 AND lease_id=$2
             """,connection,tx);
-        foreach(var value in new object[]{id,lease,!stop && next.HasValue,next ?? expires,failures}) command.Parameters.AddWithValue(value);
+        foreach(var value in new object[]{id,lease,!stop && next.HasValue,next ?? expires,failures,
+            stop?"stopped":failures>0?"provider_error":"observed"}) command.Parameters.AddWithValue(value);
         await command.ExecuteNonQueryAsync(ct);
     }
 }
