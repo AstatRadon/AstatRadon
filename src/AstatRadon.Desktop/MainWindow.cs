@@ -7900,6 +7900,7 @@ try {
                         var panel = new StackPanel { Spacing = 8 };
                         DateTimeOffset? afterTime = null;
                         Guid? afterId = null;
+                        var seenReviews = new HashSet<Guid>();
                         Button more = null!;
                         var message = new TextBlock { TextWrapping = TextWrapping.Wrap };
                         async Task LoadReviews()
@@ -7909,6 +7910,11 @@ try {
                             {
                                 var reviews = await account.GetBlackVaultDueReviewsAsync(operation.Id, afterTime, afterId);
                                 var entries = reviews.GetProperty("items").EnumerateArray().ToArray();
+                                var pageIds = entries.Select(entry => entry.GetProperty("materialId").GetGuid()).ToArray();
+                                if (pageIds.Any(id => id == Guid.Empty || seenReviews.Contains(id)) || pageIds.Distinct().Count() != pageIds.Length ||
+                                    (entries.Length == 0 && reviews.GetProperty("truncated").GetBoolean()))
+                                    throw new InvalidDataException("Сервер вернул повторяющуюся или неполную страницу.");
+                                foreach (var id in pageIds) seenReviews.Add(id);
                                 if (afterId is null && reviews.TryGetProperty("unconfigured", out var missing))
                                 {
                                     message.Text = $"Материалов без плана пересмотра: {missing.GetInt64():N0}.";
@@ -7945,6 +7951,7 @@ try {
                     var message = new TextBlock { TextWrapping = TextWrapping.Wrap };
                     var list = new StackPanel { Spacing = 5 };
                     Guid? cursor = null;
+                    var seenMissing = new HashSet<Guid>();
                     Button more = null!;
                     async Task LoadMissing()
                     {
@@ -7953,6 +7960,11 @@ try {
                         {
                             var page = await account.GetBlackVaultUnconfiguredAsync(operation.Id, cursor);
                             var entries = page.GetProperty("items").EnumerateArray().ToArray();
+                            var pageIds = entries.Select(item => item.GetProperty("materialId").GetGuid()).ToArray();
+                            if (pageIds.Any(id => id == Guid.Empty || seenMissing.Contains(id)) || pageIds.Distinct().Count() != pageIds.Length ||
+                                (entries.Length == 0 && page.GetProperty("truncated").GetBoolean()))
+                                throw new InvalidDataException("Сервер вернул повторяющуюся или неполную страницу.");
+                            foreach (var id in pageIds) seenMissing.Add(id);
                             message.Text = entries.Length == 0 && cursor is null ? "Все материалы имеют план." : "";
                             foreach (var item in entries)
                             {
