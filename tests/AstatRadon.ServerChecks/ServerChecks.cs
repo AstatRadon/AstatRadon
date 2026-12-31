@@ -46,6 +46,16 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        var batchUpdates = new List<AstatRadon.Core.Tools.IntegrityBatchProgress>();
+        var fixtureBytes = System.Text.Encoding.UTF8.GetBytes("fixture");
+        var fixtureHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fixtureBytes));
+        var batchResults = await AstatRadon.Core.Tools.ForensicIntegrityBatch.CompareAsync(
+            [new("one.txt", fixtureHash, () => Task.FromResult<Stream>(new MemoryStream(fixtureBytes))),
+             new("two.txt", "invalid", () => Task.FromResult<Stream>(new MemoryStream(fixtureBytes)))],
+            progress: new InlineBatchProgress(batchUpdates));
+        if (batchResults.Count != 2 || batchUpdates.Count != 3 || batchUpdates[0].CompletedFiles != 0 ||
+            batchUpdates[2].CompletedFiles != 2 || batchUpdates[2].VerifiedBytes != fixtureBytes.Length)
+            throw new InvalidOperationException("Batch progress must count completed files and verified bytes.");
         var yaraPath = Path.Combine(FindSourceRoot(), "AstatRadon.Desktop", "Assets", "Tools", "YARA", "yara64.exe");
         using (var yaraEngine = File.OpenRead(yaraPath))
             await AstatRadon.Core.Tools.YaraStaticScanner.VerifyEngineAsync(yaraEngine);
@@ -2603,6 +2613,12 @@ internal static class ServerChecks
         try { action(); return false; }
         catch (ArgumentOutOfRangeException) { return true; }
     }
+}
+
+internal sealed class InlineBatchProgress(List<AstatRadon.Core.Tools.IntegrityBatchProgress> updates)
+    : IProgress<AstatRadon.Core.Tools.IntegrityBatchProgress>
+{
+    public void Report(AstatRadon.Core.Tools.IntegrityBatchProgress value) => updates.Add(value);
 }
 
 internal sealed class NvdResponseHandler(params string[] responses) : HttpMessageHandler

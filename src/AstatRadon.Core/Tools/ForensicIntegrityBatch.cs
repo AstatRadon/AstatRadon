@@ -2,6 +2,7 @@ namespace AstatRadon.Core.Tools;
 
 public sealed record IntegrityBatchItem(string Name, string ExpectedSha256, Func<Task<Stream>> Open);
 public sealed record IntegrityBatchResult(string Name, ForensicIntegrityResult? Comparison, string? Error);
+public sealed record IntegrityBatchProgress(int CompletedFiles, int TotalFiles, long VerifiedBytes);
 
 public static class ForensicIntegrityBatch
 {
@@ -232,7 +233,7 @@ public static class ForensicIntegrityBatch
         }
     }
     public static async Task<IReadOnlyList<IntegrityBatchResult>> CompareAsync(
-        IEnumerable<IntegrityBatchItem> items, CancellationToken cancellation = default)
+        IEnumerable<IntegrityBatchItem> items, CancellationToken cancellation = default, IProgress<IntegrityBatchProgress>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         var selected = items.Take(MaximumFiles + 1).ToArray();
@@ -243,6 +244,8 @@ public static class ForensicIntegrityBatch
             throw new ArgumentException("Укажите 1–100 файлов с уникальными именами.");
         var results = new List<IntegrityBatchResult>();
         long consumed = 0;
+        long verified = 0;
+        progress?.Report(new(0, selected.Length, 0));
         foreach (var item in selected)
         {
             cancellation.ThrowIfCancellationRequested();
@@ -257,12 +260,14 @@ public static class ForensicIntegrityBatch
                 consumed += available;
                 var result = await ForensicIntegrityComparison.CompareAsync(source, reference, cancellation, maximumBytes: available);
                 consumed -= available - result.BytesRead;
+                verified += result.BytesRead;
                 results.Add(new(item.Name, result, null));
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException)
             {
                 results.Add(new(item.Name, null, ex.Message));
             }
+            progress?.Report(new(results.Count, selected.Length, verified));
         }
         return results;
     }
