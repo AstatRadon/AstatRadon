@@ -12,6 +12,7 @@ public static class VirusTotalFileReport
         var normalized = sha256.ToLowerInvariant();
         if (!Regex.IsMatch(normalized, "^[a-f0-9]{64}$", RegexOptions.CultureInvariant) ||
             root.ValueKind != JsonValueKind.Object ||
+            !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root) ||
             !root.TryGetProperty("data", out var data) ||
             data.ValueKind != JsonValueKind.Object ||
             !data.TryGetProperty("id", out var id) ||
@@ -27,14 +28,14 @@ public static class VirusTotalFileReport
                 : null;
 
         static int? ReadInt(JsonElement attributes, string name) =>
-            attributes.TryGetProperty(name, out var value) && value.TryGetInt32(out var result) ? result : null;
+            attributes.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var result) ? result : null;
 
         var stats = new Dictionary<string, int>(StringComparer.Ordinal);
         if (attributes.TryGetProperty("last_analysis_stats", out var analysis) && analysis.ValueKind == JsonValueKind.Object)
         {
             foreach (var name in AnalysisStatNames)
             {
-                if (analysis.TryGetProperty(name, out var value) && value.TryGetInt32(out var count) && count >= 0)
+                if (analysis.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var count) && count >= 0)
                     stats[name] = count;
             }
         }

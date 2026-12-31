@@ -148,6 +148,14 @@ internal static class ServerChecks
             ReportCitationPermissions.Required(["EVENT|1"]).Any())
             throw new InvalidOperationException("Report citation permissions must match each resource without duplicate matrix checks.");
         const string virusTotalHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        using (var malformedStats=JsonDocument.Parse("""{"data":{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","attributes":{"reputation":"bad","last_analysis_stats":{"malicious":"bad","suspicious":2}}}}"""))
+        {
+            var mapped=VirusTotalFileReport.TryMap(malformedStats.RootElement,virusTotalHash,DateTimeOffset.UtcNow);
+            if(mapped is null || mapped.Value.GetProperty("reputation").ValueKind!=JsonValueKind.Null ||
+               mapped.Value.GetProperty("analysisStats").TryGetProperty("malicious",out _) ||
+               mapped.Value.GetProperty("analysisStats").GetProperty("suspicious").GetInt32()!=2)
+                throw new InvalidOperationException("Malformed VirusTotal numeric fields must be ignored.");
+        }
         using (var virusTotalSource = JsonDocument.Parse("""
             {"data":{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","attributes":{"type_description":"Win32 EXE","reputation":-3,"last_analysis_date":1798000000,"last_analysis_stats":{"malicious":4,"suspicious":1,"harmless":9,"unknown":500,"failure":-1}}}}
             """))
