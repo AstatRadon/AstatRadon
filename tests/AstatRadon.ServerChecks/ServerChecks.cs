@@ -70,6 +70,25 @@ internal static class ServerChecks
         var timedRecipe = AstatRadon.Core.Tools.LocalTransformationRecipe.Execute(new(1, ["upper", "lower"]), "Test");
         if (timedRecipe.Output != "test" || timedRecipe.Steps.Count != 2 || timedRecipe.Steps.Any(s => s.ElapsedMilliseconds < 0))
             throw new InvalidOperationException("Recipe results must retain per-step elapsed time.");
+        var recipeArchive = AstatRadon.Core.Tools.ToolExecutionResult.FromRecipe(timedRecipe, 4, DateTimeOffset.UtcNow);
+        var recipeArchiveJson = JsonSerializer.Serialize(recipeArchive);
+        using (var recipeStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(recipeArchiveJson)))
+        {
+            var restored = await AstatRadon.Core.Tools.ToolExecutionArchive.ImportAsync(recipeStream);
+            if (restored.TransformationSteps?.Count != 2 || restored.Result != "test")
+                throw new InvalidOperationException("Recipe archive must retain its steps.");
+        }
+        using (var incompleteStep = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(
+                   recipeArchiveJson.Replace("\"ElapsedMilliseconds\":", "\"MissingTime\":", StringComparison.Ordinal))))
+        {
+            try
+            {
+                await AstatRadon.Core.Tools.ToolExecutionArchive.ImportAsync(incompleteStep);
+                throw new InvalidOperationException("Incomplete archive must be rejected.");
+            }
+            catch (JsonException) { }
+            catch (ArgumentException) { }
+        }
         var vaultUsage = new AstatRadon.Core.Tools.VaultKeyUsage("current", [new("current", true, true, 0), new("old", false, false, 0)]);
         using (var inventoryOne = JsonDocument.Parse(new AstatRadon.Core.Tools.VaultKeyUsage("old", [new("old", true, true, 3)]).Export(DateTimeOffset.UnixEpoch)))
         using (var inventoryTwo = JsonDocument.Parse(new AstatRadon.Core.Tools.VaultKeyUsage("current", [new("current", true, true, 1), new("old", true, false, 2)]).Export(DateTimeOffset.UnixEpoch)))

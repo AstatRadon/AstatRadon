@@ -30,6 +30,10 @@ public static class ToolExecutionArchive
         using var doc = JsonDocument.Parse(bytes.AsMemory(offset), new JsonDocumentOptions { MaxDepth = 8 });
         if (doc.RootElement.ValueKind != JsonValueKind.Object || !UniqueJsonFields.AreUnique(doc.RootElement))
             throw new ArgumentException("Некорректная структура JSON.");
+        foreach (var name in new[] { "SchemaVersion", "OperationId", "StartedAtUtc", "CompletedAtUtc",
+                     "SubmittedTextCharacters", "ResultCharacters", "Result" })
+            if (!doc.RootElement.TryGetProperty(name, out _))
+                throw new ArgumentException($"Отсутствует обязательное поле {name}.");
         var result = doc.RootElement.Deserialize<ToolExecutionResult>(Options);
         if (result is null || result.SchemaVersion != 1 || string.IsNullOrWhiteSpace(result.OperationId) ||
             (result.OperationId != "text.recipe" && !ToolEngine.Operations.Any(x => x.Id == result.OperationId)) ||
@@ -43,6 +47,11 @@ public static class ToolExecutionArchive
         if (result.OperationId == "text.recipe")
         {
             if (steps is null || steps.Count is < 1 or > 12) throw new ArgumentException("Некорректная цепочка.");
+            foreach (var element in doc.RootElement.GetProperty("TransformationSteps").EnumerateArray())
+                if (element.ValueKind != JsonValueKind.Object ||
+                    !element.TryGetProperty("OperationId", out _) || !element.TryGetProperty("InputCharacters", out _) ||
+                    !element.TryGetProperty("OutputCharacters", out _) || !element.TryGetProperty("ElapsedMilliseconds", out _))
+                    throw new ArgumentException("Отсутствуют обязательные поля шага.");
             int previous = result.SubmittedTextCharacters;
             foreach (var step in steps)
             {
