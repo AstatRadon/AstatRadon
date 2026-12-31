@@ -6,9 +6,29 @@ public sealed record VaultKeyEntry(string KeyId, bool Configured, bool Active, i
 public sealed record VaultKeyRecoveryCheck(string KeyId, int BackupFiles, bool AvailableForRecovery);
 public sealed record VaultKeyCountChange(string KeyId, int? EarlierCount, int? LaterCount);
 public sealed record VaultKeyRetirementAssessment(string KeyId, string Status);
+public sealed record VaultBackupKeyCoverage(string KeyId, int InventoriesReferencingKey, long FileReferences, bool Configured);
 
 public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEntry> Keys)
 {
+    // Inventories may overlap. Counts are references across snapshots, not unique files.
+    public IReadOnlyList<VaultBackupKeyCoverage> AssessBackupSet(IEnumerable<JsonElement> inventories)
+    {
+        ArgumentNullException.ThrowIfNull(inventories);
+        var selected = inventories.Take(33).ToArray();
+        if (selected.Length is < 1 or > 32) throw new ArgumentException("Выберите от 1 до 32 сводок.");
+        var parsed = selected.Select(root =>
+        {
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("format", out var format) ||
+                format.ValueKind != JsonValueKind.String || format.GetString() != "astatradon-black-vault-key-usage-v1")
+                throw new InvalidDataException("Ожидается экспорт сводки ключей Black Vault.");
+            return Parse(root);
+        }).ToArray();
+        var configured = Keys.Where(k => k.Configured).Select(k => k.KeyId).ToHashSet(StringComparer.Ordinal);
+        return parsed.SelectMany(p => p.Keys.Where(k => k.FileCount > 0)).GroupBy(k => k.KeyId, StringComparer.Ordinal)
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => new VaultBackupKeyCoverage(g.Key, g.Count(), g.Sum(k => (long)k.FileCount), configured.Contains(g.Key))).ToArray();
+    }
+
     // Inventories alone cannot authorize key removal. A missing backup inventory is unknown.
     public VaultKeyRetirementAssessment AssessRetirement(string keyId, JsonElement? backupInventory)
     {

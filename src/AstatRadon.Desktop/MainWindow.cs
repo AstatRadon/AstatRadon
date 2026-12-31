@@ -6713,6 +6713,45 @@ try {
             catch (Exception ex) { status.Text = "Не удалось проверить копии: " + Explain(ex); }
             finally { foreach (var item in streams) item.Stream.Dispose(); password.Password = ""; }
         }));
+        body.Children.Add(Button("Проверить ключи набора копий", async () =>
+        {
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var files = await picker.PickMultipleFilesAsync();
+                if (files.Count == 0) return;
+                if (files.Count > 32) throw new ArgumentException("Выберите до 32 сводок.");
+                var documents = new List<System.Text.Json.JsonDocument>();
+                try
+                {
+                    foreach (var file in files)
+                    {
+                        using var stream = await file.OpenStreamForReadAsync();
+                        using var buffer = new MemoryStream();
+                        var chunk = new byte[4096]; int count;
+                        while ((count = await stream.ReadAsync(chunk)) > 0)
+                        {
+                            if (buffer.Length + count > 262144) throw new ArgumentException("Сводка превышает 256 КиБ.");
+                            buffer.Write(chunk, 0, count);
+                        }
+                        documents.Add(System.Text.Json.JsonDocument.Parse(buffer.ToArray()));
+                    }
+                    var account = App.Services.GetRequiredService<AstatRadon.Infrastructure.Networking.AccountClient>();
+                    var current = AstatRadon.Core.Tools.VaultKeyUsage.Parse(await account.GetBlackVaultKeyUsageAsync());
+                    var coverage = current.AssessBackupSet(documents.Select(d => d.RootElement));
+                    var lines = coverage.Select(k => $"{k.KeyId} · сводок: {k.InventoriesReferencingKey} · ссылок на файлы: {k.FileReferences} · {(k.Configured ? "настроен" : "отсутствует")}").ToList();
+                    if (lines.Count == 0) lines.Add("В выбранных сводках нет ссылок на ключи.");
+                    lines.Add("Файлы могут повторяться в разных копиях. Проверка не подтверждает возможность расшифрования.");
+                    await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Ключи набора копий",
+                        Content = new ScrollViewer { MaxHeight = 440, Content = new TextBlock { Text = string.Join("\n", lines), TextWrapping = TextWrapping.Wrap } },
+                        CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                }
+                finally { foreach (var document in documents) document.Dispose(); }
+            }
+            catch (Exception ex) { status.Text = "Не удалось проверить набор: " + Explain(ex); }
+        }));
         body.Children.Add(Button("Сравнить сводки ключей Black Vault", async () =>
         {
             try

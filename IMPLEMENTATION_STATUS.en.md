@@ -416,3 +416,7 @@ Window initialization is independent of the timestamp value. Deterministic bound
 ## Operation Report — hidden characters
 
 Desktop identifies up to 50 lines containing unsafe hidden characters during preflight. Server checks and Desktop build passed.
+
+## Black Vault — backup key coverage
+
+Desktop checks up to 32 exported inventories against configured key IDs. File references may overlap between backups and do not prove decryption. Local checks and Desktop build passed.

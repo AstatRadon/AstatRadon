@@ -46,6 +46,15 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        var vaultUsage = new AstatRadon.Core.Tools.VaultKeyUsage("current", [new("current", true, true, 0), new("old", false, false, 0)]);
+        using (var inventoryOne = JsonDocument.Parse(new AstatRadon.Core.Tools.VaultKeyUsage("old", [new("old", true, true, 3)]).Export(DateTimeOffset.UnixEpoch)))
+        using (var inventoryTwo = JsonDocument.Parse(new AstatRadon.Core.Tools.VaultKeyUsage("current", [new("current", true, true, 1), new("old", true, false, 2)]).Export(DateTimeOffset.UnixEpoch)))
+        {
+            var coverage = vaultUsage.AssessBackupSet([inventoryOne.RootElement, inventoryTwo.RootElement]);
+            if (coverage.Count != 2 || coverage[1].KeyId != "old" || coverage[1].Configured ||
+                coverage[1].InventoriesReferencingKey != 2 || coverage[1].FileReferences != 5)
+                throw new InvalidOperationException("Vault backup key coverage must count references and missing keys.");
+        }
         if (!AstatRadon.Core.Diagnostics.ReportPreflight.UnsafeLineNumbers("safe\r\nhidden\u202Etext\nlast\0line")
             .SequenceEqual(new[] { 2, 3 }))
             throw new InvalidOperationException("Report preflight must identify unsafe line numbers.");
