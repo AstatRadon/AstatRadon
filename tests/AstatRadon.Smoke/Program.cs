@@ -3409,6 +3409,16 @@ var responseChanges = IncidentResponseComparison.Compare(responseDocument,
     responseDocument with { Options = [responseOption with { Urgency = 3 }] });
 Check(responseChanges.Count == 1 && responseChanges[0].After == "3", "NEMESIS compares changed option fields");
 Check(IncidentResponseComparison.Compare(responseDocument, responseDocument).Count == 0, "NEMESIS identifies identical plans");
+var responsePackage = IncidentResponsePackage.Create(responseDocument, DateTimeOffset.UnixEpoch);
+Check(IncidentResponsePackage.Verify(responsePackage).Incident == responseDocument.Incident, "NEMESIS package verifies plan and generated report");
+var modifiedPackage = System.Text.Json.Nodes.JsonNode.Parse(responsePackage)!;
+modifiedPackage["ReportMarkdown"] = "altered report";
+try { IncidentResponsePackage.Verify(modifiedPackage.ToJsonString()); throw new Exception("Altered package accepted."); }
+catch (ArgumentException) { }
+try { IncidentResponsePackage.Verify(responsePackage.Replace("\"Version\":1", "\"Version\":1,\"Version\":1")); throw new Exception("Duplicate package field accepted."); }
+catch (ArgumentException) { }
+using (var packageStream = new MemoryStream(Encoding.UTF8.GetBytes(responsePackage)))
+    Check((await IncidentResponsePackage.VerifyAsync(packageStream)).Incident == responseDocument.Incident, "NEMESIS streams a verified package");
 var responseRoundTrip = IncidentResponsePlan.Import(IncidentResponsePlan.Export(responseDocument));
 Check(responseRoundTrip.Incident == responseDocument.Incident && responseRoundTrip.Options.SequenceEqual(responseDocument.Options),
     "NEMESIS local plan JSON round-trips");

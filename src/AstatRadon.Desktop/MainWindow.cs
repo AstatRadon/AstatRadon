@@ -6071,6 +6071,49 @@ try {
             catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
             { status.Text = "Не удалось сохранить отчёт: " + ex.Message; }
         }));
+        body.Children.Add(Button("Экспортировать пакет передачи NEMESIS", async () =>
+        {
+            try
+            {
+                _ = ResponseSummary();
+                var package = IncidentResponsePackage.Create(CurrentPlan(), DateTimeOffset.UtcNow);
+                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Пакет передачи",
+                    Content = "Пакет содержит план и отчёт. SHA-256 проверяет целостность и не подтверждает авторство. Сохранить локально?",
+                    PrimaryButtonText = "Сохранить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                var picker = new FileSavePicker { SuggestedFileName = "astat-nemesis-package" };
+                picker.FileTypeChoices.Add("JSON", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return;
+                await FileIO.WriteTextAsync(file, package);
+                status.Text = "Пакет сохранён локально.";
+            }
+            catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+            { status.Text = "Не удалось сохранить пакет: " + ex.Message; }
+        }));
+        body.Children.Add(Button("Проверить пакет передачи NEMESIS", async () =>
+        {
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSingleFileAsync();
+                if (file is null) return;
+                using var stream = await file.OpenStreamForReadAsync();
+                var plan = await IncidentResponsePackage.VerifyAsync(stream);
+                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Пакет проверен",
+                    Content = new ScrollViewer { MaxHeight = 450, Content = new TextBlock {
+                        Text = IncidentResponsePlan.Summarize(plan.Incident, plan.Options, plan.Decision) +
+                            "\nЦелостность и соответствие отчёта проверены. Авторство не удостоверено. Текущий план не изменён.",
+                        TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
+                    CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                await dialog.ShowAsync();
+            }
+            catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+            { status.Text = "Пакет не прошёл проверку: " + ex.Message; }
+        }));
         var importedDecisionPreview = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = Brush(UiTokens.TextSecondary), Visibility = Visibility.Collapsed };
         body.Children.Add(importedDecisionPreview);
         body.Children.Add(Button("Загрузить локальный план NEMESIS", async () =>
