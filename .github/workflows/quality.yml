@@ -185,11 +185,19 @@ jobs:
           python sites/astatradon/tools/verify-trust-candidate.py
 
       - name: Verify BLACK OPS public disclosures
+        shell: pwsh
         run: |
-          node sites/astatradon/tools/test-blackops-public-source.cjs
-          node sites/astatradon/tools/test-black-ops-material-status.cjs
-          node sites/astatradon/tools/test-blackops-cve-disclosure.cjs
-          node sites/astatradon/tools/test-blackops-contacts.cjs
+          $ErrorActionPreference = 'Stop'
+          $checks = @(
+            'sites/astatradon/tools/test-blackops-public-source.cjs'
+            'sites/astatradon/tools/test-black-ops-material-status.cjs'
+            'sites/astatradon/tools/test-blackops-cve-disclosure.cjs'
+            'sites/astatradon/tools/test-blackops-contacts.cjs'
+          )
+          foreach ($check in $checks) {
+            node $check
+            if ($LASTEXITCODE -ne 0) { throw "BLACK OPS disclosure check failed: $check" }
+          }
 
       - name: Verify BLACK OPS responsive accessibility
         run: node sites/astatradon/tools/test-blackops-browser.cjs
