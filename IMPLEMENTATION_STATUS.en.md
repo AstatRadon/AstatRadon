@@ -408,3 +408,7 @@ Vendor, product and version reject embedded wildcards and percent escapes. Serve
 ## BLACK OPS — account restrictions
 
 Account moderation is rechecked after acquiring the account lock. A PostgreSQL integration case covers blocked specialists. Local server checks passed.
+
+## Rate limiter clock boundaries
+
+Window initialization is independent of the timestamp value. Deterministic boundary checks passed.

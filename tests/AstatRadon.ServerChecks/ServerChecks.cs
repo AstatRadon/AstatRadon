@@ -18,6 +18,13 @@ using SkiaSharp;
 
 internal static class ServerChecks
 {
+    private sealed class ManualLimiterClock : TimeProvider
+    {
+        private long ticks;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => ticks;
+        public void Advance(TimeSpan amount) => ticks += amount.Ticks;
+    }
     private static string FindSourceRoot()
     {
         var configuredRoot = Environment.GetEnvironmentVariable("ASTATRADON_REPO_ROOT");
@@ -39,6 +46,17 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        var limiterClock = new ManualLimiterClock();
+        var timedLimiter = new BoundedWindowRateLimiter(1, limiterClock);
+        if (!timedLimiter.TryAcquire("test", 1, TimeSpan.FromSeconds(60)) ||
+            timedLimiter.TryAcquire("test", 1, TimeSpan.FromSeconds(60)))
+            throw new InvalidOperationException("Zero timestamp must still start a rate-limit window.");
+        limiterClock.Advance(TimeSpan.FromSeconds(59));
+        if (timedLimiter.TryAcquire("test", 1, TimeSpan.FromSeconds(60)))
+            throw new InvalidOperationException("Rate-limit window reset too early.");
+        limiterClock.Advance(TimeSpan.FromSeconds(1));
+        if (!timedLimiter.TryAcquire("test", 1, TimeSpan.FromSeconds(60)))
+            throw new InvalidOperationException("Rate-limit window must reset at the boundary.");
         var burstReport = new AstatRadon.Core.Tools.PcapMetadataReport("PCAP", "Ethernet", 400, 0, 0, null, null,
             new Dictionary<string, int>(), [], [], [], "test")
         {
