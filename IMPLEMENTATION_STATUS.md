@@ -3725,3 +3725,5 @@ TCP prefix analysis preserves buffered data when the same SYN is retransmitted. 
 BLACK OPS room streams recheck the session, operation membership and capability in one database query at each poll. Integration coverage expires a fixture session while the stream is open.
 
 Защищённые запросы BLACK OPS удерживают блокировку действующей сессии до завершения ответа. Интеграционный тест проверяет порядок отзыва сессии и последующий отказ.
+
+SPECTRE рассчитывает скорость по временным границам пакетов сводки после фильтрации. При отсутствии временных меток скорость не выводится. Добавлены проверки PCAP и PCAP-NG.

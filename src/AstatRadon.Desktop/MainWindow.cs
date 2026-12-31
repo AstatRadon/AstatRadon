@@ -3557,7 +3557,7 @@ public sealed class MainWindow : Window
                         Text = $"Пакетов в сводке: {comparison.BeforePackets} → {comparison.AfterPackets}.\n" +
                             (comparison.Limited ? string.Join("; ", comparison.Limitations) + "\n" : "") +
                             $"Средняя скорость по наблюдаемому интервалу: {FormatRate(comparison.BeforePacketsPerSecond)} → {FormatRate(comparison.AfterPacketsPerSecond)} пак./с.\n" +
-                            "Интервал измеряется от первого до последнего пакета всего захвата. При нулевом интервале скорость неизвестна.\n\n" + rows,
+                            "Интервал измеряется по пакетам сводки после фильтрации. При нулевом интервале или неполных метках времени скорость неизвестна.\n\n" + rows,
                         TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) } },
                     CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
                 await dialog.ShowAsync();

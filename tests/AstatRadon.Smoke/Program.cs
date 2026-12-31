@@ -562,7 +562,8 @@ Check(observedSignals.Count == 2 && observedSignals.All(s => s.Limitation.Length
     "SPECTRE flags observed DNS and HTTP errors with explicit limitations");
 var spectreFixture = new PcapMetadataReport("PCAP", "Ethernet", 3, 0, 0, DateTimeOffset.UnixEpoch,
     DateTimeOffset.UnixEpoch.AddMinutes(2), new Dictionary<string, int> { ["TCP"] = 3 },
-    [new("192.0.2.1", 3)], [], [], "bounded") { SummaryPacketCount = 3 };
+    [new("192.0.2.1", 3)], [], [], "bounded") { SummaryPacketCount = 3,
+        FirstSummaryPacketUtc = DateTimeOffset.UnixEpoch, LastSummaryPacketUtc = DateTimeOffset.UnixEpoch.AddMinutes(2) };
 var spectreLead = SpectreMaterialSummary.Create(spectreFixture, new string('a', 64));
 Check(spectreLead.Classification == "lead" && spectreLead.Sha256 == new string('a', 64) &&
     !spectreLead.Summary.Contains("192.0.2.1") && spectreLead.Summary.Contains("TCP"),
@@ -590,8 +591,12 @@ Check(comparisonExport.Contains("astatradon.spectre.comparison.v1") &&
 try { _ = SpectreComparisonExport.Create(spectreFixture, spectreFixture, "invalid", new string('b', 64), DateTimeOffset.UnixEpoch); throw new Exception("Invalid comparison hash accepted"); }
 catch (ArgumentException) { }
 var noSpan = SpectreCaptureComparer.Compare(spectreFixture,
-    spectreFixture with { LastPacketUtc = spectreFixture.FirstPacketUtc });
+    spectreFixture with { LastSummaryPacketUtc = spectreFixture.FirstSummaryPacketUtc });
 Check(noSpan.AfterPacketsPerSecond is null, "SPECTRE does not invent a rate for zero duration");
+var missingTimes = SpectreCaptureComparer.Compare(spectreFixture,
+    spectreFixture with { SummaryTimestampsIncomplete = true });
+Check(missingTimes.AfterPacketsPerSecond is null && missingTimes.Limited,
+    "SPECTRE suppresses rates when matching packets lack timestamps");
 try { _ = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { AppliedPortFilter = 443 }); throw new Exception("Mismatched filters accepted"); }
 catch (ArgumentException) { }
 try { _ = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { LinkType = "Raw IP" }); throw new Exception("Mismatched link types accepted"); }
@@ -1591,6 +1596,17 @@ System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(reverseClassic.As
 System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(reverseClassic.AsSpan(24 + 16 + ethernetUdpFrame.Length, 4), 1_700_000_000);
 var reverseClassicReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(reverseClassic));
 var reverseNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([ethernetUdpFrame, ethernetUdpFrame], reverseTimes: true)));
+var filteredClassicBytes = BuildClassicPcapPackets(true, 1, ethernetUdpFrame, splitFrame1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(filteredClassicBytes.AsSpan(24, 4), 1_700_000_000);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(filteredClassicBytes.AsSpan(24 + 16 + ethernetUdpFrame.Length, 4), 1_700_000_100);
+var filteredClassic = PcapMetadataAnalyzer.Analyze(new MemoryStream(filteredClassicBytes), filter: new PcapPacketFilter("UDP"));
+var filteredNg = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([ethernetUdpFrame, splitFrame1], reverseTimes: true)), filter: new PcapPacketFilter("UDP"));
+Check(filteredClassic.SummaryPacketCount == 1 && filteredClassic.FirstSummaryPacketUtc == filteredClassic.LastSummaryPacketUtc &&
+      filteredClassic.FirstPacketUtc != filteredClassic.LastPacketUtc &&
+      filteredNg.SummaryPacketCount == 1 && filteredNg.FirstSummaryPacketUtc == filteredNg.LastSummaryPacketUtc &&
+      SpectreCaptureComparer.Compare(filteredClassic, filteredClassic).BeforePacketsPerSecond is null &&
+      SpectreCaptureComparer.Compare(filteredNg, filteredNg).BeforePacketsPerSecond is null,
+    "SPECTRE filtered rates use matching packet timestamps in PCAP and PCAPNG");
 Check(reverseClassicReport.FirstPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).AddMilliseconds(123) &&
       reverseClassicReport.LastPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_002).AddMilliseconds(123) &&
       reverseNgReport.FirstPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000) &&

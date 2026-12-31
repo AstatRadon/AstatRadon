@@ -24,6 +24,9 @@ public sealed record PcapMetadataReport(
     public string? AppliedAddressFilter { get; init; }
     public ushort? AppliedPortFilter { get; init; }
     public int SummaryPacketCount { get; init; }
+    public DateTimeOffset? FirstSummaryPacketUtc { get; init; }
+    public DateTimeOffset? LastSummaryPacketUtc { get; init; }
+    public bool SummaryTimestampsIncomplete { get; init; }
     public bool DistinctSummaryLimitReached { get; init; }
     public IReadOnlyList<PcapTrafficMinute> TrafficTimeline { get; init; } = [];
     public bool TrafficTimelineTruncated { get; init; }
@@ -79,6 +82,7 @@ public static class PcapMetadataAnalyzer
         var summaryPackets = 0;
         DateTimeOffset? first = null;
         DateTimeOffset? last = null;
+        DateTimeOffset? firstSummary = null, lastSummary = null;
 
         while (true)
         {
@@ -116,6 +120,8 @@ public static class PcapMetadataAnalyzer
             else if (filter is null || filter.Matches(packet.Value.Protocol, packet.Value.Endpoints))
             {
                 summaryPackets++;
+                if (firstSummary is null || timestamp < firstSummary) firstSummary = timestamp;
+                if (lastSummary is null || timestamp > lastSummary) lastSummary = timestamp;
                 timeline.Add(timestamp, packet.Value.Protocol);
                 protocols[packet.Value.Protocol] = protocols.GetValueOrDefault(packet.Value.Protocol) + 1;
                 foreach (var endpoint in packet.Value.Endpoints)
@@ -155,7 +161,7 @@ public static class PcapMetadataAnalyzer
                 .ThenBy(x => x.Key.Value, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapApplicationMetadata(x.Key.Kind, $"{x.Key.Value} · {x.Value:N0} пак.")).ToArray(),
             "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов; извлекаются только DNS question/response code, HTTP method/Host и response status, TLS ClientHello SNI. Для TCP собираются префиксы до 16 КиБ в пределах до 256 потоков и 8 ожидающих сегментов на поток; конфликтующие перекрытия отклоняются. IPv6 extension headers и фильтры ограничены. Payload и другие HTTP-заголовки не сохраняются в отчёте. Метаданные не доказывают атрибуцию или событие.")
-        { AppliedProtocolFilter = filter?.Protocol, AppliedAddressFilter = filter?.Address, AppliedPortFilter = filter?.Port, SummaryPacketCount = summaryPackets, DistinctSummaryLimitReached = limits.Reached, TrafficTimeline = timeline.Snapshot(), TrafficTimelineTruncated = timeline.Truncated };
+        { AppliedProtocolFilter = filter?.Protocol, AppliedAddressFilter = filter?.Address, AppliedPortFilter = filter?.Port, SummaryPacketCount = summaryPackets, FirstSummaryPacketUtc = firstSummary, LastSummaryPacketUtc = lastSummary, DistinctSummaryLimitReached = limits.Reached, TrafficTimeline = timeline.Snapshot(), TrafficTimelineTruncated = timeline.Truncated };
     }
 
     internal static (string Protocol, string[] Endpoints)? ClassifyPacket(ReadOnlySpan<byte> frame, uint linkType)

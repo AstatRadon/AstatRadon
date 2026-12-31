@@ -42,6 +42,8 @@ public static class SpectreCaptureComparer
             limitations.Add("Есть обрезанные пакеты");
         if (before.UnclassifiedPacketCount > 0 || after.UnclassifiedPacketCount > 0)
             limitations.Add("Есть неклассифицированные пакеты");
+        if (before.SummaryTimestampsIncomplete || after.SummaryTimestampsIncomplete)
+            limitations.Add("У части пакетов сводки отсутствуют временные метки");
         return new(changes, before.SummaryPacketCount, after.SummaryPacketCount, limitations.Count > 0)
         {
             Limitations = limitations.AsReadOnly(),
@@ -53,7 +55,8 @@ public static class SpectreCaptureComparer
     // Observed span is not the capture duration when no packets were recorded at its edges.
     private static double? Rate(PcapMetadataReport report)
     {
-        if (report.FirstPacketUtc is not { } first || report.LastPacketUtc is not { } last) return null;
+        if (report.SummaryTimestampsIncomplete ||
+            report.FirstSummaryPacketUtc is not { } first || report.LastSummaryPacketUtc is not { } last) return null;
         var seconds = (last - first).TotalSeconds;
         return seconds > 0 ? report.SummaryPacketCount / seconds : null;
     }
