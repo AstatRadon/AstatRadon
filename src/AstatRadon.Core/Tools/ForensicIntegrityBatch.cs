@@ -38,7 +38,12 @@ public static class ForensicIntegrityBatch
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
 
-    public sealed record RecheckResult(string Name, string Status);
+    public sealed record RecheckResult(string Name, string Status)
+    {
+        public string? RecordedSha256 { get; init; }
+        public string? ObservedSha256 { get; init; }
+        public long? ObservedBytes { get; init; }
+    }
 
     public static string ExportRecheck(IReadOnlyList<RecheckResult> results, string reportSha256, DateTimeOffset checkedAt)
     {
@@ -48,17 +53,28 @@ public static class ForensicIntegrityBatch
             results.Any(r => r is null || string.IsNullOrWhiteSpace(r.Name) || r.Name.Length > 255 ||
                 r.Name.Any(char.IsControl) || r.Name.Contains('/') || r.Name.Contains('\\') || r.Name is "." or ".." ||
                 r.Status is not ("no_recorded_hash" or "file_missing" or "read_failed" or "matches_report" or "differs_from_report" or "not_in_report")) ||
-            results.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != results.Count)
+            results.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != results.Count ||
+            results.Any(r => (r.RecordedSha256 is not null && !ValidHash(r.RecordedSha256)) ||
+                (r.ObservedSha256 is not null && !ValidHash(r.ObservedSha256)) ||
+                (r.ObservedBytes is < 0 or > ForensicIntegrityComparison.MaximumBytes) ||
+                (r.Status is "matches_report" or "differs_from_report"
+                    ? r.RecordedSha256 is null || r.ObservedSha256 is null || r.ObservedBytes is null
+                    : r.ObservedSha256 is not null || r.ObservedBytes is not null) ||
+                (r.Status == "matches_report" && !string.Equals(r.RecordedSha256, r.ObservedSha256, StringComparison.OrdinalIgnoreCase)) ||
+                (r.Status == "no_recorded_hash" && r.RecordedSha256 is not null)))
             throw new ArgumentException("Некорректный результат повторной сверки.");
         return System.Text.Json.JsonSerializer.Serialize(new
         {
             format = "astatradon-integrity-recheck-v1",
             checkedAtUtc = checkedAt.ToUniversalTime(),
             sourceReportSha256 = reportSha256.ToUpperInvariant(),
-            records = results.Select(r => new { fileName = r.Name, status = r.Status }),
+            records = results.Select(r => new { fileName = r.Name, status = r.Status,
+                recordedSha256 = r.RecordedSha256, observedSha256 = r.ObservedSha256, observedBytes = r.ObservedBytes }),
             limitation = "Unsigned comparison with the supplied report. Report authenticity and custody are unverified."
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
+
+    private static bool ValidHash(string value) => value.Length == 64 && value.All(Uri.IsHexDigit);
 
     public static async Task<IReadOnlyList<RecheckResult>> RecheckAsync(
         IReadOnlyList<IntegrityBatchResult> report, IEnumerable<IntegrityBatchItem> files, CancellationToken cancellation = default)
@@ -83,7 +99,12 @@ public static class ForensicIntegrityBatch
             r.Comparison is null ? "no_recorded_hash" :
             !checks.TryGetValue(r.Name, out var check) ? "file_missing" :
             check.Comparison is null ? "read_failed" :
-            check.Comparison.Matches && check.Comparison.BytesRead == r.Comparison.BytesRead ? "matches_report" : "differs_from_report"))
+            check.Comparison.Matches && check.Comparison.BytesRead == r.Comparison.BytesRead ? "matches_report" : "differs_from_report")
+        {
+            RecordedSha256 = r.Comparison?.ActualSha256,
+            ObservedSha256 = checks.GetValueOrDefault(r.Name)?.Comparison?.ActualSha256,
+            ObservedBytes = checks.GetValueOrDefault(r.Name)?.Comparison?.BytesRead
+        })
             .Concat(selected.Where(f => !recordedNames.Contains(f.Name))
                 .Select(f => new RecheckResult(f.Name, "not_in_report"))).ToArray();
     }

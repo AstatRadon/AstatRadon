@@ -856,7 +856,10 @@ var recheckReportHash = Convert.ToHexString(System.Security.Cryptography.SHA256.
 using (var recheckExport = System.Text.Json.JsonDocument.Parse(ForensicIntegrityBatch.ExportRecheck(rechecks, recheckReportHash, DateTimeOffset.UnixEpoch)))
 {
     Check(recheckExport.RootElement.GetProperty("sourceReportSha256").GetString() == recheckReportHash &&
-          recheckExport.RootElement.GetProperty("records")[0].GetProperty("status").GetString() == "matches_report",
+          recheckExport.RootElement.GetProperty("records")[0].GetProperty("status").GetString() == "matches_report" &&
+          recheckExport.RootElement.GetProperty("records")[0].GetProperty("recordedSha256").GetString() == integrityHash &&
+          recheckExport.RootElement.GetProperty("records")[0].GetProperty("observedSha256").GetString() == integrityHash &&
+          recheckExport.RootElement.GetProperty("records")[1].GetProperty("observedBytes").GetInt64() == 1,
         "Recheck export binds results to the supplied report hash");
 }
 try
