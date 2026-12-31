@@ -39,6 +39,21 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        foreach(var (json,query,isHash,expected) in new[]
+        {
+            ("""{"query_status":"ok","url":"https://example.org/a"}""","https://example.org/a",false,true),
+            ("""{"query_status":"ok","url":"https://example.org/A"}""","https://example.org/a",false,false),
+            ("""{"query_status":"ok","sha256_hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",true,true),
+            ("""{"query_status":"no_results"}""","https://example.org/a",false,true),
+            ("""{"query_status":"invalid_url"}""","https://example.org/a",false,false),
+            ("""{"query_status":"ok","url":"https://other.org/a"}""","https://example.org/a",false,false),
+            ("""{"query_status":"ok","query_status":"no_results"}""","https://example.org/a",false,false)
+        })
+        {
+            using var response=JsonDocument.Parse(json);
+            if(UrlhausReport.TryMap(response.RootElement,query,isHash,DateTimeOffset.UtcNow).HasValue!=expected)
+                throw new InvalidOperationException("URLhaus responses must bind the exact URL or SHA-256.");
+        }
         foreach(var (json,expected) in new[]
         {
             ("""{"query_status":"ok","data":[{"ioc":"example.org","confidence_level":80}]}""",true),
