@@ -189,6 +189,7 @@ jobs:
           node sites/astatradon/tools/test-blackops-public-source.cjs
           node sites/astatradon/tools/test-black-ops-material-status.cjs
           node sites/astatradon/tools/test-blackops-cve-disclosure.cjs
+          node sites/astatradon/tools/test-blackops-contacts.cjs
 
       - name: Verify BLACK OPS responsive accessibility
         run: node sites/astatradon/tools/test-blackops-browser.cjs
