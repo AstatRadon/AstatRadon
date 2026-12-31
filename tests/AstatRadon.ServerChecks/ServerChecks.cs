@@ -998,6 +998,9 @@ internal static class ServerChecks
             ("cpe:2.3:a:apache:tomcat:9.0.0:*:*:*:*:*:*:*", true),
             ("CPE:2.3:a:apache:tomcat:9.0.0:*:*:*:*:*:*:*", true),
             ("cpe:2.3:a:apache:tomcat:*:*:*:*:*:*:*:*", false),
+            ("cpe:2.3:a:apache:tomcat:9.*:*:*:*:*:*:*:*", false),
+            ("cpe:2.3:a:apache:tomcat:9.?:*:*:*:*:*:*:*", false),
+            ("cpe:2.3:a:apache:tomcat%2a:9.0.0:*:*:*:*:*:*:*", false),
             ("cpe:2.3:a:*:tomcat:9.0.0:*:*:*:*:*:*:*", false),
             ("cpe:2.2:a:apache:tomcat:9.0.0", false),
             ("cpe:2.3:a:apache:tomcat:9.0.0:*:*:*:*:*:*:*:extra", false)

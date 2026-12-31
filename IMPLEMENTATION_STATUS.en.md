@@ -400,3 +400,7 @@ Editing the outcome or notes invalidates the recorded review until it is recorde
 ## SPECTRE — burst review export
 
 Desktop supports configurable burst thresholds and JSON export with capture hash and limitations. Local checks passed.
+
+## Vulnerability Hunter — lookup scope
+
+Vendor, product and version reject embedded wildcards and percent escapes. Server checks passed.

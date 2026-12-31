@@ -14,7 +14,10 @@ public static class NvdCpeName
         var components = candidate.Split(':');
         if (components.Length != 13 || !components[0].Equals("cpe", StringComparison.OrdinalIgnoreCase) || components[1] != "2.3") return false;
         if (components[2] is not ("a" or "o" or "h")) return false;
-        if (components[3] is "" or "*" or "-" || components[4] is "" or "*" or "-" || components[5] is "" or "*" || components.Skip(2).Any(x => !ComponentPattern.IsMatch(x))) return false;
+        if (components[3] is "" or "*" or "-" || components[4] is "" or "*" or "-" || components[5] is "" or "*" or "-" || components.Skip(2).Any(x => !ComponentPattern.IsMatch(x))) return false;
+        // The lookup is scoped to an exact vendor, product and version. Embedded
+        // CPE wildcards and percent escapes can otherwise broaden that scope.
+        if (components.Skip(3).Take(3).Any(x => x.IndexOfAny(['*', '?', '%']) >= 0)) return false;
         value = "cpe:2.3:" + string.Join(':', components.Skip(2));
         return true;
     }
