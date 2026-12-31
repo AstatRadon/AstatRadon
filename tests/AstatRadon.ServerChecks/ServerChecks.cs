@@ -66,6 +66,22 @@ internal static class ServerChecks
             }
             catch (ArgumentException) { }
         }
+        foreach (var invalidReference in new[]
+                 {
+                     referencesJson.Replace("one.txt", "../one.txt"),
+                     referencesJson.Replace(fixtureHash, "invalid"),
+                     referencesJson.Replace("astatradon-reference-list-v1", "unknown"),
+                     new string(' ', AstatRadon.Core.Tools.ForensicReferenceList.MaximumBytes + 1)
+                 })
+        {
+            using var invalidReferenceStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(invalidReference));
+            try
+            {
+                await AstatRadon.Core.Tools.ForensicReferenceList.ImportAsync(invalidReferenceStream);
+                throw new InvalidOperationException("Invalid reference list must be rejected.");
+            }
+            catch (ArgumentException) { }
+        }
         var batchResults = await AstatRadon.Core.Tools.ForensicIntegrityBatch.CompareAsync(
             [new("one.txt", fixtureHash, () => Task.FromResult<Stream>(new MemoryStream(fixtureBytes))),
              new("two.txt", "invalid", () => Task.FromResult<Stream>(new MemoryStream(fixtureBytes)))],
