@@ -58,6 +58,25 @@ internal static class ServerChecks
             }
             catch (InvalidDataException) { }
         }
+        if (OperatingSystem.IsWindows())
+        {
+            var fixtureDirectory = Path.Combine(Path.GetTempPath(), "astat-yara-check-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(fixtureDirectory);
+            try
+            {
+                var rules = Path.Combine(fixtureDirectory, "fixture.yar");
+                var sample = Path.Combine(fixtureDirectory, "sample.txt");
+                await File.WriteAllTextAsync(rules, "rule Fixture { strings: $a = \"ASTAT_TEST_MARKER\" condition: $a }");
+                await File.WriteAllTextAsync(sample, "ASTAT_TEST_MARKER");
+                var match = await AstatRadon.Core.Tools.YaraStaticScanner.ScanAsync(yaraPath, rules, sample, CancellationToken.None);
+                await File.WriteAllTextAsync(sample, "ordinary fixture text");
+                var noMatch = await AstatRadon.Core.Tools.YaraStaticScanner.ScanAsync(yaraPath, rules, sample, CancellationToken.None);
+                if (!match.Matched || noMatch.Matched || match.SampleSha256 == noMatch.SampleSha256 ||
+                    match.RulesSha256 != noMatch.RulesSha256)
+                    throw new InvalidOperationException("YARA fixture results or provenance are incorrect.");
+            }
+            finally { Directory.Delete(fixtureDirectory, recursive: true); }
+        }
         var timedExecution = await AstatRadon.Core.Tools.ToolExecutionSession.RunAsync("upper", "test");
         if (timedExecution.Result != "TEST" || timedExecution.ElapsedMilliseconds is null or < 0)
             throw new InvalidOperationException("Tool execution must include elapsed time.");

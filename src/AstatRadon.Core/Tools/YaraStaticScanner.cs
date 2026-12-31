@@ -35,6 +35,8 @@ public static class YaraStaticScanner
         if (!string.Equals(rules.Extension, ".yar", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(rules.Extension, ".yara", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Поддерживаются только исходные файлы правил .yar и .yara; скомпилированные правила не принимаются.");
+        if ((rules.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+            throw new InvalidDataException("Правила должны быть обычным файлом без перехода по ссылке.");
         if ((sample.Attributes & FileAttributes.Directory) != 0 || (sample.Attributes & FileAttributes.ReparsePoint) != 0)
             throw new InvalidDataException("Можно проверить только один обычный файл без перехода по ссылке.");
 
