@@ -19,6 +19,14 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+var shadowPages = new ShadowHistoryPage();
+Check(shadowPages.TryAccept([("A", 1), ("CT", 1)]) &&
+      !shadowPages.TryAccept([("A", 2), ("A", 1)]) &&
+      shadowPages.TryAccept([("A", 2)]) &&
+      !shadowPages.TryAccept([("CT", 0)]) &&
+      !shadowPages.TryAccept([("unknown", 3)]),
+    "SHADOW history rejects repeated or invalid observations without advancing on failure");
+
 using (var response = JsonDocument.Parse("""{"model":"llama3.2:latest","done":true,"response":"Review complete"}"""))
 {
     Check(LocalTacticalModelClient.ParseResponse(response.RootElement, "llama3.2") == "Review complete", "Local model response binds model and completion");

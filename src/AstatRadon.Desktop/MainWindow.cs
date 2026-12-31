@@ -9420,9 +9420,13 @@ try {
                             try
                             {
                                 var checks = new List<ShadowSnapshotComparison.SnapshotIntegrity>();
+                                var historyPages = new AstatRadon.Core.Tools.ShadowHistoryPage();
                                 for (int offset = 0; offset < 1000; offset += 100)
                                 {
                                     var page = await account.GetFilteredBlackOperationsShadowHistoryAsync(operation.Id, null, null, offset);
+                                    if (!historyPages.TryAccept(page.Select(item => (
+                                        item.GetProperty("type").GetString() ?? "", item.GetProperty("id").GetInt64()))))
+                                        throw new InvalidDataException("История содержит повторяющиеся или некорректные записи.");
                                     foreach (var snapshot in page)
                                     {
                                         string Field(string key) => snapshot.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
@@ -9458,9 +9462,13 @@ try {
                             try
                             {
                                 var history = new List<JsonElement>();
+                                var historyPages = new AstatRadon.Core.Tools.ShadowHistoryPage();
                                 for (var offset = 0; offset < 1000; offset += 100)
                                 {
                                     var page = await account.GetFilteredBlackOperationsShadowHistoryAsync(operation.Id, null, null, offset);
+                                    if (!historyPages.TryAccept(page.Select(item => (
+                                        item.GetProperty("type").GetString() ?? "", item.GetProperty("id").GetInt64()))))
+                                        throw new InvalidDataException("История содержит повторяющиеся или некорректные записи.");
                                     history.AddRange(page);
                                     if (page.Count < 100) break;
                                 }
