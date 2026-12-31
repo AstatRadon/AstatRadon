@@ -854,6 +854,19 @@ Check(rechecks[0].Status == "matches_report" && rechecks[1].Status == "differs_f
       rechecks[2].Status == "no_recorded_hash", "Rechecking files detects changes and missing hashes");
 var missingRechecks = await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, []);
 Check(missingRechecks[0].Status == "file_missing", "Rechecking reports unselected files");
+var extraRechecks = await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, [
+    new("unexpected.txt", "", () => throw new Exception("Unrecorded files must not be opened"))
+]);
+Check(extraRechecks.Last() == new ForensicIntegrityBatch.RecheckResult("unexpected.txt", "not_in_report"),
+    "Rechecking identifies selected files absent from the report without reading them");
+try
+{
+    await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, [
+        new("../match.txt", "", () => Task.FromResult<Stream>(new MemoryStream(integrityFixture)))
+    ]);
+    throw new Exception("Path in recheck selection accepted");
+}
+catch (ArgumentException) { }
 var tamperedBatch = Encoding.UTF8.GetString(batchJsonBytes).Replace("\"matches\": true", "\"matches\": false");
 try { ForensicIntegrityBatch.Parse(Encoding.UTF8.GetBytes(tamperedBatch)); throw new Exception("Tampered report accepted."); }
 catch (ArgumentException) { }

@@ -47,6 +47,8 @@ public static class ForensicIntegrityBatch
         ArgumentNullException.ThrowIfNull(files);
         var selected = files.Take(MaximumFiles + 1).ToArray();
         if (report.Count is < 1 or > MaximumFiles || selected.Length > MaximumFiles ||
+            selected.Any(f => f is null || string.IsNullOrWhiteSpace(f.Name) || f.Name.Length > 255 ||
+                f.Name.Any(char.IsControl) || f.Name.Contains('/') || f.Name.Contains('\\') || f.Name is "." or ".." || f.Open is null) ||
             report.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != report.Count ||
             selected.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != selected.Length)
             throw new ArgumentException("Повторяющиеся имена или превышен лимит.");
@@ -55,11 +57,14 @@ public static class ForensicIntegrityBatch
         var checkedFiles = matched.Length == 0 ? Array.Empty<IntegrityBatchResult>() :
             (await CompareAsync(matched.Select(r => byName[r.Name] with { ExpectedSha256 = r.Comparison!.ActualSha256 }), cancellation)).ToArray();
         var checks = checkedFiles.ToDictionary(r => r.Name, StringComparer.OrdinalIgnoreCase);
+        var recordedNames = report.Select(r => r.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return report.Select(r => new RecheckResult(r.Name,
             r.Comparison is null ? "no_recorded_hash" :
             !checks.TryGetValue(r.Name, out var check) ? "file_missing" :
             check.Comparison is null ? "read_failed" :
-            check.Comparison.Matches && check.Comparison.BytesRead == r.Comparison.BytesRead ? "matches_report" : "differs_from_report")).ToArray();
+            check.Comparison.Matches && check.Comparison.BytesRead == r.Comparison.BytesRead ? "matches_report" : "differs_from_report"))
+            .Concat(selected.Where(f => !recordedNames.Contains(f.Name))
+                .Select(f => new RecheckResult(f.Name, "not_in_report"))).ToArray();
     }
     public static (DateTimeOffset CheckedAtUtc, IReadOnlyList<IntegrityBatchResult> Records) Parse(ReadOnlyMemory<byte> bytes)
     {

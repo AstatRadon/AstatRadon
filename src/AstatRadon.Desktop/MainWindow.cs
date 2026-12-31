@@ -4097,6 +4097,7 @@ public sealed class MainWindow : Window
                                 "differs_from_report" => "расхождение с отчётом",
                                 "file_missing" => "файл не выбран",
                                 "no_recorded_hash" => "в отчёте нет хеша",
+                                "not_in_report" => "выбранный файл отсутствует в отчёте",
                                 _ => "ошибка чтения"
                             }}"));
                         }
