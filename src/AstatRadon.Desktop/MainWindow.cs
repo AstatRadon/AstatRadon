@@ -6566,7 +6566,7 @@ try {
             var files = await picker.PickMultipleFilesAsync();
             if (files.Count == 0) return;
             if (files.Count > 32) { status.Text = "Выберите до 32 копий."; return; }
-            var password = new PasswordBox { Header = "Общий пароль копий", RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder) };
+            var password = new PasswordBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Общий пароль копий" };
             var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Проверка восстановления",
                 Content = password, PrimaryButtonText = "Проверить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
             if (await dialog.ShowAsync() != ContentDialogResult.Primary) { password.Password = ""; return; }
