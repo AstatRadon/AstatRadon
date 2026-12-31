@@ -49,6 +49,23 @@ internal static class ServerChecks
         var batchUpdates = new List<AstatRadon.Core.Tools.IntegrityBatchProgress>();
         var fixtureBytes = System.Text.Encoding.UTF8.GetBytes("fixture");
         var fixtureHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fixtureBytes));
+        var referencesJson = AstatRadon.Core.Tools.ForensicReferenceList.Export(
+            new Dictionary<string, string> { ["one.txt"] = fixtureHash });
+        using (var referenceStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(referencesJson)))
+        {
+            var imported = await AstatRadon.Core.Tools.ForensicReferenceList.ImportAsync(referenceStream);
+            if (imported["ONE.TXT"] != fixtureHash) throw new InvalidOperationException("Reference list round-trip failed.");
+        }
+        var duplicateReferences = referencesJson.Replace("\"fileName\":", "\"fileName\": \"one.txt\", \"fileName\":");
+        using (var duplicateStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(duplicateReferences)))
+        {
+            try
+            {
+                await AstatRadon.Core.Tools.ForensicReferenceList.ImportAsync(duplicateStream);
+                throw new InvalidOperationException("Duplicate reference fields must be rejected.");
+            }
+            catch (ArgumentException) { }
+        }
         var batchResults = await AstatRadon.Core.Tools.ForensicIntegrityBatch.CompareAsync(
             [new("one.txt", fixtureHash, () => Task.FromResult<Stream>(new MemoryStream(fixtureBytes))),
              new("two.txt", "invalid", () => Task.FromResult<Stream>(new MemoryStream(fixtureBytes)))],

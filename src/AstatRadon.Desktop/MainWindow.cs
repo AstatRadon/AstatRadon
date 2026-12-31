@@ -4311,9 +4311,28 @@ public sealed class MainWindow : Window
                         if (files.Count == 0) return;
                         if (files.Count > ForensicIntegrityBatch.MaximumFiles) throw new ArgumentException("Выберите до 100 файлов.");
                         var batch = new List<IntegrityBatchItem>();
+                        var referenceMode = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Эталоны SHA-256",
+                            Content = "Загрузить JSON со списком эталонов или вводить хеши вручную?",
+                            PrimaryButtonText = "Загрузить JSON", SecondaryButtonText = "Ввести вручную",
+                            CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
+                        if (referenceMode == ContentDialogResult.None) return;
+                        IReadOnlyDictionary<string, string>? references = null;
+                        if (referenceMode == ContentDialogResult.Primary)
+                        {
+                            var referencePicker = new FileOpenPicker();
+                            referencePicker.FileTypeFilter.Add(".json");
+                            InitializeWithWindow.Initialize(referencePicker, WindowNative.GetWindowHandle(this));
+                            var referenceFile = await referencePicker.PickSingleFileAsync();
+                            if (referenceFile is null) return;
+                            using var referenceStream = await referenceFile.OpenStreamForReadAsync();
+                            references = await ForensicReferenceList.ImportAsync(referenceStream, runToken);
+                            if (files.Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != files.Count ||
+                                files.Any(f => !references.ContainsKey(f.Name)))
+                                throw new ArgumentException("Для каждого выбранного файла нужен уникальный эталон с тем же именем.");
+                        }
                         foreach (var selectedFile in files)
                         {
-                            var hash = await Prompt($"Эталон SHA-256 для {selectedFile.Name}");
+                            var hash = references is null ? await Prompt($"Эталон SHA-256 для {selectedFile.Name}") : references[selectedFile.Name];
                             if (hash is null) return;
                             batch.Add(new(selectedFile.Name, hash, () => selectedFile.OpenStreamForReadAsync()));
                         }
