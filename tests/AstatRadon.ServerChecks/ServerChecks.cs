@@ -51,6 +51,12 @@ internal static class ServerChecks
         var fixtureHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fixtureBytes));
         var referencesJson = AstatRadon.Core.Tools.ForensicReferenceList.Export(
             new Dictionary<string, string> { ["one.txt"] = fixtureHash });
+        try
+        {
+            AstatRadon.Core.Tools.ForensicReferenceList.Export(new Dictionary<string, string> { ["../one.txt"] = fixtureHash });
+            throw new InvalidOperationException("Invalid reference export must be rejected.");
+        }
+        catch (ArgumentException) { }
         using (var referenceStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(referencesJson)))
         {
             var imported = await AstatRadon.Core.Tools.ForensicReferenceList.ImportAsync(referenceStream);

@@ -46,8 +46,25 @@ public static class ForensicReferenceList
         return result;
     }
 
-    public static string Export(IReadOnlyDictionary<string, string> references) =>
-        JsonSerializer.Serialize(new { format = "astatradon-reference-list-v1",
-            files = references.Select(pair => new { fileName = pair.Key, sha256 = pair.Value }) },
+    public static string Export(IReadOnlyDictionary<string, string> references)
+    {
+        ArgumentNullException.ThrowIfNull(references);
+        if (references.Count is < 1 or > ForensicIntegrityBatch.MaximumFiles)
+            throw new ArgumentException("Укажите 1–100 эталонов.");
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var files = new List<object>();
+        foreach (var pair in references)
+        {
+            var name = pair.Key;
+            if (string.IsNullOrWhiteSpace(name) || name.Length > 255 || name.Any(char.IsControl) ||
+                name.Contains('/') || name.Contains('\\') || name is "." or ".." || !names.Add(name))
+                throw new ArgumentException("Недопустимое или повторяющееся имя файла.");
+            files.Add(new { fileName = name, sha256 = ForensicIntegrityComparison.ValidateReference(pair.Value).ToUpperInvariant() });
+        }
+        var json = JsonSerializer.Serialize(new { format = "astatradon-reference-list-v1", files },
             new JsonSerializerOptions { WriteIndented = true });
+        if (Encoding.UTF8.GetByteCount(json) > MaximumBytes)
+            throw new ArgumentException("Список эталонов превышает 128 КиБ.");
+        return json;
+    }
 }
