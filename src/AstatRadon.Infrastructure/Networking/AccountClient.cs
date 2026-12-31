@@ -741,6 +741,23 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task<JsonElement> EnableShadowScheduleAsync(Guid operationId, BlackOperationsShadowScheduleRequest request, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, $"black-ops/operations/{operationId:D}/shadow/schedules", JsonContent.Create(request), ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
+	public async Task<IReadOnlyList<JsonElement>> GetShadowSchedulesAsync(Guid operationId, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/shadow/schedules", null, ct);
+		return await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct) ?? new List<JsonElement>();
+	}
+
+	public async Task StopShadowScheduleAsync(Guid operationId, Guid scheduleId, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Delete, $"black-ops/operations/{operationId:D}/shadow/schedules/{scheduleId:D}", null, ct);
+	}
+
 	public async Task<JsonElement> RecordBlackOperationsShadowDnsAsync(Guid operationId, BlackOperationsShadowDnsRequest request, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, $"black-ops/operations/{operationId:D}/shadow/dns-snapshots", JsonContent.Create(request), ct);

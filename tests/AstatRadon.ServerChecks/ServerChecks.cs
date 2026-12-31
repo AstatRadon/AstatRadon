@@ -39,6 +39,16 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        var now = DateTimeOffset.Parse("2026-12-31T12:00:00Z");
+        var interval = TimeSpan.FromMinutes(15);
+        var expiry = now.AddDays(1);
+        if (!AstatRadon.Core.Tools.ShadowMonitorSchedule.IsValidConsent(now, expiry, interval) ||
+            AstatRadon.Core.Tools.ShadowMonitorSchedule.IsValidConsent(now, expiry, TimeSpan.FromMinutes(1)) ||
+            AstatRadon.Core.Tools.ShadowMonitorSchedule.IsValidConsent(now, now.AddDays(31), interval) ||
+            AstatRadon.Core.Tools.ShadowMonitorSchedule.Next(now, expiry, interval, 2) != now.AddMinutes(60) ||
+            AstatRadon.Core.Tools.ShadowMonitorSchedule.Next(now, now.AddMinutes(15), interval, 0) is not null ||
+            AstatRadon.Core.Tools.ShadowMonitorSchedule.Next(now, expiry, interval, -1) is not null)
+            throw new InvalidOperationException("SHADOW scheduling must enforce consent, expiry and bounded backoff.");
         foreach (var (json, expected, count) in new[]
         {
             ("""[{"id":123,"name_value":"*.example.org\nwww.example.org"}]""", true, 1),

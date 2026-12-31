@@ -330,6 +330,9 @@ $probe$;
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/dns';body='{"domain":"example.org","type":"A"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/shadow/history'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/shadow/schedules'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/shadow/schedules';body=(@{domain="example.org";type="A";intervalMinutes=15;expiresAt=[DateTimeOffset]::UtcNow.AddHours(1).ToString("O");confirmedExternalLookup=$true}|ConvertTo-Json -Compress)},
+        @{method='Delete';route='black-ops/operations/00000000-0000-0000-0000-000000000001/shadow/schedules/00000000-0000-0000-0000-000000000002'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/shadow/dns-snapshots';body='{"domain":"example.org","type":"A","confirmedExternalLookup":true}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/shadow/certificate-snapshots';body='{"domain":"example.org","confirmedExternalLookup":true}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/ioc/threatfox';body='{"ioc":"198.51.100.10","confirmedExternalLookup":true}'},
@@ -928,6 +931,17 @@ $probe$;
     $outOfScopeDns=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/dns") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org","type":"A"}'
     Assert-Status $outOfScopeDns 403 'BLACK OPS scoped DNS denies a valid public domain outside the active operation scope before making a provider request'
     $unconfirmedShadowDns=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/dns-snapshots") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org","type":"A","confirmedExternalLookup":false}'
+    $scheduleBody=@{domain='example.org';type='A';intervalMinutes=15;expiresAt=[DateTimeOffset]::UtcNow.AddHours(1).ToString('O');confirmedExternalLookup=$false} | ConvertTo-Json
+    $unconfirmedSchedule=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/schedules") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $scheduleBody
+    Assert-Status $unconfirmedSchedule 400 'SHADOW schedules require explicit consent'
+    $scheduleBody=(@{domain='example.org';type='A';intervalMinutes=15;expiresAt=[DateTimeOffset]::UtcNow.AddHours(1).ToString('O');confirmedExternalLookup=$true} | ConvertTo-Json)
+    $foreignSchedule=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/schedules") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $scheduleBody
+    Assert-Status $foreignSchedule 403 'SHADOW schedules require an active operation and an exact authorized domain'
+    $shortSchedule=(@{domain='example.org';type='A';intervalMinutes=1;expiresAt=[DateTimeOffset]::UtcNow.AddHours(1).ToString('O');confirmedExternalLookup=$true} | ConvertTo-Json)
+    $invalidSchedule=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/schedules") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $shortSchedule
+    Assert-Status $invalidSchedule 400 'SHADOW rejects excessive polling frequency'
+    $foreignSchedules=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/schedules") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    if($foreignSchedules.StatusCode -eq 200 -and $foreignSchedules.Content.Trim() -ne '[]'){throw 'Foreign SHADOW schedules exposed.'}
     Assert-Status $unconfirmedShadowDns 400 'ASTAT SHADOW requires explicit confirmation before a public DNS request'
     $outOfScopeShadowDns=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/dns-snapshots") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org","type":"A","confirmedExternalLookup":true}'
     Assert-Status $outOfScopeShadowDns 403 'ASTAT SHADOW denies DNS targets outside the active operation scope before a provider request'
@@ -935,6 +949,21 @@ $probe$;
     Assert-Status $unconfirmedShadowCertificate 400 'ASTAT SHADOW requires explicit confirmation before a public CT request'
     $outOfScopeShadowCertificate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/certificate-snapshots") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org","confirmedExternalLookup":true}'
     Assert-Status $outOfScopeShadowCertificate 403 'ASTAT SHADOW denies CT targets outside the active operation scope before a provider request'
+    $originalScope=Read-Sql "SELECT authorized_scope FROM astatradon.black_ops_operations WHERE id='$operationId'"
+    try {
+        Invoke-Sql "UPDATE astatradon.black_ops_operations SET authorized_scope=authorized_scope||';example.org' WHERE id='$operationId'"
+        $scheduleRequest=@{domain='example.org';type='TXT';intervalMinutes=15;expiresAt=[DateTimeOffset]::UtcNow.AddHours(1).ToString('O');confirmedExternalLookup=$true}|ConvertTo-Json
+        $createdSchedule=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/schedules") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $scheduleRequest
+        Assert-Status $createdSchedule 200 'SHADOW creates an explicitly approved scoped schedule'
+        $scheduleId=($createdSchedule.Content|ConvertFrom-Json).id
+        $schedules=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/shadow/schedules") -SkipCertificateCheck -Headers $outsiderHeaders)
+        if(@($schedules|Where-Object {$_.id -eq $scheduleId}).Count -ne 1){throw 'Schedule missing from authorized list.'}
+        $stopped=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/schedules/$scheduleId") -Method Delete -SkipCertificateCheck -Headers $outsiderHeaders
+        Assert-Status $stopped 204 'SHADOW schedule can be stopped'
+        if((Read-Sql "SELECT enabled FROM astatradon.black_ops_shadow_schedules WHERE id='$scheduleId'") -ne 'f'){throw 'Stopped schedule remains enabled.'}
+    } finally {
+        Invoke-Sql "UPDATE astatradon.black_ops_operations SET authorized_scope='$(($originalScope -replace "'","''"))' WHERE id='$operationId'"
+    }
     $nonmemberShadowHistory=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $nonmemberShadowHistory 403 'ASTAT SHADOW history is limited to assigned operation members'
     $invalidShadowType=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history?type=INVALID") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders

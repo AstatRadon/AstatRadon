@@ -37,11 +37,13 @@ builder.Services.AddHttpClient("IanaRdapBootstrap",client=>{client.Timeout=TimeS
 builder.Services.AddHttpClient("RdapRegistry",client=>{client.Timeout=TimeSpan.FromSeconds(8);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);client.DefaultRequestHeaders.Accept.ParseAdd("application/rdap+json");client.DefaultRequestHeaders.Accept.ParseAdd("application/json");}).ConfigurePrimaryHttpMessageHandler(()=>PublicRdapHttpHandler.CreateHandler());
 builder.Services.AddHttpClient("PublicDns",client=>{client.Timeout=TimeSpan.FromSeconds(6);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);client.DefaultRequestHeaders.Accept.ParseAdd("application/dns-json");}).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
 builder.Services.AddHttpClient("RipeStat",client=>{client.Timeout=TimeSpan.FromSeconds(10);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);client.DefaultRequestHeaders.Accept.ParseAdd("application/json");}).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
-var app = builder.Build();
 var connection = cfg.GetConnectionString("Accounts");
 await using var db = string.IsNullOrWhiteSpace(connection)
     ? null
     : NpgsqlDataSource.Create(DatabaseConnectionPolicy.Configure(connection, cfg["Database:MaxPoolSize"]));
+if (db is not null) builder.Services.AddSingleton(db);
+builder.Services.AddHostedService<ShadowMonitorWorker>();
+var app = builder.Build();
 static async Task<byte[]?> ReadBoundedResponseAsync(HttpContent content, int maxBytes, CancellationToken ct)
 {
     if (content.Headers.ContentLength is long length && length > maxBytes) return null;
@@ -747,6 +749,25 @@ if (args.Contains("--migrate"))
             observed_at timestamptz NOT NULL DEFAULT now());
         CREATE INDEX IF NOT EXISTS black_ops_shadow_ct_observations_history
             ON astatradon.black_ops_shadow_ct_observations(operation,observed_at DESC,id DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.black_ops_shadow_schedules (
+            id uuid PRIMARY KEY,
+            operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
+            actor uuid NOT NULL REFERENCES astatradon.accounts(id),
+            domain text NOT NULL CHECK(length(domain) BETWEEN 3 AND 253),
+            record_type text NOT NULL CHECK(record_type IN ('A','AAAA','CNAME','MX','NS','TXT')),
+            interval_minutes integer NOT NULL CHECK(interval_minutes BETWEEN 15 AND 1440),
+            consent_at timestamptz NOT NULL DEFAULT now(),
+            expires_at timestamptz NOT NULL,
+            next_at timestamptz NOT NULL DEFAULT now(),
+            enabled boolean NOT NULL DEFAULT true,
+            failures integer NOT NULL DEFAULT 0 CHECK(failures BETWEEN 0 AND 100),
+            lease_id uuid,
+            lease_until timestamptz,
+            CHECK(expires_at > consent_at AND expires_at <= consent_at + interval '30 days'),
+            CHECK((lease_id IS NULL) = (lease_until IS NULL)),
+            UNIQUE(operation,domain,record_type));
+        CREATE INDEX IF NOT EXISTS black_ops_shadow_schedules_due
+            ON astatradon.black_ops_shadow_schedules(next_at) WHERE enabled;
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_audit (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
@@ -4129,6 +4150,75 @@ static async Task<bool> LockShadowScopeAsync(NpgsqlConnection connection,NpgsqlT
     command.Parameters.AddWithValue(domain);
     return await command.ExecuteScalarAsync(ct) is Guid;
 }
+
+app.MapPost("/black-ops/operations/{operationId:guid}/shadow/schedules",async(Guid operationId,HttpContext ctx,BlackOperationsShadowScheduleRequest request,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var domain=request.Domain?.Trim().TrimEnd('.').ToLowerInvariant()??"";
+    var type=request.Type?.Trim().ToUpperInvariant()??"";
+    if(!request.ConfirmedExternalLookup || domain.Length is <3 or >253 || !domain.Contains('.') ||
+       domain.Split('.').Any(label=>label.Length is 0 or >63 || !Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant)) ||
+       Regex.IsMatch(domain,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant) ||
+       type is not ("A" or "AAAA" or "CNAME" or "MX" or "NS" or "TXT") ||
+       request.IntervalMinutes is <15 or >1440 ||
+       !AstatRadon.Core.Tools.ShadowMonitorSchedule.IsValidConsent(DateTimeOffset.UtcNow,request.ExpiresAt,TimeSpan.FromMinutes(request.IntervalMinutes)))
+        return Results.BadRequest(new{error="invalid_shadow_schedule"});
+    var actor=await SignedInAccountId(db,ctx,ct);
+    if(actor is null)return Results.Unauthorized();
+    if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"UseTools",ct))return Results.StatusCode(403);
+    await using var connection=await db.OpenConnectionAsync(ct);
+    await using var tx=await connection.BeginTransactionAsync(ct);
+    if(!await LockShadowScopeAsync(connection,tx,operationId,actor.Value,domain,ct))return Results.StatusCode(403);
+    var id=Guid.NewGuid();
+    await using(var insert=new NpgsqlCommand("""
+        INSERT INTO astatradon.black_ops_shadow_schedules(id,operation,actor,domain,record_type,interval_minutes,expires_at)
+        VALUES($1,$2,$3,$4,$5,$6,$7)
+        ON CONFLICT(operation,domain,record_type) DO UPDATE SET actor=EXCLUDED.actor,interval_minutes=EXCLUDED.interval_minutes,
+        consent_at=now(),expires_at=EXCLUDED.expires_at,next_at=now(),enabled=true,failures=0,lease_id=NULL,lease_until=NULL
+        RETURNING id
+        """,connection,tx)){
+        Add(insert,id,operationId,actor.Value,domain,type,request.IntervalMinutes,request.ExpiresAt.ToUniversalTime());
+        id=(Guid)(await insert.ExecuteScalarAsync(ct)??throw new InvalidOperationException());
+    }
+    await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'shadow_schedule_enabled',$3)",connection,tx)){
+        Add(audit,operationId,actor.Value,$"{domain} · {type} · {request.IntervalMinutes} min · until {request.ExpiresAt:O}");await audit.ExecuteNonQueryAsync(ct);
+    }
+    await tx.CommitAsync(ct);return Results.Ok(new{id});
+});
+
+app.MapGet("/black-ops/operations/{operationId:guid}/shadow/schedules",async(Guid operationId,HttpContext ctx,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+    if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"UseTools",ct))return Results.StatusCode(403);
+    await using var command=db.CreateCommand("""
+        SELECT s.id,s.domain,s.record_type,s.interval_minutes,s.expires_at,s.next_at,s.enabled,s.failures
+        FROM astatradon.black_ops_shadow_schedules s
+        JOIN astatradon.black_ops_operation_members m ON m.operation=s.operation AND m.account=$2
+        WHERE s.operation=$1 ORDER BY s.domain,s.record_type
+        """);
+    Add(command,operationId,actor.Value);
+    await using var reader=await command.ExecuteReaderAsync(ct);
+    var rows=new List<object>();
+    while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetGuid(0),domain=reader.GetString(1),type=reader.GetString(2),
+        intervalMinutes=reader.GetInt32(3),expiresAt=reader.GetDateTime(4),nextAt=reader.GetDateTime(5),enabled=reader.GetBoolean(6),failures=reader.GetInt32(7)});
+    ctx.Response.Headers.CacheControl="no-store";return Results.Ok(rows);
+});
+
+app.MapDelete("/black-ops/operations/{operationId:guid}/shadow/schedules/{scheduleId:guid}",async(Guid operationId,Guid scheduleId,HttpContext ctx,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+    if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"UseTools",ct))return Results.StatusCode(403);
+    await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+    await using(var stop=new NpgsqlCommand("""
+        UPDATE astatradon.black_ops_shadow_schedules s SET enabled=false,lease_id=NULL,lease_until=NULL
+        WHERE s.id=$1 AND s.operation=$2 AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members m WHERE m.operation=$2 AND m.account=$3)
+        """,connection,tx)){
+        Add(stop,scheduleId,operationId,actor.Value);if(await stop.ExecuteNonQueryAsync(ct)==0)return Results.StatusCode(404);
+    }
+    await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'shadow_schedule_stopped',$3)",connection,tx)){
+        Add(audit,operationId,actor.Value,scheduleId.ToString());await audit.ExecuteNonQueryAsync(ct);
+    }
+    await tx.CommitAsync(ct);return Results.NoContent();
+});
 
 app.MapPost("/black-ops/operations/{operationId:guid}/shadow/dns-snapshots",async(Guid operationId,HttpContext ctx,BlackOperationsShadowDnsRequest request,IHttpClientFactory clients,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);

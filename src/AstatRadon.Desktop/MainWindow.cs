@@ -9426,6 +9426,41 @@ try {
                         row.Children.Add(reconTypeInput);
                         var shadowOutput = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, MaxWidth = 900, Text = "ASTAT SHADOW: DNS и Certificate Transparency доступны по запросу. Для DNS можно отдельно запустить ограниченную серию на время работы раздела." };
                         row.Children.Add(shadowOutput);
+                        row.Children.Add(Button("Включить серверный мониторинг DNS", async () =>
+                        {
+                            var domain = reconDomainInput.Text.Trim();
+                            if (reconTypeInput.SelectedItem is not ComboBoxItem selected || selected.Tag is not string dnsType || string.IsNullOrWhiteSpace(domain))
+                            { status.Text = "Введите точный домен и выберите тип DNS."; return; }
+                            var consent = await new ContentDialog { RequestedTheme = ElementTheme.Dark,
+                                Title = "Включить мониторинг на 24 часа?",
+                                Content = $"Сервер будет запрашивать Cloudflare DNS для {domain} · {dnsType} каждые 15 минут, даже после закрытия приложения. Изменения сохраняются в операции. Мониторинг можно остановить в этом разделе.",
+                                PrimaryButtonText = "Включить", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot }.ShowAsync();
+                            if (consent != ContentDialogResult.Primary) return;
+                            try
+                            {
+                                await account.EnableShadowScheduleAsync(operation.Id, new BlackOperationsShadowScheduleRequest(domain, dnsType, 15, DateTimeOffset.UtcNow.AddDays(1), true));
+                                status.Text = "Серверный мониторинг включён на 24 часа.";
+                            }
+                            catch (Exception ex) { status.Text = "Не удалось включить мониторинг: " + Explain(ex); }
+                        }));
+                        row.Children.Add(Button("Показать и остановить мониторинг DNS", async () =>
+                        {
+                            try
+                            {
+                                var schedules = await account.GetShadowSchedulesAsync(operation.Id);
+                                if (schedules.Count == 0) { shadowOutput.Text = "Расписаний нет."; return; }
+                                var labels = schedules.Select(s => $"{s.GetProperty("domain").GetString()} · {s.GetProperty("type").GetString()} · {(s.GetProperty("enabled").GetBoolean() ? "включён" : "остановлен")}").ToArray();
+                                var list = new ComboBox { RequestedTheme = ElementTheme.Dark, ItemsSource = labels, SelectedIndex = 0, MinWidth = 280 };
+                                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Расписания SHADOW", Content = list,
+                                    PrimaryButtonText = "Остановить выбранное", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                                if (await dialog.ShowAsync() == ContentDialogResult.Primary && list.SelectedIndex >= 0)
+                                {
+                                    await account.StopShadowScheduleAsync(operation.Id, schedules[list.SelectedIndex].GetProperty("id").GetGuid());
+                                    status.Text = "Мониторинг остановлен.";
+                                }
+                            }
+                            catch (Exception ex) { status.Text = "Ошибка расписания: " + Explain(ex); }
+                        }));
                         row.Children.Add(Button("Запустить серию DNS-снимков", async () =>
                         {
                             if (shadowSessionCts is not null) { status.Text = "Серия уже выполняется."; return; }

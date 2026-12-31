@@ -4,7 +4,7 @@ namespace AstatRadon.Core.Tools;
 public static class ShadowObservationSeries
 {
     public const int MaximumObservations = 4;
-    public static readonly TimeSpan Interval = TimeSpan.FromMinutes(15);
+    public static readonly TimeSpan Interval = ShadowMonitorSchedule.MinimumInterval;
 
     public static async Task RunAsync(Func<int, CancellationToken, Task> observe,
         CancellationToken cancellation, Func<TimeSpan, CancellationToken, Task>? delay = null)
