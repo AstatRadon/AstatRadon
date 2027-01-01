@@ -59,6 +59,25 @@ public static class CerberusObservationReport
             summary, 1, "lead", report.SourceSha256.ToLowerInvariant());
     }
 
+    public static bool VerifyExport(string json, CerberusObservationSummary report)
+    {
+        if (json is null || System.Text.Encoding.UTF8.GetByteCount(json) > BoundedJsonReader.MaximumExportBytes) return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(json, new() { MaxDepth = 16 });
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root) ||
+                !root.TryGetProperty("exportedAtUtc", out var time) || time.ValueKind != JsonValueKind.String ||
+                !time.TryGetDateTimeOffset(out var stamp) || stamp == default || stamp.Offset != TimeSpan.Zero)
+                return false;
+            var expected = System.Text.Json.Nodes.JsonNode.Parse(ExportJson(report, stamp));
+            return System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(json), expected);
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
     public static string ExportJson(CerberusObservationSummary report, DateTimeOffset exportedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(report);

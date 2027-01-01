@@ -4050,6 +4050,12 @@ try
         var summary = await CerberusObservationReport.ReadAsync(reportStream);
         using var export = System.Text.Json.JsonDocument.Parse(CerberusObservationReport.ExportJson(summary, DateTimeOffset.UnixEpoch));
         var exported = export.RootElement;
+        var exportedJson = export.RootElement.GetRawText();
+        Check(CerberusObservationReport.VerifyExport(exportedJson, summary) &&
+            !CerberusObservationReport.VerifyExport(exportedJson.Replace("astatradon.cerberus.summary.v1", "modified"), summary) &&
+            !CerberusObservationReport.VerifyExport(exportedJson, summary with { Events = summary.Events + 1 }),
+            "CERBERUS verifies exported summary against imported observations");
+
         Check(exported.GetProperty("schema").GetString() == "astatradon.cerberus.summary.v1" &&
             !exported.GetProperty("provenanceVerified").GetBoolean() &&
             exported.GetProperty("omittedTimelineEvents").GetInt32() == 0 &&

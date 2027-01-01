@@ -3848,7 +3848,15 @@ public sealed class MainWindow : Window
             InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
             var file = await picker.PickSaveFileAsync();
             if (file is null) return;
-            await FileIO.WriteTextAsync(file, CerberusObservationReport.ExportJson(report, DateTimeOffset.UtcNow));
+            var json = CerberusObservationReport.ExportJson(report, DateTimeOffset.UtcNow);
+            await FileIO.WriteTextAsync(file, json);
+            using var source = await file.OpenStreamForReadAsync();
+            var saved = await BoundedJsonReader.ReadAsync(source);
+            if (!CerberusObservationReport.VerifyExport(saved, report))
+            {
+                status.Text = "Проверка сохранённой сводки CERBERUS не пройдена.";
+                return;
+            }
             status.Text = "Сводка CERBERUS сохранена локально. Поля data и имя файла не включены.";
         }));
         resultActions.Children.Add(Button("CERBERUS в расследование", async () =>
