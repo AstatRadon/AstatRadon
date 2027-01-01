@@ -9084,7 +9084,11 @@ try {
                                 if (file is not null)
                                 {
                                     await FileIO.WriteTextAsync(file, json);
-                                    status.Text = "Локальный отчёт проверки сохранён. Он содержит вставленный ответ и выбранные ID.";
+                                    using var source = await file.OpenStreamForReadAsync();
+                                    var saved = await BoundedJsonReader.ReadAsync(source, maximumBytes: 4_000_000);
+                                    status.Text = saved == json && TacticalReviewReport.Verify(saved)
+                                        ? "Локальный отчёт сохранён и проверен. Он содержит вставленный ответ и выбранные ID."
+                                        : "Проверка сохранённого отчёта не пройдена.";
                                 }
                             }
                         }
