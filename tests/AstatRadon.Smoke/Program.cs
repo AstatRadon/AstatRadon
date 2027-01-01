@@ -2577,6 +2577,21 @@ using (var eventCancellation = new CancellationTokenSource())
         "Workflow timeout retries the identical request identifier");
 }
 
+{
+    var bodies = new List<string>();
+    using var http = new HttpClient(new DelegateHttpMessageHandler(async (request, _) =>
+    {
+        bodies.Add(await request.Content!.ReadAsStringAsync());
+        return new HttpResponseMessage(bodies.Count == 1 ? System.Net.HttpStatusCode.BadGateway : System.Net.HttpStatusCode.OK)
+            { Content = new StringContent("{}") };
+    }));
+    var client = new AccountClient(http);
+    client.Configure("https://astatradon.online");
+    client.Restore(new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddMinutes(5)));
+    await client.CreateBlackOperationsTaskTemplateAsync(Guid.NewGuid(), "evidence_intake_v1");
+    Check(bodies.Count == 2 && bodies[0] == bodies[1], "Workflow gateway retry preserves the request identifier");
+}
+
 foreach (var deniedStatus in new[] { System.Net.HttpStatusCode.Unauthorized, System.Net.HttpStatusCode.Forbidden })
 {
     int requests = 0, denied = 0;

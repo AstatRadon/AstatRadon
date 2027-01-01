@@ -4975,3 +4975,5 @@ Desktop now verifies dependency and independent-review receipts for all nine reg
 Workflow creation accepts an optional request ID. The server stores the receipt with the tasks in one transaction and returns it on a matching retry. Desktop retries a lost HTTP response once with the same ID. Conflicting reuse is rejected. Integration regression added.
 
 Workflow creation also retries an HTTP client timeout once with the same request ID, provided the caller has not cancelled. Added a simulated timeout regression. Infrastructure release build passed.
+
+Workflow creation retries gateway 502/503/504 responses once using the same request ID. Added a simulated gateway regression. Infrastructure release build passed.

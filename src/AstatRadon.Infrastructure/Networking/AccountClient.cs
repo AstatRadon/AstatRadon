@@ -956,7 +956,12 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 					$"black-ops/operations/{operationId:D}/task-templates", JsonContent.Create(request), ct);
 				return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 			}
-			catch (OperationCanceledException) when (attempt == 0 && !ct.IsCancellationRequested)
+			catch (AccountApiException ex) when (attempt == 0 && !ct.IsCancellationRequested &&
+                ex.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout)
+            {
+                // A gateway can fail after the server committed the request.
+            }
+            catch (OperationCanceledException) when (attempt == 0 && !ct.IsCancellationRequested)
 			{
 				// HttpClient timeout may occur after the server committed the workflow.
 			}
