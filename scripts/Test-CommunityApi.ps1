@@ -2146,12 +2146,12 @@ END
     } finally {
         Invoke-Sql "UPDATE astatradon.black_ops_operation_materials SET review_status='accepted' WHERE id='$materialId';"
     }
-    Invoke-Sql "UPDATE astatradon.black_ops_material_custody SET detail='Modified final report fixture' WHERE material='$materialId' AND sequence_no=1;"
+    Invoke-Sql "BEGIN; ALTER TABLE astatradon.black_ops_material_custody DISABLE TRIGGER black_ops_material_custody_immutable_rows; UPDATE astatradon.black_ops_material_custody SET detail=detail || ' (modified final fixture)' WHERE material='$materialId' AND sequence_no=1; ALTER TABLE astatradon.black_ops_material_custody ENABLE TRIGGER black_ops_material_custody_immutable_rows; COMMIT;"
     try {
         $brokenCustodyFinal=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'closed' 'Verify final material custody before closure')
         Assert-Status $brokenCustodyFinal 409 'Closure rejects a cited material with a damaged custody history'
     } finally {
-        Invoke-Sql "UPDATE astatradon.black_ops_material_custody SET detail='$($initialCustody.events[0].detail.Replace("'","''"))' WHERE material='$materialId' AND sequence_no=1;"
+        Invoke-Sql "BEGIN; ALTER TABLE astatradon.black_ops_material_custody DISABLE TRIGGER black_ops_material_custody_immutable_rows; UPDATE astatradon.black_ops_material_custody SET detail=replace(detail,' (modified final fixture)','') WHERE material='$materialId' AND sequence_no=1; ALTER TABLE astatradon.black_ops_material_custody ENABLE TRIGGER black_ops_material_custody_immutable_rows; COMMIT;"
     }
     $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
     $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'closed' 'Complete the integration transition')
