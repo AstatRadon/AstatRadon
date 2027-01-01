@@ -956,6 +956,10 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 					$"black-ops/operations/{operationId:D}/task-templates", JsonContent.Create(request), ct);
 				return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 			}
+			catch (OperationCanceledException) when (attempt == 0 && !ct.IsCancellationRequested)
+			{
+				// HttpClient timeout may occur after the server committed the workflow.
+			}
 			catch (HttpRequestException ex) when (attempt == 0 && ex.StatusCode is null && !ct.IsCancellationRequested)
 			{
 				// Retry a lost response using the same server-side receipt identifier.

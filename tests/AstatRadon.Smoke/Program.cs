@@ -2559,6 +2559,24 @@ using (var eventCancellation = new CancellationTokenSource())
     Check(eventListener.IsCompletedSuccessfully, "Nexus event-stream cancellation during reconnect backoff completes cleanly");
 }
 
+{
+    var bodies = new List<string>();
+    using var http = new HttpClient(new DelegateHttpMessageHandler(async (request, _) =>
+    {
+        bodies.Add(await request.Content!.ReadAsStringAsync());
+        if (bodies.Count == 1) throw new TaskCanceledException("Simulated timeout");
+        return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("{\"tasks\":[]}") };
+    }));
+    var client = new AccountClient(http);
+    client.Configure("https://astatradon.online");
+    client.Restore(new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddMinutes(5)));
+    await client.CreateBlackOperationsTaskTemplateAsync(Guid.NewGuid(), "evidence_intake_v1");
+    using var requestBody = JsonDocument.Parse(bodies[0]);
+    Check(bodies.Count == 2 && bodies[0] == bodies[1] &&
+        requestBody.RootElement.GetProperty("requestId").GetGuid() != Guid.Empty,
+        "Workflow timeout retries the identical request identifier");
+}
+
 foreach (var deniedStatus in new[] { System.Net.HttpStatusCode.Unauthorized, System.Net.HttpStatusCode.Forbidden })
 {
     int requests = 0, denied = 0;
