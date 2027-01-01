@@ -12,6 +12,7 @@ public sealed record ImageMetadataReport(int SchemaVersion, string Format, long 
     public int? ChunkCount { get; init; }
     public bool? HasEnd { get; init; }
     public int? TrailingBytes { get; init; }
+    public PngTextKeyword[] TextKeywords { get; init; } = [];
     public PngMetadataChunk[] MetadataLocations { get; init; } = [];
 
     public IReadOnlyDictionary<string, string> ExifFields { get; init; } = new Dictionary<string, string>();
@@ -34,7 +35,7 @@ public sealed record ImageMetadataReport(int SchemaVersion, string Format, long 
             {
                 BitDepth = png.BitDepth, ColorType = png.ColorType, ChunkCount = png.ChunkCount,
                 HasEnd = png.HasEnd, TrailingBytes = png.TrailingBytes,
-                MetadataLocations = png.MetadataLocations.ToArray()
+                MetadataLocations = png.MetadataLocations.ToArray(), TextKeywords = png.TextKeywords.ToArray()
             };
         }
         var dimensions = JpegExifInspector.ReadFrameDimensions(bytes);

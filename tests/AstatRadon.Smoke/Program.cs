@@ -2993,6 +2993,12 @@ Check(pngStructure.Width == 1 && pngStructure.Height == 1 && pngStructure.HasEnd
 Check(pngStructure.StructureWarnings.Count == 0, "Valid PNG has no structural warnings");
 var pngWithMetadata = pngFixture[..^12].Concat(new byte[] { 0, 0, 0, 1, 116, 69, 88, 116, 65, 0, 0, 0, 0 }).Concat(pngFixture[^12..]).ToArray();
 var metadataLocation = PngStructureInspector.Inspect(pngWithMetadata).MetadataLocations.Single();
+var keywordReport = ImageMetadataReport.Inspect("sample.png", pngWithMetadata);
+Check(keywordReport.TextKeywords.Single().Keyword == null && !keywordReport.TextKeywords.Single().Valid,
+    "PNG JSON flags missing text keyword");
+var validKeywordPng = pngFixture[..^12].Concat(new byte[] { 0,0,0,2,116,69,88,116,65,0,0,0,0,0 }).Concat(pngFixture[^12..]).ToArray();
+var validKeyword = PngStructureInspector.Inspect(validKeywordPng).TextKeywords.Single();
+Check(validKeyword.Valid && validKeyword.Keyword == "A", "PNG reads text keyword without decompressing content");
 var imageReport = ImageMetadataReport.Inspect("sample.png", pngFixture);
 using (var imageJson = JsonDocument.Parse(imageReport.ExportJson()))
 {
