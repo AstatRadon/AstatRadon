@@ -2174,6 +2174,18 @@ Check(eligibleMatrixNodes.SetEquals([matrixA, matrixB]) &&
       MatrixPathFinder.EligibleNodes([new(matrixA, "fact", "accepted"), new(matrixB, "hypothesis", "accepted")], true).SetEquals([matrixA]),
     "Target Matrix excludes rejected nodes in all path modes");
 var rejectedShortcut = new MatrixConnection(Guid.NewGuid(), matrixA, matrixC, "hypothesis", "rejected");
+MatrixExportNode[] exportNodes = [new(matrixA, "A", "domain", "fact", "accepted", "source A"), new(matrixB, "B", "domain", "fact", "accepted", "source B")];
+MatrixExportEdge[] exportEdges = [new(matrixEdges[0].Id, matrixA, matrixB, "related", "fact", "accepted", 4)];
+using (var exportedMatrix = JsonDocument.Parse(MatrixPathExport.Create(matrixD, exportNodes, exportEdges, true, DateTimeOffset.UtcNow)))
+{
+    Check(exportedMatrix.RootElement.GetProperty("pathSha256").GetString()?.Length == 64 &&
+          exportedMatrix.RootElement.GetProperty("nodes").GetArrayLength() == 2,
+        "Target Matrix exports attributed path data with SHA-256");
+}
+bool invalidMatrixExportRejected = false;
+try { MatrixPathExport.Create(matrixD, exportNodes, [exportEdges[0] with { To = matrixC }], true, DateTimeOffset.UtcNow); }
+catch (ArgumentException) { invalidMatrixExportRejected = true; }
+Check(invalidMatrixExportRejected, "Target Matrix export rejects disconnected paths");
 Check(MatrixPathFinder.Find(matrixNodes, matrixEdges.Append(rejectedShortcut).ToArray(), matrixA, matrixC, false)?.All(e => e.Id != rejectedShortcut.Id) == true &&
       MatrixPathFinder.Find(matrixNodes, [rejectedShortcut], matrixA, matrixC, false) is null,
     "Target Matrix excludes rejected links even when hypotheses are included");

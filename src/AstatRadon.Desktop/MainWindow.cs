@@ -9786,6 +9786,7 @@ try {
                         nodeSearch.TextChanged += (_, _) => PopulatePathChoices(nodeSearch.Text.Trim());
                         var factsOnly = new CheckBox { Content = "Только принятые факты", IsChecked = true };
                         var pathOutput = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) };
+                        string? pathExport = null;
                         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pathStart, "Начальный узел пути");
                         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pathEnd, "Конечный узел пути");
                         Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(pathOutput, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
@@ -9793,6 +9794,7 @@ try {
                         if (entities.Length > 200) row.Children.Add(new TextBlock { Text = "Поиск показывает до 200 совпадений. Уточните название или тип узла.", TextWrapping = TextWrapping.Wrap });
                         row.Children.Add(Button("Найти направленный путь", () =>
                         {
+                            pathExport = null;
                             if (pathStart.SelectedItem is not ComboBoxItem { Tag: Guid start } || pathEnd.SelectedItem is not ComboBoxItem { Tag: Guid end })
                             { pathOutput.Text = "Выберите оба узла."; return; }
                             bool strict = factsOnly.IsChecked == true;
@@ -9801,6 +9803,19 @@ try {
                                 .Select(e => new MatrixConnection(EntityId(e), e.GetProperty("fromEntity").GetGuid(), e.GetProperty("toEntity").GetGuid(), EntityText(e, "classification"), EntityText(e, "reviewStatus"))).ToArray();
                             var path = MatrixPathFinder.Find(eligible, edges, start, end, strict);
                             if (path is null) { pathOutput.Text = "Подходящий путь в загруженных данных не найден."; FocusGraph(null); return; }
+                            var pathNodeIds = path.Select(e => e.To).Prepend(start).ToArray();
+                            var nodeLookup = entities.ToDictionary(EntityId);
+                            var linkLookup = links.ToDictionary(EntityId);
+                            pathExport = MatrixPathExport.Create(operation.Id, pathNodeIds.Select(id =>
+                            {
+                                var node = nodeLookup[id];
+                                return new MatrixExportNode(id, EntityText(node, "label"), EntityText(node, "kind"), EntityText(node, "classification"), EntityText(node, "reviewStatus"), EntityText(node, "sourceReference"));
+                            }).ToArray(), path.Select(edge =>
+                            {
+                                var link = linkLookup[edge.Id];
+                                var confidence = link.TryGetProperty("confidence", out var value) && value.TryGetInt32(out var score) ? score : 0;
+                                return new MatrixExportEdge(edge.Id, edge.From, edge.To, EntityText(link, "relation"), edge.Classification, edge.ReviewStatus, confidence);
+                            }).ToArray(), strict, DateTimeOffset.UtcNow);
                             pathOutput.Text = path.Count == 0 ? labels[start] : string.Join("\n", path.Select(e => $"{labels[e.From]} → {labels[e.To]}"));
                             if (path.Any(e => !nodePositions.ContainsKey(e.From) || !nodePositions.ContainsKey(e.To)))
                                 pathOutput.Text += "\nЧасть пути находится за пределами отображаемых 60 узлов.";
@@ -9811,6 +9826,21 @@ try {
                             foreach (var node in graphNodes) node.Value.Opacity = pathNodes.Contains(node.Key) ? 1 : 0.3;
                         }));
                         row.Children.Add(pathOutput);
+                        row.Children.Add(Button("Экспортировать найденный путь JSON", async () =>
+                        {
+                            if (pathExport is null) { pathOutput.Text = "Сначала найдите путь."; return; }
+                            try
+                            {
+                                var picker = new FileSavePicker { SuggestedFileName = "astat-matrix-path" };
+                                picker.FileTypeChoices.Add("JSON файл", [".json"]);
+                                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                var destination = await picker.PickSaveFileAsync();
+                                if (destination is null) return;
+                                await FileIO.WriteTextAsync(destination, pathExport);
+                                pathOutput.Text += "\nПуть сохранён локально. SHA-256 относится к данным пути; экспорт содержит источники узлов.";
+                            }
+                            catch (Exception ex) { pathOutput.Text += "\nОшибка экспорта: " + Explain(ex); }
+                        }));
                         row.Children.Add(Button("Показать весь граф", () => { FocusGraph(null); selectedNode.Text = "Выберите узел графа для просмотра деталей."; }));
                         if (entities.Length > 60) row.Children.Add(new TextBlock { Text = $"Граф показывает первые 60 из {entities.Length} сущностей, чтобы сохранить отзывчивость интерфейса.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
                     }
