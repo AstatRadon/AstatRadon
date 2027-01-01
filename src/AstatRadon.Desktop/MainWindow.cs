@@ -9729,6 +9729,7 @@ try {
                                     return $"{s.GetProperty("domain").GetString()} · {s.GetProperty("type").GetString()} · {(s.GetProperty("enabled").GetBoolean() ? "включён" : "остановлен")} · {result ?? "ожидает"} · {checkedAt ?? "—"}";
                                 }).ToArray();
                                 var list = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), ItemsSource = labels, SelectedIndex = 0, MinWidth = 280 };
+                                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(list, "Расписание мониторинга SHADOW");
                                 var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Расписания SHADOW", Content = list,
                                     PrimaryButtonText = "Остановить выбранное", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
                                 if (await dialog.ShowAsync() == ContentDialogResult.Primary && list.SelectedIndex >= 0)
