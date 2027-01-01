@@ -942,9 +942,12 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await CreateWorkflowWithReceiptAsync(operationId, new { templateId }, ct);
 	}
 
-	private async Task<JsonElement> CreateWorkflowWithReceiptAsync<T>(Guid operationId, T payload, CancellationToken ct)
+	public Task<JsonElement> SubmitCustomWorkflowAsync(Guid operationId, AstatRadon.Core.Tools.CustomWorkflowStep[] steps, Guid requestId, CancellationToken ct = default)
+        => CreateWorkflowWithReceiptAsync(operationId, new { templateId = "custom_v1", steps }, ct, requestId);
+
+    private async Task<JsonElement> CreateWorkflowWithReceiptAsync<T>(Guid operationId, T payload, CancellationToken ct, Guid? existingRequestId = null)
 	{
-		var requestId = Guid.NewGuid();
+		var requestId = existingRequestId ?? Guid.NewGuid();
 		var body = JsonSerializer.SerializeToElement(payload);
 		var request = new Dictionary<string, object?> { ["requestId"] = requestId };
 		foreach (var property in body.EnumerateObject()) request[property.Name] = property.Value;

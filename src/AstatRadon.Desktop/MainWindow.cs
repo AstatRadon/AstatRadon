@@ -11765,7 +11765,34 @@ try {
                             };
                             if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
                             var steps = draft.ToArray();
-                            var receipt = await account.CreateCustomWorkflowAsync(operation.Id, steps!);
+                            var requestId = Guid.NewGuid();
+                            JsonElement receipt;
+                            while (true)
+                            {
+                                try
+                                {
+                                    receipt = await account.SubmitCustomWorkflowAsync(operation.Id, steps!, requestId);
+                                    break;
+                                }
+                                catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+                                {
+                                    var retry = new ContentDialog
+                                    {
+                                        RequestedTheme = ElementTheme.Dark,
+                                        Title = "Ответ сервера не получен",
+                                        Content = "Процесс мог быть создан. Повтор с тем же идентификатором безопасно запросит результат. " + Explain(ex),
+                                        PrimaryButtonText = "Повторить запрос",
+                                        CloseButtonText = "Закрыть",
+                                        XamlRoot = Content.XamlRoot
+                                    };
+                                    if (await retry.ShowAsync() != ContentDialogResult.Primary)
+                                    {
+                                        status.Text = $"Проверьте список задач перед созданием нового процесса. Запрос {requestId:D}.";
+                                        await LoadOperations();
+                                        return;
+                                    }
+                                }
+                            }
                             if (!WorkflowCreationReceipt.MatchesCustom(receipt, steps!))
                             {
                                 await LoadOperations();
