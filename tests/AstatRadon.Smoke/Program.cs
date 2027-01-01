@@ -3394,6 +3394,10 @@ foreach (var (bytes, expected) in new (byte[], string)[] {
     catch (ArgumentException ex) { Check(ex.Message.Contains(expected), "HYDRA import reports the correct validation error"); }
 }
 var customHydraDefinition = HydraScenarioDefinition.ParseJson(customHydraJson);
+bool controlHydraRejected = false;
+try { _ = HydraScenarioDefinition.Validate(customHydraDefinition with { Name = "Scenario\nInjected" }); }
+catch (ArgumentException) { controlHydraRejected = true; }
+Check(controlHydraRejected, "HYDRA rejects control characters in scenario names");
 using (var canceledHydra = new MemoryStream([1, 2, 3]))
 {
     using var hydraCancellation = new CancellationTokenSource();

@@ -47,7 +47,7 @@ public sealed record HydraScenarioDefinition(string Name, IReadOnlyList<RedTeamT
     {
         ArgumentNullException.ThrowIfNull(definition);
         var name = definition.Name?.Trim() ?? string.Empty;
-        if (name.Length is < 1 or > 100)
+        if (name.Length is < 1 or > 100 || definition.Name?.Any(char.IsControl) == true)
             throw new ArgumentException("HYDRA scenario name must contain 1 to 100 characters.", nameof(definition));
         if (definition.Steps is null || definition.Steps.Count is < 2 or > 12)
             throw new ArgumentException("HYDRA scenarios must contain 2 to 12 discussion steps.", nameof(definition));
@@ -63,7 +63,8 @@ public sealed record HydraScenarioDefinition(string Name, IReadOnlyList<RedTeamT
                 throw new ArgumentException("Each HYDRA step requires a unique MITRE technique ID such as T1566.", nameof(definition));
             if (string.IsNullOrWhiteSpace(step.TechniqueName) || step.TechniqueName.Trim().Length > 120 ||
                 string.IsNullOrWhiteSpace(step.SyntheticEvent) || step.SyntheticEvent.Trim().Length > 400 ||
-                string.IsNullOrWhiteSpace(step.ReviewPrompt) || step.ReviewPrompt.Trim().Length > 400)
+                string.IsNullOrWhiteSpace(step.ReviewPrompt) || step.ReviewPrompt.Trim().Length > 400 ||
+                step.TechniqueName.Any(char.IsControl) || step.SyntheticEvent.Any(char.IsControl) || step.ReviewPrompt.Any(char.IsControl))
                 throw new ArgumentException("Название шага должно содержать 1–120 символов, событие и вопрос — 1–400.", nameof(definition));
 
             steps.Add(new(techniqueId.ToUpperInvariant(), step.TechniqueName.Trim(), step.SyntheticEvent.Trim(), step.ReviewPrompt.Trim()));
