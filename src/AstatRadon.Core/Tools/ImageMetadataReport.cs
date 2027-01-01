@@ -15,6 +15,7 @@ public sealed record ImageMetadataReport(int SchemaVersion, string Format, long 
     public PngTextKeyword[] TextKeywords { get; init; } = [];
     public PngMetadataChunk[] MetadataLocations { get; init; } = [];
 
+    public ExifTimestamp[] ExifTimestamps { get; init; } = [];
     public IReadOnlyDictionary<string, string> ExifFields { get; init; } = new Dictionary<string, string>();
 
     public const int MaximumBytes = 20 * 1024 * 1024;
@@ -43,7 +44,7 @@ public sealed record ImageMetadataReport(int SchemaVersion, string Format, long 
         var summary = JpegExifInspector.InspectJpegExif("image", bytes, fields);
         cancellationToken.ThrowIfCancellationRequested();
         return new(1, "JPEG", bytes.Length, hash, dimensions?.Width, dimensions?.Height, null,
-            [], [], summary) { ExifFields = fields };
+            [], [], summary) { ExifFields = fields, ExifTimestamps = ExifTimestampReader.Read(fields) };
     }
 
     /// <summary>Compares an exported report with a fresh inspection of the supplied image.</summary>

@@ -3061,6 +3061,17 @@ var exifJpeg = new byte[] { 0xFF, 0xD8, 0xFF, 0xE1, 0, 52, 0x45, 0x78, 0x69, 0x6
 var changedImage = ImageMetadataComparison.Compare(exifJpeg, pngFixture);
 Check(!changedImage.SameBytes && changedImage.Changes.Any(c => c.Field == "Format"),
     "Image comparison identifies format changes");
+var exifTimes = ExifTimestampReader.Read(new Dictionary<string, string>
+{
+    ["9003"] = "2026:12:01 12:30:45", ["9011"] = "+02:00", ["9291"] = "125",
+    ["9004"] = "2026:12:01 12:30:45", ["9012"] = "+99:00",
+    ["0132"] = "2026:12:01 12:30:45"
+});
+Check(exifTimes.Single(t => t.Tag == "9003").InstantUtc == new DateTimeOffset(2026, 12, 1, 10, 30, 45, 125, TimeSpan.Zero),
+    "EXIF timestamp applies explicit offset and subseconds");
+Check(exifTimes.Single(t => t.Tag == "0132").InstantUtc is null &&
+      exifTimes.Single(t => t.Tag == "9004").Warning is not null,
+    "EXIF timestamps never assume a timezone and flag invalid offsets");
 var structuredExif = ImageMetadataReport.Inspect("private-name.jpg", exifJpeg);
 Check(structuredExif.ExifFields["A002"] == "1920" &&
       structuredExif.ExifFields["GPSPresent"] == "false" &&

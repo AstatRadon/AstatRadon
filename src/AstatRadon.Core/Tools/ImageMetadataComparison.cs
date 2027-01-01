@@ -33,6 +33,12 @@ public sealed record ImageMetadataComparison(int SchemaVersion, string PreviousS
                 fields[$"PNG text {i + 1} valid"] = keyword.Valid.ToString();
             }
             foreach (var warning in report.Warnings) fields["Warning: " + warning] = "present";
+            foreach (var timestamp in report.ExifTimestamps)
+            {
+                fields["EXIF local time " + timestamp.Tag] = timestamp.LocalTime ?? "";
+                fields["EXIF UTC " + timestamp.Tag] = timestamp.InstantUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+                fields["EXIF time warning " + timestamp.Tag] = timestamp.Warning ?? "";
+            }
             foreach (var field in report.ExifFields) fields["EXIF " + field.Key] = field.Value;
             return fields;
         }
