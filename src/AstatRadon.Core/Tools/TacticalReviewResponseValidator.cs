@@ -8,7 +8,11 @@ public sealed record TacticalReviewResponseCheck(
     string[] MissingSections,
     Guid[] CitedRecordIds,
     Guid[] UnknownRecordIds,
-    Guid[] UncitedRecordIds);
+    Guid[] UncitedRecordIds)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? RepeatedSections { get; init; }
+}
 
 /// <summary>Checks only response shape and cited record IDs. It does not assess truth or evidence quality.</summary>
 public static class TacticalReviewResponseValidator
@@ -78,6 +82,8 @@ public static class TacticalReviewResponseValidator
             throw new ArgumentException("Supply 1 to 25 non-empty record IDs from the selected review set.", nameof(allowedRecordIds));
 
         var presentSections = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenHeadings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var repeatedHeadings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var recordReviewLines = new List<string>();
         string? currentSection = null;
         foreach (var line in response.Split('\n'))
@@ -85,7 +91,12 @@ public static class TacticalReviewResponseValidator
             var trimmed = line.Trim();
             var heading = trimmed.TrimStart('#').Trim().TrimEnd(':').Trim();
             var required = RequiredSections.FirstOrDefault(section => string.Equals(section, heading, StringComparison.OrdinalIgnoreCase));
-            if (required is not null) { currentSection = required; continue; }
+            if (required is not null)
+            {
+                if (!seenHeadings.Add(required)) repeatedHeadings.Add(required);
+                currentSection = required;
+                continue;
+            }
             if (trimmed.StartsWith('#')) { currentSection = null; continue; }
             if (currentSection is not null && trimmed.Any(char.IsLetterOrDigit))
             {
@@ -107,11 +118,11 @@ public static class TacticalReviewResponseValidator
         var missing = RequiredSections.Where(section => !presentSections.Contains(section)).ToArray();
 
         return new TacticalReviewResponseCheck(
-            missing.Length == 0 && unknown.Length == 0 && uncited.Length == 0,
+            missing.Length == 0 && unknown.Length == 0 && uncited.Length == 0 && repeatedHeadings.Count == 0,
             response.Length,
             missing,
             cited,
             unknown,
-            uncited);
+            uncited) { RepeatedSections = repeatedHeadings.Count == 0 ? null : RequiredSections.Where(repeatedHeadings.Contains).ToArray() };
     }
 }

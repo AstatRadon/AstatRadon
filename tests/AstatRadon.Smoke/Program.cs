@@ -3772,6 +3772,9 @@ Check(TacticalReviewResponseValidator.ExtractHypotheses(
     string.Join("\n", excessiveHypotheses.Split('\n').Take(TacticalReviewResponseValidator.MaximumHypotheses + 1)),
     [tacticalReviewAllowedId]).Count == TacticalReviewResponseValidator.MaximumHypotheses, "Tactical review accepts the hypothesis limit");
 var tacticalReviewResponseCheck = TacticalReviewResponseValidator.Validate(tacticalReviewResponse, [tacticalReviewAllowedId]);
+var repeatedTacticalSection = TacticalReviewResponseValidator.Validate(tacticalReviewResponse + "\n## Record review\nRepeated", [tacticalReviewAllowedId]);
+Check(!repeatedTacticalSection.IsStructurallyComplete && repeatedTacticalSection.RepeatedSections?.Contains("Record review") == true,
+    "Tactical Review rejects repeated required headings");
 using (var reviewedExport = JsonDocument.Parse(TacticalReviewReport.Create(tacticalReviewResponse, [tacticalReviewAllowedId],
     DateTimeOffset.UnixEpoch, [TacticalReviewReport.Disposition.NeedsEvidence])))
     Check(reviewedExport.RootElement.GetProperty("humanReview")[0].GetProperty("disposition").GetString() == "NeedsEvidence",
