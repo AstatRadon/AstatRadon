@@ -1699,7 +1699,12 @@ END
     $divisionTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"division_handoff_v1"}'
     Assert-Status $divisionTemplate 201 'BLACK OPS lead can create the division handoff workflow'
     $divisionTasks=@(($divisionTemplate.Content|ConvertFrom-Json).tasks)
-    Assert-FixtureMandatoryReview $divisionTasks 2 'division'
+    $divisionIds = @($divisionTasks | ForEach-Object { "'$($_.id)'::uuid" }) -join ','
+    $divisionReviewIds = @($divisionTasks[2].id, $divisionTasks[5].id, $divisionTasks[6].id)
+    $divisionReviewSqlIds = @($divisionReviewIds | ForEach-Object { "'$_'::uuid" }) -join ','
+    $divisionReviewCount = [int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE operation='$operationId' AND id IN ($divisionIds) AND requires_independent_review")
+    $divisionExpectedReviewCount = [int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE operation='$operationId' AND id IN ($divisionReviewSqlIds) AND requires_independent_review")
+    if ($divisionReviewCount -ne 3 -or $divisionExpectedReviewCount -ne 3) { throw 'Division workflow must require independent review at REVIEW, RESPONSE and REPORT.' }
     if($divisionTasks.Count -ne 7 -or @($divisionTasks[0].dependsOn).Count -ne 0){throw 'Division workflow must begin with an unblocked task and contain seven steps.'}
     for($divisionIndex=1;$divisionIndex -lt $divisionTasks.Count;$divisionIndex++){
         if(@($divisionTasks[$divisionIndex].dependsOn).Count -ne 1 -or $divisionTasks[$divisionIndex].dependsOn[0] -ne $divisionTasks[$divisionIndex-1].id){throw "Division dependency invalid at step $($divisionIndex+1)."}
@@ -1756,9 +1761,23 @@ END
     Assert-Status $reviewReopen 409 'Review cannot reopen after dependent work starts'
     $reviewReassign=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$null;expectedUpdatedAt=(Get-FixtureTaskVersion $($divisionTasks[2].id));reason='Reject reassignment of completed review'}|ConvertTo-Json -Compress)
     Assert-Status $reviewReassign 409 'Completed independent review cannot be reassigned'
-    foreach($divisionTask in $divisionTasks[3..6]){
-        $divisionCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated division workflow integration fixture'}|ConvertTo-Json -Compress)
-        Assert-Status $divisionCancelled 200 'BLACK OPS lead can cancel a division workflow fixture task'
+    foreach($divisionIndex in 3..6){
+        $divisionTask = $divisionTasks[$divisionIndex]
+        $isReview = $divisionIndex -in @(5,6)
+        if ($isReview) {
+            $assignment = Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/assignee") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$outsiderFixtureId;expectedUpdatedAt=(Get-FixtureTaskVersion $divisionTask.id);reason='Assign independent handoff review'}|ConvertTo-Json -Compress)
+            Assert-Status $assignment 200 'Assign independent handoff review'
+            $cancel = Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"cancelled","reason":"Reject review bypass"}'
+            Assert-Status $cancel 409 'Mandatory handoff review cannot be cancelled'
+        }
+        $headersForStep = if ($isReview) { $outsiderHeaders } else { $otherHeaders }
+        $states = if ($divisionIndex -eq 3) { @('done') } else { @('in_progress','done') }
+        foreach ($state in $states) {
+            $body = @{status=$state;reason='Complete isolated division workflow fixture'}
+            if ($isReview -and $state -eq 'done') { $body.reviewDecision='approved' }
+            $stepResult = Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/status") -Method Post -SkipCertificateCheck -Headers $headersForStep -ContentType 'application/json' -Body ($body|ConvertTo-Json -Compress)
+            Assert-Status $stepResult 200 'Complete division workflow step with required reviewer'
+        }
     }
     $handoffTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"responsible_handoff_v1"}'
     Assert-Status $handoffTemplate 201 'BLACK OPS lead can create the responsible incident handoff template'
