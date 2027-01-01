@@ -7,8 +7,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: portable-${{ github.ref }}
-  cancel-in-progress: true
+  group: portable-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   portable:
     runs-on: windows-latest

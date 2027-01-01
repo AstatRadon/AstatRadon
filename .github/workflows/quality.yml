@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: quality-${{ github.ref }}
-  cancel-in-progress: true
+  group: quality-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   community-postgres-integration:
