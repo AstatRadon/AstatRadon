@@ -9,6 +9,7 @@ namespace AstatRadon.Infrastructure.Persistence;
 /// <summary>Packages investigation data and DPAPI-encrypted evidence for same-Windows-user restore.</summary>
 public static partial class InvestigationArchiveStore
 {
+    public sealed record ArchivePreview(int Notes, int Cases, int Evidence, bool HasDatabaseHash);
     private const int MaxDatabaseBytes = 256_000_000;
     private const int MaxEvidenceCount = 5000;
     private const long MaxArchiveBytes = 1_000_000_000;
@@ -113,7 +114,14 @@ public static partial class InvestigationArchiveStore
     public static Task<int> ValidateAsync(string archivePath, CancellationToken cancellationToken = default) =>
         RestoreAsync(null, archivePath, "", true, cancellationToken);
 
-    private static async Task<int> RestoreAsync(LocalStore? targetStore, string archivePath, string vaultDirectory, bool validateOnly, CancellationToken cancellationToken)
+    public static async Task<ArchivePreview> PreviewAsync(string archivePath, CancellationToken cancellationToken = default)
+    {
+        ArchivePreview? preview = null;
+        await RestoreAsync(null, archivePath, "", true, cancellationToken, value => preview = value);
+        return preview ?? throw new InvalidDataException("Сводка архива недоступна.");
+    }
+
+    private static async Task<int> RestoreAsync(LocalStore? targetStore, string archivePath, string vaultDirectory, bool validateOnly, CancellationToken cancellationToken, Action<ArchivePreview>? reportPreview = null)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Восстановление Evidence Vault требует Windows DPAPI.");
         if (new FileInfo(archivePath).Length > MaxArchiveBytes + 10_000_000) throw new InvalidDataException("Размер ZIP-архива превышает допустимый предел.");
@@ -192,7 +200,15 @@ public static partial class InvestigationArchiveStore
             if (entries.Keys.Any(name => name != DatabaseEntry && name != ManifestEntry && !name.StartsWith("evidence/", StringComparison.Ordinal))) throw new InvalidDataException("Архив содержит неизвестные файлы.");
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (validateOnly) return manifest.Evidence.Count;
+            if (validateOnly)
+            {
+                reportPreview?.Invoke(new ArchivePreview(
+                    sourceNotes.Count(note => note.Kind == "Note"),
+                    sourceNotes.Count(note => note.Kind == "Case"),
+                    manifest.Evidence.Count,
+                    manifest.Version == 2));
+                return manifest.Evidence.Count;
+            }
             var existing = (await targetStore!.SearchNotesAsync()).Select(note => note.Id).ToHashSet(StringComparer.Ordinal);
             var pathMap = new Dictionary<string, string>(StringComparer.Ordinal);
             Directory.CreateDirectory(vaultRoot);

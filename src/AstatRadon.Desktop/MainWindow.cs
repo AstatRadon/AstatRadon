@@ -12454,8 +12454,9 @@ try {
             if (file is null) return;
             try
             {
-                var count = await AstatRadon.Infrastructure.Persistence.InvestigationArchiveStore.ValidateAsync(file.Path);
-                status.Text = $"Архив проверен. Зашифрованных доказательств: {count}. Локальная база не изменена.";
+                var preview = await AstatRadon.Infrastructure.Persistence.InvestigationArchiveStore.PreviewAsync(file.Path);
+                status.Text = $"Архив проверен. Заметок: {preview.Notes}, кейсов: {preview.Cases}, доказательств: {preview.Evidence}. " +
+                    (preview.HasDatabaseHash ? "SHA-256 базы совпадает. " : "Старый формат без SHA-256 базы. ") + "Локальная база не изменена.";
             }
             catch (Exception ex) { status.Text = "Проверка архива не пройдена: " + Explain(ex); }
         }));
@@ -12470,9 +12471,13 @@ try {
             try
             {
                 var archive = string.Equals(Path.GetExtension(file.Path), ".arvbackup", StringComparison.OrdinalIgnoreCase);
-                var preview = archive
-                    ? $"Проверка архива завершена. Зашифрованных доказательств: {await AstatRadon.Infrastructure.Persistence.InvestigationArchiveStore.ValidateAsync(file.Path)}."
-                    : "Выбран старый файл базы. Проверка манифеста архива для него недоступна.";
+                string preview = "Выбран старый файл базы. Проверка манифеста архива для него недоступна.";
+                if (archive)
+                {
+                    var details = await AstatRadon.Infrastructure.Persistence.InvestigationArchiveStore.PreviewAsync(file.Path);
+                    preview = $"Проверка завершена. Заметок: {details.Notes}, кейсов: {details.Cases}, доказательств: {details.Evidence}. " +
+                        (details.HasDatabaseHash ? "SHA-256 базы совпадает." : "Старый формат без SHA-256 базы.");
+                }
                 var confirmation = await new ContentDialog
                 {
                     RequestedTheme = ElementTheme.Dark,

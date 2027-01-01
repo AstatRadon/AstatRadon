@@ -5725,6 +5725,7 @@ try
         catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 8) { readOnlyWriteRejected = true; }
         Check(readOnlyWriteRejected, "Read-only archive snapshot rejects writes");
         Check(await InvestigationArchiveStore.ValidateAsync(archivePath) == 1, "Investigation archive validates without importing");
+        Check(await InvestigationArchiveStore.PreviewAsync(archivePath) is { Notes: 0, Cases: 1, Evidence: 1, HasDatabaseHash: true }, "Archive preview reports validated record counts and database hash");
         var tamperedDatabaseArchive = Path.Combine(directory.FullName, "tampered-database.arvbackup");
         using (var original = ZipFile.OpenRead(archivePath))
         using (var altered = ZipFile.Open(tamperedDatabaseArchive, ZipArchiveMode.Create))
