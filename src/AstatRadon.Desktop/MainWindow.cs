@@ -4317,8 +4317,8 @@ public sealed class MainWindow : Window
                         $"Было: {d.PreviousSha256 ?? "—"}\nСтало: {d.CurrentSha256 ?? "—"}")) +
                     "\n\nСравнены только предоставленные списки. Происхождение эталонов не подтверждено.";
                 var export = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение эталонов",
-                    Content = "Сохранить неподписанный JSON-отчёт с результатами и контрольными суммами содержимого списков?",
-                    PrimaryButtonText = "Сохранить", CloseButtonText = "Закрыть",
+                    Content = "Сохранить отчёт или сверить существующий отчёт с выбранными списками?",
+                    PrimaryButtonText = "Сохранить", SecondaryButtonText = "Сверить", CloseButtonText = "Закрыть",
                     DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot }.ShowAsync();
                 if (export == ContentDialogResult.Primary)
                 {
@@ -4328,6 +4328,23 @@ public sealed class MainWindow : Window
                     var destination = await save.PickSaveFileAsync();
                     if (destination is not null)
                         await FileIO.WriteTextAsync(destination, ForensicReferenceComparison.Export(previousReferences, currentReferences, DateTimeOffset.UtcNow));
+                }
+                else if (export == ContentDialogResult.Secondary)
+                {
+                    var report = await picker.PickSingleFileAsync();
+                    if (report is null) return;
+                    using var reportStream = await report.OpenStreamForReadAsync();
+                    using var buffer = new MemoryStream();
+                    var chunk = new byte[8192];
+                    int count;
+                    while ((count = await reportStream.ReadAsync(chunk.AsMemory(), runToken)) > 0)
+                    {
+                        if (buffer.Length + count > 1_048_576) throw new ArgumentException("Отчёт превышает 1 МиБ.");
+                        buffer.Write(chunk, 0, count);
+                    }
+                    var matches = ForensicReferenceComparison.Verify(buffer.ToArray(), previousReferences, currentReferences);
+                    output.Text += matches ? "\nОтчёт соответствует выбранным спискам." : "\nОтчёт отличается от результата сверки.";
+                    output.Text += "\nПодлинность и время создания отчёта не подтверждены.";
                 }
                 return;
             }

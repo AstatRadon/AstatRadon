@@ -4,6 +4,28 @@ public sealed record ReferenceDifference(string FileName, string Status, string?
 
 public static class ForensicReferenceComparison
 {
+    public static bool Verify(ReadOnlyMemory<byte> report,
+        IReadOnlyDictionary<string, string> previous, IReadOnlyDictionary<string, string> current)
+    {
+        if (report.Length is < 1 or > 1_048_576) throw new ArgumentException("Недопустимый размер отчёта.");
+        using var document = System.Text.Json.JsonDocument.Parse(report,
+            new System.Text.Json.JsonDocumentOptions { MaxDepth = 6 });
+        var root = document.RootElement;
+        if (root.ValueKind != System.Text.Json.JsonValueKind.Object ||
+            !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root) ||
+            root.EnumerateObject().Count() != 5 ||
+            !root.TryGetProperty("format", out var format) || format.ValueKind != System.Text.Json.JsonValueKind.String ||
+            format.GetString() != "astatradon-reference-comparison-v1" ||
+            !root.TryGetProperty("comparedAtUtc", out var timestamp) || timestamp.ValueKind != System.Text.Json.JsonValueKind.String ||
+            !timestamp.TryGetDateTimeOffset(out var comparedAt) || comparedAt.Offset != TimeSpan.Zero)
+            throw new ArgumentException("Некорректный отчёт сравнения.");
+        // Compare the entire expected report, including each result and both fingerprints.
+        using var expected = System.Text.Json.JsonDocument.Parse(Export(previous, current, comparedAt));
+        return System.Text.Json.Nodes.JsonNode.DeepEquals(
+            System.Text.Json.Nodes.JsonNode.Parse(root.GetRawText()),
+            System.Text.Json.Nodes.JsonNode.Parse(expected.RootElement.GetRawText()));
+    }
+
     public static string Export(IReadOnlyDictionary<string, string> previous,
         IReadOnlyDictionary<string, string> current, DateTimeOffset comparedAt)
     {

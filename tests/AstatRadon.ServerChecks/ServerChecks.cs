@@ -73,6 +73,15 @@ internal static class ServerChecks
                 root.GetProperty("differences").GetArrayLength() != 2)
                 throw new InvalidOperationException("Comparison export must fingerprint normalized reference content.");
         }
+        var comparisonBytes = System.Text.Encoding.UTF8.GetBytes(comparisonExport);
+        var comparisonOld = new Dictionary<string, string> { ["one.txt"] = fixtureHash, ["two.txt"] = otherHash };
+        var comparisonNew = new Dictionary<string, string> { ["TWO.TXT"] = otherHash, ["ONE.TXT"] = fixtureHash };
+        if (!AstatRadon.Core.Tools.ForensicReferenceComparison.Verify(comparisonBytes, comparisonOld, comparisonNew) ||
+            AstatRadon.Core.Tools.ForensicReferenceComparison.Verify(
+                System.Text.Encoding.UTF8.GetBytes(comparisonExport.Replace("\"unchanged\"", "\"changed\"")), comparisonOld, comparisonNew) ||
+            AstatRadon.Core.Tools.ForensicReferenceComparison.Verify(comparisonBytes, comparisonOld,
+                new Dictionary<string, string> { ["one.txt"] = otherHash }))
+            throw new InvalidOperationException("Reference comparison verification must bind results to both lists.");
         try
         {
             AstatRadon.Core.Tools.ForensicReferenceList.Export(new Dictionary<string, string> { ["../one.txt"] = fixtureHash });
