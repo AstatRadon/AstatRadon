@@ -4976,6 +4976,15 @@ using (var historyPage = JsonDocument.Parse("""[{"id":12},{"id":9},{"id":3},{"id
           !ReportHistoryPage.TryAccept(null, [rows[1], rows[0]]) &&
           !ReportHistoryPage.TryAccept(null, [rows[3]]), "Report history requires descending valid IDs");
 }
+using (var revisionPage = JsonDocument.Parse("""[{"id":10},{"id":11},{"id":9},{"id":null},{"id":12,"id":13}]"""))
+{
+    var rows = revisionPage.RootElement.EnumerateArray().ToArray();
+    Check(SurfaceRevisionPage.TryAccept(null, [rows[0], rows[1]], out var cursor) && cursor == 11 &&
+          !SurfaceRevisionPage.TryAccept(cursor, [rows[2]], out _) &&
+          !SurfaceRevisionPage.TryAccept(cursor, [rows[1]], out _) &&
+          !SurfaceRevisionPage.TryAccept(null, [rows[3]], out _) &&
+          !SurfaceRevisionPage.TryAccept(null, [rows[4]], out _), "Surface revision pages require increasing unique IDs");
+}
 using (var assetBinding = JsonDocument.Parse("""[{"surfaceAssetId":"11111111-1111-4111-8111-111111111111"},{"surfaceAssetId":null},{"surfaceAssetId":"22222222-2222-4222-8222-222222222222"}]"""))
 {
     var rows = assetBinding.RootElement.EnumerateArray().ToArray();

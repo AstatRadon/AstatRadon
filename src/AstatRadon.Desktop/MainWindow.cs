@@ -10088,15 +10088,9 @@ try {
                                     while (revisions.Count < 5000)
                                     {
                                         var page = await account.GetBlackOperationsSurfaceAssetRevisionsAsync(operation.Id, surfaceAssetId, afterRevision);
-                                        if (page.Count > 200) throw new InvalidDataException("Слишком большая страница ревизий.");
-                                        foreach (var item in page)
-                                        {
-                                            if (item.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(item) ||
-                                                !item.TryGetProperty("id", out var value) || !value.TryGetInt64(out var id) || id <= 0 ||
-                                                (afterRevision.HasValue && id <= afterRevision.Value))
-                                                throw new InvalidDataException("Нарушен порядок ревизий.");
-                                            afterRevision = id;
-                                        }
+                                        if (!AstatRadon.Core.Diagnostics.SurfaceRevisionPage.TryAccept(afterRevision, page, out var nextRevision))
+                                            throw new InvalidDataException("Нарушен порядок ревизий.");
+                                        afterRevision = nextRevision;
                                         revisions.AddRange(page);
                                         if (page.Count < 200) break;
                                     }
@@ -10108,6 +10102,7 @@ try {
                                         var timestamp = revision.TryGetProperty("createdAt", out var date) ? date.ToString() : "";
                                         history.AppendLine($"{timestamp} · автор {RevisionText("actor")}");
                                         history.AppendLine($"До: {RevisionText("previousClassification")} · {RevisionNumber("previousConfidence")}/5 · {RevisionText("previousDetails")}");
+                                        history.AppendLine($"Прежний источник: {RevisionText("previousSourceReference")}");
                                         history.AppendLine($"После: {RevisionText("classification")} · {RevisionNumber("confidence")}/5 · {RevisionText("details")}");
                                         history.AppendLine($"Источник: {RevisionText("sourceReference")}\n");
                                     }
