@@ -4308,14 +4308,27 @@ public sealed class MainWindow : Window
                 if (current is null) return;
                 using var previousStream = await previous.OpenStreamForReadAsync();
                 using var currentStream = await current.OpenStreamForReadAsync();
-                var differences = ForensicReferenceComparison.Compare(
-                    await ForensicReferenceList.ImportAsync(previousStream, runToken),
-                    await ForensicReferenceList.ImportAsync(currentStream, runToken));
+                var previousReferences = await ForensicReferenceList.ImportAsync(previousStream, runToken);
+                var currentReferences = await ForensicReferenceList.ImportAsync(currentStream, runToken);
+                var differences = ForensicReferenceComparison.Compare(previousReferences, currentReferences);
                 output.Text = $"Первый список · {previous.Name}\nВторой список · {current.Name}\n\n" +
                     string.Join("\n\n", differences.Select(d =>
                         $"{d.FileName} · {d.Status switch { "added" => "добавлен", "removed" => "удалён", "changed" => "изменён", _ => "без изменений" }}\n" +
                         $"Было: {d.PreviousSha256 ?? "—"}\nСтало: {d.CurrentSha256 ?? "—"}")) +
                     "\n\nСравнены только предоставленные списки. Происхождение эталонов не подтверждено.";
+                var export = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение эталонов",
+                    Content = "Сохранить неподписанный JSON-отчёт с результатами и контрольными суммами содержимого списков?",
+                    PrimaryButtonText = "Сохранить", CloseButtonText = "Закрыть",
+                    DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot }.ShowAsync();
+                if (export == ContentDialogResult.Primary)
+                {
+                    var save = new FileSavePicker { SuggestedFileName = "astat-reference-comparison" };
+                    save.FileTypeChoices.Add("JSON", [".json"]);
+                    InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                    var destination = await save.PickSaveFileAsync();
+                    if (destination is not null)
+                        await FileIO.WriteTextAsync(destination, ForensicReferenceComparison.Export(previousReferences, currentReferences, DateTimeOffset.UtcNow));
+                }
                 return;
             }
             if (entry.Item2 == "forensic.compare")

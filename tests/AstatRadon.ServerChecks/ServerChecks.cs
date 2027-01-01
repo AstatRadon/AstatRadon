@@ -61,6 +61,18 @@ internal static class ServerChecks
             differences.Single(d => d.FileName == "changed.txt") is not { Status: "changed", CurrentSha256: var changedHash } ||
             changedHash != otherHash)
             throw new InvalidOperationException("Reference comparison must distinguish changes, additions and removals.");
+        var comparisonExport = AstatRadon.Core.Tools.ForensicReferenceComparison.Export(
+            new Dictionary<string, string> { ["one.txt"] = fixtureHash, ["two.txt"] = otherHash },
+            new Dictionary<string, string> { ["TWO.TXT"] = otherHash.ToLowerInvariant(), ["ONE.TXT"] = fixtureHash },
+            DateTimeOffset.UnixEpoch);
+        using (var comparisonDocument = JsonDocument.Parse(comparisonExport))
+        {
+            var root = comparisonDocument.RootElement;
+            if (root.GetProperty("format").GetString() != "astatradon-reference-comparison-v1" ||
+                root.GetProperty("previousListSha256").GetString() != root.GetProperty("currentListSha256").GetString() ||
+                root.GetProperty("differences").GetArrayLength() != 2)
+                throw new InvalidOperationException("Comparison export must fingerprint normalized reference content.");
+        }
         try
         {
             AstatRadon.Core.Tools.ForensicReferenceList.Export(new Dictionary<string, string> { ["../one.txt"] = fixtureHash });
