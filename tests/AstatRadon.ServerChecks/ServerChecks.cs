@@ -51,6 +51,16 @@ internal static class ServerChecks
         var fixtureHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fixtureBytes));
         var referencesJson = AstatRadon.Core.Tools.ForensicReferenceList.Export(
             new Dictionary<string, string> { ["one.txt"] = fixtureHash });
+        var otherHash = new string('A', 64);
+        var differences = AstatRadon.Core.Tools.ForensicReferenceComparison.Compare(
+            new Dictionary<string, string> { ["one.txt"] = fixtureHash, ["old.txt"] = fixtureHash, ["changed.txt"] = fixtureHash },
+            new Dictionary<string, string> { ["ONE.TXT"] = fixtureHash.ToLowerInvariant(), ["new.txt"] = fixtureHash, ["changed.txt"] = otherHash });
+        if (differences.Single(d => d.FileName == "one.txt").Status != "unchanged" ||
+            differences.Single(d => d.FileName == "old.txt").Status != "removed" ||
+            differences.Single(d => d.FileName == "new.txt").Status != "added" ||
+            differences.Single(d => d.FileName == "changed.txt") is not { Status: "changed", CurrentSha256: var changedHash } ||
+            changedHash != otherHash)
+            throw new InvalidOperationException("Reference comparison must distinguish changes, additions and removals.");
         try
         {
             AstatRadon.Core.Tools.ForensicReferenceList.Export(new Dictionary<string, string> { ["../one.txt"] = fixtureHash });
