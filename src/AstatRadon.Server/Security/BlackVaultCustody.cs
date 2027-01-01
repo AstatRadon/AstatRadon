@@ -90,10 +90,14 @@ public static class BlackVaultCustody
 
     public static bool Verify(Guid materialId, IReadOnlyList<CustodyEvent> events)
     {
+        if (materialId == Guid.Empty || events is null || events.Count is < 1 or > 10000) return false;
         var previousHash = Genesis;
         for (var index = 0; index < events.Count; index++)
         {
             var item = events[index];
+            if (item is null || item.ActorId == Guid.Empty || item.OccurredAt == default ||
+                string.IsNullOrWhiteSpace(item.Action) || item.Detail is null ||
+                !ValidDigest(item.PreviousHash) || !ValidDigest(item.EventHash)) return false;
             if (item.Sequence != index + 1 || !string.Equals(item.PreviousHash, previousHash, StringComparison.Ordinal)) return false;
             var expected = ComputeEventHash(materialId, item.Sequence, item.Action, item.ActorId, item.Detail, item.OccurredAt, previousHash);
             if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(expected), Encoding.ASCII.GetBytes(item.EventHash))) return false;
@@ -101,6 +105,8 @@ public static class BlackVaultCustody
         }
         return true;
     }
+
+    private static bool ValidDigest(string? hash) => hash is { Length: 64 } && hash.All(Uri.IsHexDigit);
 
     public static string ComputeEventHash(Guid materialId, int sequence, string action, Guid actorId, string detail, DateTimeOffset occurredAt, string previousHash)
     {

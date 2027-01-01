@@ -477,6 +477,12 @@ internal static class ServerChecks
             BlackVaultCustody.Verify(custodyMaterial, [custodyEvents[0] with { Detail = "tampered" }, custodyEvents[1]]) ||
             BlackVaultCustody.Verify(custodyMaterial, [custodyEvents[1], custodyEvents[0]]))
             throw new InvalidOperationException("Black Vault custody chain must validate intact events and reject tampering or reordering.");
+        if (BlackVaultCustody.Verify(custodyMaterial, []) ||
+            BlackVaultCustody.Verify(Guid.Empty, custodyEvents) ||
+            BlackVaultCustody.Verify(custodyMaterial, [custodyEvents[0] with { EventHash = "" }]) ||
+            BlackVaultCustody.Verify(custodyMaterial, [custodyEvents[0] with { ActorId = Guid.Empty }]) ||
+            BlackVaultCustody.Verify(custodyMaterial, [custodyEvents[0] with { OccurredAt = default }]))
+            throw new InvalidOperationException("Incomplete custody events must not validate.");
         if (!BlackVaultCustody.HasAcceptedHistory(custodyMaterial, custodyEvents) ||
             BlackVaultCustody.HasAcceptedHistory(custodyMaterial, [custodyEvents[0]]) ||
             BlackVaultCustody.HasAcceptedHistory(custodyMaterial, [custodyEvents[0] with { Detail = "tampered" }, custodyEvents[1]]))
