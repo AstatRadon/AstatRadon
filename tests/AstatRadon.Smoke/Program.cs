@@ -66,7 +66,7 @@ var shadowDates = ShadowSnapshotComparison.AssessCertificateDates(
      """{"id":"3","issuer":"CA","notAfter":"2028-01-01T00:00:00Z","names":[]}""",
      """{"id":"4","issuer":"CA","notAfter":"unknown","names":[]}"""],
     DateTimeOffset.Parse("2026-12-26T00:00:00Z"), TimeSpan.FromDays(30));
-if (!shadowDates.Select(x => x.State).SequenceEqual(new[] { "expired", "expiring", "valid", "unknown" }))
+if (!shadowDates.Select(x => x.State).SequenceEqual(new[] { "unknown", "expiring", "valid", "unknown" }))
     throw new Exception("SHADOW certificate date assessment failed.");
 
 var notificationEndpoints = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "CommunityEndpoints.cs"));

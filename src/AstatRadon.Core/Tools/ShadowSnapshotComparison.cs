@@ -26,7 +26,13 @@ public static class ShadowSnapshotComparison
             var item = System.Text.Json.JsonSerializer.Deserialize<CertificateRecord>(record);
             if (item is null) throw new ArgumentException("Некорректная запись CT.", nameof(records));
             DateTimeOffset? end = null;
-            if (DateTimeOffset.TryParse(item.NotAfter, System.Globalization.CultureInfo.InvariantCulture,
+            // A missing offset must never be inferred from the host time zone.
+            bool explicitOffset = item.NotAfter is { } raw &&
+                (raw.EndsWith("Z", StringComparison.Ordinal) ||
+                 (raw.Length >= 6 && raw[^6] is '+' or '-' && raw[^3] == ':' &&
+                  char.IsAsciiDigit(raw[^5]) && char.IsAsciiDigit(raw[^4]) &&
+                  char.IsAsciiDigit(raw[^2]) && char.IsAsciiDigit(raw[^1])));
+            if (explicitOffset && DateTimeOffset.TryParse(item.NotAfter, System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var parsed))
                 end = parsed;
             var state = end is null ? "unknown" : end <= now ? "expired" :
