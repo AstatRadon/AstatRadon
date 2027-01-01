@@ -8526,6 +8526,14 @@ try {
                             status.Text = "Отчёт превышает предел серверной версии. Доступен локальный экспорт.";
                         var saveReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина сохранения серверной версии", PlaceholderText = "Минимум 8 символов", MaxLength = 500 };
                         var savePanel = new StackPanel { Spacing = 8 };
+                        if (!reportPreflight.TooLong)
+                        {
+                            var incomplete = AstatRadon.Core.Diagnostics.ReportStructureReview.Inspect(reportText)
+                                .Where(section => !section.HasContent).Select(section => section.Title).ToArray();
+                            if (incomplete.Length > 0)
+                                savePanel.Children.Add(new TextBlock { Text = "Проверьте разделы без текста: " + string.Join(", ", incomplete),
+                                    TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.WarningBright) });
+                        }
                         savePanel.Children.Add(new TextBlock { Text = canSaveToServer ? "Сервер создаст новую версию отчёта и сохранит исходный Markdown, SHA-256, автора, время и причину. Версии доступны участникам операции и не редактируются через приложение." : "Экспорт будет сохранён только на этом устройстве." , TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
                         if (canSaveToServer) savePanel.Children.Add(saveReason);
                         var saveDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сохранение отчёта", Content = savePanel, PrimaryButtonText = canSaveToServer ? "Сохранить серверную версию" : "Экспортировать локально", SecondaryButtonText = canSaveToServer ? "Экспортировать локально" : "", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };

@@ -5337,6 +5337,11 @@ var reviewEvents = new[] {
     new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "A", "source 2"),
     new ImportedTimelineEvent(DateTimeOffset.UnixEpoch.AddHours(2), "B", "source 3") };
 var timelineReview = ForensicTimelineReview.Analyze(reviewEvents, TimeSpan.FromHours(1));
+var structureReview = ReportStructureReview.Inspect("## Краткое резюме\nТекст\n## Выводы аналитика\n## Методика и ограничения\n```\n## Материалы и источники\n```");
+Check(structureReview.Single(s => s.Title == "Краткое резюме").HasContent &&
+      !structureReview.Single(s => s.Title == "Выводы аналитика").HasContent &&
+      !structureReview.Single(s => s.Title == "Материалы и источники").Present,
+    "Report structure review recognizes empty sections and ignores fenced headings");
 var comparisonCurrent = reviewEvents.Skip(1).ToArray();
 var comparisonReport = ForensicTimelineComparisonExport.Create(reviewEvents, comparisonCurrent, DateTimeOffset.UnixEpoch);
 Check(ForensicTimelineComparisonExport.Verify(comparisonReport, reviewEvents, comparisonCurrent) &&
