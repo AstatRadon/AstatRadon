@@ -597,7 +597,7 @@ var tsharkExport = TsharkMetadataImport.ExportSummary(tsharkNames, new string('a
 var tsharkChanges = TsharkMetadataImport.Compare(tsharkNames, TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"));
 var tsharkComparisonJson = TsharkMetadataImport.ExportComparison(tsharkNames, new string('a', 64),
     TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"), new string('b', 64));
-var duplicateTsharkComparison = tsharkComparisonJson.Replace("`"schema`":", "`"schema`": `"duplicate`", `"schema`":");
+var duplicateTsharkComparison = tsharkComparisonJson.Replace("\"schema\":", "\"schema\": \"duplicate\", \"schema\":");
 Check(!TsharkMetadataImport.VerifyComparison(duplicateTsharkComparison, tsharkNames, new string('a', 64),
     TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"), new string('b', 64)),
     "TShark comparison rejects duplicate JSON fields");
