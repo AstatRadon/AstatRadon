@@ -3659,6 +3659,19 @@ var prioritizedHandoff = IncidentResponseHandoff.Create(responseDocument, DateTi
 Check(prioritizedHandoff.Contains("Порядок рассмотрения") && prioritizedHandoff.Contains("Недостающие проверки") &&
       prioritizedHandoff.Contains($"срочность {responseOption.Urgency}/3"),
     "NEMESIS handoff includes manual priorities and missing checks");
+using (var invalidPackage = new MemoryStream(new byte[] { 0xff }))
+{
+    try { await IncidentResponsePackage.VerifyAsync(invalidPackage); throw new Exception("Invalid package UTF-8 accepted."); }
+    catch (ArgumentException) { }
+}
+using (var cancelledPackage = new MemoryStream(Encoding.UTF8.GetBytes(responsePackage)))
+using (var cancelled = new CancellationTokenSource())
+{
+    cancelled.Cancel();
+    try { await IncidentResponsePackage.VerifyAsync(cancelledPackage, cancelled.Token); throw new Exception("Cancelled package accepted."); }
+    catch (OperationCanceledException) { }
+    Check(cancelledPackage.Position == 0, "Cancelled package verification does not read");
+}
 Check(IncidentResponsePackage.Verify(responsePackage).Incident == responseDocument.Incident, "NEMESIS package verifies plan and generated report");
 var unzonedResponsePackage = System.Text.Json.Nodes.JsonNode.Parse(responsePackage)!;
 unzonedResponsePackage["GeneratedAtUtc"] = "1970-01-01T00:00:00";

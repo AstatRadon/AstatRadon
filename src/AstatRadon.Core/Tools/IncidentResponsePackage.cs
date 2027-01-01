@@ -67,6 +67,10 @@ public static class IncidentResponsePackage
             if (buffer.Length + read > MaximumBytes) throw new ArgumentException("Пакет превышает лимит.");
             buffer.Write(chunk, 0, read);
         }
-        return Verify(new UTF8Encoding(false, true).GetString(buffer.ToArray()));
+        cancellation.ThrowIfCancellationRequested();
+        string json;
+        try { json = new UTF8Encoding(false, true).GetString(buffer.GetBuffer(), 0, (int)buffer.Length); }
+        catch (DecoderFallbackException ex) { throw new ArgumentException("Пакет должен быть в UTF-8.", nameof(stream), ex); }
+        return Verify(json);
     }
 }

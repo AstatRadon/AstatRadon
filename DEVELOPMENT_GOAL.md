@@ -4977,3 +4977,5 @@ Workflow creation accepts an optional request ID. The server stores the receipt 
 Workflow creation also retries an HTTP client timeout once with the same request ID, provided the caller has not cancelled. Added a simulated timeout regression. Infrastructure release build passed.
 
 Workflow creation retries gateway 502/503/504 responses once using the same request ID. Added a simulated gateway regression. Infrastructure release build passed.
+
+NEMESIS package stream verification now rejects invalid UTF-8 consistently and checks cancellation before verification. Added regression cases. Core release build passed.
