@@ -2193,6 +2193,11 @@ bool invalidMatrixExportRejected = false;
 try { MatrixPathExport.Create(matrixD, exportNodes, [exportEdges[0] with { To = matrixC }], true, DateTimeOffset.UtcNow); }
 catch (ArgumentException) { invalidMatrixExportRejected = true; }
 Check(invalidMatrixExportRejected, "Target Matrix export rejects disconnected paths");
+bool unsourcedExportRejected = false;
+try { MatrixPathExport.Create(matrixD, [exportNodes[0] with { SourceReference = " " }, exportNodes[1]], exportEdges, true, DateTimeOffset.UtcNow); }
+catch (ArgumentException) { unsourcedExportRejected = true; }
+Check(unsourcedExportRejected, "Strict matrix export rejects unsourced legacy facts");
+
 Check(MatrixPathFinder.Find(matrixNodes, matrixEdges.Append(rejectedShortcut).ToArray(), matrixA, matrixC, false)?.All(e => e.Id != rejectedShortcut.Id) == true &&
       MatrixPathFinder.Find(matrixNodes, [rejectedShortcut], matrixA, matrixC, false) is null,
     "Target Matrix excludes rejected links even when hypotheses are included");

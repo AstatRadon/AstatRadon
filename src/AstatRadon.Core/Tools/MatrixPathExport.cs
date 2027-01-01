@@ -40,7 +40,7 @@ public static class MatrixPathExport
             edges.Where((edge, index) => edge.From != nodes[index].Id || edge.To != nodes[index + 1].Id ||
                 edge.ReviewStatus == "rejected" || (reviewedFactsOnly && (edge.Classification != "fact" || edge.ReviewStatus != "accepted"))).Any() ||
             nodes.Any(n => n.Id == Guid.Empty || n.ReviewStatus == "rejected" ||
-                (reviewedFactsOnly && (n.Classification != "fact" || n.ReviewStatus != "accepted"))))
+                (reviewedFactsOnly && (n.Classification != "fact" || n.ReviewStatus != "accepted" || string.IsNullOrWhiteSpace(n.SourceReference) || n.SourceReference.Trim().Length < 3))))
             throw new ArgumentException("Некорректный путь матрицы.");
         var path = JsonSerializer.SerializeToUtf8Bytes(new { nodes, edges });
         return JsonSerializer.Serialize(new

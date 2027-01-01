@@ -9760,8 +9760,7 @@ try {
                         row.Children.Add(relatedLinks);
                         var pathStart = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Начальный узел", MinWidth = 250 };
                         var pathEnd = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Конечный узел", MinWidth = 250 };
-                        var nodeSearch = new TextBox { Header = "Поиск узлов пути", PlaceholderText = "Название или тип", MaxLength = 100,
-                            RequestedTheme = ElementTheme.Dark, Foreground = Brush(UiTokens.Text), Background = Brush(UiTokens.Canvas) };
+                        var nodeSearch = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Поиск узлов пути", PlaceholderText = "Название или тип", MaxLength = 100 };
                         void PopulatePathChoices(string query)
                         {
                             var startId = (pathStart.SelectedItem as ComboBoxItem)?.Tag as Guid?;
@@ -9934,7 +9933,7 @@ try {
                         {
                             var fromInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "От сущности", MinWidth = 220 };
                             var toInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "К сущности", MinWidth = 220 };
-                            var linkNodeSearch = new TextBox { Header = "Поиск сущностей для связи", PlaceholderText = "Название или тип", MaxLength = 100, RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text) };
+                            var linkNodeSearch = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Поиск сущностей для связи", PlaceholderText = "Название или тип", MaxLength = 100 };
                             void PopulateLinkNodes(string query)
                             {
                                 var fromId = (fromInput.SelectedItem as ComboBoxItem)?.Tag as Guid?;
