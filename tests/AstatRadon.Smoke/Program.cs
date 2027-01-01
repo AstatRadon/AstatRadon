@@ -5926,6 +5926,16 @@ finally
 }
 
 
+await VerifyShadowAndVaultReceiptsAsync();
+
+var metadataExport = CredentialMetadataReport.Export("""[{"id":"private-id","scheme":"bcrypt","saltHex":"0011223344556677","workFactor":12}]""", null, DateTimeOffset.UtcNow);
+Check(metadataExport.Contains("astatradon-credential-metadata-review-v1", StringComparison.Ordinal) &&
+      !metadataExport.Contains("private-id", StringComparison.Ordinal) &&
+      !metadataExport.Contains("0011223344556677", StringComparison.Ordinal),
+      "Credential metadata export excludes identifiers and salts.");
+
+
+static async Task VerifyShadowAndVaultReceiptsAsync()
 {
     var indices = new List<int>();
     var intervals = new List<TimeSpan>();
@@ -6070,13 +6080,6 @@ finally
     catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
     Check(calls == 1, "SHADOW series stops immediately after cancellation");
 }
-
-var metadataExport = CredentialMetadataReport.Export("""[{"id":"private-id","scheme":"bcrypt","saltHex":"0011223344556677","workFactor":12}]""", null, DateTimeOffset.UtcNow);
-Check(metadataExport.Contains("astatradon-credential-metadata-review-v1", StringComparison.Ordinal) &&
-      !metadataExport.Contains("private-id", StringComparison.Ordinal) &&
-      !metadataExport.Contains("0011223344556677", StringComparison.Ordinal),
-      "Credential metadata export excludes identifiers and salts.");
-
 
 sealed class SmokeAccount(SessionResponse? initialSession) : IAccountGateway
 {
