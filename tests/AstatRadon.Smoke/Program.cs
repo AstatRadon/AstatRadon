@@ -19,6 +19,14 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+var chefDecode = CyberChefRecipeInterop.Import("""[{"op":"From Base64","args":["A-Za-z0-9+/=",false,true]}]""");
+Check(chefDecode.Steps.Single() == "base64.decode" &&
+      CyberChefRecipeInterop.Import(CyberChefRecipeInterop.Export(chefDecode)).Steps.Single() == "base64.decode",
+    "CyberChef strict Base64 text decode round-trips");
+bool looseDecodeRejected = false;
+try { CyberChefRecipeInterop.Import("""[{"op":"From Base64","args":["A-Za-z0-9+/=",true,false]}]"""); }
+catch (ArgumentException) { looseDecodeRejected = true; }
+Check(looseDecodeRejected, "CyberChef loose decoding is rejected");
 var chefBase64 = CyberChefRecipeInterop.Import("""[{"op":"To Base64","args":["A-Za-z0-9+/="]}]""");
 Check(chefBase64.Steps.Single() == "base64.encode" &&
       CyberChefRecipeInterop.Import(CyberChefRecipeInterop.Export(chefBase64)).Steps.Single() == "base64.encode",
