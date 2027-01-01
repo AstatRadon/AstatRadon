@@ -7,9 +7,10 @@ public static class MatrixPathFinder
     public static IReadOnlyList<MatrixConnection>? Find(IReadOnlyCollection<Guid> nodes,
         IReadOnlyCollection<MatrixConnection> edges, Guid start, Guid end, bool reviewedFactsOnly)
     {
-        if (!nodes.Contains(start) || !nodes.Contains(end)) return null;
+        var nodeSet = nodes.ToHashSet();
+        if (!nodeSet.Contains(start) || !nodeSet.Contains(end)) return null;
         if (start == end) return Array.Empty<MatrixConnection>();
-        var adjacency = edges.Where(e => nodes.Contains(e.From) && nodes.Contains(e.To) && e.ReviewStatus != "rejected" &&
+        var adjacency = edges.Where(e => nodeSet.Contains(e.From) && nodeSet.Contains(e.To) && e.ReviewStatus != "rejected" &&
                 (!reviewedFactsOnly || (e.Classification == "fact" && e.ReviewStatus == "accepted")))
             .ToLookup(e => e.From);
         var previous = new Dictionary<Guid, MatrixConnection>();
