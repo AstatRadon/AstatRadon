@@ -159,3 +159,6 @@ TShark summaries can be saved as local investigation notes with the TSV hash. Ad
 
 
 Desktop compares protocol counts across two TShark TSV summaries during the current session. The baseline can be reset. Differences do not establish capture provenance or completeness.
+
+
+TShark comparisons export JSON with both source hashes, row counts and protocol changes.

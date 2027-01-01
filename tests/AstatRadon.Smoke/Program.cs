@@ -577,6 +577,14 @@ var tsharkSummary = TsharkMetadataImport.Analyze("0\t192.0.2.1\t192.0.2.2\t\t\tT
 var tsharkNames = TsharkMetadataImport.Analyze("0\t192.0.2.1\t192.0.2.2\t\t\tTLS 1.3\n0\t2001:db8::1\t\t\t\tTCP");
 var tsharkExport = TsharkMetadataImport.ExportSummary(tsharkNames, new string('a', 64));
 var tsharkChanges = TsharkMetadataImport.Compare(tsharkNames, TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"));
+var tsharkComparisonJson = TsharkMetadataImport.ExportComparison(tsharkNames, new string('a', 64),
+    TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"), new string('b', 64));
+using (var comparisonDoc = System.Text.Json.JsonDocument.Parse(tsharkComparisonJson))
+{
+    Check(comparisonDoc.RootElement.GetProperty("baselineSha256").GetString() == new string('A', 64) &&
+          comparisonDoc.RootElement.GetProperty("currentSha256").GetString() == new string('B', 64) &&
+          comparisonDoc.RootElement.GetProperty("changes").GetArrayLength() == 2, "TShark comparison export binds both source hashes");
+}
 Check(tsharkChanges.Count == 2 && tsharkChanges.Single(c => c.Protocol == "UDP").Difference == 1 &&
     tsharkChanges.Single(c => c.Protocol == "TLS 1.3").Difference == -1, "TShark comparison detects added and removed protocols");
 Check(tsharkExport.Contains("astatradon.tshark.summary.v1") && !tsharkExport.Contains("192.0.2.1") &&

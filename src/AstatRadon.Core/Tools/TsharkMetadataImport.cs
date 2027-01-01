@@ -45,6 +45,25 @@ public static class TsharkMetadataImport
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
 
+    public static string ExportComparison(Summary baseline, string baselineSha256, Summary current, string currentSha256)
+    {
+        static string Hash(string value) => value is { Length: 64 } && value.All(Uri.IsHexDigit)
+            ? value.ToUpperInvariant() : throw new ArgumentException("Нужен SHA-256 исходного TSV.");
+        var changes = Compare(baseline, current);
+        return System.Text.Json.JsonSerializer.Serialize(new
+        {
+            schema = "astatradon.tshark.comparison.v1",
+            baselineSha256 = Hash(baselineSha256),
+            currentSha256 = Hash(currentSha256),
+            baselineRows = baseline.Rows,
+            currentRows = current.Rows,
+            baselineInvalidRows = baseline.InvalidRows,
+            currentInvalidRows = current.InvalidRows,
+            changes,
+            limitation = "Сравниваются только количества в предоставленных TSV. Происхождение и полнота не подтверждены."
+        }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+    }
+
     public static Summary AnalyzeUtf8(byte[] bytes, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(bytes);

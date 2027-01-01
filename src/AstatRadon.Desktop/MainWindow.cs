@@ -3291,6 +3291,23 @@ public sealed class MainWindow : Window
             baselineTsharkHash = null;
             status.Text = "Эталон TShark сброшен.";
         }));
+        resultActions.Children.Add(Button("Экспорт сравнения TShark…", async () =>
+        {
+            if (baselineTsharkSummary is not { } baseline || baselineTsharkHash is not { } baselineHash ||
+                latestTsharkSummary is not { } current || latestTsharkHash is not { } currentHash)
+            { status.Text = "Сначала задайте эталон и импортируйте текущий TSV."; return; }
+            try
+            {
+                var picker = new FileSavePicker { SuggestedFileName = "astatradon-tshark-comparison" };
+                picker.FileTypeChoices.Add("JSON", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return;
+                await FileIO.WriteTextAsync(file, TsharkMetadataImport.ExportComparison(baseline, baselineHash, current, currentHash));
+                status.Text = "Сравнение TShark сохранено локально с хешами обоих TSV.";
+            }
+            catch (Exception ex) { status.Text = "Ошибка экспорта сравнения: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Экспорт сводки TShark…", async () =>
         {
             if (latestTsharkSummary is not { } summary || latestTsharkHash is not { } hash)
