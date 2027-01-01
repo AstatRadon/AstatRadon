@@ -1986,6 +1986,8 @@ Check(CredentialPolicyAssessment.ObservedCharacterDiversity(null) == 0 &&
       Math.Abs(CredentialPolicyAssessment.ObservedCharacterDiversity("aabb") - 4) < 0.000001 &&
       Math.Abs(CredentialPolicyAssessment.ObservedCharacterDiversity("😀😀x") - 2.754887502) < 0.000001,
     "Observed character diversity uses Unicode scalar frequencies and handles repeated input");
+var mixedSchemes = CredentialHashMetadataAssessment.Analyze("""[{"id":"a","scheme":"bcrypt","saltHex":"0011223344556677","workFactor":12},{"id":"b","scheme":"Argon2id","saltHex":"8899aabbccddeeff","workFactor":1}]""");
+Check(mixedSchemes.Findings.Any(f => f.Contains("разные схемы", StringComparison.Ordinal)), "Mixed credential schemes require migration review");
 var bcryptCosts = CredentialHashMetadataAssessment.Analyze("""[{"id":"a","scheme":"bcrypt","saltHex":"0011223344556677","workFactor":3},{"id":"b","scheme":"bcrypt","saltHex":"8899aabbccddeeff","workFactor":32}]""");
 Check(bcryptCosts.Findings.Any(f => f.Contains("4–31", StringComparison.Ordinal)), "Bcrypt metadata rejects out-of-range cost");
 var saltSetA = """[{"id":"a","scheme":"Argon2id","saltHex":"AABBCCDD","workFactor":1},{"id":"b","scheme":"Argon2id","saltHex":"11223344","workFactor":1}]""";
@@ -2000,7 +2002,7 @@ try
 }
 catch (FormatException) { }
 var cleanHashMetadata = CredentialHashMetadataAssessment.Analyze("""
-    [{"id":"training-a","scheme":"PBKDF2-SHA256","saltHex":"0011223344556677","workFactor":1000},{"id":"training-b","scheme":"Argon2id","saltHex":"8899aabbccddeeff","workFactor":1}]
+    [{"id":"training-a","scheme":"PBKDF2-SHA256","saltHex":"0011223344556677","workFactor":1000},{"id":"training-b","scheme":"PBKDF2-SHA256","saltHex":"8899aabbccddeeff","workFactor":1000}]
     """);
 var unsafeHashMetadata = CredentialHashMetadataAssessment.Analyze("""
     [{"id":"training-a","scheme":"PBKDF2-SHA256","saltHex":"0011","workFactor":0},{"id":"training-b","scheme":"PBKDF2-SHA256","saltHex":"0011","workFactor":1},{"id":"training-c","scheme":"plaintext","saltHex":"1122334455667788","workFactor":1}]

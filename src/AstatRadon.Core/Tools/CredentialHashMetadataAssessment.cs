@@ -59,6 +59,7 @@ public static class CredentialHashMetadataAssessment
             var recordCount = 0;
             var identifiers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var salts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var schemes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var entry in document.RootElement.EnumerateArray())
             {
@@ -82,6 +83,7 @@ public static class CredentialHashMetadataAssessment
                     throw new FormatException("В каждой записи требуется строковый scheme.");
                 var scheme = schemeElement.GetString() ?? string.Empty;
                 if (scheme.Length is < 1 or > 48) throw new FormatException("Название scheme должно содержать 1–48 символов.");
+                schemes.Add(scheme);
                 if (!KnownSchemes.Contains(scheme)) findings.Add("Есть неизвестная схема; её параметры требуют ручной проверки.");
                 if (scheme.Equals("plaintext", StringComparison.OrdinalIgnoreCase) || scheme.Equals("unsalted-SHA256", StringComparison.OrdinalIgnoreCase))
                     findings.Add("Обнаружено учебное обозначение хранения без подходящего password-hashing scheme.");
@@ -104,6 +106,7 @@ public static class CredentialHashMetadataAssessment
             }
 
             if (recordCount == 0) findings.Add("В учебном массиве нет записей.");
+            if (schemes.Count > 1) findings.Add("Используются разные схемы хранения. Проверьте план миграции и обновления записей.");
             if (salts.Values.Any(count => count > 1)) findings.Add("Повторяется соль между несколькими записями.");
             return new CredentialHashMetadataResult(recordCount, findings.Distinct(StringComparer.Ordinal).ToArray());
         }
