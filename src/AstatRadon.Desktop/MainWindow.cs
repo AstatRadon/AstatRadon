@@ -7330,7 +7330,7 @@ try {
                         async Task<T> ReadSection<T>(string section, Func<Task<T>> read, T fallback)
                         {
                             try { return await read(); }
-                            catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or InvalidDataException or TaskCanceledException || ex is AccountApiException api && api.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable)
+                            catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or InvalidDataException or TaskCanceledException || ex is AccountApiException api && api.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.Conflict or HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable)
                             {
                                 unavailableSections.Add(section);
                                 return fallback;
