@@ -12470,6 +12470,20 @@ try {
             try
             {
                 var archive = string.Equals(Path.GetExtension(file.Path), ".arvbackup", StringComparison.OrdinalIgnoreCase);
+                var preview = archive
+                    ? $"Проверка архива завершена. Зашифрованных доказательств: {await AstatRadon.Infrastructure.Persistence.InvestigationArchiveStore.ValidateAsync(file.Path)}."
+                    : "Выбран старый файл базы. Проверка манифеста архива для него недоступна.";
+                var confirmation = await new ContentDialog
+                {
+                    RequestedTheme = ElementTheme.Dark,
+                    Title = "Импортировать резервную копию?",
+                    Content = preview + "\nБудут добавлены отсутствующие записи. Существующие записи и настройки сохранятся.",
+                    PrimaryButtonText = "Импортировать",
+                    CloseButtonText = "Отмена",
+                    DefaultButton = ContentDialogButton.Close,
+                    XamlRoot = Content.XamlRoot
+                }.ShowAsync();
+                if (confirmation != ContentDialogResult.Primary) return;
                 var imported = archive
                     ? await AstatRadon.Infrastructure.Persistence.InvestigationArchiveStore.ImportAsync(store, file.Path, vault)
                     : await store.ImportBackupAsync(file.Path);
