@@ -8926,6 +8926,8 @@ try {
                             {
                                 var reviews = await account.GetBlackVaultDueReviewsAsync(operation.Id, afterTime, afterId);
                                 var entries = reviews.GetProperty("items").EnumerateArray().ToArray();
+                                if (!AstatRadon.Core.Diagnostics.RetentionReviewPage.TryAccept(afterTime, afterId, entries))
+                                    throw new InvalidDataException("Порядок сроков пересмотра не подтверждён.");
                                 var pageIds = entries.Select(entry => entry.GetProperty("materialId").GetGuid()).ToArray();
                                 if (pageIds.Any(id => id == Guid.Empty || seenReviews.Contains(id)) || pageIds.Distinct().Count() != pageIds.Length ||
                                     (entries.Length == 0 && reviews.GetProperty("truncated").GetBoolean()))

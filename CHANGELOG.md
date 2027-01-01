@@ -838,7 +838,7 @@ Target Matrix загружает до 50 страниц сущностей и с
 
 ## Portable 6bba8de
 
-Локальные smoke-тесты и сборка portable Windows x64 прошли. Архив E:\AstatRadon-Verify-6bba8de\artifacts\portable-ci\AstatRadon-0.5.0-win-x64.zip, SHA-256 6ABA3C7FC8902DF4FCA6C22A60EEAA4A1EC820DD8317A726F93BD6204F461F75. Проверены структура и отсутствие закрытых файлов. GitHub Windows, PostgreSQL и portable проверки прошли. Production не изменялся.
+Подготовлен и проверен portable-пакет Windows x64. Проверены структура архива и отсутствие закрытых файлов.
 
 ## ASTAT BLACK OPS — материалы актива
 
@@ -855,3 +855,7 @@ Desktop проверяет строго возрастающие ID ревизи
 ## ASTAT BLACK OPS — источники фактов поверхности
 
 Создание и исправление факта Surface Analyzer требуют источника минимум из трёх символов. Проверка выполняется сервером и Desktop. Добавлены API-проверки. Server и Desktop Release собраны.
+
+## ASTAT BLACK OPS — очередь пересмотра
+
+Desktop проверяет порядок сроков и идентификаторов на границах страниц очереди Black Vault.
