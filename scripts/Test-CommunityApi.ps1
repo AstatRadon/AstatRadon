@@ -1281,6 +1281,13 @@ $probe$;
     $entityOneId=[string]($entityOneResponse.Content|ConvertFrom-Json).id
     $entitySelfReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix/entities/$entityOneId/review") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{decision='accepted';reason='The entity author cannot review their own entry'}|ConvertTo-Json -Compress)
     Assert-Status $entitySelfReview 403 'Target Matrix prohibits self-review by the entity submitter'
+    Invoke-Sql "UPDATE astatradon.black_ops_operation_entities SET source_reference='' WHERE id='$entityOneId'"
+    try {
+        $unsourcedReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix/entities/$entityOneId/review") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{decision='accepted';reason='Legacy fact without a source must be rejected'}|ConvertTo-Json -Compress)
+        Assert-Status $unsourcedReview 403 'Target Matrix cannot accept a legacy fact without a source'
+    } finally {
+        Invoke-Sql "UPDATE astatradon.black_ops_operation_entities SET source_reference='fixture:domain-01' WHERE id='$entityOneId'"
+    }
     $entityReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix/entities/$entityOneId/review") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{decision='accepted';reason='Independent source and scope review completed'}|ConvertTo-Json -Compress)
     Assert-Status $entityReview 200 'An authorized different operation member can independently review an entity'
     $entityReviewRepeat=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix/entities/$entityOneId/review") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{decision='rejected';reason='A second decision must not overwrite review history'}|ConvertTo-Json -Compress)
