@@ -76,10 +76,16 @@ public static class CustodyExportVerifier
                 if (item.GetProperty("sequence").GetInt32() != sequence ||
                     item.GetProperty("previousHash").GetString() != previous)
                 { message = $"Нарушена последовательность события {sequence}."; return false; }
-                var timestamp = item.GetProperty("occurredAt").GetDateTimeOffset().ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+                var occurredAt = item.GetProperty("occurredAt").GetDateTimeOffset();
+                var actor = item.GetProperty("actorId").GetGuid();
+                var action = item.GetProperty("action").GetString();
+                var detail = item.GetProperty("detail").GetString();
+                if (occurredAt == default || actor == Guid.Empty || string.IsNullOrWhiteSpace(action) || detail is null)
+                { message = $"Неполные поля события {sequence}."; return false; }
+                var timestamp = occurredAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
                 var canonical = string.Join('\n', previous, material.ToString("N"), sequence.ToString(CultureInfo.InvariantCulture),
-                    item.GetProperty("action").GetString(), item.GetProperty("actorId").GetGuid().ToString("N"),
-                    timestamp, item.GetProperty("detail").GetString());
+                    action, actor.ToString("N"),
+                    timestamp, detail);
                 var expected = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
                 var actual = item.GetProperty("eventHash").GetString() ?? "";
                 if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(expected), Encoding.ASCII.GetBytes(actual)))

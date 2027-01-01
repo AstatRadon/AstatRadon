@@ -827,6 +827,17 @@ var custodyGenesis = new string('0', 64);
 var custodyCanonical = string.Join('\n', custodyGenesis, custodyMaterial.ToString("N"), "1", "submitted",
     custodyActor.ToString("N"), custodyAt.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture), "source");
 var custodyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(custodyCanonical)));
+var invalidCustodyCanonical = string.Join('\n', custodyGenesis, custodyMaterial.ToString("N"), "1", "submitted",
+    Guid.Empty.ToString("N"), custodyAt.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture), "source");
+var invalidCustodyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(invalidCustodyCanonical)));
+using (var invalidCustody = JsonDocument.Parse(JsonSerializer.Serialize(new
+{
+    format = "astatradon-black-vault-custody-v1", materialId = custodyMaterial,
+    events = new[] { new { sequence = 1, action = "submitted", actorId = Guid.Empty, detail = "source",
+        occurredAt = custodyAt, previousHash = custodyGenesis, eventHash = invalidCustodyHash } }
+})))
+    Check(!CustodyExportVerifier.Verify(invalidCustody.RootElement, out _),
+        "Custody export rejects empty actor even with a matching hash");
 using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
 {
     format = "astatradon-black-vault-custody-v1", materialId = custodyMaterial,
