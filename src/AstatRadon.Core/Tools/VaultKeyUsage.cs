@@ -16,11 +16,17 @@ public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEnt
         ArgumentNullException.ThrowIfNull(inventories);
         var selected = inventories.Take(33).ToArray();
         if (selected.Length is < 1 or > 32) throw new ArgumentException("Выберите от 1 до 32 сводок.");
+        var fingerprints = new HashSet<string>(StringComparer.Ordinal);
         var parsed = selected.Select(root =>
         {
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("format", out var format) ||
                 format.ValueKind != JsonValueKind.String || format.GetString() != "astatradon-black-vault-key-usage-v1")
                 throw new InvalidDataException("Ожидается экспорт сводки ключей Black Vault.");
+            // Reformatting an identical export must not inflate backup coverage.
+            var normalized = JsonSerializer.Serialize(root);
+            var fingerprint = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(normalized)));
+            if (!fingerprints.Add(fingerprint))
+                throw new InvalidDataException("Одна и та же сводка резервной копии выбрана повторно.");
             return Parse(root);
         }).ToArray();
         var configured = Keys.Where(k => k.Configured).Select(k => k.KeyId).ToHashSet(StringComparer.Ordinal);

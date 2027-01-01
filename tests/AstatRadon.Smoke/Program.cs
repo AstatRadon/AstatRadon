@@ -5518,6 +5518,10 @@ finally
               .AssessRetirement("old", keyUsageJson.RootElement).Status == "live_files",
         "Key retirement assessment never authorizes removal from inventory alone");
     using var usageExport = System.Text.Json.JsonDocument.Parse(usage.Export(DateTimeOffset.UnixEpoch));
+    bool duplicateBackupRejected = false;
+    try { _ = usage.AssessBackupSet([usageExport.RootElement, usageExport.RootElement]); }
+    catch (InvalidDataException) { duplicateBackupRejected = true; }
+    Check(duplicateBackupRejected, "Black Vault rejects duplicate backup inventory exports");
     var changedInventory = new VaultKeyUsage("next", [new("next", true, true, 1), new("new", true, false, 1)]);
     using var changedExport = System.Text.Json.JsonDocument.Parse(changedInventory.Export(DateTimeOffset.UnixEpoch.AddDays(1)));
     var countChanges = VaultKeyUsage.CompareInventories(usageExport.RootElement, changedExport.RootElement);
