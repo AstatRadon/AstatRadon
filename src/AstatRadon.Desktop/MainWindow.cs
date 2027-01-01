@@ -4176,11 +4176,19 @@ public sealed class MainWindow : Window
             var entries = new StackPanel { Spacing = 12 };
             foreach (var tool in ProfessionalToolCatalog.Tools)
             {
-                entries.Children.Add(new TextBlock
+                var entry = new StackPanel { Spacing = 3 };
+                entry.Children.Add(new TextBlock { Text = tool.Name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+                entry.Children.Add(new TextBlock
                 {
-                    Text = $"{tool.Name} · {tool.Integration}\n{tool.LicenseReview}\n{tool.Source}",
+                    Text = $"{tool.Integration}\n{tool.LicenseReview}",
                     TextWrapping = TextWrapping.Wrap
                 });
+                entry.Children.Add(new HyperlinkButton
+                {
+                    Content = "Официальный источник",
+                    NavigateUri = new Uri(tool.Source)
+                });
+                entries.Children.Add(entry);
             }
             await new ContentDialog
             {
