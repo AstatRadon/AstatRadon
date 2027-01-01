@@ -1377,7 +1377,8 @@ END $$;
     $surfaceRevisions=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/surface/$surfaceId/revisions") -SkipCertificateCheck -Headers $outsiderHeaders)
     if(@($surfaceRevisions|Where-Object{$_.previousDetails -eq 'Loopback test service observed in the isolated API fixture.' -and $_.previousClassification -eq 'fact' -and $_.details -eq 'Revised observation after independent source validation.' -and $_.classification -eq 'hypothesis' -and $_.actor -eq $outsiderFixtureId}).Count -ne 1){throw 'Attack Surface revision history did not expose the prior/current values and authorized actor.'}
     $revisionCursor=[long]$surfaceRevisions[0].id
-    $nextSurfaceRevisions=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/surface/$surfaceId/revisions?afterId=$revisionCursor") -SkipCertificateCheck -Headers $outsiderHeaders)
+    $nextSurfaceResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface/$surfaceId/revisions?afterId=$revisionCursor") -SkipCertificateCheck -Headers $outsiderHeaders
+    $nextSurfaceRevisions=ConvertFrom-Json -InputObject $nextSurfaceResponse.Content -NoEnumerate
     if($nextSurfaceRevisions.Count -ne 0){throw 'Revision cursor repeated an earlier revision.'}
     $invalidRevisionCursor=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface/$surfaceId/revisions?afterId=0") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
     Assert-Status $invalidRevisionCursor 400 'Invalid surface revision cursor is rejected'
