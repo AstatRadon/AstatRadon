@@ -5459,6 +5459,26 @@ Check(mainWindowSource.Contains("notifications:login-history-auto-refresh", Stri
       mainWindowSource.Contains("История входов остаётся доступна вручную", StringComparison.Ordinal),
     "Security notification preference controls login polling while support notification counts refresh independently");
 
+await VerifyLocalStoreFixturesAsync();
+
+{
+    var desktopSource = File.ReadAllText(Path.Combine(repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
+    Check(desktopSource.Contains("string.Equals(returnedCpe.GetString(), cpe.Trim(), StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal),
+        "Scoped CPE results must be bound to the displayed inventory identifier.");
+}
+
+
+await VerifyShadowAndVaultReceiptsAsync();
+
+var metadataExport = CredentialMetadataReport.Export("""[{"id":"private-id","scheme":"bcrypt","saltHex":"0011223344556677","workFactor":12}]""", null, DateTimeOffset.UtcNow);
+Check(metadataExport.Contains("astatradon-credential-metadata-review-v1", StringComparison.Ordinal) &&
+      !metadataExport.Contains("private-id", StringComparison.Ordinal) &&
+      !metadataExport.Contains("0011223344556677", StringComparison.Ordinal),
+      "Credential metadata export excludes identifiers and salts.");
+
+
+static async Task VerifyLocalStoreFixturesAsync()
+{
 var directory = Directory.CreateTempSubdirectory("astatradon-smoke-");
 try
 {
@@ -5714,21 +5734,7 @@ finally
 }
 
 
-{
-    var desktopSource = File.ReadAllText(Path.Combine(repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
-    Check(desktopSource.Contains("string.Equals(returnedCpe.GetString(), cpe.Trim(), StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal),
-        "Scoped CPE results must be bound to the displayed inventory identifier.");
 }
-
-
-await VerifyShadowAndVaultReceiptsAsync();
-
-var metadataExport = CredentialMetadataReport.Export("""[{"id":"private-id","scheme":"bcrypt","saltHex":"0011223344556677","workFactor":12}]""", null, DateTimeOffset.UtcNow);
-Check(metadataExport.Contains("astatradon-credential-metadata-review-v1", StringComparison.Ordinal) &&
-      !metadataExport.Contains("private-id", StringComparison.Ordinal) &&
-      !metadataExport.Contains("0011223344556677", StringComparison.Ordinal),
-      "Credential metadata export excludes identifiers and salts.");
-
 
 static async Task VerifyLocalAnalysisFixturesAsync(string mainWindowSource)
 {
