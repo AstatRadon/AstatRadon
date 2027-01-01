@@ -9756,20 +9756,43 @@ try {
                         row.Children.Add(reconTypeInput);
                         var shadowOutput = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, MaxWidth = 900, Text = "ASTAT SHADOW: DNS и Certificate Transparency доступны по запросу. Для DNS можно отдельно запустить ограниченную серию на время работы раздела." };
                         row.Children.Add(shadowOutput);
+                        async Task<(int Minutes, int Hours)?> ConfigureShadowSchedule(string target, string provider)
+                        {
+                            var interval = new NumberBox { Header = "Интервал, минут", Minimum = 15, Maximum = 1440, Value = 15, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline };
+                            var duration = new NumberBox { Header = "Срок, часов", Minimum = 1, Maximum = 720, Value = 24, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline };
+                            var explanation = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) };
+                            var panel = new StackPanel { Spacing = 12 };
+                            panel.Children.Add(explanation); panel.Children.Add(interval); panel.Children.Add(duration);
+                            bool Valid() => double.IsFinite(interval.Value) && double.IsFinite(duration.Value) &&
+                                interval.Value == Math.Truncate(interval.Value) && duration.Value == Math.Truncate(duration.Value) &&
+                                interval.Value >= 15 && interval.Value <= 1440 && duration.Value >= 1 && duration.Value <= 720;
+                            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Включить мониторинг SHADOW?",
+                                Content = panel, PrimaryButtonText = "Включить", CloseButtonText = "Отмена",
+                                DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                            void Update()
+                            {
+                                dialog.IsPrimaryButtonEnabled = Valid();
+                                explanation.Text = Valid()
+                                    ? $"Сервер будет запрашивать {provider} для {target} каждые {interval.Value:0} мин. в течение {duration.Value:0} ч., даже после закрытия приложения. Мониторинг можно остановить здесь."
+                                    : "Укажите целые значения в допустимом диапазоне.";
+                            }
+                            interval.ValueChanged += (_, _) => Update();
+                            duration.ValueChanged += (_, _) => Update();
+                            Update();
+                            return await dialog.ShowAsync() == ContentDialogResult.Primary && Valid()
+                                ? ((int)interval.Value, (int)duration.Value) : null;
+                        }
                         row.Children.Add(Button("Включить серверный мониторинг DNS", async () =>
                         {
                             var domain = reconDomainInput.Text.Trim();
                             if (reconTypeInput.SelectedItem is not ComboBoxItem selected || selected.Tag is not string dnsType || string.IsNullOrWhiteSpace(domain))
                             { status.Text = "Введите точный домен и выберите тип DNS."; return; }
-                            var consent = await new ContentDialog { RequestedTheme = ElementTheme.Dark,
-                                Title = "Включить мониторинг на 24 часа?",
-                                Content = $"Сервер будет запрашивать Cloudflare DNS для {domain} · {dnsType} каждые 15 минут, даже после закрытия приложения. Изменения сохраняются в операции. Мониторинг можно остановить в этом разделе.",
-                                PrimaryButtonText = "Включить", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot }.ShowAsync();
-                            if (consent != ContentDialogResult.Primary) return;
+                            var settings = await ConfigureShadowSchedule($"{domain} · {dnsType}", "Cloudflare DNS");
+                            if (settings is null) return;
                             try
                             {
-                                await account.EnableShadowScheduleAsync(operation.Id, new BlackOperationsShadowScheduleRequest(domain, dnsType, 15, DateTimeOffset.UtcNow.AddDays(1), true));
-                                status.Text = "Серверный мониторинг включён на 24 часа.";
+                                await account.EnableShadowScheduleAsync(operation.Id, new BlackOperationsShadowScheduleRequest(domain, dnsType, settings.Value.Minutes, DateTimeOffset.UtcNow.AddHours(settings.Value.Hours), true));
+                                status.Text = "Серверный мониторинг включён.";
                             }
                             catch (Exception ex) { status.Text = "Не удалось включить мониторинг: " + Explain(ex); }
                         }));
@@ -9777,14 +9800,12 @@ try {
                         {
                             var domain = reconDomainInput.Text.Trim();
                             if (string.IsNullOrWhiteSpace(domain)) { status.Text = "Введите точный домен."; return; }
-                            var consent = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Включить мониторинг CT на 24 часа?",
-                                Content = $"Сервер будет запрашивать crt.sh для {domain} каждые 15 минут, даже после закрытия приложения. Снимки сохраняются в операции. Мониторинг можно остановить в этом разделе.",
-                                PrimaryButtonText = "Включить", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot }.ShowAsync();
-                            if (consent != ContentDialogResult.Primary) return;
+                            var settings = await ConfigureShadowSchedule(domain, "crt.sh");
+                            if (settings is null) return;
                             try
                             {
-                                await account.EnableShadowScheduleAsync(operation.Id, new BlackOperationsShadowScheduleRequest(domain, "CT", 15, DateTimeOffset.UtcNow.AddDays(1), true));
-                                status.Text = "Серверный мониторинг CT включён на 24 часа.";
+                                await account.EnableShadowScheduleAsync(operation.Id, new BlackOperationsShadowScheduleRequest(domain, "CT", settings.Value.Minutes, DateTimeOffset.UtcNow.AddHours(settings.Value.Hours), true));
+                                status.Text = "Серверный мониторинг CT включён.";
                             }
                             catch (Exception ex) { status.Text = "Не удалось включить CT: " + Explain(ex); }
                         }));
