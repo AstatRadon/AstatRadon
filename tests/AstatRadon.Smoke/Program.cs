@@ -575,6 +575,9 @@ using (var oversizedReport = new MemoryStream(new byte[1_000_001]))
 var protocolTimeline = new PcapTrafficTimeline();
 var tsharkSummary = TsharkMetadataImport.Analyze("0\t192.0.2.1\t192.0.2.2\t\t\tTCP\n60.5\t\t\t2001:db8::1\t2001:db8::2\tUDP\ninvalid");
 var tsharkNames = TsharkMetadataImport.Analyze("0\t192.0.2.1\t192.0.2.2\t\t\tTLS 1.3\n0\t2001:db8::1\t\t\t\tTCP");
+var tsharkExport = TsharkMetadataImport.ExportSummary(tsharkNames, new string('a', 64));
+Check(tsharkExport.Contains("astatradon.tshark.summary.v1") && !tsharkExport.Contains("192.0.2.1") &&
+    tsharkExport.Contains(new string('A', 64)), "TShark summary exports a fingerprint without addresses");
 var bomTshark = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes("0\t192.0.2.1\t192.0.2.2\t\t\tTCP")).ToArray();
 Check(TsharkMetadataImport.AnalyzeUtf8(bomTshark).Rows == 1, "TShark import accepts UTF-8 BOM");
 try { _ = TsharkMetadataImport.AnalyzeUtf8([0xFF, 0xFE, 0x00]); throw new Exception("Invalid UTF-8 accepted"); }

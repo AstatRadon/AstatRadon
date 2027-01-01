@@ -14,6 +14,22 @@ public static class TsharkMetadataImport
     public sealed record Summary(int Rows, int InvalidRows, IReadOnlyDictionary<string, int> Protocols,
         DateTimeOffset? FirstUtc, DateTimeOffset? LastUtc);
 
+    public static string ExportSummary(Summary summary, string sourceSha256)
+    {
+        ArgumentNullException.ThrowIfNull(summary);
+        if (sourceSha256 is not { Length: 64 } || !sourceSha256.All(Uri.IsHexDigit))
+            throw new ArgumentException("Нужен SHA-256 исходного TSV.", nameof(sourceSha256));
+        return System.Text.Json.JsonSerializer.Serialize(new
+        {
+            schema = "astatradon.tshark.summary.v1",
+            sourceSha256 = sourceSha256.ToUpperInvariant(),
+            summary.Rows, summary.InvalidRows, summary.FirstUtc, summary.LastUtc,
+            protocols = summary.Protocols.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal),
+            limitation = "Сводка не подтверждает происхождение TSV или исходного захвата."
+        }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+    }
+
     public static Summary AnalyzeUtf8(byte[] bytes, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(bytes);

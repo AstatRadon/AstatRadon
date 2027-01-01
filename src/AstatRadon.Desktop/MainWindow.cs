@@ -3259,11 +3259,29 @@ public sealed class MainWindow : Window
         CaptureGraph? latestCaptureGraph = null;
         PcapMetadataReport? latestCaptureReport = null;
         string? latestCaptureSha256 = null;
+        TsharkMetadataImport.Summary? latestTsharkSummary = null;
+        string? latestTsharkHash = null;
         PcapMetadataReport? baselineCaptureReport = null;
         string? baselineCaptureSha256 = null;
         var captureGraphButton = Button("Показать граф соединений", async () => { if (latestCaptureGraph is { } graph) await ShowCaptureGraphAsync(graph); });
         captureGraphButton.Visibility = Visibility.Collapsed;
         var resultActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 12) };
+        resultActions.Children.Add(Button("Экспорт сводки TShark…", async () =>
+        {
+            if (latestTsharkSummary is not { } summary || latestTsharkHash is not { } hash)
+            { status.Text = "Сначала импортируйте TSV TShark."; return; }
+            try
+            {
+                var picker = new FileSavePicker { SuggestedFileName = "astatradon-tshark-summary" };
+                picker.FileTypeChoices.Add("JSON", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return;
+                await FileIO.WriteTextAsync(file, TsharkMetadataImport.ExportSummary(summary, hash));
+                status.Text = "Сводка TShark сохранена локально. Адреса и содержимое пакетов не включены.";
+            }
+            catch (Exception ex) { status.Text = "Ошибка экспорта TShark: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Копировать результат", () =>
         {
             if (string.IsNullOrWhiteSpace(output.Text)) { status.Text = "Пока нет результата для копирования."; return; }
@@ -4366,6 +4384,8 @@ public sealed class MainWindow : Window
                     var bytes = await ReadLocalFileBoundedAsync(file.Path, TsharkMetadataImport.MaxBytes, CancellationToken.None);
                     var summary = TsharkMetadataImport.AnalyzeUtf8(bytes);
                     var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+                    latestTsharkSummary = summary;
+                    latestTsharkHash = hash;
                     output.Text = $"Экспорт TShark · локальная сводка\nSHA-256 TSV: {hash}\nСтрок: {summary.Rows}, некорректных: {summary.InvalidRows}\nПервый UTC: {summary.FirstUtc:O}\nПоследний UTC: {summary.LastUtc:O}\n" +
                         string.Join("\n", summary.Protocols.OrderByDescending(pair => pair.Value).Select(pair => $"{pair.Key}: {pair.Value}")) +
                         "\nПроисхождение экспорта не подтверждено. Пакеты не перехватывались.";

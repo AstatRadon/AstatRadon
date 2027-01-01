@@ -150,3 +150,6 @@ tshark -n -r capture.pcapng -T fields -E separator=/t -E quote=n -E occurrence=f
 Open Arsenal → File Analysis → TShark field import in Desktop. UTF-8 without a header is supported, up to 16 MB and 100,000 rows. Export provenance is not authenticated.
 
 TShark import accepts UTF-8 with or without BOM and rejects invalid encoding. Desktop displays the TSV SHA-256.
+
+
+TShark summaries can be exported as local JSON with the TSV SHA-256, timestamps and protocol counts. Addresses and packet payloads are excluded.
