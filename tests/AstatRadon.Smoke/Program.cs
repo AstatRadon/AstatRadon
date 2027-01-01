@@ -362,6 +362,7 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
         diff.UsedSingleRangeFallback, diff.Changes
     });
     bool VerifyArtifact(string value) => ReportComparisonArtifact.Verify(value, id, 1, before, HashReport(before), 2, after, HashReport(after));
+    Check(!VerifyArtifact(null!), "Report comparison rejects missing JSON");
     var serverResponse = System.Text.Json.JsonSerializer.SerializeToElement(new
     {
         operationId = id, before = new { version = 1, sha256 = HashReport(before) },

@@ -31,7 +31,7 @@ public static class ReportComparisonArtifact
         string? beforeHash, int afterVersion, string after, string? afterHash)
     {
         if (operationId == Guid.Empty || beforeVersion < 1 || afterVersion <= beforeVersion ||
-            json.Length > MaximumBytes || Encoding.UTF8.GetByteCount(json) > MaximumBytes ||
+            json is null || json.Length > MaximumBytes || Encoding.UTF8.GetByteCount(json) > MaximumBytes ||
             !ReportContentIntegrity.Verify(before, beforeHash) ||
             !ReportContentIntegrity.Verify(after, afterHash)) return false;
         try
@@ -43,6 +43,7 @@ public static class ReportComparisonArtifact
                 return false;
             if (root.GetProperty("format").GetString() != "astatradon-report-comparison-v1" ||
                 root.GetProperty("operationId").GetGuid() != operationId ||
+                root.GetProperty("comparedAtUtc").ValueKind != JsonValueKind.String ||
                 !root.GetProperty("comparedAtUtc").TryGetDateTimeOffset(out var comparedAt) ||
                 comparedAt.Offset != TimeSpan.Zero ||
                 !HasUtcDesignator(root.GetProperty("comparedAtUtc").GetString())) return false;

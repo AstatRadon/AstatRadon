@@ -4104,3 +4104,7 @@ Desktop rereads locally exported operation reports and verifies their SHA-256 ag
 ## Report integrity input validation
 
 Report hash verification rejects invalid Unicode and missing streams and observes cancellation before reads.
+
+## Report comparison validation
+
+Comparison verification rejects missing JSON and non-string timestamps before parsing values.
