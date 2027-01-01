@@ -47,7 +47,8 @@ public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEnt
         if (key.FileCount > 0) return new(keyId, "live_files");
         if (backupInventory is null) return new(keyId, "backup_inventory_required");
         var historical = backupInventory.Value;
-        if (historical.ValueKind != JsonValueKind.Object || !historical.TryGetProperty("format", out var format) ||
+        if (historical.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(historical) ||
+            !historical.TryGetProperty("format", out var format) ||
             format.ValueKind != JsonValueKind.String || format.GetString() != "astatradon-black-vault-key-usage-v1")
             throw new InvalidDataException("Ожидается экспорт сводки ключей Black Vault.");
         var backup = Parse(historical);
@@ -76,7 +77,7 @@ public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEnt
     // The inventory describes one database snapshot, not every backup.
     public IReadOnlyList<VaultKeyRecoveryCheck> CheckRecoveryInventory(JsonElement exported)
     {
-        if (exported.ValueKind != JsonValueKind.Object ||
+        if (exported.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(exported) ||
             !exported.TryGetProperty("format", out var format) || format.ValueKind != JsonValueKind.String ||
             format.GetString() != "astatradon-black-vault-key-usage-v1")
             throw new InvalidDataException("Ожидается экспорт сводки ключей Black Vault.");
