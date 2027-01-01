@@ -2125,6 +2125,7 @@ try
 
     var packageStore = new ToolPackageStore(Path.Combine(importedPackageFixture, "catalog"));
     var package = await packageStore.ImportFileAsync(packageArchivePath);
+    Check(package.ArchiveSha256 is { Length: 64 }, "Imported ZIP records its SHA-256");
     var launchFiles = await packageStore.ListLinuxEntryFilesAsync(package);
     var extraction = await packageStore.ExtractTemporaryAsync(package);
     try
@@ -2134,6 +2135,13 @@ try
             "Imported Linux ZIP lists and safely extracts only the selected .py/.sh entry paths");
     }
     finally { ToolPackageStore.TryDeleteDirectory(extraction); }
+
+    var storedArchive = Path.Combine(importedPackageFixture, "catalog", "ImportedTools", package.Id + ".zip");
+    File.AppendAllText(storedArchive, "changed");
+    bool changedArchiveRejected = false;
+    try { await packageStore.ListLinuxEntryFilesAsync(package); }
+    catch (InvalidDataException) { changedArchiveRejected = true; }
+    Check(changedArchiveRejected, "Imported ZIP rejects changes after import");
 
     var traversalArchivePath = Path.Combine(importedPackageFixture, "traversal.zip");
     using (var archive = ZipFile.Open(traversalArchivePath, ZipArchiveMode.Create))

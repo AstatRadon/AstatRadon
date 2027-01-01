@@ -7,6 +7,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Text.Json;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -126,6 +127,7 @@ public sealed class ToolPackageStore
 	{
 		ct.ThrowIfCancellationRequested();
 		string archivePath = GetArchivePath(package.Id);
+		VerifyArchiveHash(archivePath, package.ArchiveSha256);
 		InspectArchive(archivePath);
 		using ZipArchive zipArchive = ZipFile.OpenRead(archivePath);
 		return Task.FromResult((IReadOnlyList<string>)(from entry in zipArchive.Entries
@@ -137,6 +139,7 @@ public sealed class ToolPackageStore
 	public async Task<string> ExtractTemporaryAsync(ImportedToolPackage package, CancellationToken ct = default(CancellationToken))
 	{
 		string archivePath = GetArchivePath(package.Id);
+		VerifyArchiveHash(archivePath, package.ArchiveSha256);
 		InspectArchive(archivePath);
 		string target = Path.Combine(Path.GetTempPath(), "AstatRadon-Linux", Guid.NewGuid().ToString("N"));
 		string targetRoot = Path.GetFullPath(target) + Path.DirectorySeparatorChar;
@@ -209,7 +212,10 @@ public sealed class ToolPackageStore
 			string text = Guid.NewGuid().ToString("N");
 			string fileName = text + ".zip";
 			File.Copy(temp, GetArchivePath(text), overwrite: false);
-			ImportedToolPackage item = new ImportedToolPackage(text, description.Name, source, fileName, description.FileCount, DateTimeOffset.UtcNow);
+			ImportedToolPackage item = new ImportedToolPackage(text, description.Name, source, fileName, description.FileCount, DateTimeOffset.UtcNow)
+			{
+				ArchiveSha256 = HashArchive(GetArchivePath(text))
+			};
 			await WriteIndexAsync((from p in source2.Append(item)
 				orderby p.AddedAt descending
 				select p).ToArray(), ct);
@@ -219,6 +225,21 @@ public sealed class ToolPackageStore
 		{
 			gate.Release();
 		}
+	}
+
+	private static string HashArchive(string path)
+	{
+		using var stream = File.OpenRead(path);
+		if (stream.Length > MaxArchiveBytes) throw new InvalidDataException("ZIP превышает лимит размера.");
+		return Convert.ToHexString(SHA256.HashData(stream));
+	}
+
+	private static void VerifyArchiveHash(string path, string? expected)
+	{
+		if (expected is null || expected.Length != 64 || !expected.All(Uri.IsHexDigit))
+			throw new InvalidDataException("У пакета нет сохранённого SHA-256. Импортируйте исходный ZIP заново.");
+		if (!string.Equals(HashArchive(path), expected, StringComparison.OrdinalIgnoreCase))
+			throw new InvalidDataException("ZIP изменился после импорта. Использование остановлено.");
 	}
 
 	private string GetArchivePath(string id)
