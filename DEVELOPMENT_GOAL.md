@@ -4939,3 +4939,7 @@ Imported plans clear manual authorization, recovery confirmation, decision and r
 ## NEMESIS comparison export
 
 Desktop exports a local Markdown comparison with source plan hashes and rereads the saved file.
+
+## BLACK OPS Desktop palette
+
+The BLACK OPS workspace header and cards now use the specified black, crimson, dark red and orange palette. Other workspace cards retain their existing styling. Visual verification remains pending.

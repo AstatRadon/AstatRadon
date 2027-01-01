@@ -5771,7 +5771,16 @@ try {
         var insigniaHeader = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(4, 8, 4, 12) };
         insigniaHeader.Children.Add(BuildBlackOperationsInsignia());
         insigniaHeader.Children.Add(new TextBlock { Text = "BOS · Специалист BLACK OPS", FontSize = 20, Foreground = Brush(UiTokens.BlackOpsText), VerticalAlignment = VerticalAlignment.Center });
-        body.Children.Add(insigniaHeader);
+        var blackOpsHeader = new Border
+        {
+            Background = Brush("#050507"),
+            BorderBrush = Brush(UiTokens.BlackOpsCrimson),
+            BorderThickness = new Thickness(1, 1, 1, 3),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(12, 4, 12, 4),
+            Child = insigniaHeader
+        };
+        body.Children.Add(blackOpsHeader);
         Card("ASTAT BLACK OPS · Operation Center", "Создавайте черновики только для разрешённых исследований. Указанная область и основание сохраняются для журнала, но сами по себе не подтверждают разрешение и не запускают сетевые действия.");
         Card("ASTAT HYDRA · редактор защитных tabletop-сценариев", "Сценарии редактируются и сохраняются локально как JSON. Допускаются только текстовые MITRE ID, синтетические события и вопросы для обсуждения; JSON не исполняется, сеть и реальные системы не используются. Это не оценка риска инфраструктуры.");
         var hydraDefinition = new HydraScenarioDefinition("Synthetic ATT&CK tabletop", RedTeamTabletopSimulator.GetScenario());
@@ -13554,12 +13563,13 @@ try {
     private Border CreateCard(string title, string description, Thickness margin)
     {
         var content = new StackPanel { Spacing = 7 };
-        content.Children.Add(new TextBlock { Text = LocalizeCardTitle(title), FontSize = 17, Foreground = Brush(UiTokens.Accent) });
+        bool blackOps = page == "BLACK OPS";
+        content.Children.Add(new TextBlock { Text = LocalizeCardTitle(title), FontSize = 17, Foreground = Brush(blackOps ? UiTokens.AccentDeep : UiTokens.Accent) });
         content.Children.Add(new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) });
         return new Border
         {
-            Background = Brush(UiTokens.Card),
-            BorderBrush = Brush(UiTokens.CardBorder),
+            Background = Brush(blackOps ? "#111116" : UiTokens.Card),
+            BorderBrush = Brush(blackOps ? "#780000" : UiTokens.CardBorder),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(9),
             Padding = new Thickness(16),
