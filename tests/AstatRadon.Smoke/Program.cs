@@ -1000,6 +1000,14 @@ try
 catch (ArgumentException) { }
 try
 {
+    ForensicIntegrityBatch.ExportRecheck([new("file.txt", "differs_from_report")
+        { RecordedSha256 = integrityHash, ObservedSha256 = integrityHash.ToLowerInvariant(), ObservedBytes = 1 }],
+        recheckReportHash, DateTimeOffset.UnixEpoch);
+    throw new Exception("Contradictory integrity status accepted.");
+}
+catch (ArgumentException) { }
+try
+{
     ForensicIntegrityBatch.ExportRecheck([new("file.txt", "not_in_report") { RecordedSha256 = integrityHash }], recheckReportHash, DateTimeOffset.UnixEpoch);
     throw new Exception("Recorded hash accepted for an unreported file.");
 }

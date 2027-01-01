@@ -4116,3 +4116,5 @@ Comparison exports distinguish line-ending-only changes and verify the flag agai
 ## Report comparison API
 
 The comparison API now returns a verified line-ending-only change flag. Desktop validates the flag when present and accepts older responses. Server and core release builds passed.
+
+Forensic recheck exports and imports reject a “differs” status when the observed and recorded hashes are identical. Regression added.
