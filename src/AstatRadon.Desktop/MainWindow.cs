@@ -11538,11 +11538,34 @@ try {
                         taskAssignee.Items.Add(new ComboBoxItem { Content = memberName, Tag = memberAccountId });
                     }
                     taskAssignee.SelectedIndex = 0;
+                    async Task<JsonElement> SubmitTemplateAsync(string templateId)
+                    {
+                        var requestId = Guid.NewGuid();
+                        while (true)
+                        {
+                            try { return await account.SubmitWorkflowTemplateAsync(operation.Id, templateId, requestId); }
+                            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException ||
+                                ex is AccountApiException api && api.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout)
+                            {
+                                var retry = new ContentDialog
+                                {
+                                    RequestedTheme = ElementTheme.Dark,
+                                    Title = "Ответ сервера не получен",
+                                    Content = "Шаблон мог быть создан. Повтор с тем же идентификатором запросит сохранённый результат. " + Explain(ex),
+                                    PrimaryButtonText = "Повторить запрос",
+                                    CloseButtonText = "Закрыть",
+                                    XamlRoot = Content.XamlRoot
+                                };
+                                if (await retry.ShowAsync() != ContentDialogResult.Primary)
+                                    throw new InvalidDataException($"Проверьте список задач перед новой попыткой. Запрос {requestId:D}.", ex);
+                            }
+                        }
+                    }
                     row.Children.Add(Button("Добавить последовательность приёма материала", async () =>
                     {
                         try
                         {
-                            var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "evidence_intake_v1");
+                            var created = await SubmitTemplateAsync("evidence_intake_v1");
                             var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
                             if (count != 4) throw new InvalidDataException("Сервер вернул неполный список шагов шаблона.");
                             if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "evidence_intake_v1", 4))
@@ -11556,7 +11579,7 @@ try {
                     {
                         try
                         {
-                            var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "vulnerability_triage_v1");
+                            var created = await SubmitTemplateAsync("vulnerability_triage_v1");
                             var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
                             if (count != 5) throw new InvalidDataException("Сервер вернул неполную последовательность проверки CVE.");
                             if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "vulnerability_triage_v1", 5))
@@ -11570,7 +11593,7 @@ try {
                     {
                         try
                         {
-                            var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "dns_observation_triage_v1");
+                            var created = await SubmitTemplateAsync("dns_observation_triage_v1");
                             var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
                             if (count != 4) throw new InvalidDataException("Сервер вернул неполную последовательность разбора DNS-наблюдения.");
                             if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "dns_observation_triage_v1", 4))
@@ -11584,7 +11607,7 @@ try {
                     {
                         try
                         {
-                            var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "incident_response_planning_v1");
+                            var created = await SubmitTemplateAsync("incident_response_planning_v1");
                             var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
                             if (count != 4) throw new InvalidDataException("Сервер вернул неполную последовательность плана реагирования.");
                             if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "incident_response_planning_v1", 4))
@@ -11598,7 +11621,7 @@ try {
                     {
                         try
                         {
-                            var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "nemesis_response_coordination_v1");
+                            var created = await SubmitTemplateAsync("nemesis_response_coordination_v1");
                             var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
                             if (count != 5) throw new InvalidDataException("Сервер вернул неполную последовательность NEMESIS.");
                             if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "nemesis_response_coordination_v1", 5))
@@ -11808,7 +11831,7 @@ try {
                     {
                         try
                         {
-                            var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "division_handoff_v1");
+                            var created = await SubmitTemplateAsync("division_handoff_v1");
                             var count = created.TryGetProperty("tasks", out var tasks) && tasks.ValueKind == JsonValueKind.Array ? tasks.GetArrayLength() : 0;
                             if (count != 7) throw new InvalidDataException("Сервер вернул неполную последовательность подразделений.");
                             if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "division_handoff_v1", 7))
@@ -11822,7 +11845,7 @@ try {
                     {
                         try
                         {
-                            var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "forensic_acquisition_v1");
+                            var created = await SubmitTemplateAsync("forensic_acquisition_v1");
                             var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
                             if (count != 5) throw new InvalidDataException("Сервер вернул неполную последовательность форензик-сбора.");
                             if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "forensic_acquisition_v1", 5))
@@ -11836,7 +11859,7 @@ try {
                     {
                         try
                         {
-                            var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "malware_static_triage_v1");
+                            var created = await SubmitTemplateAsync("malware_static_triage_v1");
                             var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
                             if (count != 5) throw new InvalidDataException("Сервер вернул неполную последовательность статического анализа.");
                             if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "malware_static_triage_v1", 5))
@@ -11850,7 +11873,7 @@ try {
                     {
                         try
                         {
-                            var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "responsible_handoff_v1");
+                            var created = await SubmitTemplateAsync("responsible_handoff_v1");
                             var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
                             if (count != 5) throw new InvalidDataException("Сервер вернул неполную последовательность подготовки передачи.");
                             if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "responsible_handoff_v1", 5))

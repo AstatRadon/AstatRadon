@@ -1331,6 +1331,25 @@ using (var eventCancellation = new CancellationTokenSource())
         "Manual workflow retry preserves the caller request identifier and payload");
 }
 
+{
+    var bodies = new List<string>();
+    using var http = new HttpClient(new DelegateHttpMessageHandler(async (request, _) =>
+    {
+        bodies.Add(await request.Content!.ReadAsStringAsync());
+        return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("{}") };
+    }));
+    var client = new AccountClient(http);
+    client.Configure("https://astatradon.online");
+    client.Restore(new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddMinutes(5)));
+    var id = Guid.NewGuid();
+    var operation = Guid.NewGuid();
+    await client.SubmitWorkflowTemplateAsync(operation, "evidence_intake_v1", id);
+    await client.SubmitWorkflowTemplateAsync(operation, "evidence_intake_v1", id);
+    using var body = JsonDocument.Parse(bodies[0]);
+    Check(bodies.Count == 2 && bodies[0] == bodies[1] && body.RootElement.GetProperty("requestId").GetGuid() == id,
+        "Manual template retry preserves the caller request identifier and payload");
+}
+
 foreach (var deniedStatus in new[] { System.Net.HttpStatusCode.Unauthorized, System.Net.HttpStatusCode.Forbidden })
 {
     int requests = 0, denied = 0;
