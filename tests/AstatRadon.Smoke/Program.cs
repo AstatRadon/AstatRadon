@@ -245,7 +245,7 @@ var startupLauncherSource = File.ReadAllText(Path.Combine(
 
 var localFileHashPosition = startupWindowSource.IndexOf("HashLocalFileBoundedAsync(file.Path, maxAnalysisBytes, runToken)", StringComparison.Ordinal);
 var localFileExifLimitPosition = startupWindowSource.IndexOf("entry.Item2 == \"file.exif\" && fileInfo.Length > 20L * 1024 * 1024", StringComparison.Ordinal);
-var localFileReadPosition = startupWindowSource.IndexOf("ReadLocalFileBoundedAsync(file.Path,", StringComparison.Ordinal);
+var localFileReadPosition = localFileExifLimitPosition < 0 ? -1 : startupWindowSource.IndexOf("ReadLocalFileBoundedAsync(file.Path, 20L * 1024 * 1024, runToken)", localFileExifLimitPosition, StringComparison.Ordinal);
 Check(localFileHashPosition >= 0 && localFileExifLimitPosition >= 0 && localFileReadPosition > localFileExifLimitPosition &&
       startupWindowSource.Contains("IncrementalHash.CreateHash(HashAlgorithmName.SHA256)", StringComparison.Ordinal) &&
       startupWindowSource.Contains("maximumBytes + 1 - total", StringComparison.Ordinal) &&
