@@ -18,9 +18,21 @@ public sealed record ImageMetadataComparison(int SchemaVersion, string PreviousS
                 ["Width"] = report.Width?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
                 ["Height"] = report.Height?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
                 ["CRC errors"] = report.CrcErrors?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
-                ["PNG blocks"] = string.Join(",", report.MetadataBlocks),
-                ["PNG keywords"] = string.Join("|", report.TextKeywords.Select(k => k.Type + ":" + k.Keyword))
+                ["PNG bit depth"] = report.BitDepth?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+                ["PNG color type"] = report.ColorType?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+                ["PNG end marker"] = report.HasEnd?.ToString() ?? "",
+                ["PNG trailing bytes"] = report.TrailingBytes?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""
             };
+            for (int i = 0; i < report.MetadataBlocks.Length; i++)
+                fields[$"PNG block {i + 1}"] = report.MetadataBlocks[i];
+            for (int i = 0; i < report.TextKeywords.Length; i++)
+            {
+                var keyword = report.TextKeywords[i];
+                fields[$"PNG text {i + 1} type"] = keyword.Type;
+                fields[$"PNG text {i + 1} keyword"] = keyword.Keyword ?? "";
+                fields[$"PNG text {i + 1} valid"] = keyword.Valid.ToString();
+            }
+            foreach (var warning in report.Warnings) fields["Warning: " + warning] = "present";
             foreach (var field in report.ExifFields) fields["EXIF " + field.Key] = field.Value;
             return fields;
         }
