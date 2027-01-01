@@ -6374,7 +6374,7 @@ try {
                 var report = IncidentResponseComparison.Export(first, second);
                 var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение планов NEMESIS",
                     Content = new ScrollViewer { Content = panel, MaxHeight = 450 },
-                    PrimaryButtonText = "Экспорт Markdown", CloseButtonText = "???????", XamlRoot = Content.XamlRoot };
+                    PrimaryButtonText = "Экспорт Markdown", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
                 if (await dialog.ShowAsync() == ContentDialogResult.Primary)
                 {
                     var save = new FileSavePicker { SuggestedFileName = "astat-nemesis-comparison" };
