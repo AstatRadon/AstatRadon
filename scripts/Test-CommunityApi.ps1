@@ -1297,6 +1297,9 @@ END $$;
     $tamperedCustody=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/custody") -SkipCertificateCheck -Headers $otherHeaders
     if($tamperedCustody.verified -ne $false -or @($tamperedCustody.events).Count -ne 13){throw 'Black Vault did not detect the tampered event or appended another event after integrity verification failed.'}
     Write-Output 'PASS Black Vault detects persisted custody tampering and fails closed without appending a new event'
+    Invoke-Sql "BEGIN; ALTER TABLE astatradon.black_ops_material_custody DISABLE TRIGGER black_ops_material_custody_immutable_rows; UPDATE astatradon.black_ops_material_custody SET detail=replace(detail,' (tampered fixture)','') WHERE material='$materialId' AND sequence_no=1; ALTER TABLE astatradon.black_ops_material_custody ENABLE TRIGGER black_ops_material_custody_immutable_rows; COMMIT;"
+    $restoredCustody=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/custody") -SkipCertificateCheck -Headers $otherHeaders
+    if($restoredCustody.verified -ne $true){throw 'Custody fixture was not restored.'}
     $materialHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($materialHistory|Where-Object{$_.action -eq 'material_submitted'}).Count -ne 1 -or @($materialHistory|Where-Object{$_.action -eq 'material_reviewed'}).Count -ne 1 -or @($materialHistory|Where-Object{$_.action -eq 'material_comment_added' -and $_.detail -like "*$materialCommentId*"}).Count -ne 1){throw 'Material submission, comment and review were not recorded in operation history.'}
     $entityOne=@{label='fixture.example';kind='domain';summary='A test-owned domain entity for the operation graph.';classification='fact';confidence=4;sourceReference='fixture:domain-01'}|ConvertTo-Json -Compress
