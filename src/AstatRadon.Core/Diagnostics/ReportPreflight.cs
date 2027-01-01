@@ -30,7 +30,7 @@ public static class ReportPreflight
             !trimmed.Contains('\u2028') && !trimmed.Contains('\u2029');
     }
 
-    private static bool HasUnsafeText(string content)
+    public static bool HasUnsafeText(string content)
     {
         for (int i = 0; i < content.Length; i++)
         {

@@ -309,6 +309,11 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
           !CustomWorkflowDefinition.IsValid([valid[0] with { Description = "Bad\u001bdescription" }, valid[1]]) &&
           CustomWorkflowDefinition.IsValid([valid[0] with { Description = "First line\nSecond line" }, valid[1]]),
         "Custom workflow rejects control characters while preserving multiline descriptions");
+    Check(!CustomWorkflowDefinition.IsValid([valid[0] with { Title = "Hidden\u202Etitle" }, valid[1]]) &&
+          !CustomWorkflowDefinition.IsValid([valid[0] with { Description = "Hidden\u202Edescription" }, valid[1]]) &&
+          !CustomWorkflowDefinition.IsValid([valid[0] with { Title = "Bad\uD800title" }, valid[1]]) &&
+          CustomWorkflowDefinition.IsValid([valid[0] with { Description = "Valid \uD83D\uDE00 description" }, valid[1]]),
+        "Custom workflow rejects hidden formatting and invalid UTF-16");
     Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { DependsOn = [1] }]),
         "Custom workflow rejects cyclic dependencies");
     Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { DependsOn = [0, 0] }]),
