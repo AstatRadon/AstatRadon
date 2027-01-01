@@ -2851,6 +2851,12 @@ bool badExifRejected = false;
 try { JpegExifInspector.InspectJpegExif("sample.jpg", badExif); }
 catch (InvalidDataException) { badExifRejected = true; }
 Check(badExifRejected, "JPEG EXIF rejects truncated linked subdirectories");
+var outsideExif = (byte[])exifJpeg.Clone();
+outsideExif[12 + 18] = 100;
+bool outsideExifRejected = false;
+try { JpegExifInspector.InspectJpegExif("sample.jpg", outsideExif); }
+catch (InvalidDataException) { outsideExifRejected = true; }
+Check(outsideExifRejected, "JPEG EXIF rejects subdirectory offsets outside APP1");
 var timezoneTiff = new byte[61];
 exifTiff.CopyTo(timezoneTiff, 0);
 timezoneTiff[26] = 2;

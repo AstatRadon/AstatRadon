@@ -104,7 +104,9 @@ public static class JpegExifInspector
             }
         }
         ReadDirectory(dir, count);
-        if (exifOffset is uint offset && offset <= (uint)(length - 2))
+        if (exifOffset is uint invalidOffset && invalidOffset > (uint)(length - 2))
+            throw new InvalidDataException("EXIF subdirectory offset exceeds the APP1 segment.");
+        if (exifOffset is uint offset)
         {
             var sub = checked(tiff + (int)offset);
             if (sub != dir)
