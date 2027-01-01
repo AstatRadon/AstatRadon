@@ -40,8 +40,11 @@ public static class IncidentResponsePackage
                 package.PlanSha256 != Digest(package.PlanJson) || package.ReportSha256 != Digest(package.ReportMarkdown))
                 throw new ArgumentException("Нарушена целостность пакета.");
             var plan = IncidentResponsePlan.Import(package.PlanJson);
-            if (IncidentResponseHandoff.Create(plan, package.GeneratedAtUtc) != package.ReportMarkdown &&
-                IncidentResponseHandoff.Create(plan, package.GeneratedAtUtc, false) != package.ReportMarkdown)
+            // Older packages used the host's line endings. Check the original digest
+            // first, then compare normalized reports across Windows and Unix.
+            static string Normalize(string value) => value.Replace("\r\n", "\n");
+            if (Normalize(IncidentResponseHandoff.Create(plan, package.GeneratedAtUtc)) != Normalize(package.ReportMarkdown) &&
+                Normalize(IncidentResponseHandoff.Create(plan, package.GeneratedAtUtc, false)) != Normalize(package.ReportMarkdown))
                 throw new ArgumentException("Отчёт не соответствует плану.");
             return plan;
         }

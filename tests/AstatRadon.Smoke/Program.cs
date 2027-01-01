@@ -3569,6 +3569,11 @@ Check(prioritizedHandoff.Contains("Порядок рассмотрения") && 
       prioritizedHandoff.Contains($"срочность {responseOption.Urgency}/3"),
     "NEMESIS handoff includes manual priorities and missing checks");
 Check(IncidentResponsePackage.Verify(responsePackage).Incident == responseDocument.Incident, "NEMESIS package verifies plan and generated report");
+var legacyResponsePackage = System.Text.Json.Nodes.JsonNode.Parse(responsePackage)!;
+var legacyReport = legacyResponsePackage["ReportMarkdown"]!.GetValue<string>().Replace("\n", "\r\n");
+legacyResponsePackage["ReportMarkdown"] = legacyReport;
+legacyResponsePackage["ReportSha256"] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(legacyReport)));
+Check(IncidentResponsePackage.Verify(legacyResponsePackage.ToJsonString()).Incident == responseDocument.Incident, "NEMESIS verifies legacy Windows line endings");
 var modifiedPackage = System.Text.Json.Nodes.JsonNode.Parse(responsePackage)!;
 modifiedPackage["ReportMarkdown"] = "altered report";
 try { IncidentResponsePackage.Verify(modifiedPackage.ToJsonString()); throw new Exception("Altered package accepted."); }

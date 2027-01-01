@@ -4060,3 +4060,7 @@ SHADOW rejects unsupported target types and default observation timestamps. Regr
 ## SHADOW CT integrity validation
 
 CT hash verification rejects missing inputs, invalid digests, oversized records and malformed names. Regression checks added.
+
+## NEMESIS portable handoff
+
+Reports use consistent line endings. Package verification supports legacy Windows line endings after checking original hashes.

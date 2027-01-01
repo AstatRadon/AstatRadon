@@ -50,6 +50,6 @@ public static class IncidentResponseHandoff
         text.AppendLine(ReportMarkdown.Inline(IncidentResponsePlan.DescribeReview(plan)));
         text.AppendLine(ReportMarkdown.Inline(IncidentResponsePlan.DescribeReviewTiming(plan)));
         text.AppendLine("\nПолномочия и результаты требуют проверки ответственным. Действия не выполнялись.");
-        return text.ToString();
+        return text.ToString().Replace("\r\n", "\n");
     }
 }
