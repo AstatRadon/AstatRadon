@@ -33,6 +33,9 @@ public static class CyberChefRecipeInterop
                 string name = op.GetString()!;
                 if (Simple.TryGetValue(name, out var step) && args.GetArrayLength() == 0)
                     steps.Add(step);
+                else if (name == "To Base64" && args.GetArrayLength() == 1 &&
+                         args[0].ValueKind == JsonValueKind.String && args[0].GetString() == "A-Za-z0-9+/=")
+                    steps.Add("base64.encode");
                 else if (name == "To Upper case" && args.GetArrayLength() == 1 && args[0].ValueKind == JsonValueKind.String && args[0].GetString() == "All")
                     steps.Add("upper");
                 else throw new ArgumentException("Операция или параметры CyberChef не поддерживаются: " + name);
@@ -49,6 +52,7 @@ public static class CyberChefRecipeInterop
         _ = LocalTransformationRecipe.Export(recipe);
         var operations = recipe.Steps.Select(step => step switch
         {
+            "base64.encode" => new { op = "To Base64", args = new[] { "A-Za-z0-9+/=" } },
             "json.minify" => new { op = "JSON Minify", args = Array.Empty<string>() },
             "lower" => new { op = "To Lower case", args = Array.Empty<string>() },
             "upper" => new { op = "To Upper case", args = new[] { "All" } },

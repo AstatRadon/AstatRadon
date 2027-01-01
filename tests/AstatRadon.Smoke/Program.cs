@@ -19,6 +19,10 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+var chefBase64 = CyberChefRecipeInterop.Import("""[{"op":"To Base64","args":["A-Za-z0-9+/="]}]""");
+Check(chefBase64.Steps.Single() == "base64.encode" &&
+      CyberChefRecipeInterop.Import(CyberChefRecipeInterop.Export(chefBase64)).Steps.Single() == "base64.encode",
+    "CyberChef standard Base64 recipe round-trips");
 var chefRecipe = CyberChefRecipeInterop.Import("""[{"op":"To Upper case","args":["All"]},{"op":"JSON Minify","args":[]}]""");
 Check(chefRecipe.Steps.SequenceEqual(new[] { "upper", "json.minify" }) &&
       CyberChefRecipeInterop.Import(CyberChefRecipeInterop.Export(chefRecipe)).Steps.SequenceEqual(chefRecipe.Steps),
