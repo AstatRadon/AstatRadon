@@ -11175,6 +11175,21 @@ try {
                         if (next.SelectedItem is not ComboBoxItem selected || selected.Tag is not string statusKey) { status.Text = "Выберите следующий статус."; return; }
                         try
                         {
+                            if (statusKey == "closed" && operation.Status is "active" or "paused")
+                            {
+                                var versions = await account.GetBlackOperationsReportVersionsAsync(operation.Id);
+                                if (versions.Count == 0)
+                                {
+                                    status.Text = "Для закрытия операции сначала сохраните итоговый отчёт в разделе отчётов.";
+                                    return;
+                                }
+                                var latest = versions[0];
+                                if (!latest.TryGetProperty("integrityVerified", out var verified) || verified.ValueKind != JsonValueKind.True)
+                                {
+                                    status.Text = "Целостность последнего отчёта не подтверждена. Обновите отчёт перед закрытием.";
+                                    return;
+                                }
+                            }
                             await account.SetBlackOperationsStatusAsync(operation.Id, statusKey, reason.Text.Trim(), operation.UpdatedAt);
                             status.Text = "Статус изменён; действие добавлено в историю операции.";
                             await LoadOperations();
