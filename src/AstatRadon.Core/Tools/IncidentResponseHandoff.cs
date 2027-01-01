@@ -7,7 +7,9 @@ namespace AstatRadon.Core.Tools;
 /// <summary>Builds a local human-reviewable handoff without executing response actions.</summary>
 public static class IncidentResponseHandoff
 {
-    public static string Create(IncidentResponseDocument plan, DateTimeOffset generatedAt)
+    public static string Create(IncidentResponseDocument plan, DateTimeOffset generatedAt) => Create(plan, generatedAt, true);
+
+    internal static string Create(IncidentResponseDocument plan, DateTimeOffset generatedAt, bool includePriorities)
     {
         var json = IncidentResponsePlan.Export(plan);
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
@@ -15,6 +17,8 @@ public static class IncidentResponseHandoff
         text.AppendLine($"Сформировано UTC · {generatedAt.ToUniversalTime():O}");
         text.AppendLine($"SHA-256 сериализованного плана · {hash}\n");
         text.AppendLine($"## Инцидент\n\n{ReportMarkdown.Inline(plan.Incident)}\n");
+        var priorities = IncidentResponsePlan.Prioritize(plan.Options);
+        var readiness = IncidentResponsePlan.Readiness(plan.Options);
         for (int i = 0; i < plan.Options.Count; i++)
         {
             var option = plan.Options[i];
@@ -25,7 +29,18 @@ public static class IncidentResponseHandoff
                 ("Источник", option.EvidenceReference) })
                 text.AppendLine($"- {label} · {ReportMarkdown.Inline(value)}");
             text.AppendLine($"- Полномочия отмечены вручную · {option.Authorized}");
-            text.AppendLine($"- Восстановление отмечено вручную · {option.RecoveryVerified}\n");
+            text.AppendLine($"- Восстановление отмечено вручную · {option.RecoveryVerified}" + (includePriorities ? "" : "\n"));
+            if (!includePriorities) continue;
+            text.AppendLine($"- Срочность · {option.Urgency}/3");
+            text.AppendLine($"- Нарушение работы · {option.Disruption}/3");
+            text.AppendLine($"- Недостающие проверки · {ReportMarkdown.Inline(readiness[i].MissingChecks.Count == 0 ? "не указаны" : string.Join(", ", readiness[i].MissingChecks))}\n");
+        }
+        if (includePriorities)
+        {
+            text.AppendLine("## Порядок рассмотрения\n");
+            foreach (var item in priorities)
+                text.AppendLine($"- Вариант {item.OptionIndex + 1} · срочность {item.Urgency}/3 · нарушение работы {item.Disruption}/3 · ручная готовность {item.Ready}");
+            text.AppendLine();
         }
         text.AppendLine("## Решение\n");
         if (plan.Decision is { } decision)

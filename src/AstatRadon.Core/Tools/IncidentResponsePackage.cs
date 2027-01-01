@@ -40,7 +40,8 @@ public static class IncidentResponsePackage
                 package.PlanSha256 != Digest(package.PlanJson) || package.ReportSha256 != Digest(package.ReportMarkdown))
                 throw new ArgumentException("Нарушена целостность пакета.");
             var plan = IncidentResponsePlan.Import(package.PlanJson);
-            if (IncidentResponseHandoff.Create(plan, package.GeneratedAtUtc) != package.ReportMarkdown)
+            if (IncidentResponseHandoff.Create(plan, package.GeneratedAtUtc) != package.ReportMarkdown &&
+                IncidentResponseHandoff.Create(plan, package.GeneratedAtUtc, false) != package.ReportMarkdown)
                 throw new ArgumentException("Отчёт не соответствует плану.");
             return plan;
         }

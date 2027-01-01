@@ -3470,6 +3470,10 @@ var responseChanges = IncidentResponseComparison.Compare(responseDocument,
 Check(responseChanges.Count == 1 && responseChanges[0].After == "3", "NEMESIS compares changed option fields");
 Check(IncidentResponseComparison.Compare(responseDocument, responseDocument).Count == 0, "NEMESIS identifies identical plans");
 var responsePackage = IncidentResponsePackage.Create(responseDocument, DateTimeOffset.UnixEpoch);
+var prioritizedHandoff = IncidentResponseHandoff.Create(responseDocument, DateTimeOffset.UnixEpoch);
+Check(prioritizedHandoff.Contains("Порядок рассмотрения") && prioritizedHandoff.Contains("Недостающие проверки") &&
+      prioritizedHandoff.Contains($"срочность {responseOption.Urgency}/3"),
+    "NEMESIS handoff includes manual priorities and missing checks");
 Check(IncidentResponsePackage.Verify(responsePackage).Incident == responseDocument.Incident, "NEMESIS package verifies plan and generated report");
 var modifiedPackage = System.Text.Json.Nodes.JsonNode.Parse(responsePackage)!;
 modifiedPackage["ReportMarkdown"] = "altered report";
