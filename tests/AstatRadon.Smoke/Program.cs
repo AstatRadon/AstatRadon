@@ -2171,7 +2171,7 @@ var eligibleMatrixNodes = MatrixPathFinder.EligibleNodes([
     new(matrixC, "fact", "rejected")], false);
 Check(eligibleMatrixNodes.SetEquals([matrixA, matrixB]) &&
       MatrixPathFinder.Find(eligibleMatrixNodes, matrixEdges, matrixA, matrixC, false) is null &&
-      MatrixPathFinder.EligibleNodes([new(matrixA, "fact", "accepted"), new(matrixB, "hypothesis", "accepted")], true).SetEquals([matrixA]),
+      MatrixPathFinder.EligibleNodes([new(matrixA, "fact", "accepted", "source"), new(matrixB, "hypothesis", "accepted", "source"), new(matrixC, "fact", "accepted")], true).SetEquals([matrixA]),
     "Target Matrix excludes rejected nodes in all path modes");
 var rejectedShortcut = new MatrixConnection(Guid.NewGuid(), matrixA, matrixC, "hypothesis", "rejected");
 MatrixExportNode[] exportNodes = [new(matrixA, "A", "domain", "fact", "accepted", "source A"), new(matrixB, "B", "domain", "fact", "accepted", "source B")];

@@ -9801,7 +9801,7 @@ try {
                             if (pathStart.SelectedItem is not ComboBoxItem { Tag: Guid start } || pathEnd.SelectedItem is not ComboBoxItem { Tag: Guid end })
                             { pathOutput.Text = "Выберите оба узла."; return; }
                             bool strict = factsOnly.IsChecked == true;
-                            var eligible = MatrixPathFinder.EligibleNodes(entities.Select(e => new MatrixNode(EntityId(e), EntityText(e, "classification"), EntityText(e, "reviewStatus"))), strict);
+                            var eligible = MatrixPathFinder.EligibleNodes(entities.Select(e => new MatrixNode(EntityId(e), EntityText(e, "classification"), EntityText(e, "reviewStatus"), EntityText(e, "sourceReference"))), strict);
                             var edges = links.Where(e => e.TryGetProperty("fromEntity", out _) && e.TryGetProperty("toEntity", out _))
                                 .Select(e => new MatrixConnection(EntityId(e), e.GetProperty("fromEntity").GetGuid(), e.GetProperty("toEntity").GetGuid(), EntityText(e, "classification"), EntityText(e, "reviewStatus"))).ToArray();
                             var path = MatrixPathFinder.Find(eligible, edges, start, end, strict);
@@ -9835,6 +9835,11 @@ try {
                         row.Children.Add(Button("Экспортировать найденный путь JSON", async () =>
                         {
                             if (pathExport is null) { pathOutput.Text = "Сначала найдите путь."; return; }
+                            // Keep the selected result stable while the file picker is open.
+                            var savedPathExport = pathExport;
+                            var savedNodes = exportNodes;
+                            var savedEdges = exportEdges;
+                            var savedStrict = exportStrict;
                             try
                             {
                                 var picker = new FileSavePicker { SuggestedFileName = "astat-matrix-path" };
@@ -9842,10 +9847,10 @@ try {
                                 InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                                 var destination = await picker.PickSaveFileAsync();
                                 if (destination is null) return;
-                                await FileIO.WriteTextAsync(destination, pathExport);
+                                await FileIO.WriteTextAsync(destination, savedPathExport);
                                 using var stream = await destination.OpenStreamForReadAsync();
                                 var saved = await BoundedJsonReader.ReadAsync(stream, maximumBytes: 16_000_000);
-                                if (!MatrixPathExport.Verify(saved, operation.Id, exportNodes, exportEdges, exportStrict))
+                                if (!MatrixPathExport.Verify(saved, operation.Id, savedNodes, savedEdges, savedStrict))
                                 { pathOutput.Text += "\nПроверка сохранённого пути не пройдена."; return; }
                                 pathOutput.Text += "\nПуть сохранён локально. SHA-256 относится к данным пути; экспорт содержит источники узлов.";
                             }
