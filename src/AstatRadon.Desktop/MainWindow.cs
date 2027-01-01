@@ -7807,13 +7807,11 @@ try {
                             var items = new List<JsonElement>();
                             DateTime? beforeTime = null;
                             Guid? beforeId = null;
-                            var seen = new HashSet<Guid>();
                             bool complete = false;
                             while (items.Count < 5000)
                             {
                                 var page = await account.GetBlackOperationsMaterialPageAsync(operation.Id, beforeTime, beforeId);
-                                if (page.Count > 200 || page.Any(item => !item.TryGetProperty("id", out var id) ||
-                                    !id.TryGetGuid(out var key) || key == Guid.Empty || !seen.Add(key)))
+                                if (!AstatRadon.Core.Diagnostics.MaterialCursorPage.TryAccept(items, page))
                                     throw new InvalidDataException("Список материалов изменился. Повторите загрузку.");
                                 items.AddRange(page);
                                 if (page.Count < 200) { complete = true; break; }
@@ -7919,7 +7917,7 @@ try {
                         while (materialsTruncated && materials.Count < 5000)
                         {
                             var page = await ReadSection("materials", () => account.GetBlackOperationsMaterialPageAsync(operation.Id, materialTime, materialIdCursor), emptyPage);
-                            if (!AstatRadon.Core.Diagnostics.ReportGuidPage.TryAccept(materials, page))
+                            if (!AstatRadon.Core.Diagnostics.MaterialCursorPage.TryAccept(materials, page))
                             {
                                 unavailableSections.Add("materials");
                                 materialsTruncated = false;
