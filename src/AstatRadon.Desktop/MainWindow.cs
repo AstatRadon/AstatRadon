@@ -10068,6 +10068,8 @@ try {
                                 if (await editDialog.ShowAsync() != ContentDialogResult.Primary) return;
                                 if (revisedClass.SelectedItem is not ComboBoxItem revisedClassItem || revisedClassItem.Tag is not string classification || revisedConfidence.SelectedItem is not ComboBoxItem revisedScoreItem || revisedScoreItem.Tag is not int revisedScore || revisedDetails.Text.Trim().Length < 10)
                                 { status.Text = "Укажите описание, классификацию и уверенность."; return; }
+                                if (classification == "fact" && revisedSource.Text.Trim().Length < 3)
+                                { status.Text = "Для факта укажите источник минимум из трёх символов."; return; }
                                 try
                                 {
                                     await account.ReviseBlackOperationsSurfaceAssetAsync(operation.Id, surfaceAssetId, new BlackOperationsSurfaceAssetRevisionRequest(revisedDetails.Text.Trim(), classification, revisedScore, revisedSource.Text.Trim()));
@@ -10342,6 +10344,8 @@ try {
                         {
                             if (assetTypeInput.SelectedItem is not ComboBoxItem typeItem || typeItem.Tag is not string assetType || identifierInput.Text.Trim().Length < 2 || assetDetailsInput.Text.Trim().Length < 10 || scopeReferenceInput.Text.Trim().Length < 2 || assetClassInput.SelectedItem is not ComboBoxItem classItem || classItem.Tag is not string classification || assetConfidenceInput.SelectedItem is not ComboBoxItem confidenceItem || confidenceItem.Tag is not int confidence)
                             { status.Text = "Укажите тип, актив, описание и точный разрешённый scope операции."; return; }
+                            if (classification == "fact" && assetSourceInput.Text.Trim().Length < 3)
+                            { status.Text = "Для факта укажите источник минимум из трёх символов."; return; }
                             try { await account.AddBlackOperationsSurfaceAssetAsync(operation.Id, new BlackOperationsSurfaceAssetCreateRequest(assetType, identifierInput.Text.Trim(), assetDetailsInput.Text.Trim(), scopeReferenceInput.Text.Trim(), classification, confidence, assetSourceInput.Text.Trim())); status.Text = "Актив сохранён в ручном инвентаре; сетевые проверки не выполнялись."; await LoadOperations(); }
                             catch (Exception ex) { status.Text = "Не удалось сохранить актив: " + Explain(ex); }
                         }));

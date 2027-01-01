@@ -1365,12 +1365,18 @@ END $$;
     Assert-Status $outOfScopeAsset 403 'BLACK OPS rejects an inventory item outside the declared authorized scope'
     $partialScopeAsset=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{assetType='domain';identifier='partial.example';details='A partial scope match must not grant inventory access.';scopeReference='Loopback test container';classification='hypothesis';confidence=1;sourceReference='fixture:partial-scope'}|ConvertTo-Json -Compress)
     Assert-Status $partialScopeAsset 403 'BLACK OPS requires an exact declared scope item rather than a substring'
+    $unsourcedSurfaceBody=@{assetType='domain';identifier='fixture.example';details='Unsourced fact must be rejected.';scopeReference='Loopback test container only';classification='fact';confidence=3;sourceReference=' '}|ConvertTo-Json -Compress
+    $unsourcedSurface=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $unsourcedSurfaceBody
+    Assert-Status $unsourcedSurface 400 'Surface facts require a source reference'
     $surfaceBody=@{assetType='domain';identifier='127.0.0.1';details='Loopback test service observed in the isolated API fixture.';scopeReference='Loopback test container only';classification='fact';confidence=4;sourceReference='fixture:loopback-01'}|ConvertTo-Json -Compress
     $surfaceCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $surfaceBody
     Assert-Status $surfaceCreated 201 'Assigned operation member can inventory an asset inside the approved scope'
     $surfaceId=[string]($surfaceCreated.Content|ConvertFrom-Json).id
     $surfaceAssets=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/surface") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($surfaceAssets|Where-Object{$_.id -eq $surfaceId -and $_.assetType -eq 'domain' -and $_.scopeReference -eq 'Loopback test container only' -and $_.classification -eq 'fact' -and $_.confidence -eq 4}).Count -ne 1){throw 'Attack Surface inventory did not preserve the scoped observation and provenance.'}
+    $unsourcedRevisionBody=@{details='Unsourced revision must be rejected.';classification='fact';confidence=3;sourceReference=' '}|ConvertTo-Json -Compress
+    $unsourcedRevision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface/$surfaceId") -Method Patch -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $unsourcedRevisionBody
+    Assert-Status $unsourcedRevision 400 'Surface fact revisions require a source reference'
     $surfaceRevisionBody=@{details='Revised observation after independent source validation.';classification='hypothesis';confidence=3;sourceReference='fixture:loopback-02'}|ConvertTo-Json -Compress
     $surfaceRevision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface/$surfaceId") -Method Patch -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $surfaceRevisionBody
     Assert-Status $surfaceRevision 200 'Assigned operation member can append a new Attack Surface asset revision'
