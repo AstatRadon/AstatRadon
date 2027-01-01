@@ -19,1372 +19,8 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
-var professionalTools = ProfessionalToolCatalog.Tools;
-Check(professionalTools.Count == 12 &&
-      professionalTools.Select(t => t.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 12 &&
-      professionalTools.All(t => Uri.TryCreate(t.Source, UriKind.Absolute, out var uri) && uri.Scheme == "https" &&
-          !string.IsNullOrWhiteSpace(t.Integration) && !string.IsNullOrWhiteSpace(t.LicenseReview)),
-    "Professional tool catalog has unique names, HTTPS sources and review information");
-Check(professionalTools.Single(t => t.Name == "TShark").Integration.Contains("Импорт") &&
-      professionalTools.Single(t => t.Name == "YARA").Integration.Contains("4.6.0"),
-    "Professional tool catalog distinguishes import from bundled scanner");
-var networkTarget = NetworkTargetInput.Parse("example.org\n443,80,443", 16);
-Check(networkTarget.Host == "example.org" && networkTarget.Ports.SequenceEqual(new[] { 80, 443 }),
-    "Network target parses explicit ports in stable order");
-foreach (var invalidTarget in new[] { "https://example.org\n443", "127.1\n80", "example.org\n80,", "example.org\n0", "example.org\n65536", "example.org\n80-90", "example.org\n80\n443" })
-{
-    bool rejected = false;
-    try { NetworkTargetInput.Parse(invalidTarget, 16); } catch (ArgumentException) { rejected = true; }
-    Check(rejected, "Network target rejects malformed input");
-}
-var chefDecode = CyberChefRecipeInterop.Import("""[{"op":"From Base64","args":["A-Za-z0-9+/=",false,true]}]""");
-Check(chefDecode.Steps.Single() == "base64.decode" &&
-      CyberChefRecipeInterop.Import(CyberChefRecipeInterop.Export(chefDecode)).Steps.Single() == "base64.decode",
-    "CyberChef strict Base64 text decode round-trips");
-bool looseDecodeRejected = false;
-try { CyberChefRecipeInterop.Import("""[{"op":"From Base64","args":["A-Za-z0-9+/=",true,false]}]"""); }
-catch (ArgumentException) { looseDecodeRejected = true; }
-Check(looseDecodeRejected, "CyberChef loose decoding is rejected");
-var chefBase64 = CyberChefRecipeInterop.Import("""[{"op":"To Base64","args":["A-Za-z0-9+/="]}]""");
-Check(chefBase64.Steps.Single() == "base64.encode" &&
-      CyberChefRecipeInterop.Import(CyberChefRecipeInterop.Export(chefBase64)).Steps.Single() == "base64.encode",
-    "CyberChef standard Base64 recipe round-trips");
-var chefRecipe = CyberChefRecipeInterop.Import("""[{"op":"To Upper case","args":["All"]},{"op":"JSON Minify","args":[]}]""");
-Check(chefRecipe.Steps.SequenceEqual(new[] { "upper", "json.minify" }) &&
-      CyberChefRecipeInterop.Import(CyberChefRecipeInterop.Export(chefRecipe)).Steps.SequenceEqual(chefRecipe.Steps),
-    "CyberChef supported recipes round-trip");
-bool unsupportedChefRejected = false;
-try { CyberChefRecipeInterop.Import("""[{"op":"To Upper case","args":["Word"]}]"""); }
-catch (ArgumentException) { unsupportedChefRejected = true; }
-Check(unsupportedChefRejected, "CyberChef unsupported options are rejected");
-var shadowPages = new ShadowHistoryPage();
-Check(shadowPages.TryAccept([("A", 1), ("CT", 1)]) &&
-      !shadowPages.TryAccept([("A", 2), ("A", 1)]) &&
-      shadowPages.TryAccept([("A", 2)]) &&
-      !shadowPages.TryAccept([("CT", 0)]) &&
-      !shadowPages.TryAccept([("unknown", 3)]),
-    "SHADOW history rejects repeated or invalid observations without advancing on failure");
+await VerifyCoreFixturesAsync();
 
-using (var response = JsonDocument.Parse("""{"model":"llama3.2:latest","done":true,"response":"Review complete"}"""))
-{
-    Check(LocalTacticalModelClient.ParseResponse(response.RootElement, "llama3.2") == "Review complete", "Local model response binds model and completion");
-}
-foreach (var fixture in new[]
-{
-    """{"model":"other:latest","done":true,"response":"text"}""",
-    """{"model":"llama3.2:latest","done":false,"response":"text"}""",
-    """{"model":"llama3.2:latest","done":true,"done":false,"response":"text"}"""
-})
-{
-    using var response = JsonDocument.Parse(fixture);
-    try { LocalTacticalModelClient.ParseResponse(response.RootElement, "llama3.2"); throw new InvalidOperationException("Invalid model response accepted."); }
-    catch (InvalidDataException) { }
-}
-if (!LocalTacticalModelClient.IsValidModel("llama3.2:latest") ||
-    LocalTacticalModelClient.IsValidModel("../remote") ||
-    LocalTacticalModelClient.IsValidModel("model\n") ||
-    LocalTacticalModelClient.IsValidModel("https://example.com") ||
-    LocalTacticalModelClient.IsValidModel(new string('a', 101)))
-    throw new Exception("Local tactical model name validation failed.");
-
-var shadowDigest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("0\n192.0.2.1")));
-Check(ShadowSnapshotComparison.AssessIntegrity("example.org", "A", shadowDigest, ["192.0.2.1"], 0).State == "verified", "SHADOW audit verifies DNS contents");
-Check(ShadowSnapshotComparison.AssessIntegrity("example.org", "A", shadowDigest, ["192.0.2.2"], 0).State == "mismatch", "SHADOW audit detects changed records");
-Check(ShadowSnapshotComparison.AssessIntegrity("example.org", "A", shadowDigest, ["192.0.2.1"], null).State == "unavailable", "SHADOW audit distinguishes legacy missing DNS status");
-var integrityGroups = ShadowSnapshotComparison.SummarizeIntegrity([
-    new("example.org", "A", shadowDigest, "verified") { SnapshotId = 1, ObservedAtUtc = DateTimeOffset.UnixEpoch },
-    new("example.org", "A", shadowDigest, "mismatch") { SnapshotId = 2, ObservedAtUtc = DateTimeOffset.UnixEpoch.AddDays(1) },
-    new("example.org", "CT", shadowDigest, "unavailable")
-]);
-Check(integrityGroups.Count == 2 && integrityGroups[0].Verified == 1 && integrityGroups[0].Mismatch == 1 &&
-    integrityGroups[0].LatestObservationUtc == DateTimeOffset.UnixEpoch.AddDays(1), "SHADOW audit groups results and retains latest observation");
-var shadowDates = ShadowSnapshotComparison.AssessCertificateDates(
-    ["""{"id":"1","issuer":"CA","notAfter":"2026-12-25 00:00:00","names":[]}""",
-     """{"id":"2","issuer":"CA","notAfter":"2027-01-02T00:00:00Z","names":[]}""",
-     """{"id":"3","issuer":"CA","notAfter":"2028-01-01T00:00:00Z","names":[]}""",
-     """{"id":"4","issuer":"CA","notAfter":"unknown","names":[]}"""],
-    DateTimeOffset.Parse("2026-12-26T00:00:00Z"), TimeSpan.FromDays(30));
-if (!shadowDates.Select(x => x.State).SequenceEqual(new[] { "unknown", "expiring", "valid", "unknown" }))
-    throw new Exception("SHADOW certificate date assessment failed.");
-
-var notificationEndpoints = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "CommunityEndpoints.cs"));
-var notificationReadStart = notificationEndpoints.IndexOf("/account/notifications/{id:long}/read", StringComparison.Ordinal);
-var notificationReadEnd = notificationEndpoints.IndexOf("/support/tickets", notificationReadStart, StringComparison.Ordinal);
-var notificationReadHandler = notificationEndpoints[notificationReadStart..notificationReadEnd];
-Check(notificationReadHandler.Contains("BlackOperationsPermissions.HasAsync", StringComparison.Ordinal) &&
-      notificationReadHandler.Contains("black_ops_operation_members", StringComparison.Ordinal) &&
-      notificationReadHandler.Contains("n.account=$2", StringComparison.Ordinal),
-      "Marking notifications read requires ownership and current BLACK OPS access");
-var manifestFixture = JsonSerializer.SerializeToUtf8Bytes(new { format = EvidenceManifest.Format,
-    entries = new[] { new { recordId = "one", name = "original", expectedSha256 = new string('a', 64), recordedSizeBytes = 10 } } });
-try
-{
-    var manifestText = Encoding.UTF8.GetString(manifestFixture);
-    var field = (char)34;
-    var ambiguousManifest = manifestText.Replace($"{field}recordId{field}:", $"{field}recordId{field}:null,{field}RecordId{field}:", StringComparison.Ordinal);
-    EvidenceManifest.Parse(Encoding.UTF8.GetBytes(ambiguousManifest));
-    throw new InvalidOperationException("Duplicate manifest field accepted.");
-}
-catch (InvalidDataException) { }
-var manifestEntries = EvidenceManifest.Parse(manifestFixture);
-var manifestCurrent = new Dictionary<string, EvidenceManifestEntry> {
-    ["one"] = new("one", "renamed", new string('A', 64), 11),
-    ["two"] = new("two", "new", null, null)
-};
-var manifestChanges = EvidenceManifest.Compare(manifestEntries, manifestCurrent);
-Check(manifestChanges.Count == 2 && manifestChanges[0].Description.Contains("размер") &&
-    !manifestChanges[0].Description.Contains("SHA-256"), "Evidence manifest compares metadata without hash case differences");
-Check(EvidenceManifest.Compare(manifestCurrent, manifestEntries).Any(x => x.RecordId == "two" && x.Description == "Запись отсутствует"),
-    "Evidence manifest identifies missing records");
-bool duplicateManifestRejected = false;
-try { EvidenceManifest.Parse(JsonSerializer.SerializeToUtf8Bytes(new { format = EvidenceManifest.Format,
-    entries = new[] { new { recordId = "x", name = "a" }, new { recordId = "x", name = "b" } } })); }
-catch (InvalidDataException) { duplicateManifestRejected = true; }
-Check(duplicateManifestRejected, "Evidence manifest rejects duplicate IDs");
-
-var reportFixture = JsonSerializer.SerializeToUtf8Bytes(new
-{
-    format = EvidenceVerificationReport.Format, total = 1, matched = 1,
-    results = new[] { new EvidenceVerificationResult("one", DateTimeOffset.UnixEpoch, true, "fixture") }
-});
-using (var duplicateFieldsDoc = JsonDocument.Parse("""{"outer":[{"id":1,"ID":2}]}"""))
-    Check(!UniqueJsonFields.AreUnique(duplicateFieldsDoc.RootElement), "Nested duplicate fields are rejected");
-    using var deepFields = System.Text.Json.JsonDocument.Parse(
-        new string('[', 2000) + "{\"key\":1,\"KEY\":2}" + new string(']', 2000),
-        new System.Text.Json.JsonDocumentOptions { MaxDepth = 2100 });
-    Check(!UniqueJsonFields.AreUnique(deepFields.RootElement), "Deep nested duplicate fields are rejected without recursion");
-    using var deepUnique = System.Text.Json.JsonDocument.Parse(
-        new string('[', 2000) + "null" + new string(']', 2000),
-        new System.Text.Json.JsonDocumentOptions { MaxDepth = 2100 });
-    Check(UniqueJsonFields.AreUnique(deepUnique.RootElement), "Deep unique JSON is accepted without recursion");
-try
-{
-    var field = (char)34;
-    var duplicateReport = Encoding.UTF8.GetString(reportFixture).Replace(
-        $"{field}total{field}:1", $"{field}total{field}:1,{field}TOTAL{field}:2", StringComparison.Ordinal);
-    EvidenceVerificationReport.Parse(Encoding.UTF8.GetBytes(duplicateReport));
-    throw new InvalidOperationException("Duplicate report field accepted.");
-}
-catch (InvalidDataException) { }
-foreach (var malformed in new[]
-{
-    "null", "[]", "{}", """{"format":3,"results":[]}""",
-    """{"format":"astatradon-local-evidence-verification-v1","results":[null],"total":1,"matched":0}""",
-    """{"format":"astatradon-local-evidence-verification-v1","results":[{"RecordId":"one","Result":"x","CheckedAtUtc":"2026-01-01T00:00:00+02:00","Match":true}],"total":1,"matched":1}""",
-    """{"format":"astatradon-local-evidence-verification-v1","results":[],"total":"0","matched":0}"""
-})
-{
-    bool rejected = false;
-    try { EvidenceVerificationReport.Parse(Encoding.UTF8.GetBytes(malformed)); }
-    catch (InvalidDataException) { rejected = true; }
-    Check(rejected, "Evidence report rejects malformed structure or non-UTC timestamps");
-}
-var parsedReport = EvidenceVerificationReport.Parse(reportFixture);
-Check(parsedReport.Count == 1 && EvidenceVerificationReport.Compare(parsedReport,
-    [new("one", DateTimeOffset.UnixEpoch, false, "changed"), new("two", DateTimeOffset.UnixEpoch, true, "new")])
-    .Contains("Изменился результат: 1"), "Evidence reports compare by record identity and outcome");
-try
-{
-    EvidenceVerificationReport.Parse(JsonSerializer.SerializeToUtf8Bytes(new
-    {
-        format = EvidenceVerificationReport.Format, total = 2, matched = 1,
-        results = new[] { new EvidenceVerificationResult("one", DateTimeOffset.UnixEpoch, true, "fixture") }
-    }));
-    throw new InvalidOperationException("Inconsistent report accepted");
-}
-catch (InvalidDataException) { }
-Check(EvidenceVerificationReport.DescribeChanges(
-    new Dictionary<string, EvidenceVerificationResult> { ["one"] = new("one", DateTimeOffset.UnixEpoch, true, "fixture") },
-    [new("one", DateTimeOffset.UnixEpoch, false, "changed"), new("two", DateTimeOffset.UnixEpoch, true, "new")]).Count == 2 &&
-    EvidenceVerificationReport.DescribeChanges(
-    new Dictionary<string, EvidenceVerificationResult> { ["one"] = new("one", DateTimeOffset.UnixEpoch, true, "fixture") }, []).Count == 1,
-    "Evidence comparison identifies changed, added and missing records");
-var batchResults = await EvidenceVerificationBatch.RunAsync(["match", "missing", "mismatch"], (id, _) =>
-{
-    if (id == "missing") throw new IOException("fixture");
-    return Task.FromResult((id == "match", "fixture"));
-});
-Check(batchResults.Count == 3 && batchResults[0].Match && !batchResults[1].Match && !batchResults[2].Match,
-    "Batch evidence verification preserves failures and continues through remaining records");
-using (var batchCancellation = new CancellationTokenSource())
-{
-    batchCancellation.Cancel();
-    try
-    {
-        await EvidenceVerificationBatch.RunAsync(["one"], (_, _) => Task.FromResult((true, "fixture")), cancellationToken: batchCancellation.Token);
-        throw new InvalidOperationException("Cancelled evidence verification unexpectedly completed");
-    }
-    catch (OperationCanceledException) { }
-}
-var deadlineNow = DateTimeOffset.Parse("2026-12-24T12:00:00Z");
-Check(TaskDeadlineAssessment.Evaluate("open", deadlineNow, deadlineNow) == TaskDeadlineState.Overdue &&
-    TaskDeadlineAssessment.Evaluate("open", deadlineNow.AddHours(24), deadlineNow) == TaskDeadlineState.DueSoon &&
-    TaskDeadlineAssessment.Evaluate("open", deadlineNow.AddHours(25), deadlineNow) == TaskDeadlineState.Scheduled &&
-    TaskDeadlineAssessment.Evaluate("done", deadlineNow.AddDays(-1), deadlineNow) == TaskDeadlineState.Finished &&
-    TaskDeadlineAssessment.Evaluate("open", null, deadlineNow) == TaskDeadlineState.Unscheduled,
-    "Task deadlines distinguish overdue, upcoming, finished and unscheduled tasks");
-
-var deadlineTasks = new[] { ("later", (DateTimeOffset?)deadlineNow.AddDays(3), "open"),
-    ("finished", (DateTimeOffset?)deadlineNow.AddDays(-2), "done"), ("late", (DateTimeOffset?)deadlineNow.AddDays(-1), "open"),
-    ("soon", (DateTimeOffset?)deadlineNow.AddHours(1), "open"), ("none", (DateTimeOffset?)null, "open") };
-Check(TaskDeadlineAssessment.MatchesFilter("open", deadlineNow.AddHours(-1), 1, "open", 1, true, deadlineNow) &&
-      !TaskDeadlineAssessment.MatchesFilter("done", deadlineNow.AddHours(-1), 1, null, null, true, deadlineNow) &&
-      !TaskDeadlineAssessment.MatchesFilter("open", null, 2, null, 1, false, deadlineNow) &&
-      !TaskDeadlineAssessment.MatchesFilter("open", null, 1, "in_progress", null, false, deadlineNow),
-    "Task filters combine status, priority and overdue state");
-var deadlineSummaryTest = TaskDeadlineAssessment.Summarize(deadlineTasks, t => t.Item3, t => t.Item2, deadlineNow);
-Check(deadlineSummaryTest.Overdue == 1 && deadlineSummaryTest.Finished == 1 &&
-      deadlineSummaryTest.Unscheduled == 1 && TaskDeadlineAssessment.PriorityLabel(1) == "Высокий" &&
-      TaskDeadlineAssessment.PriorityLabel(99) == "Неизвестный", "Deadline summary and priority labels");
-Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ => 2, deadlineNow)
-    .Select(t => t.Item1).SequenceEqual(["late", "soon", "later", "none", "finished"]),
-    "Task deadline ordering keeps finished tasks last");
-
-{
-    var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid();
-    WorkflowTask[] tasks = [new(a, "done", [], true, "approved"), new(b, "open", [a], false, null), new(c, "open", [b], false, null)];
-    var result = OperationWorkflowAnalysis.Analyze(tasks);
-    Check(!result.HasCycle && result.LongestChain.SequenceEqual(new[] { a, b, c }) &&
-        result.Tasks.Single(t => t.Id == b).Ready && result.Tasks.Single(t => t.Id == c).Blocking.Contains(b),
-        "Workflow identifies ready tasks and longest dependency chain");
-    Check(OperationWorkflowAnalysis.CountDownstream(tasks, a) == 2 &&
-        OperationWorkflowAnalysis.CountDownstream(tasks, c) == 0, "Workflow counts downstream unfinished tasks");
-    WorkflowTask[] diamond = [new(a, "open", [], false, null),
-        new(b, "open", [a], false, null), new(c, "open", [a], false, null),
-        new(Guid.Empty, "open", [b, c], false, null)];
-    Check(OperationWorkflowAnalysis.CountDownstream(diamond, a) == 3, "Workflow counts shared descendants once");
-    var shortcut = Guid.NewGuid();
-    WorkflowTask[] uneven = [new(a, "open", [], false, null), new(b, "open", [a], false, null),
-        new(c, "done", [b], false, null), new(shortcut, "open", [a, c], false, null)];
-    Check(OperationWorkflowAnalysis.DownstreamTasks(uneven, a).SequenceEqual(new[] { b, shortcut }),
-        "Workflow orders dependencies before tasks with shortcut edges");
-    var affected = OperationWorkflowAnalysis.DownstreamTasks(diamond, a);
-    Check(affected.Count == 3 && affected.Distinct().Count() == 3 && affected[^1] == Guid.Empty,
-        "Workflow lists affected tasks breadth-first without duplicates");
-    Check(OperationWorkflowAnalysis.DownstreamTasks(tasks, a).SequenceEqual(new[] { b, c }),
-        "Workflow returns affected tasks in dependency order");
-    Check(OperationWorkflowAnalysis.UnresolvedPrerequisites(diamond, Guid.Empty).SequenceEqual(new[] { a, b, c }),
-        "Workflow orders unresolved prerequisites and deduplicates shared ancestors");
-    Check(OperationWorkflowAnalysis.UnresolvedPrerequisites(tasks, c).SequenceEqual(new[] { b }),
-        "Workflow excludes completed approved prerequisites");
-    Check(OperationWorkflowAnalysis.UnresolvedPrerequisites([new(a, "open", [b], false, null)], a).SequenceEqual(new[] { b }),
-        "Workflow includes missing prerequisite identifiers");
-    Check(OperationWorkflowAnalysis.UnresolvedPrerequisites([new(a, "open", [b], false, null), new(b, "open", [a], false, null)], a).SequenceEqual(new[] { b }),
-        "Workflow prerequisite traversal terminates on cycles");
-    var rejected = OperationWorkflowAnalysis.Analyze([new(a, "done", [], true, "rejected"), tasks[1]]);
-    Check(!rejected.Tasks.Single(t => t.Id == b).Ready, "Workflow requires approved independent review");
-    var cyclic = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null), new(b, "open", [a], false, null)]);
-    Check(cyclic.HasCycle && cyclic.LongestChain.Count == 0, "Workflow detects cycles");
-    var cyclePath = OperationWorkflowAnalysis.FindCycle([new(a, "open", [b], false, null), new(b, "open", [a], false, null)]);
-    Check(cyclePath.Count == 3 && cyclePath[0] == cyclePath[^1] && cyclePath.Contains(a) && cyclePath.Contains(b),
-        "Workflow returns a closed path for a dependency cycle");
-    Check(OperationWorkflowAnalysis.FindCycle(tasks).Count == 0 &&
-        OperationWorkflowAnalysis.FindCycle([new(a, "open", [a], false, null)]).SequenceEqual(new[] { a, a }) &&
-        OperationWorkflowAnalysis.FindCycle([new(a, "open", [b], false, null)]).Count == 0,
-        "Workflow distinguishes self cycles, missing tasks and acyclic dependencies");
-    var pages = new WorkflowTaskPageAccumulator<Guid>(id => id, 4);
-    pages.AddPage(new[] { a, b }, 2);
-    pages.AddPage(new[] { b, c }, 2);
-    Check(pages.HasDuplicates && pages.MayHaveMore && pages.Items.SequenceEqual(new[] { a, b, c }),
-        "Workflow task paging detects concurrent duplicates and preserves unique tasks");
-    var completePages = new WorkflowTaskPageAccumulator<Guid>(id => id, 4);
-    completePages.AddPage(new[] { a, b }, 2);
-    completePages.AddPage(new[] { c }, 2);
-    Check(!completePages.MayHaveMore && !completePages.HasDuplicates && completePages.Items.Count == 3,
-        "Workflow task paging recognizes a complete final page");
-    var boundedPages = new WorkflowTaskPageAccumulator<Guid>(id => id, 3);
-    boundedPages.AddPage(new[] { a, b }, 2);
-    boundedPages.AddPage(new[] { c, Guid.NewGuid() }, 2);
-    Check(boundedPages.Items.Count == 3 && boundedPages.LimitReached && boundedPages.MayHaveMore,
-        "Workflow task paging reports a capped incomplete result");
-    var invalidPages = new WorkflowTaskPageAccumulator<Guid>(id => id);
-    try { invalidPages.AddPage(new[] { a, Guid.Empty }, 2); throw new Exception("Empty task ID accepted"); }
-    catch (InvalidDataException) { }
-    Check(invalidPages.Items.Count == 0 && invalidPages.MayHaveMore,
-        "Workflow task paging rejects invalid pages atomically");
-    var independent = Guid.NewGuid(); var dependent = Guid.NewGuid();
-    var mixed = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null), new(b, "open", [a], false, null),
-        new(independent, "open", [], false, null), new(dependent, "open", [a], false, null)]);
-    Check(mixed.HasCycle && mixed.Tasks.Single(t => t.Id == independent).Ready &&
-        !mixed.Tasks.Single(t => t.Id == dependent).Ready, "Unrelated tasks remain ready when another component has a cycle");
-    var independentChild = Guid.NewGuid();
-    var partialChain = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null),
-        new(b, "open", [a], false, null), new(independent, "open", [], false, null),
-        new(independentChild, "open", [independent], false, null), new(dependent, "open", [a], false, null)]);
-    Check(partialChain.HasCycle && partialChain.LongestChain.SequenceEqual(new[] { independent, independentChild }),
-        "Workflow preserves valid chains outside cyclic components");
-    var missing = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null)]);
-    Check(!missing.Tasks[0].Ready, "Workflow treats missing prerequisites as blockers");
-    Check(!missing.HasCycle && missing.LongestChain.Count == 0,
-        "Missing prerequisites do not produce a valid chain or a cycle");
-    var missingChild = Guid.NewGuid();
-    var incomplete = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null),
-        new(missingChild, "open", [a], false, null), new(c, "open", [], false, null)]);
-    Check(!incomplete.HasCycle && incomplete.LongestChain.SequenceEqual(new[] { c }) &&
-        !incomplete.Tasks.Single(t => t.Id == missingChild).Ready,
-        "Missing prerequisites block downstream chains while independent tasks remain visible");
-
-}
-{
-    var receiptIds = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
-    var receipt = JsonSerializer.SerializeToElement(new
-    {
-        templateId = "evidence_intake_v1",
-        tasks = receiptIds.Select((id, i) => new { id, requiresIndependentReview = i == 3,
-            dependsOn = i == 0 ? Array.Empty<Guid>() : new[] { receiptIds[i - 1] } })
-    });
-    Check(WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "evidence_intake_v1", 4) &&
-        !WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "evidence_intake_v1", 3) &&
-        !WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "unknown", 4),
-        "Template receipts require registered size, dependencies and independent review");
-    var workflowBytes = CustomWorkflowDefinition.Export([new("Sources", "Record source details", 1, [], false),
-        new("Review", "Review source details", 2, [0], true)]);
-    Check(CustomWorkflowDefinition.Import(workflowBytes).Length == 2, "Custom workflow JSON round trips");
-    var duplicateWorkflow = Encoding.UTF8.GetString(workflowBytes).Replace("\"Priority\":", "\"Priority\": 1, \"Priority\":", StringComparison.Ordinal);
-    try { CustomWorkflowDefinition.Import(Encoding.UTF8.GetBytes(duplicateWorkflow)); throw new Exception("Duplicate workflow fields accepted"); }
-    catch (InvalidDataException) { }
-    try { CustomWorkflowDefinition.Import(new byte[CustomWorkflowDefinition.MaximumJsonBytes + 1]); throw new Exception("Oversized workflow accepted"); }
-    catch (InvalidDataException) { }
-    var quote = (char)34;
-    var unexpectedWorkflow = Encoding.UTF8.GetString(workflowBytes).Replace($"{quote}Title{quote}:", $"{quote}Unexpected{quote}: 1, {quote}Title{quote}:", StringComparison.Ordinal);
-    try { CustomWorkflowDefinition.Import(Encoding.UTF8.GetBytes(unexpectedWorkflow)); throw new Exception("Unknown workflow fields accepted"); }
-    catch (JsonException) { }
-    CustomWorkflowStep[] valid = [new("Sources", "Record source details", 1, [], false),
-        new("Review", "Independent review", 2, [0], true)];
-    Check(CustomWorkflowDefinition.Validate([valid[0], valid[1] with { Title = "", Priority = 9 }]).Count == 2,
-        "Custom workflow validation identifies step errors");
-    Check(CustomWorkflowDefinition.IsValid(valid), "Custom workflow accepts ordered review steps");
-    Check(!CustomWorkflowDefinition.IsValid([valid[0] with { Title = "Bad\0title" }, valid[1]]) &&
-          !CustomWorkflowDefinition.IsValid([valid[0] with { Description = "Bad\u001bdescription" }, valid[1]]) &&
-          CustomWorkflowDefinition.IsValid([valid[0] with { Description = "First line\nSecond line" }, valid[1]]),
-        "Custom workflow rejects control characters while preserving multiline descriptions");
-    Check(!CustomWorkflowDefinition.IsValid([valid[0] with { Title = "Hidden\u202Etitle" }, valid[1]]) &&
-          !CustomWorkflowDefinition.IsValid([valid[0] with { Description = "Hidden\u202Edescription" }, valid[1]]) &&
-          !CustomWorkflowDefinition.IsValid([valid[0] with { Title = "Bad\uD800title" }, valid[1]]) &&
-          CustomWorkflowDefinition.IsValid([valid[0] with { Description = "Valid \uD83D\uDE00 description" }, valid[1]]),
-        "Custom workflow rejects hidden formatting and invalid UTF-16");
-    Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { DependsOn = [1] }]),
-        "Custom workflow rejects cyclic dependencies");
-    Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { DependsOn = [0, 0] }]),
-        "Custom workflow rejects duplicate dependencies");
-    Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { Priority = 4 }]),
-        "Custom workflow rejects invalid priority");
-}
-Check(RoomHistoryGap.MayHaveGap(0, 100, 200) && !RoomHistoryGap.MayHaveGap(-1, 100, 200) && !RoomHistoryGap.MayHaveGap(50, 99, 60) &&
-      !RoomHistoryGap.MayHaveGap(50, 100, 50) && RoomHistoryGap.MayHaveGap(50, 100, 60),
-    "Room history detects a possible gap only after a full newer page");
-Check(!RoomHistoryGap.ReachedPrevious(0, 100, 60) && RoomHistoryGap.ReachedPrevious(0, 20, 60) &&
-      !RoomHistoryGap.ReachedPrevious(50, 100, 60) && RoomHistoryGap.ReachedPrevious(50, 100, 50) &&
-      RoomHistoryGap.ReachedPrevious(50, 20, 60), "Room history resolves gaps on overlap or end of history");
-var difference = ReportVersionComparison.Compare("a\r\nb\r\nc", "a\nx\nc");
-Check(difference.FirstChangedLine == 2 && difference.Removed.SequenceEqual(new[] { "b" }) &&
-    difference.Added.SequenceEqual(new[] { "x" }), "Report version comparison identifies changed lines");
-var identical = ReportVersionComparison.Compare("a\r\nb", "a\nb");
-Check(identical.Removed.Count == 0 && identical.Added.Count == 0, "Report comparison normalizes line endings");
-var appended = ReportVersionComparison.Compare("a", "a\nb");
-Check(appended.FirstChangedLine == 2 && appended.Removed.Count == 0 && appended.Added.Single() == "b", "Report comparison detects appended lines");
-
-Check(ReportVersionComparison.OnlyLineEndingsChanged("a\r\nb", "a\nb") &&
-      ReportVersionComparison.OnlyLineEndingsChanged("a\u2028b", "a\nb") &&
-      !ReportVersionComparison.OnlyLineEndingsChanged("a\nb", "a\nb") &&
-      !ReportVersionComparison.OnlyLineEndingsChanged("a\r\nb", "a\nc"),
-    "Report comparison distinguishes separator-only changes from content changes");
-var separated = ReportVersionComparison.CompareChanges("a\nb\nc\nd", "A\nb\nc\nD");
-Check(!separated.UsedSingleRangeFallback && separated.Changes.Count == 2 &&
-    separated.Changes[1].BeforeLine == 4 && separated.Changes[1].Added.Single() == "D",
-    "Report comparison separates changes around unchanged lines");
-var largeComparison = ReportVersionComparison.CompareChanges(string.Concat(Enumerable.Repeat("a\n", 1100)), string.Concat(Enumerable.Repeat("b\n", 1100)));
-Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count == 1,
-    "Report comparison bounds memory for large line counts");
-
-{
-    var id = Guid.NewGuid();
-    const string before = "a\nb";
-    const string after = "a\nx";
-    static string HashReport(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
-    var diff = ReportVersionComparison.CompareChanges(before, after);
-    var artifact = System.Text.Json.JsonSerializer.Serialize(new
-    {
-        format = "astatradon-report-comparison-v1", comparedAtUtc = DateTimeOffset.UtcNow, operationId = id,
-        before = new { version = 1, sha256 = HashReport(before) },
-        after = new { version = 2, sha256 = HashReport(after) },
-        diff.UsedSingleRangeFallback, diff.Changes
-    });
-    bool VerifyArtifact(string value) => ReportComparisonArtifact.Verify(value, id, 1, before, HashReport(before), 2, after, HashReport(after));
-    Check(!VerifyArtifact(null!), "Report comparison rejects missing JSON");
-    var endingArtifact = ReportComparisonArtifact.Create(id, 1, "a\r\nb", HashReport("a\r\nb"),
-        2, "a\nb", HashReport("a\nb"), DateTimeOffset.UtcNow);
-    var endingNode = JsonNode.Parse(endingArtifact)!;
-    Check(endingNode["onlyLineEndingsChanged"]!.GetValue<bool>() &&
-        ReportComparisonArtifact.Verify(endingArtifact, id, 1, "a\r\nb", HashReport("a\r\nb"),
-            2, "a\nb", HashReport("a\nb")), "Report comparison preserves line ending changes");
-    endingNode["onlyLineEndingsChanged"] = false;
-    Check(!ReportComparisonArtifact.Verify(endingNode.ToJsonString(), id, 1, "a\r\nb", HashReport("a\r\nb"),
-        2, "a\nb", HashReport("a\nb")), "Report comparison rejects altered line ending flag");
-    var serverResponse = System.Text.Json.JsonSerializer.SerializeToElement(new
-    {
-        operationId = id, before = new { version = 1, sha256 = HashReport(before) },
-        after = new { version = 2, sha256 = HashReport(after) }, comparison = diff, onlyLineEndingsChanged = ReportVersionComparison.OnlyLineEndingsChanged(before, after)
-    }, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
-    Check(ReportComparisonResponse.Verify(serverResponse, id, 1, before, HashReport(before), 2, after, HashReport(after)) &&
-          !ReportComparisonResponse.Verify(serverResponse, Guid.NewGuid(), 1, before, HashReport(before), 2, after, HashReport(after)) &&
-          !ReportComparisonResponse.Verify(serverResponse, id, 1, before, HashReport(before), 2, "modified", HashReport(after)),
-        "Server comparison is bound to the operation, hashes and source content");
-    var changedResponse = System.Text.Json.Nodes.JsonNode.Parse(serverResponse.GetRawText())!;
-    changedResponse["comparison"]!["usedSingleRangeFallback"] = true;
-    Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(changedResponse),
-        id, 1, before, HashReport(before), 2, after, HashReport(after)), "Server comparison rejects altered differences");
-    var alteredEndings = JsonNode.Parse(serverResponse.GetRawText())!;
-    alteredEndings["onlyLineEndingsChanged"] = !ReportVersionComparison.OnlyLineEndingsChanged(before, after);
-    Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(alteredEndings),
-        id, 1, before, HashReport(before), 2, after, HashReport(after)), "Server comparison rejects altered line ending flag");
-    var extraResponse = System.Text.Json.Nodes.JsonNode.Parse(serverResponse.GetRawText())!;
-    extraResponse["unexpected"] = true;
-    Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(extraResponse),
-        id, 1, before, HashReport(before), 2, after, HashReport(after)), "Server comparison rejects unexpected fields");
-    var extraVersion = System.Text.Json.Nodes.JsonNode.Parse(serverResponse.GetRawText())!;
-    extraVersion["before"]!["unexpected"] = true;
-    Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(extraVersion),
-        id, 1, before, HashReport(before), 2, after, HashReport(after)), "Server comparison rejects unexpected version fields");
-    var duplicateResponse = "{\"operationId\":\"00000000-0000-0000-0000-000000000000\"," + serverResponse.GetRawText()[1..];
-    using (var duplicateDoc = System.Text.Json.JsonDocument.Parse(duplicateResponse))
-        Check(!ReportComparisonResponse.Verify(duplicateDoc.RootElement, id, 1, before, HashReport(before), 2, after, HashReport(after)),
-            "Server comparison rejects duplicate fields");
-    using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(artifact)))
-        Check(await ReportContentIntegrity.VerifyExportAsync(stream, HashReport(artifact), maximumBytes: ReportComparisonArtifact.MaximumBytes),
-            "Comparison export verifies complete UTF-8 bytes");
-    using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(artifact)))
-        Check(!await ReportContentIntegrity.VerifyExportAsync(stream, HashReport(artifact), maximumBytes: 2),
-            "Comparison export respects explicit byte limit");
-    using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(artifact + " ")))
-        Check(!await ReportContentIntegrity.VerifyExportAsync(stream, HashReport(artifact), maximumBytes: ReportComparisonArtifact.MaximumBytes),
-            "Comparison export rejects changed bytes");
-    var createdArtifact = ReportComparisonArtifact.Create(id, 1, before, HashReport(before), 2, after, HashReport(after), DateTimeOffset.UtcNow);
-    Check(VerifyArtifact(createdArtifact), "Exported report comparison verifies against original versions");
-    try { ReportComparisonArtifact.Create(id, 2, after, HashReport(after), 1, before, HashReport(before), DateTimeOffset.UtcNow); throw new Exception("Reversed versions accepted"); }
-    catch (ArgumentException) { }
-    Check(VerifyArtifact(artifact), "Report comparison artifact verifies against source versions");
-    var extra = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
-    extra["unverifiedClaim"] = "verified";
-    Check(!VerifyArtifact(extra.ToJsonString()), "Report comparison rejects unverified top-level claims");
-    extra = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
-    extra["before"]!["unverifiedClaim"] = "verified";
-    Check(!VerifyArtifact(extra.ToJsonString()), "Report comparison rejects unverified version claims");
-    var utcTimestamp = System.Text.Json.Nodes.JsonNode.Parse(artifact)!["comparedAtUtc"]!.GetValue<string>();
-    var withoutOffset = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
-    withoutOffset["comparedAtUtc"] = utcTimestamp[..^6];
-    Check(!VerifyArtifact(withoutOffset.ToJsonString()), "Report comparison rejects timestamps without an offset");
-    var nonUtc = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
-    nonUtc["comparedAtUtc"] = "2026-12-28T12:00:00+02:00";
-    Check(!VerifyArtifact(nonUtc.ToJsonString()), "Report comparison rejects non-UTC timestamps");
-    var zulu = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
-    zulu["comparedAtUtc"] = "2026-12-28T12:00:00Z";
-    Check(VerifyArtifact(zulu.ToJsonString()), "Report comparison accepts explicit UTC timestamps");
-    Check(!VerifyArtifact(artifact.Replace("\"Added\":[\"x\"]", "\"Added\":[\"y\"]")), "Report comparison rejects altered changes");
-    Check(!ReportComparisonArtifact.Verify(artifact, Guid.NewGuid(), 1, before, HashReport(before), 2, after, HashReport(after)), "Report comparison rejects another operation");
-    Check(!ReportComparisonArtifact.Verify(artifact, Guid.Empty, 1, before, HashReport(before), 2, after, HashReport(after)) &&
-          !ReportComparisonArtifact.Verify(artifact, id, 0, before, HashReport(before), 2, after, HashReport(after)) &&
-          !ReportComparisonArtifact.Verify(artifact, id, 2, after, HashReport(after), 1, before, HashReport(before)),
-        "Report comparison requires an operation and ascending positive versions");
-    Check(!VerifyArtifact("{"), "Report comparison rejects malformed JSON");
-    Check(!VerifyArtifact(artifact + new string('\u3000', 2_700_000)),
-        "Report comparison enforces the UTF-8 byte limit");
-}
-
-{
-    var t = DateTimeOffset.Parse("2026-01-01T00:00:00Z");
-    using var messageFixture = JsonDocument.Parse("""[{"id":12,"createdAt":"2026-12-01T10:00:00Z","body":"private message"}]""");
-    var roomEntry = ReportTimeline.ReadRoomMessages(messageFixture.RootElement.EnumerateArray(), "coordination").Single();
-    Check(roomEntry.Kind == "MESSAGE" && roomEntry.Id == "12" && roomEntry.Label == "coordination",
-        "Report timeline includes room metadata without message content");
-    using var invalidDates = JsonDocument.Parse("""[{"id":1,"createdAt":"2026-01-01T10:00:00Z"},{"id":2,"createdAt":"2026-01-01T10:00:00"},{"id":0,"createdAt":"2026-01-01T10:00:00Z"},{"id":3,"createdAt":null},null]""");
-    Check(ReportTimeline.CountInvalidDatedRecords(invalidDates.RootElement.EnumerateArray(), "EVENT", "createdAt", "action", true) == 3,
-        "Report timeline counts malformed dated records without counting optional missing events");
-    var original = new ReportTimelineEntry(t, "TASK", "a", "first");
-    var conflicting = new ReportTimelineEntry(t, "TASK", "b", "second");
-    var result = ReportTimeline.Reconcile([original, original, conflicting, conflicting with { Label = "changed" },
-        new(t, "MATERIAL", "b", "independent")]);
-    Check(result.Entries.Count == 2 && result.Conflicts.SequenceEqual(["TASK b"]) &&
-        result.Entries.All(x => x.Kind != "TASK" || x.Id != "b"),
-        "Report timeline collapses duplicate records and excludes conflicting identities");
-}
-Check(ReportCitationValidator.ExtractReferences("[MESSAGE 00042] [MESSAGE 42]").SequenceEqual(new[] { "MESSAGE|42" }) &&
-      ReportCitationValidator.Validate(["[MESSAGE 42]"], ["MESSAGE|42"]).Unknown.Count == 0 &&
-      ReportCitationValidator.Validate(["[MESSAGE 43]"], ["MESSAGE|42"]).Unknown.Count == 1 &&
-      ReportCitationValidator.FindMalformedReportReferences("[MESSAGE 0] [MESSAGE invalid]").Count == 2,
-    "Report message citations normalize numeric IDs and reject invalid references");
-using (var pages = System.Text.Json.JsonDocument.Parse("""[{"id":7},{"id":9},{"id":9},{"id":0}]"""))
-{
-    var rows = pages.RootElement.EnumerateArray().ToArray();
-    Check(ReportMessagePage.TryGetNextCursor(rows[..2], 10, out var cursor) && cursor == 7,
-        "Room report accepts ascending pages and uses the oldest ID");
-    Check(ReportMessagePage.TryGetNextCursor(Array.Empty<System.Text.Json.JsonElement>(), null, out var emptyCursor) && emptyCursor is null &&
-        !ReportMessagePage.TryGetNextCursor(rows[..1], 0, out _) &&
-        !ReportMessagePage.TryGetNextCursor(Enumerable.Repeat(rows[0], 101).ToArray(), null, out _),
-        "Room report rejects invalid cursors and oversized pages");
-    Check(!ReportMessagePage.TryGetNextCursor(rows[..3], 10, out _) &&
-        !ReportMessagePage.TryGetNextCursor(rows[..2], 9, out _) &&
-        !ReportMessagePage.TryGetNextCursor(rows[3..], null, out _),
-        "Room report rejects duplicate, overlapping and invalid message IDs");
-}
-var reportText = "Отчёт\nEvidence";
-var reportHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reportText)));
-using (var zoneTest = System.Text.Json.JsonDocument.Parse("""[{"id":1,"createdAt":"2026-01-01T12:00:00"},{"id":2,"createdAt":"2026-01-01T12:00:00Z"},{"id":3,"createdAt":"2026-01-01T12:00:00-03:00"}]"""))
-{
-    var entries = ReportTimeline.Read(zoneTest.RootElement.EnumerateArray(), "EVENT", "createdAt", "action", true).ToArray();
-    Check(entries.Length == 2 && entries.All(x => x.Time.Offset == TimeSpan.Zero) && entries[0].Id == "2",
-        "Report timeline rejects ambiguous local timestamps");
-}
-{
-    using var timelineJson = System.Text.Json.JsonDocument.Parse("""[{"id":2,"createdAt":"2026-01-01T04:00:00+02:00","action":"later"},{"id":1,"createdAt":"2026-01-01T01:00:00Z","action":"earlier"},{"id":0,"createdAt":"2026-01-01T00:00:00Z"},{"id":3,"createdAt":"invalid"},null]""");
-    var timelineEntries = ReportTimeline.Order(ReportTimeline.Read(timelineJson.RootElement.EnumerateArray(), "EVENT", "createdAt", "action", true)).ToArray();
-    Check(timelineEntries.Length == 2 && timelineEntries[0].Id == "1" && timelineEntries[1].Time.Offset == TimeSpan.Zero && timelineEntries[1].Id == "2",
-        "Report timeline orders UTC timestamps and skips invalid records");
-}
-using (var reviewTimeline = System.Text.Json.JsonDocument.Parse("""[{"id":"00000000-0000-0000-0000-000000000001","submittedAt":"2026-01-01T00:00:00Z","reviewedAt":"2026-01-02T00:00:00Z","title":"Material","reviewStatus":"accepted"},{"id":"00000000-0000-0000-0000-000000000002","submittedAt":"2026-01-01T00:00:00Z","reviewedAt":null}]"""))
-{
-    var items = reviewTimeline.RootElement.EnumerateArray().ToArray();
-    var entries = ReportTimeline.Order(ReportTimeline.Read(items, "MATERIAL", "submittedAt", "title")
-        .Concat(ReportTimeline.Read(items, "MATERIAL_REVIEW", "reviewedAt", "reviewStatus"))).ToArray();
-    Check(entries.Length == 3 && entries[2].Kind == "MATERIAL_REVIEW" && entries[2].Label == "accepted",
-        "Report timeline includes recorded reviews and skips undecided materials");
-}
-{
-    var operation = Guid.NewGuid();
-    var material = Guid.NewGuid();
-    var valid = System.Text.Json.JsonSerializer.Serialize(new { operationId = operation, materialId = material, reason = "Review source" });
-    Check(ReportTransferMetadata.Parse(valid) is { } transfer && transfer.OperationId == operation &&
-          transfer.MaterialId == material && transfer.Reason == "Review source", "Report transfer metadata preserves source identifiers");
-    foreach (var reason in new[] { "short", " invalid reason", "invalid\nreason", new string('x', 501) })
-    {
-        var invalid = System.Text.Json.JsonSerializer.Serialize(new { operationId = operation, materialId = material, reason });
-        Check(ReportTransferMetadata.Parse(invalid) is null, "Report rejects invalid transfer reasons");
-    }
-    Check(ReportTransferMetadata.Parse("[]") is null && ReportTransferMetadata.Parse("{") is null &&
-          ReportTransferMetadata.Parse("{\"operationId\":1}") is null &&
-          ReportTransferMetadata.Parse(new string('x', 16385)) is null,
-        "Report transfer metadata rejects malformed and oversized records");
-}
-Check(!ReportContentIntegrity.Verify(new string((char)0xD800, 1), reportHash) &&
-    !await ReportContentIntegrity.VerifyExportAsync(null!, reportHash), "Report integrity rejects invalid UTF-16 and missing streams");
-Check(ReportContentIntegrity.Verify(reportText, reportHash.ToLowerInvariant()) &&
-    !ReportContentIntegrity.Verify(reportText + "!", reportHash) &&
-    !ReportContentIntegrity.Verify(reportText, reportHash[..62]) &&
-    !ReportContentIntegrity.Verify(reportText, reportHash + "00") &&
-    !ReportContentIntegrity.Verify(reportText, new string('Z', 64)) &&
-    !ReportContentIntegrity.Verify(reportText, null), "Report content integrity validates UTF-8 and rejects tampering");
-{
-    var maximum = new string('я', 250000);
-    var maximumHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(maximum)));
-    var oversized = maximum + "я";
-    var oversizedHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(oversized)));
-    Check(ReportContentIntegrity.Verify(maximum, maximumHash) &&
-          !ReportContentIntegrity.Verify(oversized, oversizedHash),
-        "Report integrity enforces the comparison size limit before hashing");
-}
-
-using (var exportedReport = new MemoryStream(Encoding.UTF8.GetBytes(reportText)))
-    Check(await ReportContentIntegrity.VerifyExportAsync(exportedReport, reportHash), "Export verification checks exact UTF-8 bytes");
-using (var alteredReport = new MemoryStream(Encoding.UTF8.GetBytes(reportText + "!")))
-    Check(!await ReportContentIntegrity.VerifyExportAsync(alteredReport, reportHash), "Export verification rejects altered bytes");
-using (var oversizedReport = new MemoryStream(new byte[1_000_001]))
-    Check(!await ReportContentIntegrity.VerifyExportAsync(oversizedReport, reportHash), "Export verification bounds streamed bytes");
-
-var protocolTimeline = new PcapTrafficTimeline();
-var tsharkSummary = TsharkMetadataImport.Analyze("0\t192.0.2.1\t192.0.2.2\t\t\tTCP\n60.5\t\t\t2001:db8::1\t2001:db8::2\tUDP\ninvalid");
-var tsharkNames = TsharkMetadataImport.Analyze("0\t192.0.2.1\t192.0.2.2\t\t\tTLS 1.3\n0\t2001:db8::1\t\t\t\tTCP");
-var tsharkExport = TsharkMetadataImport.ExportSummary(tsharkNames, new string('a', 64));
-var tsharkChanges = TsharkMetadataImport.Compare(tsharkNames, TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"));
-var tsharkComparisonJson = TsharkMetadataImport.ExportComparison(tsharkNames, new string('a', 64),
-    TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"), new string('b', 64));
-var duplicateTsharkComparison = tsharkComparisonJson.Replace("\"schema\":", "\"schema\": \"duplicate\", \"schema\":");
-Check(!TsharkMetadataImport.VerifyComparison(duplicateTsharkComparison, tsharkNames, new string('a', 64),
-    TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"), new string('b', 64)),
-    "TShark comparison rejects duplicate JSON fields");
-Check(TsharkMetadataImport.VerifyComparison(tsharkComparisonJson, tsharkNames, new string('a', 64),
-    TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"), new string('b', 64)) &&
-    !TsharkMetadataImport.VerifyComparison(tsharkComparisonJson, tsharkNames, new string('c', 64),
-        TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"), new string('b', 64)), "TShark comparison verifies both source hashes");
-using (var comparisonDoc = System.Text.Json.JsonDocument.Parse(tsharkComparisonJson))
-{
-    Check(comparisonDoc.RootElement.GetProperty("baselineSha256").GetString() == new string('A', 64) &&
-          comparisonDoc.RootElement.GetProperty("currentSha256").GetString() == new string('B', 64) &&
-          comparisonDoc.RootElement.GetProperty("changes").GetArrayLength() == 2, "TShark comparison export binds both source hashes");
-}
-Check(tsharkChanges.Count == 2 && tsharkChanges.Single(c => c.Protocol == "UDP").Difference == 1 &&
-    tsharkChanges.Single(c => c.Protocol == "TLS 1.3").Difference == -1, "TShark comparison detects added and removed protocols");
-Check(tsharkExport.Contains("astatradon.tshark.summary.v1") && !tsharkExport.Contains("192.0.2.1") &&
-    tsharkExport.Contains(new string('A', 64)), "TShark summary exports a fingerprint without addresses");
-var bomTshark = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes("0\t192.0.2.1\t192.0.2.2\t\t\tTCP")).ToArray();
-Check(TsharkMetadataImport.AnalyzeUtf8(bomTshark).Rows == 1, "TShark import accepts UTF-8 BOM");
-try { _ = TsharkMetadataImport.AnalyzeUtf8([0xFF, 0xFE, 0x00]); throw new Exception("Invalid UTF-8 accepted"); }
-catch (System.Text.DecoderFallbackException) { }
-Check(tsharkNames.Rows == 1 && tsharkNames.InvalidRows == 1 && tsharkNames.Protocols.ContainsKey("TLS 1.3"), "TShark protocol names with spaces and address families are handled");
-Check(tsharkSummary is { Rows: 2, InvalidRows: 1 } && tsharkSummary.Protocols["TCP"] == 1 &&
-    tsharkSummary.FirstUtc == DateTimeOffset.UnixEpoch && tsharkSummary.LastUtc == DateTimeOffset.UnixEpoch.AddSeconds(60.5),
-    "Offline TShark import validates rows and summarizes timestamps and protocols");
-try { _ = TsharkMetadataImport.Analyze(new string('x', TsharkMetadataImport.MaxBytes + 1)); throw new Exception("Oversized TShark export accepted"); }
-catch (InvalidDataException) { }
-protocolTimeline.Add(DateTimeOffset.UnixEpoch, "TCP");
-protocolTimeline.Add(DateTimeOffset.UnixEpoch.AddSeconds(5), "UDP");
-protocolTimeline.Add(DateTimeOffset.UnixEpoch, "IP protocol 99");
-protocolTimeline.Add(DateTimeOffset.UnixEpoch.AddMinutes(1), "TCP");
-var protocolMinutes = protocolTimeline.Snapshot();
-Check(protocolMinutes.Count == 2 && protocolMinutes[0].Packets == 3 &&
-      protocolMinutes[0].Protocols.GetValueOrDefault("TCP") == 1 &&
-      protocolMinutes[0].Protocols.GetValueOrDefault("UDP") == 1 &&
-      protocolMinutes[0].Protocols.GetValueOrDefault("Other") == 1 &&
-      PcapTrafficTimeline.ExportProtocolCsv(protocolMinutes).Contains("1970-01-01T00:01:00Z,TCP,1"),
-    "SPECTRE exports bounded per-protocol minute counts without arbitrary CSV fields");
-try
-{
-    PcapTrafficTimeline.ExportProtocolCsv([new(DateTimeOffset.UnixEpoch, 1)
-        { Protocols = new Dictionary<string, int> { ["=formula"] = 1 } }]);
-    throw new Exception("Unsafe protocol accepted");
-}
-catch (ArgumentException) { }
-var bursts = PcapTrafficTimeline.FindBursts([
-    new(DateTimeOffset.UnixEpoch, 10), new(DateTimeOffset.UnixEpoch.AddMinutes(1), 12),
-    new(DateTimeOffset.UnixEpoch.AddMinutes(2), 120)]);
-Check(bursts.Count == 1 && bursts[0].Packets == 120 && bursts[0].Ratio == 10,
-    "SPECTRE flags bounded traffic bursts against observed-minute median");
-Check(PcapTrafficTimeline.FindBursts([new(DateTimeOffset.UnixEpoch, 1000)]).Count == 0,
-    "SPECTRE does not infer a baseline from insufficient minutes");
-try { _ = PcapTrafficTimeline.FindBursts([new(DateTimeOffset.UnixEpoch, -1)]); throw new Exception("Negative packet count accepted"); }
-catch (ArgumentException) { }
-
-var burstReport = new PcapMetadataReport("PCAP", "Ethernet", 142, 0, 0, null, null,
-    new Dictionary<string, int>(), [], [], [], "") { TrafficTimeline = [
-        new(DateTimeOffset.UnixEpoch, 10), new(DateTimeOffset.UnixEpoch.AddMinutes(1), 12),
-        new(DateTimeOffset.UnixEpoch.AddMinutes(2), 120)] };
-var burstHash = new string('a', 64);
-var burstJson = PcapTrafficTimeline.ExportBurstReview(burstReport, burstHash, 100, 3, DateTimeOffset.UnixEpoch);
-Check(PcapTrafficTimeline.VerifyBurstReview(burstJson, burstReport, burstHash, 100, 3) &&
-    !PcapTrafficTimeline.VerifyBurstReview(burstJson, burstReport, burstHash, 101, 3) &&
-    !PcapTrafficTimeline.VerifyBurstReview(burstJson, burstReport, new string('b', 64), 100, 3),
-    "SPECTRE burst review binds thresholds and capture hash");
-
-var cerberusFixture = new CerberusObservationSummary(3, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(2),
-    new Dictionary<string, int> { ["monitor started"] = 1, ["process added"] = 1, ["monitor ended"] = 1 },
-    true, new string('c', 64), []);
-var cerberusLead = CerberusObservationReport.CreateMaterial(cerberusFixture);
-Check(cerberusLead.Classification == "lead" && cerberusLead.Sha256 == new string('c', 64) &&
-    cerberusLead.Summary.Contains("process added"), "CERBERUS lead retains log hash and event counts");
-try { _ = CerberusObservationReport.CreateMaterial(cerberusFixture with { SourceSha256 = "invalid" }); throw new Exception("Invalid log hash accepted"); }
-catch (ArgumentException) { }
-
-var signalFixture = new PcapMetadataReport("PCAP", "Ethernet", 4, 0, 0, null, null,
-    new Dictionary<string, int>(), [], [], [new("DNS response", "example.org · A · NXDOMAIN · 2 пак."),
-    new("HTTP response", "503 · 1 пак."), new("HTTP response", "200 · 3 пак.")], "bounded");
-var signalLead = SpectreMaterialSummary.Create(signalFixture, new string('b', 64));
-Check(signalLead.Summary.Contains("Ошибка DNS") && signalLead.Summary.Contains("Ошибка HTTP") &&
-    !signalLead.Summary.Contains("example.org"), "SPECTRE lead includes signal categories without queried names");
-var assessmentJson = SpectreObservedSignals.ExportAssessment(signalFixture, new string('b', 64), DateTimeOffset.UnixEpoch);
-Check(assessmentJson.Contains("Ошибка DNS") == false && !assessmentJson.Contains("example.org") &&
-    assessmentJson.Contains(new string('B', 64)), "SPECTRE assessment exports hash without queried names");
-using (var assessmentDoc = JsonDocument.Parse(assessmentJson))
-    Check(assessmentDoc.RootElement.GetProperty("categories").GetArrayLength() == 2 &&
-        assessmentDoc.RootElement.GetProperty("schema").GetString() == "astatradon.spectre.assessment.v1",
-        "SPECTRE assessment exports aggregate categories");
-var observedSignals = SpectreObservedSignals.Evaluate(signalFixture);
-Check(observedSignals.Count == 2 && observedSignals.All(s => s.Limitation.Length > 0),
-    "SPECTRE flags observed DNS and HTTP errors with explicit limitations");
-var weightedSignals = SpectreObservedSignals.Evaluate(signalFixture with
-{
-    ApplicationMetadata = [
-        new("DNS response", "NXDOMAIN.example · A · NOERROR · 4 пак.") { PacketOccurrences = 4 },
-        new("DNS response", "example.org · A · SERVFAIL · 7 пак.") { PacketOccurrences = 7 },
-        new("HTTP response", "503 · 12 пак.") { PacketOccurrences = 12 },
-        new("HTTP response", "5xx · 1 пак.")
-    ]
-});
-Check(weightedSignals.Count == 2 && weightedSignals.Single(s => s.Category == "Ошибка DNS").PacketOccurrences == 7 &&
-      weightedSignals.Single(s => s.Category == "Ошибка HTTP").PacketOccurrences == 12,
-    "SPECTRE distinguishes response codes from names and preserves packet counts");
-var spectreFixture = new PcapMetadataReport("PCAP", "Ethernet", 3, 0, 0, DateTimeOffset.UnixEpoch,
-    DateTimeOffset.UnixEpoch.AddMinutes(2), new Dictionary<string, int> { ["TCP"] = 3 },
-    [new("192.0.2.1", 3)], [], [], "bounded") { SummaryPacketCount = 3,
-        FirstSummaryPacketUtc = DateTimeOffset.UnixEpoch, LastSummaryPacketUtc = DateTimeOffset.UnixEpoch.AddMinutes(2) };
-var spectreLead = SpectreMaterialSummary.Create(spectreFixture, new string('a', 64));
-Check(spectreLead.Classification == "lead" && spectreLead.Sha256 == new string('a', 64) &&
-    !spectreLead.Summary.Contains("192.0.2.1") && spectreLead.Summary.Contains("TCP"),
-    "SPECTRE operation summary preserves capture hash without endpoint addresses");
-try { _ = SpectreMaterialSummary.Create(spectreFixture, "invalid"); throw new Exception("Invalid capture hash accepted"); }
-catch (ArgumentException) { }
-
-var comparison = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with {
-    ProtocolCounts = new Dictionary<string, int> { ["UDP"] = 2 }, SummaryPacketCount = 2, TruncatedPacketCount = 1 });
-Check(comparison.Protocols.Single(p => p.Protocol == "TCP").Difference == -3 &&
-    comparison.Protocols.Single(p => p.Protocol == "UDP").Difference == 2 &&
-    comparison.BeforePackets == 3 && comparison.AfterPackets == 2 && comparison.Limited,
-    "SPECTRE compares protocol totals and flags incomplete captures");
-Check(SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { TrafficTimelineTruncated = true }).Limitations.Count == 1 &&
-      SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { TrafficTimelineTruncated = true }).Limited &&
-      SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { TrafficTimelineTruncated = true }).BeforePackets == 3,
-    "SPECTRE marks comparisons with truncated timelines as limited");
-Check(comparison.BeforePacketsPerSecond == 3.0 / 120 && comparison.AfterPacketsPerSecond == 2.0 / 120,
-    "SPECTRE normalizes observed packet rates by each capture span");
-var assessmentJson = SpectreObservedSignals.ExportAssessment(spectreFixture, new string('a',64), DateTimeOffset.UnixEpoch);
-Check(SpectreObservedSignals.VerifyAssessment(assessmentJson, spectreFixture, new string('a',64)) &&
-      !SpectreObservedSignals.VerifyAssessment(assessmentJson.Replace("astatradon.spectre.assessment.v1","modified"), spectreFixture, new string('a',64)) &&
-      !SpectreObservedSignals.VerifyAssessment(assessmentJson, spectreFixture, new string('b',64)),
-    "SPECTRE verifies assessment contents and capture hash");
-using (var bounded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{}")))
-    Check(await BoundedJsonReader.ReadAsync(bounded) == "{}", "Bounded JSON reads UTF-8");
-using (var bom = new MemoryStream(new byte[] { 0xef, 0xbb, 0xbf, 0x7b, 0x7d }))
-    Check(await BoundedJsonReader.ReadAsync(bom) == "{}", "Bounded JSON accepts UTF-8 BOM");
-using (var customLimit = new MemoryStream(new byte[2]))
-{
-    try { _ = await BoundedJsonReader.ReadAsync(customLimit, maximumBytes: 1); throw new Exception("Custom limit ignored"); }
-    catch (InvalidDataException) { }
-}
-using (var larger = new MemoryStream(new byte[BoundedJsonReader.MaximumExportBytes + 1]))
-    Check((await BoundedJsonReader.ReadAsync(larger, maximumBytes: 300000)).Length == BoundedJsonReader.MaximumExportBytes + 1,
-        "Bounded JSON respects a larger explicitly selected limit");
-try { _ = await BoundedJsonReader.ReadAsync(Stream.Null, maximumBytes: 4_000_001); throw new Exception("Unbounded read accepted"); }
-catch (ArgumentOutOfRangeException) { }
-using (var oversized = new MemoryStream(new byte[BoundedJsonReader.MaximumExportBytes + 1]))
-{
-    try { _ = await BoundedJsonReader.ReadAsync(oversized); throw new Exception("Oversized JSON accepted"); }
-    catch (InvalidDataException) { }
-}
-using (var invalidUtf8 = new MemoryStream(new byte[] { 0xff }))
-{
-    try { _ = await BoundedJsonReader.ReadAsync(invalidUtf8); throw new Exception("Invalid UTF-8 accepted"); }
-    catch (System.Text.DecoderFallbackException) { }
-}
-using (var cancelled = new CancellationTokenSource())
-{
-    cancelled.Cancel();
-    try { _ = await BoundedJsonReader.ReadAsync(Stream.Null, cancelled.Token); throw new Exception("Cancellation ignored"); }
-    catch (OperationCanceledException) { }
-}
-var comparisonExport = SpectreComparisonExport.Create(spectreFixture, spectreFixture,
-    new string('a', 64), new string('b', 64), DateTimeOffset.UnixEpoch);
-Check(comparisonExport.Contains("astatradon.spectre.comparison.v1") &&
-    comparisonExport.Contains(new string('a', 64).ToUpperInvariant()) &&
-    !comparisonExport.Contains("192.0.2.1"), "SPECTRE exports hash-bound aggregate comparison without endpoints");
-Check(SpectreComparisonExport.Verify(comparisonExport, spectreFixture, spectreFixture, new string('a',64), new string('b',64)) &&
-      !SpectreComparisonExport.Verify(comparisonExport.Replace("astatradon.spectre.comparison.v1","modified"), spectreFixture, spectreFixture, new string('a',64), new string('b',64)) &&
-      !SpectreComparisonExport.Verify(comparisonExport, spectreFixture, spectreFixture, new string('c',64), new string('b',64)),
-    "SPECTRE verifies comparison contents and source hashes");
-try { _ = SpectreComparisonExport.Create(spectreFixture, spectreFixture, "invalid", new string('b', 64), DateTimeOffset.UnixEpoch); throw new Exception("Invalid comparison hash accepted"); }
-catch (ArgumentException) { }
-var noSpan = SpectreCaptureComparer.Compare(spectreFixture,
-    spectreFixture with { LastSummaryPacketUtc = spectreFixture.FirstSummaryPacketUtc });
-Check(noSpan.AfterPacketsPerSecond is null, "SPECTRE does not invent a rate for zero duration");
-var missingTimes = SpectreCaptureComparer.Compare(spectreFixture,
-    spectreFixture with { SummaryTimestampsIncomplete = true });
-Check(missingTimes.AfterPacketsPerSecond is null && missingTimes.Limited,
-    "SPECTRE suppresses rates when matching packets lack timestamps");
-try { _ = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { AppliedPortFilter = 443 }); throw new Exception("Mismatched filters accepted"); }
-catch (ArgumentException) { }
-try { _ = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { LinkType = "Raw IP" }); throw new Exception("Mismatched link types accepted"); }
-catch (ArgumentException) { }
-try { _ = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { SummaryPacketCount = -1 }); throw new Exception("Negative count accepted"); }
-catch (ArgumentException) { }
-var csvTimeline = PcapTrafficTimeline.ExportCsv([new(DateTimeOffset.UnixEpoch.AddMinutes(1), 2), new(DateTimeOffset.UnixEpoch, 3)]);
-Check(csvTimeline == "minute_utc,packets\n1970-01-01T00:00:00Z,3\n1970-01-01T00:01:00Z,2\n", "Capture timeline CSV exports all buckets in UTC order");
-
-var capturedText = await BoundedTextCapture.ReadAsync(new StringReader(new string('x', 10000)), 10);
-Check(capturedText.StartsWith(new string('x', 10) + "\n") && capturedText.Contains("вывод сокращён"), "Process output capture retains a bounded prefix");
-Check(await BoundedTextCapture.ReadAsync(new StringReader("abc"), 3) == "abc", "Process output at exact limit is not marked truncated");
-using (var captureCancellation = new CancellationTokenSource())
-{
-    captureCancellation.Cancel();
-    try { _ = await BoundedTextCapture.ReadAsync(new StringReader("abc"), 3, captureCancellation.Token); throw new InvalidOperationException("Cancellation ignored."); }
-    catch (OperationCanceledException) { }
-}
-
-Check(ReportMarkdown.Inline("hello\r\n# forged [link](url)<tag>") == @"hello  \# forged \[link\]\(url\)\<tag\>", "Report record fields cannot introduce Markdown blocks or links");
-Check(ReportMarkdown.Inline("a\u2028b\u2029c\u202Etxt\u2069") == "a b ctxt", "Report fields remove Unicode direction controls and line separators");
-Check(ReportMarkdown.Inline(null) == "—" && ReportMarkdown.Inline("a\0b") == "ab", "Report record fields handle missing and control characters");
-
-var linkCitation = Guid.NewGuid().ToString("D");
-Check(ReportCitationValidator.ExtractReferences($"[LINK {linkCitation}]").Contains($"LINK|{linkCitation}"), "Report references support entity links");
-var citationId = Guid.NewGuid().ToString("D");
-var citationCheck = AstatRadon.Core.Diagnostics.ReportCitationValidator.Validate(
-    [$"[MATERIAL {citationId}]", "[EVENT 42] [TASK invalid]", "[EVENT 99]"],
-    [$"MATERIAL|{citationId}", "EVENT|42"]);
-Check(citationCheck.Unknown.SequenceEqual(new[] { "EVENT|99" }) && citationCheck.Malformed.Contains("[TASK invalid]"),
-    "Report citations validate all sections and distinguish unknown and malformed references");
-
-var referenceLimitText = string.Join(" ", Enumerable.Range(1, ReportCitationValidator.MaximumReferences)
-    .Select(n => $"[EVENT {n}]"));
-Check(ReportPreflight.Inspect(referenceLimitText).CanSave &&
-      ReportPreflight.Inspect(referenceLimitText + " [EVENT 1]").CanSave &&
-      ReportPreflight.Inspect(referenceLimitText + " [EVENT 2001]").TooManyReferences &&
-      !ReportPreflight.Inspect(referenceLimitText + " [EVENT 2001]").CanSave,
-    "Report preflight bounds distinct references and permits duplicates");
-var findingMap = ReportCitationValidator.MapFindingReferences("[EVENT 42] known\n[EVENT 43] unknown\nUnreferenced", ["EVENT|42"]);
-Check(ReportPreflight.Inspect(new string('x', ReportPreflight.MaximumCharacters + 1) + "[EVENT invalid]").TooLong && !ReportPreflight.Inspect(new string('x', ReportPreflight.MaximumCharacters + 1)).CanSave, "Oversized reports fail preflight before parsing");
-using (var transferPage = JsonDocument.Parse("""[{"destinationMaterial":"11111111-1111-4111-8111-111111111111"},{"destinationMaterial":"22222222-2222-4222-8222-222222222222"}]"""))
-{
-    var rows = transferPage.RootElement.EnumerateArray().ToArray();
-    var seen = new HashSet<Guid>();
-    Check(ReportTransferPage.TryAccept(seen, [rows[0]]) &&
-          !ReportTransferPage.TryAccept(seen, rows) && seen.Count == 1 &&
-          ReportTransferPage.TryAccept(seen, [rows[1]]) && seen.Count == 2,
-          "Transfer report rejects overlapping pages without partially accepting them");
-}
-using (var custodyBinding = JsonDocument.Parse("""[{"materialId":"11111111-1111-4111-8111-111111111111","verified":true,"events":[]},{"materialId":"11111111-1111-4111-8111-111111111111","verified":true,"events":[],"events":[]}]"""))
-{
-    var rows = custodyBinding.RootElement.EnumerateArray().ToArray();
-    var material = Guid.Parse("11111111-1111-4111-8111-111111111111");
-    Check(CustodyResponseBinding.Matches(rows[0], material) &&
-          !CustodyResponseBinding.Matches(rows[0], Guid.NewGuid()) &&
-          !CustodyResponseBinding.Matches(rows[1], material), "Custody response must match material and have unique fields");
-}
-using (var historyPage = JsonDocument.Parse("""[{"id":12},{"id":9},{"id":3},{"id":null}]"""))
-{
-    var rows = historyPage.RootElement.EnumerateArray().ToArray();
-    Check(ReportHistoryPage.TryAccept(null, [rows[0], rows[1]]) &&
-          ReportHistoryPage.TryAccept(9, [rows[2]]) &&
-          !ReportHistoryPage.TryAccept(12, [rows[0]]) &&
-          !ReportHistoryPage.TryAccept(null, [rows[1], rows[0]]) &&
-          !ReportHistoryPage.TryAccept(null, [rows[3]]), "Report history requires descending valid IDs");
-}
-using (var approvalPage = JsonDocument.Parse("""[{"id":"11111111-1111-4111-8111-111111111111"},{"id":"22222222-2222-4222-8222-222222222222"},{"id":null}]"""))
-{
-    var rows = approvalPage.RootElement.EnumerateArray().ToArray();
-    Check(ReportGuidPage.TryAccept([rows[0]], [rows[1]]) &&
-          !ReportGuidPage.TryAccept([rows[0]], [rows[0]]) &&
-          !ReportGuidPage.TryAccept([], [rows[1], rows[1]]) &&
-          !ReportGuidPage.TryAccept([], [rows[2]]), "Report approval pagination rejects repeated or missing IDs");
-}
-Check(ReportPreflight.IsValidReason("Reviewed source") && !ReportPreflight.IsValidReason("Reviewed\u202Esource") && !ReportPreflight.IsValidReason("Reviewed\nsource") && !ReportPreflight.IsValidReason("short"), "Report version reasons reject hidden controls and line breaks");
-Check(ReportPreflight.Inspect("valid \uD83D\uDE00").CanSave && !ReportPreflight.Inspect("bad \uD800").CanSave && !ReportPreflight.Inspect("bad \uDC00").CanSave, "Report preflight rejects invalid UTF-16 while allowing valid surrogate pairs");
-Check(!ReportPreflight.Inspect("abc\u202Etxt").CanSave && ReportPreflight.Inspect("a\n\tb").CanSave, "Report preflight rejects hidden formatting controls");
-Check(ReportPreflight.Inspect("Valid [EVENT 42]").CanSave &&
-    !ReportPreflight.Inspect(" ").CanSave && !ReportPreflight.Inspect("bad\0text").CanSave &&
-    !ReportPreflight.Inspect("[EVENT invalid]").CanSave &&
-    ReportPreflight.Inspect(new string('x', 250001)).TooLong,
-    "Report preflight checks empty, malformed, null and oversized content");
-Check(findingMap.Count == 3 && findingMap[0].Known.SequenceEqual(["EVENT|42"]) &&
-    findingMap[1].Unknown.SequenceEqual(["EVENT|43"]) && findingMap[2].Known.Count == 0,
-    "Report maps known and unknown references to individual finding lines");
-Check(ReportCitationValidator.FindUnreferencedFindingLines("first\u2028second\u2029third\u0085fourth", []).SequenceEqual(new[] { 1, 2, 3, 4 }), "Finding line checks recognize Unicode line separators");
-Check(ReportCitationValidator.MapFindingReferences("first\u2028second", []).Count == 2, "Finding reference maps recognize Unicode line separators");
-Check(ReportVersionComparison.CompareChanges("a\u2028b", "a\nb").Changes.Count == 0 && ReportVersionComparison.Compare("a\u2029b", "a\nb").Removed.Count == 0, "Report comparisons normalize Unicode line separators");
-var missingFindingRefs = ReportCitationValidator.FindUnreferencedFindingLines(
-    $"[MATERIAL {citationId}] Supported\nUnreferenced\n[EVENT 99] Unknown\n[EVENT 42] Known", [$"MATERIAL|{citationId}", "EVENT|42"]);
-Check(missingFindingRefs.SequenceEqual(new[] { 2, 3 }), "Report finding lines require references to known export records");
-var extractedReportRefs = ReportCitationValidator.ExtractReferences($"[MATERIAL {citationId}] [EVENT 42] [EVENT 42] [TASK invalid]");
-Check(extractedReportRefs.Count == 2 && extractedReportRefs.Contains("EVENT|42") && extractedReportRefs.Contains($"MATERIAL|{citationId}"),
-    "Server report reference extraction deduplicates valid typed references");
-Check(ReportCitationValidator.FindMalformedReportReferences("[EVENT 42] [TASK invalid]\n[ENTITY").Count == 2,
-    "Server rejects malformed and incomplete report references");
-using (var reviewMaterials = System.Text.Json.JsonDocument.Parse($$"""[{"id":"{{citationId}}","reviewStatus":"accepted"},{"id":"{{citationId}}","reviewStatus":"rejected"}]"""))
-{
-    var reviews = ReportCitationValidator.GetCitedMaterialReviews($"[MATERIAL {citationId}] [MATERIAL 00000000-0000-0000-0000-000000000001]", reviewMaterials.RootElement.EnumerateArray());
-    var conflicting = ReportCitationValidator.GetCitedMaterialReviews($"[MATERIAL {citationId}]", reviewMaterials.RootElement.EnumerateArray());
-    var acrossSections = ReportCitationValidator.GetCitedMaterialReviews(
-        [new string('x', 7900), new string('y', 7900), new string('z', 7900) + $"\n[MATERIAL {citationId}]"], reviewMaterials.RootElement.EnumerateArray());
-    Check(ReportCitationValidator.FindMaterialReviewWarnings(
-        [new string('x', 7900), new string('y', 7900), $"[MATERIAL {citationId}]"], reviewMaterials.RootElement.EnumerateArray()).Count <= 1,
-        "Material warnings accept separate full report sections");
-    Check(acrossSections.Accepted + acrossSections.Pending + acrossSections.Rejected + acrossSections.Unknown == 1,
-        "Report material review includes citations across combined analyst sections");
-    Check(conflicting.Unknown == 1 && conflicting.Accepted == 0 &&
-          ReportCitationValidator.FindMaterialReviewWarnings($"[MATERIAL {citationId}]", reviewMaterials.RootElement.EnumerateArray()).Single().Contains("unknown"),
-        "Conflicting material review statuses remain unknown");
-    var warnings = ReportCitationValidator.FindMaterialReviewWarnings($"[MATERIAL {citationId}] [MATERIAL 00000000-0000-0000-0000-000000000001]", reviewMaterials.RootElement.EnumerateArray());
-    Check(warnings.Count == 2 && warnings.Any(w => w.Contains("00000000-0000-0000-0000-000000000001") && w.Contains("unknown")),
-        "Report warnings identify missing cited materials");
-    Check(reviews.Accepted == 0 && reviews.Rejected == 0 && reviews.Unknown == 2,
-        "Report distinguishes cited material review status and missing records");
-}
-var reportCoverage = ReportCitationValidator.GetFindingCoverage($"[MATERIAL {citationId}] [MATERIAL {citationId}] [EVENT 99]", [$"MATERIAL|{citationId}", "EVENT|42"]);
-var combinedReportCoverage = ReportCitationValidator.GetSectionCoverage(
-    [$"[MATERIAL {citationId}] [EVENT 0042]", $"[MATERIAL {citationId}] [EVENT 99]", "[EVENT 42]"],
-    [$"MATERIAL|{citationId}", "EVENT|42", "EVENT|43"]);
-Check(combinedReportCoverage.KnownCount == 3 && combinedReportCoverage.ReferencedCount == 2 &&
-      combinedReportCoverage.Unreferenced.SequenceEqual(new[] { "EVENT|43" }),
-    "Report section coverage counts distinct known references across sections");
-Check(reportCoverage.KnownCount == 2 && reportCoverage.ReferencedCount == 1 && reportCoverage.Unreferenced.SequenceEqual(new[] { "EVENT|42" }),
-    "Report coverage counts distinct known references only");
-var normalizedReferences = ReportCitationValidator.ExtractReferences("[EVENT 0042] [EVENT 42]");
-Check(normalizedReferences.SequenceEqual(new[] { "EVENT|42" }) &&
-    ReportCitationValidator.Validate(["[EVENT 0042]"], ["EVENT|42"]).Unknown.Count == 0 &&
-    ReportCitationValidator.FindUnreferencedFindingLines("[EVENT 0042] Finding", ["EVENT|42"]).Count == 0 &&
-    ReportCitationValidator.GetFindingCoverage("[EVENT 0042]", ["EVENT|42"]).ReferencedCount == 1,
-    "Report citations normalize numeric event identifiers consistently");
-var incompleteCitations = ReportCitationValidator.Validate(["[EVENT 42\n[TASK unfinished", "[ENTITY"], []);
-using (var linkedMessage = JsonDocument.Parse("""{"materialId":"11111111-1111-1111-1111-111111111111"}"""))
-using (var hiddenMessage = JsonDocument.Parse("""{"materialId":null}"""))
-using (var invalidMessage = JsonDocument.Parse("""{"materialId":"[EVENT 1]"}"""))
-{
-    Check(ReportMessageReference.Read(linkedMessage.RootElement) == "[MATERIAL 11111111-1111-1111-1111-111111111111]" &&
-          ReportMessageReference.Read(hiddenMessage.RootElement) is null &&
-          ReportMessageReference.Read(invalidMessage.RootElement) is null,
-        "Room report includes only visible valid material references");
-}
-var literalCitation = ReportMarkdown.Inline("[TASK invalid]");
-Check(ReportCitationValidator.ExtractReferences(@"\[TASK literal [EVENT 42]").Contains("EVENT|42") &&
-      ReportCitationValidator.FindMalformedReportReferences("[TASK [EVENT 42]").Count == 1,
-    "Report citations recognize nested starts without consuming subsequent references");
-Check(ReportCitationValidator.FindMalformedReportReferences(literalCitation).Count == 0 &&
-      ReportCitationValidator.ExtractReferences(ReportMarkdown.Inline("[EVENT 42]")).Count == 0 &&
-      ReportCitationValidator.ExtractReferences(@"\\[EVENT 42]").Contains("EVENT|42"),
-    "Report citations ignore escaped Markdown labels and respect escaped backslashes");
-Check(incompleteCitations.Malformed.Count == 3 && incompleteCitations.Unknown.Count == 0,
-    "Report citations detect missing closing brackets across lines");
-
-var custodyMaterial = Guid.NewGuid();
-Check(ReportVersionPage.IsValid([42, 41, 40]) && ReportVersionPage.IsValid([39, 38], 40) &&
-      ReportVersionPage.IsValid([], 1) && !ReportVersionPage.IsValid([39, 39], 40) &&
-      !ReportVersionPage.IsValid([38], 40) && !ReportVersionPage.IsValid([0]) &&
-      !ReportVersionPage.IsValid(Enumerable.Range(1, 21).Reverse().ToArray()),
-    "Report version pages reject duplicates, gaps and invalid cursors");
-var custodyActor = Guid.NewGuid();
-var custodyAt = DateTimeOffset.FromUnixTimeMilliseconds(1700000000000);
-var custodyGenesis = new string('0', 64);
-var custodyCanonical = string.Join('\n', custodyGenesis, custodyMaterial.ToString("N"), "1", "submitted",
-    custodyActor.ToString("N"), custodyAt.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture), "source");
-var custodyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(custodyCanonical)));
-var invalidCustodyCanonical = string.Join('\n', custodyGenesis, custodyMaterial.ToString("N"), "1", "submitted",
-    Guid.Empty.ToString("N"), custodyAt.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture), "source");
-var invalidCustodyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(invalidCustodyCanonical)));
-using (var invalidCustody = JsonDocument.Parse(JsonSerializer.Serialize(new
-{
-    format = "astatradon-black-vault-custody-v1", materialId = custodyMaterial,
-    events = new[] { new { sequence = 1, action = "submitted", actorId = Guid.Empty, detail = "source",
-        occurredAt = custodyAt, previousHash = custodyGenesis, eventHash = invalidCustodyHash } }
-})))
-    Check(!CustodyExportVerifier.Verify(invalidCustody.RootElement, out _),
-        "Custody export rejects empty actor even with a matching hash");
-using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
-{
-    format = "astatradon-black-vault-custody-v1", materialId = custodyMaterial,
-    events = new[] { new { sequence = 1, action = "submitted", actorId = custodyActor, detail = "source",
-        occurredAt = custodyAt, previousHash = custodyGenesis, eventHash = custodyHash } }
-})))
-{
-    Check(CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, custodyMaterial, custodyHash, out _) &&
-          !CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, Guid.NewGuid(), custodyHash, out _) &&
-          !CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, Guid.Empty, null, out _),
-        "Custody verification binds exports to independently specified material identity");
-    Check(AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, custodyHash, out _) &&
-          !AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, new string('0', 64), out _) &&
-          !AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, "invalid", out _),
-        "Custody verification checks independently recorded terminal hashes");
-    var secondCanonical = string.Join('\n', custodyHash, custodyMaterial.ToString("N"), "2", "file_downloaded",
-        custodyActor.ToString("N"), custodyAt.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture), "download");
-    var secondHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secondCanonical)));
-    using var extended = JsonDocument.Parse(JsonSerializer.Serialize(new
-    {
-        format = "astatradon-black-vault-custody-v1", materialId = custodyMaterial,
-        events = new[] {
-            new { sequence = 1, action = "submitted", actorId = custodyActor, detail = "source", occurredAt = custodyAt, previousHash = custodyGenesis, eventHash = custodyHash },
-            new { sequence = 2, action = "file_downloaded", actorId = custodyActor, detail = "download", occurredAt = custodyAt, previousHash = custodyHash, eventHash = secondHash }
-        }
-    }));
-    Check(CustodyExportVerifier.CompareHistory(custodyDoc.RootElement, extended.RootElement, custodyMaterial, out _) &&
-          !CustodyExportVerifier.CompareHistory(extended.RootElement, custodyDoc.RootElement, custodyMaterial, out _) &&
-          !CustodyExportVerifier.CompareHistory(custodyDoc.RootElement, extended.RootElement, Guid.NewGuid(), out _),
-        "Custody history comparison verifies prefix, ordering and material identity");
-    var earlierWithOperation = System.Text.Json.Nodes.JsonNode.Parse(custodyDoc.RootElement.GetRawText())!;
-    var laterWithOperation = System.Text.Json.Nodes.JsonNode.Parse(extended.RootElement.GetRawText())!;
-    var custodyOperation = Guid.NewGuid();
-    earlierWithOperation["operationId"] = custodyOperation;
-    laterWithOperation["operationId"] = custodyOperation;
-    using var earlierOperationDoc = JsonDocument.Parse(earlierWithOperation.ToJsonString());
-    using var laterOperationDoc = JsonDocument.Parse(laterWithOperation.ToJsonString());
-    Check(CustodyExportVerifier.CompareHistory(earlierOperationDoc.RootElement, laterOperationDoc.RootElement, custodyMaterial, out _) &&
-          !CustodyExportVerifier.CompareHistory(custodyDoc.RootElement, laterOperationDoc.RootElement, custodyMaterial, out _),
-        "Custody history comparison checks operation metadata");
-    laterWithOperation["operationId"] = Guid.NewGuid();
-    using var differentOperationDoc = JsonDocument.Parse(laterWithOperation.ToJsonString());
-    Check(!CustodyExportVerifier.CompareHistory(earlierOperationDoc.RootElement, differentOperationDoc.RootElement, custodyMaterial, out _),
-        "Custody history comparison rejects different operations");
-    var receiptJson = CustodyHistoryReceipt.Create(custodyDoc.RootElement, extended.RootElement, custodyMaterial, DateTimeOffset.UtcNow);
-    using var receiptDoc = JsonDocument.Parse(receiptJson);
-    Check(CustodyHistoryReceipt.Verify(receiptDoc.RootElement, custodyDoc.RootElement, extended.RootElement, custodyMaterial) &&
-          !CustodyHistoryReceipt.Verify(receiptDoc.RootElement, extended.RootElement, custodyDoc.RootElement, custodyMaterial),
-        "Custody comparison receipt binds both ordered exports");
-    var alteredReceipt = System.Text.Json.Nodes.JsonNode.Parse(receiptJson)!;
-    alteredReceipt["later"]!["count"] = 999;
-    using var alteredDoc = JsonDocument.Parse(alteredReceipt.ToJsonString());
-    Check(!CustodyHistoryReceipt.Verify(alteredDoc.RootElement, custodyDoc.RootElement, extended.RootElement, custodyMaterial),
-        "Custody comparison receipt rejects changed counts");
-}
-
-var snapshotOperation = Guid.NewGuid();
-var snapshotAsset = Guid.NewGuid();
-var snapshotJson = JsonSerializer.Serialize(new VulnerabilitySnapshotFile.Snapshot(1, snapshotOperation, snapshotAsset, "cpe:test", DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(Array.Empty<object>())));
-Check(VulnerabilitySnapshotFile.Read(Encoding.UTF8.GetBytes(snapshotJson), snapshotOperation, snapshotAsset, "cpe:test").Version == 1, "Valid vulnerability snapshot imports");
-var snapshotQuote = (char)34;
-var ambiguousSnapshot = snapshotJson.Replace($"{snapshotQuote}Version{snapshotQuote}:1", $"{snapshotQuote}Version{snapshotQuote}:1,{snapshotQuote}version{snapshotQuote}:2", StringComparison.Ordinal);
-try
-{
-    VulnerabilitySnapshotFile.Read(Encoding.UTF8.GetBytes(ambiguousSnapshot), snapshotOperation, snapshotAsset, "cpe:test");
-    throw new InvalidOperationException("Duplicate snapshot field accepted.");
-}
-catch (InvalidDataException) { }
-var integrityFixture = Encoding.UTF8.GetBytes("forensic fixture");
-var integrityHash = Convert.ToHexString(SHA256.HashData(integrityFixture));
-using (var bounded = new MemoryStream(integrityFixture))
-{
-    var exact = await ForensicIntegrityComparison.CompareAsync(bounded, integrityHash, maximumBytes: integrityFixture.Length);
-    Check(exact.Matches, "Integrity comparison accepts exact remaining budget");
-    bounded.Position = 0;
-    try { await ForensicIntegrityComparison.CompareAsync(bounded, integrityHash, maximumBytes: integrityFixture.Length - 1); throw new Exception("Budget exceeded."); }
-    catch (InvalidDataException) { }
-}
-var forensicBatchResults = await ForensicIntegrityBatch.CompareAsync([
-    new("match.txt", integrityHash, () => Task.FromResult<Stream>(new MemoryStream(integrityFixture))),
-    new("different.txt", new string('0', 64), () => Task.FromResult<Stream>(new MemoryStream(integrityFixture))),
-    new("invalid.txt", "invalid", () => throw new InvalidOperationException("Invalid reference must be rejected before opening.")),
-    new("oversize.txt", integrityHash, () => Task.FromException<Stream>(new InvalidDataException("Fixture failure.")))
-]);
-Check(forensicBatchResults.Count == 4 && forensicBatchResults[0].Comparison?.Matches == true &&
-      forensicBatchResults[1].Comparison?.Matches == false && forensicBatchResults[2].Error is not null && forensicBatchResults[3].Error is not null,
-    "Forensic batch preserves per-file matches, mismatches and errors");
-var batchJsonBytes = Encoding.UTF8.GetBytes(ForensicIntegrityBatch.Export(forensicBatchResults, DateTimeOffset.UnixEpoch));
-var parsedBatch = ForensicIntegrityBatch.Parse(batchJsonBytes);
-Check(parsedBatch.Records.Count == 4 && parsedBatch.Records[0].Comparison?.Matches == true &&
-      parsedBatch.Records[2].Error == "comparison_failed", "Batch integrity report round trips");
-var rechecks = await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, [
-    new("match.txt", "", () => Task.FromResult<Stream>(new MemoryStream(integrityFixture))),
-    new("different.txt", "", () => Task.FromResult<Stream>(new MemoryStream(new byte[] { 1 })))
-]);
-Check(rechecks[0].Status == "matches_report" && rechecks[1].Status == "differs_from_report" &&
-      rechecks[2].Status == "no_recorded_hash", "Rechecking files detects changes and missing hashes");
-var recheckReportHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(batchJsonBytes));
-using (var recheckExport = System.Text.Json.JsonDocument.Parse(ForensicIntegrityBatch.ExportRecheck(rechecks, recheckReportHash, DateTimeOffset.UnixEpoch)))
-{
-    Check(recheckExport.RootElement.GetProperty("sourceReportSha256").GetString() == recheckReportHash &&
-          recheckExport.RootElement.GetProperty("records")[0].GetProperty("status").GetString() == "matches_report" &&
-          recheckExport.RootElement.GetProperty("records")[0].GetProperty("recordedSha256").GetString() == integrityHash &&
-          recheckExport.RootElement.GetProperty("records")[0].GetProperty("observedSha256").GetString() == integrityHash &&
-          recheckExport.RootElement.GetProperty("records")[1].GetProperty("observedBytes").GetInt64() == 1,
-        "Recheck export binds results to the supplied report hash");
-}
-var recheckBytes = Encoding.UTF8.GetBytes(ForensicIntegrityBatch.ExportRecheck(rechecks, recheckReportHash, DateTimeOffset.UnixEpoch));
-var importedRecheck = ForensicIntegrityBatch.ParseRecheck(recheckBytes);
-try
-{
-    var altered = Encoding.UTF8.GetString(recheckBytes).Replace("Unsigned comparison with the supplied report.", "Altered limitation.");
-    ForensicIntegrityBatch.ParseRecheck(Encoding.UTF8.GetBytes(altered));
-    throw new Exception("Altered recheck accepted.");
-}
-catch (ArgumentException) { }
-
-Check(importedRecheck.SourceReportSha256 == recheckReportHash &&
-      importedRecheck.Records[0].ObservedSha256 == integrityHash && importedRecheck.Records[1].Status == "differs_from_report",
-    "Forensic recheck report round trips with recorded and observed hashes");
-try
-{
-    ForensicIntegrityBatch.ParseRecheck(Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(recheckBytes)
-        .Replace("\"status\":", "\"status\":\"matches_report\",\"status\":")));
-    throw new Exception("Duplicate recheck fields accepted.");
-}
-catch (ArgumentException) { }
-try
-{
-    ForensicIntegrityBatch.ExportRecheck([new("file.txt", "unknown")], recheckReportHash, DateTimeOffset.UnixEpoch);
-    throw new Exception("Invalid recheck status accepted.");
-}
-catch (ArgumentException) { }
-try
-{
-    ForensicIntegrityBatch.ExportRecheck([new("file.txt", "file_missing")], recheckReportHash, DateTimeOffset.UnixEpoch);
-    throw new Exception("Missing recorded hash accepted for a missing file.");
-}
-catch (ArgumentException) { }
-try
-{
-    ForensicIntegrityBatch.ExportRecheck([new("file.txt", "differs_from_report")
-        { RecordedSha256 = integrityHash, ObservedSha256 = integrityHash.ToLowerInvariant(), ObservedBytes = 1 }],
-        recheckReportHash, DateTimeOffset.UnixEpoch);
-    throw new Exception("Contradictory integrity status accepted.");
-}
-catch (ArgumentException) { }
-try
-{
-    ForensicIntegrityBatch.ExportRecheck([new("file.txt", "not_in_report") { RecordedSha256 = integrityHash }], recheckReportHash, DateTimeOffset.UnixEpoch);
-    throw new Exception("Recorded hash accepted for an unreported file.");
-}
-catch (ArgumentException) { }
-var missingRechecks = await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, []);
-Check(missingRechecks[0].Status == "file_missing", "Rechecking reports unselected files");
-var extraRechecks = await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, [
-    new("unexpected.txt", "", () => throw new Exception("Unrecorded files must not be opened"))
-]);
-Check(extraRechecks.Last() == new ForensicIntegrityBatch.RecheckResult("unexpected.txt", "not_in_report"),
-    "Rechecking identifies selected files absent from the report without reading them");
-try
-{
-    await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, [
-        new("../match.txt", "", () => Task.FromResult<Stream>(new MemoryStream(integrityFixture)))
-    ]);
-    throw new Exception("Path in recheck selection accepted");
-}
-catch (ArgumentException) { }
-var tamperedBatch = Encoding.UTF8.GetString(batchJsonBytes).Replace("\"matches\": true", "\"matches\": false");
-try { ForensicIntegrityBatch.Parse(Encoding.UTF8.GetBytes(tamperedBatch)); throw new Exception("Tampered report accepted."); }
-catch (ArgumentException) { }
-var duplicateBatch = Encoding.UTF8.GetString(batchJsonBytes).Replace("\"format\":", "\"format\":\"duplicate\", \"format\":");
-try { ForensicIntegrityBatch.Parse(Encoding.UTF8.GetBytes(duplicateBatch)); throw new Exception("Duplicate field accepted."); }
-catch (ArgumentException) { }
-using (var batchExport = System.Text.Json.JsonDocument.Parse(ForensicIntegrityBatch.Export(forensicBatchResults, DateTimeOffset.UnixEpoch)))
-{
-    var records = batchExport.RootElement.GetProperty("records");
-    Check(records.GetArrayLength() == 4 && records[0].GetProperty("matches").GetBoolean() &&
-          !records[1].GetProperty("matches").GetBoolean() &&
-          records[2].GetProperty("error").GetString() == "comparison_failed",
-        "Batch export preserves comparisons and omits raw exception messages");
-}
-try
-{
-    await ForensicIntegrityBatch.CompareAsync([
-        new("a", integrityHash, () => Task.FromResult<Stream>(new MemoryStream())),
-        new("A", integrityHash, () => Task.FromResult<Stream>(new MemoryStream()))]);
-    throw new InvalidOperationException("Duplicate batch names accepted.");
-}
-catch (ArgumentException) { }
-using (var integrityStream = new MemoryStream(integrityFixture))
-{
-    var match = await ForensicIntegrityComparison.CompareAsync(integrityStream, integrityHash.ToLowerInvariant());
-    Check(match.Matches && match.BytesRead == integrityFixture.Length, "Forensics compares local SHA-256 with reference");
-    using (var manifest = System.Text.Json.JsonDocument.Parse(ForensicIntegrityManifest.Export("fixture.txt", match, DateTimeOffset.UnixEpoch)))
-    {
-        Check(manifest.RootElement.GetProperty("matches").GetBoolean() &&
-              manifest.RootElement.GetProperty("actualSha256").GetString() == integrityHash &&
-              manifest.RootElement.GetProperty("fileName").GetString() == "fixture.txt",
-            "Forensics exports a local unsigned integrity record");
-    }
-    try { ForensicIntegrityManifest.Export("../fixture.txt", match, DateTimeOffset.UnixEpoch); throw new InvalidOperationException("Path accepted."); }
-    catch (ArgumentException) { }
-    try { ForensicIntegrityManifest.Export("fixture.txt", match with { Matches = false }, DateTimeOffset.UnixEpoch); throw new InvalidOperationException("Inconsistent result accepted."); }
-    catch (ArgumentException) { }
-    using var cancelled = new CancellationTokenSource();
-    cancelled.Cancel();
-    try { await ForensicIntegrityComparison.CompareAsync(integrityStream, integrityHash, cancelled.Token); throw new InvalidOperationException("Cancellation ignored."); }
-    catch (OperationCanceledException) { }
-    integrityStream.Position = 0;
-    var mismatch = await ForensicIntegrityComparison.CompareAsync(integrityStream, new string('0', 64));
-    Check(!mismatch.Matches, "Forensics reports mismatched reference");
-    try { await ForensicIntegrityComparison.CompareAsync(integrityStream, "invalid"); throw new InvalidOperationException("Invalid hash accepted."); }
-    catch (ArgumentException) { }
-}
-var timelineFixture = Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-02T00:00:00Z","summary":"Second","detailsAndSourceReference":"source B"},{"eventTimeAsEntered":"2026-01-01T00:00:00Z","summary":"First","detailsAndSourceReference":"source A"}]}""");
-try
-{
-    ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-01T00:00:00Z","summary":"A","Summary":"B","detailsAndSourceReference":"source"}]}"""));
-    throw new InvalidOperationException("Duplicate timeline property accepted.");
-}
-catch (ArgumentException) { }
-var timelineEvents = ForensicTimelineImport.Parse(timelineFixture);
-Check(timelineEvents.Count == 2 && timelineEvents[0].Summary == "First" && timelineEvents[0].Details == "source A", "Timeline import preserves sources and sorts event times");
-var offsetEvent = new ImportedTimelineEvent(DateTimeOffset.Parse("2026-01-01T10:00:00+05:30"), "offset", "source",
-    DateTimeOffset.Parse("2026-01-02T10:00:00-04:00"));
-var offsetRoundTrip = ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(
-    ForensicTimelineImport.Export([offsetEvent], DateTimeOffset.UnixEpoch))).Single();
-Check(offsetRoundTrip.EventTime.EqualsExact(offsetEvent.EventTime) &&
-      offsetRoundTrip.NoteSavedAtUtc == offsetEvent.NoteSavedAtUtc &&
-      offsetRoundTrip.NoteSavedAtUtc?.Offset == TimeSpan.Zero &&
-      ForensicTimelineImport.ExportCsv([offsetEvent]).Contains("2026-01-01T04:30:00", StringComparison.Ordinal),
-    "Forensic timeline preserves entered offset in JSON and exports UTC in CSV");
-var savedTimeline = new[] { new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "fixture", "source", DateTimeOffset.UnixEpoch.AddDays(1)) };
-Check(ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(ForensicTimelineImport.Export(savedTimeline, DateTimeOffset.UnixEpoch))).SequenceEqual(savedTimeline),
-    "Forensic timeline preserves recorded note time separately from event time");
-Check(ForensicTimelineImport.NewEvents([timelineEvents[0], timelineEvents[0] with { Details = "different" },
-    timelineEvents[0] with { EventTime = timelineEvents[0].EventTime.ToOffset(TimeSpan.FromHours(2)), Details = "different" }],
-    [timelineEvents[0]]).Count == 1, "Timeline import skips exact duplicates and normalizes time zones");
-Check(ForensicTimelineImport.HasConflictingDetails(timelineEvents[0] with { Details = "different" }, timelineEvents) &&
-    !ForensicTimelineImport.HasConflictingDetails(timelineEvents[0], timelineEvents), "Timeline review flags differing details without flagging exact matches");
-var windowsEventXml = """
-<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Fixture"/><EventID>4625</EventID><TimeCreated SystemTime="2026-01-01T10:00:00Z"/><EventRecordID>42</EventRecordID></System><EventData><Data>private-content</Data></EventData></Event>
-""";
-var windowsEvents = ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes(windowsEventXml));
-Check(windowsEvents.Count == 1 && windowsEvents[0].Summary.Contains("4625") &&
-    !windowsEvents[0].Details.Contains("private-content"), "Windows event XML imports system metadata only");
-var enrichedWindowsXml = windowsEventXml.Replace("</System>", "<Channel>Security</Channel><Computer>lab.example</Computer><Level>2</Level></System>");
-var enrichedWindowsEvent = ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes(enrichedWindowsXml)).Single();
-Check(enrichedWindowsEvent.Details.Contains("Channel=Security") && enrichedWindowsEvent.Details.Contains("Computer=lab.example") &&
-    enrichedWindowsEvent.Details.Contains("Level=2") && !enrichedWindowsEvent.Details.Contains("private-content"),
-    "Windows event XML retains channel, computer and level without event payload");
-bool invalidLevelRejected = false;
-try { ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes(enrichedWindowsXml.Replace("<Level>2</Level>", "<Level>invalid</Level>"))); }
-catch (ArgumentException) { invalidLevelRejected = true; }
-Check(invalidLevelRejected, "Windows event XML rejects invalid severity level");
-bool xmlDtdRejected = false;
-try { ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes("<!DOCTYPE Event [<!ENTITY x SYSTEM 'file:///invalid'>]>" + windowsEventXml)); }
-catch (ArgumentException) { xmlDtdRejected = true; }
-Check(xmlDtdRejected, "Windows event XML rejects DTDs");
-var csvEvents = new[] { new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "Event", "line 1, \"quoted\"\nline 2", DateTimeOffset.UnixEpoch) };
-var csvRoundTrip = ForensicTimelineImport.ParseCsv(Encoding.UTF8.GetBytes(ForensicTimelineImport.ExportCsv(csvEvents)));
-Check(csvRoundTrip.SequenceEqual(csvEvents), "Forensic CSV round trip preserves quoted multiline details and UTC timestamps");
-bool badCsvRejected = false;
-try { ForensicTimelineImport.ParseCsv(Encoding.UTF8.GetBytes("wrong,header\n")); }
-catch (ArgumentException) { badCsvRejected = true; }
-Check(badCsvRejected, "Forensic CSV rejects unknown headers");
-var timelineCsv = ForensicTimelineImport.ExportCsv([new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "=formula", "a, \"quoted\"", null)]);
-Check(timelineCsv.Contains("\"'=formula\"", StringComparison.Ordinal) && timelineCsv.Contains("\"a, \"\"quoted\"\"\"", StringComparison.Ordinal) &&
-    timelineCsv.StartsWith("event_time_utc,summary_escaped,details_and_source_escaped,note_saved_at_utc", StringComparison.Ordinal),
-    "Timeline CSV escapes fields and prevents spreadsheet formula evaluation");
-var formulaEvents = new[] { new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "=formula", "'original", null),
-    new ImportedTimelineEvent(DateTimeOffset.UnixEpoch.AddSeconds(1), "'literal", "  @formula", null) };
-Check(ForensicTimelineImport.ParseCsv(Encoding.UTF8.GetBytes(ForensicTimelineImport.ExportCsv(formulaEvents))).SequenceEqual(formulaEvents),
-    "Timeline CSV reverses spreadsheet escaping without changing original text");
-var ambiguousTimelineRejected = false;
-try
-{
-    ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-01T10:00:00","summary":"x","detailsAndSourceReference":""}]}"""));
-}
-catch (ArgumentException) { ambiguousTimelineRejected = true; }
-Check(ambiguousTimelineRejected, "Forensic timeline rejects timestamps without explicit time zones");
-var reviewEvents = new[] {
-    new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "A", "source 1"),
-    new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "A", "source 1"),
-    new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "A", "source 2"),
-    new ImportedTimelineEvent(DateTimeOffset.UnixEpoch.AddHours(2), "B", "source 3") };
-var timelineReview = ForensicTimelineReview.Analyze(reviewEvents, TimeSpan.FromHours(1));
-Check(timelineReview.DuplicateCount == 1 && timelineReview.Conflicts.Count == 1 &&
-      timelineReview.Conflicts[0].Variants == 2 && timelineReview.Gaps.Single().Duration == TimeSpan.FromHours(2),
-    "Forensic timeline identifies duplicate entries, conflicting sources and gaps");
-var reviewExport = ForensicTimelineReviewExport.Create(reviewEvents, TimeSpan.FromHours(1), DateTimeOffset.UnixEpoch);
-Check(ForensicTimelineReviewExport.Verify(reviewExport, reviewEvents, TimeSpan.FromHours(1)) &&
-      !ForensicTimelineReviewExport.Verify(reviewExport, reviewEvents, TimeSpan.FromHours(3)) &&
-      !ForensicTimelineReviewExport.Verify(reviewExport.Replace("astatradon-timeline-review-v1", "modified"), reviewEvents, TimeSpan.FromHours(1)),
-    "Timeline review verifies exported findings against source events and gap");
-
-using (var reviewJson = JsonDocument.Parse(reviewExport))
-    Check(reviewJson.RootElement.GetProperty("DuplicateCount").GetInt32() == 1 &&
-          reviewJson.RootElement.GetProperty("conflicts").GetArrayLength() == 1 &&
-          reviewJson.RootElement.GetProperty("serializedTimelineSha256").GetString()?.Length == 64 &&
-          !reviewExport.Contains("source 1") && !reviewExport.Contains("source 2"),
-        "Timeline review export binds aggregate findings without source notes");
-var timelineExport = ForensicTimelineImport.Export(timelineEvents, DateTimeOffset.UnixEpoch);
-Check(ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(timelineExport)).SequenceEqual(timelineEvents),
-    "Timeline export round trips event times, summaries and sources");
-try { ForensicTimelineImport.Export(Array.Empty<ImportedTimelineEvent>(), DateTimeOffset.UnixEpoch); throw new InvalidOperationException("Empty timeline exported."); }
-catch (ArgumentException) { }
-bool timelineRejected = false;
-try { ForensicTimelineImport.Parse(new byte[ForensicTimelineImport.MaximumBytes + 1]); } catch (ArgumentException) { timelineRejected = true; }
-Check(timelineRejected, "Timeline import rejects oversized input");
-timelineRejected = false;
-try { ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes("""{"format":"other","events":[]}""")); } catch (ArgumentException) { timelineRejected = true; }
-Check(timelineRejected, "Timeline import rejects unknown formats");
-timelineRejected = false;
-try { ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"invalid","summary":"x","detailsAndSourceReference":""}]}""")); } catch (ArgumentException) { timelineRejected = true; }
-Check(timelineRejected, "Timeline import rejects invalid timestamps");
-
-var vaultFixture = Encoding.UTF8.GetBytes("Black Vault backup test");
-var vaultDigest = Convert.ToHexString(SHA256.HashData(vaultFixture));
-var vaultOperation = Guid.NewGuid();
-var vaultMaterial = Guid.NewGuid();
-var vaultBackup = BlackVaultBackup.Create(vaultOperation, vaultMaterial, "fixture.txt", vaultFixture, vaultDigest, "long test password");
-try { BlackVaultBackup.Open(vaultBackup, "short"); throw new InvalidOperationException("Short backup password accepted."); }
-catch (ArgumentException) { }
-foreach (var unsafeName in new[] { "../fixture.txt", "folder\\fixture.txt", "C:fixture.txt", "bad?.txt", "..", "trailing.", "CON.txt", "lpt1.log", "COM¹.dat", "NUL", "CONOUT$" })
-{
-    bool rejectedName = false;
-    try { BlackVaultBackup.Create(vaultOperation, vaultMaterial, unsafeName, vaultFixture, vaultDigest, "long test password"); }
-    catch (ArgumentException) { rejectedName = true; }
-    Check(rejectedName, "Black Vault rejects unsafe backup filename");
-}
-using (var backupStream = new MemoryStream(vaultBackup))
-{
-    var streamed = await BlackVaultBackup.OpenAsync(backupStream, "long test password");
-    Check(streamed.Operation == vaultOperation && streamed.Material == vaultMaterial && streamed.Content.SequenceEqual(vaultFixture),
-        "Black Vault bounded stream restores verified content");
-    CryptographicOperations.ZeroMemory(streamed.Content);
-}
-using (var unreadBackup = new MemoryStream(vaultBackup))
-{
-    try { await BlackVaultBackup.OpenAsync(unreadBackup, "short"); throw new InvalidOperationException("Short stream password accepted."); }
-    catch (ArgumentException) { }
-    Check(unreadBackup.Position == 0, "Invalid password rejected before reading backup");
-    using var cancelledBackup = new CancellationTokenSource();
-    cancelledBackup.Cancel();
-    try { await BlackVaultBackup.OpenAsync(unreadBackup, "long test password", cancelledBackup.Token); throw new InvalidOperationException("Cancelled import accepted."); }
-    catch (OperationCanceledException) { }
-    Check(unreadBackup.Position == 0, "Cancelled import does not read backup");
-}
-using (var oversizedBackup = new MemoryStream(new byte[BlackVaultBackup.MaximumArchiveBytes + 1]))
-{
-    try { await BlackVaultBackup.OpenAsync(oversizedBackup, "long test password"); throw new InvalidOperationException("Oversized backup accepted."); }
-    catch (InvalidDataException) { }
-}
-var duplicateVaultEnvelope = Encoding.UTF8.GetString(vaultBackup).Replace("\"Version\":1", "\"Version\":1,\"version\":1", StringComparison.Ordinal);
-Check(duplicateVaultEnvelope != Encoding.UTF8.GetString(vaultBackup), "Backup fixture includes version");
-try
-{
-    BlackVaultBackup.Open(Encoding.UTF8.GetBytes(duplicateVaultEnvelope), "long test password");
-    throw new InvalidOperationException("Duplicate backup fields accepted.");
-}
-catch (InvalidDataException) { }
-var extraVaultEnvelope = JsonNode.Parse(vaultBackup)!.AsObject();
-extraVaultEnvelope["unexpected"] = true;
-try
-{
-    BlackVaultBackup.Open(Encoding.UTF8.GetBytes(extraVaultEnvelope.ToJsonString()), "long test password");
-    throw new InvalidOperationException("Unexpected backup fields accepted.");
-}
-catch (InvalidDataException) { }
-using (var receipt = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new { materialId = vaultMaterial, sha256 = vaultDigest, bytes = vaultFixture.Length })))
-{
-    using var malformedReceipt = System.Text.Json.JsonDocument.Parse("""{"materialId":"00000000-0000-0000-0000-000000000001","sha256":"abc","bytes":"invalid"}""");
-    Check(!VaultRestoreReceipt.Matches(malformedReceipt.RootElement, vaultMaterial, null!, vaultFixture.Length) &&
-          !VaultRestoreReceipt.Matches(malformedReceipt.RootElement, vaultMaterial, vaultDigest, vaultFixture.Length),
-        "Vault restore rejects malformed receipt values");
-    Check(AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultMaterial, vaultDigest, vaultFixture.Length), "Vault restore receipt matches content");
-    Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, Guid.NewGuid(), vaultDigest, vaultFixture.Length), "Vault restore rejects wrong material receipt");
-    Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultMaterial, vaultDigest, vaultFixture.Length + 1), "Vault restore rejects wrong size receipt");
-}
-using (var firstAudit = new MemoryStream(vaultBackup))
-using (var duplicateAudit = new MemoryStream(vaultBackup))
-using (var invalidAudit = new MemoryStream(Encoding.UTF8.GetBytes("{}")))
-{
-    var audit = await AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryAudit.VerifyAsync(
-        [("first", firstAudit), ("duplicate", duplicateAudit), ("invalid", invalidAudit)], "long test password");
-    var report = AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Export(audit, DateTimeOffset.UnixEpoch);
-    using var reportJson = JsonDocument.Parse(report);
-    Check(reportJson.RootElement.GetProperty("Results").GetArrayLength() == 3, "Vault recovery report exports all checked archives");
-    var restoredReport = AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Read(report);
-    Check(AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Compare(restoredReport, audit).Count == 0,
-        "Vault recovery report round-trips and compares unchanged verified copies");
-    Check(AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Compare(restoredReport, []).Single().Change == "missing",
-        "Vault recovery comparison identifies missing verified copies");
-    Check(AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Compare(restoredReport, [audit[2]]).Single().Change == "unresolved",
-        "Failed archives prevent a definitive missing-copy conclusion");
-    var invalidReport = audit.ToArray();
-    invalidReport[0] = invalidReport[0] with { Status = "duplicate" };
-    try { AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Export(invalidReport, DateTimeOffset.UnixEpoch); throw new Exception("Invalid duplicate accepted."); }
-    catch (ArgumentException) { }
-    Check(audit.Count == 3 && audit[0].Status == "verified" && audit[0].Material == vaultMaterial &&
-          audit[1].Status == "duplicate" && audit[2].Status == "failed",
-        "Vault recovery audit verifies backups, detects duplicate identities and isolates invalid archives");
-}
-var conflictingContent = Encoding.UTF8.GetBytes("different evidence");
-var conflictingBackup = BlackVaultBackup.Create(vaultOperation, vaultMaterial, "evidence.txt", conflictingContent,
-    Convert.ToHexString(SHA256.HashData(conflictingContent)), "long test password");
-using (var originalCopy = new MemoryStream(vaultBackup))
-using (var conflictingCopy = new MemoryStream(conflictingBackup))
-{
-    var conflictingAudit = await BlackVaultRecoveryAudit.VerifyAsync(
-        [("original", originalCopy), ("conflicting", conflictingCopy)], "long test password");
-    Check(conflictingAudit[1].Status == "conflict", "Vault detects conflicting content under the same identity");
-    var conflictReport = BlackVaultRecoveryReport.Read(BlackVaultRecoveryReport.Export(conflictingAudit, DateTimeOffset.UtcNow));
-    try { BlackVaultRecoveryReport.Compare(conflictReport, conflictingAudit); throw new Exception("Conflict accepted."); }
-    catch (ArgumentException) { }
-}
-var vaultOpened = BlackVaultBackup.Open(vaultBackup, "long test password");
-Check(vaultOpened.Operation == vaultOperation && vaultOpened.Material == vaultMaterial && vaultOpened.Content.SequenceEqual(vaultFixture) && vaultOpened.Sha256 == vaultDigest, "Black Vault backup round-trips identity and verified content");
-CryptographicOperations.ZeroMemory(vaultOpened.Content);
-bool vaultRejected = false;
-try { BlackVaultBackup.Open(vaultBackup, "incorrect password"); } catch (CryptographicException) { vaultRejected = true; }
-Check(vaultRejected, "Black Vault backup rejects an incorrect password");
-vaultRejected = false;
-var damagedVaultBackup = vaultBackup.ToArray();
-var damagedEnvelope = JsonNode.Parse(damagedVaultBackup)!;
-var damagedCipher = Convert.FromBase64String(damagedEnvelope["Ciphertext"]!.GetValue<string>());
-damagedCipher[0] ^= 1;
-damagedEnvelope["Ciphertext"] = Convert.ToBase64String(damagedCipher);
-try { BlackVaultBackup.Open(Encoding.UTF8.GetBytes(damagedEnvelope.ToJsonString()), "long test password"); } catch (CryptographicException) { vaultRejected = true; }
-Check(vaultRejected, "Black Vault backup rejects modified ciphertext");
 static void Check(bool passed, string test)
 {
     if (!passed)
@@ -5476,6 +4112,1377 @@ Check(metadataExport.Contains("astatradon-credential-metadata-review-v1", String
       !metadataExport.Contains("0011223344556677", StringComparison.Ordinal),
       "Credential metadata export excludes identifiers and salts.");
 
+
+static async Task VerifyCoreFixturesAsync()
+{
+var professionalTools = ProfessionalToolCatalog.Tools;
+Check(professionalTools.Count == 12 &&
+      professionalTools.Select(t => t.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 12 &&
+      professionalTools.All(t => Uri.TryCreate(t.Source, UriKind.Absolute, out var uri) && uri.Scheme == "https" &&
+          !string.IsNullOrWhiteSpace(t.Integration) && !string.IsNullOrWhiteSpace(t.LicenseReview)),
+    "Professional tool catalog has unique names, HTTPS sources and review information");
+Check(professionalTools.Single(t => t.Name == "TShark").Integration.Contains("Импорт") &&
+      professionalTools.Single(t => t.Name == "YARA").Integration.Contains("4.6.0"),
+    "Professional tool catalog distinguishes import from bundled scanner");
+var networkTarget = NetworkTargetInput.Parse("example.org\n443,80,443", 16);
+Check(networkTarget.Host == "example.org" && networkTarget.Ports.SequenceEqual(new[] { 80, 443 }),
+    "Network target parses explicit ports in stable order");
+foreach (var invalidTarget in new[] { "https://example.org\n443", "127.1\n80", "example.org\n80,", "example.org\n0", "example.org\n65536", "example.org\n80-90", "example.org\n80\n443" })
+{
+    bool rejected = false;
+    try { NetworkTargetInput.Parse(invalidTarget, 16); } catch (ArgumentException) { rejected = true; }
+    Check(rejected, "Network target rejects malformed input");
+}
+var chefDecode = CyberChefRecipeInterop.Import("""[{"op":"From Base64","args":["A-Za-z0-9+/=",false,true]}]""");
+Check(chefDecode.Steps.Single() == "base64.decode" &&
+      CyberChefRecipeInterop.Import(CyberChefRecipeInterop.Export(chefDecode)).Steps.Single() == "base64.decode",
+    "CyberChef strict Base64 text decode round-trips");
+bool looseDecodeRejected = false;
+try { CyberChefRecipeInterop.Import("""[{"op":"From Base64","args":["A-Za-z0-9+/=",true,false]}]"""); }
+catch (ArgumentException) { looseDecodeRejected = true; }
+Check(looseDecodeRejected, "CyberChef loose decoding is rejected");
+var chefBase64 = CyberChefRecipeInterop.Import("""[{"op":"To Base64","args":["A-Za-z0-9+/="]}]""");
+Check(chefBase64.Steps.Single() == "base64.encode" &&
+      CyberChefRecipeInterop.Import(CyberChefRecipeInterop.Export(chefBase64)).Steps.Single() == "base64.encode",
+    "CyberChef standard Base64 recipe round-trips");
+var chefRecipe = CyberChefRecipeInterop.Import("""[{"op":"To Upper case","args":["All"]},{"op":"JSON Minify","args":[]}]""");
+Check(chefRecipe.Steps.SequenceEqual(new[] { "upper", "json.minify" }) &&
+      CyberChefRecipeInterop.Import(CyberChefRecipeInterop.Export(chefRecipe)).Steps.SequenceEqual(chefRecipe.Steps),
+    "CyberChef supported recipes round-trip");
+bool unsupportedChefRejected = false;
+try { CyberChefRecipeInterop.Import("""[{"op":"To Upper case","args":["Word"]}]"""); }
+catch (ArgumentException) { unsupportedChefRejected = true; }
+Check(unsupportedChefRejected, "CyberChef unsupported options are rejected");
+var shadowPages = new ShadowHistoryPage();
+Check(shadowPages.TryAccept([("A", 1), ("CT", 1)]) &&
+      !shadowPages.TryAccept([("A", 2), ("A", 1)]) &&
+      shadowPages.TryAccept([("A", 2)]) &&
+      !shadowPages.TryAccept([("CT", 0)]) &&
+      !shadowPages.TryAccept([("unknown", 3)]),
+    "SHADOW history rejects repeated or invalid observations without advancing on failure");
+
+using (var response = JsonDocument.Parse("""{"model":"llama3.2:latest","done":true,"response":"Review complete"}"""))
+{
+    Check(LocalTacticalModelClient.ParseResponse(response.RootElement, "llama3.2") == "Review complete", "Local model response binds model and completion");
+}
+foreach (var fixture in new[]
+{
+    """{"model":"other:latest","done":true,"response":"text"}""",
+    """{"model":"llama3.2:latest","done":false,"response":"text"}""",
+    """{"model":"llama3.2:latest","done":true,"done":false,"response":"text"}"""
+})
+{
+    using var response = JsonDocument.Parse(fixture);
+    try { LocalTacticalModelClient.ParseResponse(response.RootElement, "llama3.2"); throw new InvalidOperationException("Invalid model response accepted."); }
+    catch (InvalidDataException) { }
+}
+if (!LocalTacticalModelClient.IsValidModel("llama3.2:latest") ||
+    LocalTacticalModelClient.IsValidModel("../remote") ||
+    LocalTacticalModelClient.IsValidModel("model\n") ||
+    LocalTacticalModelClient.IsValidModel("https://example.com") ||
+    LocalTacticalModelClient.IsValidModel(new string('a', 101)))
+    throw new Exception("Local tactical model name validation failed.");
+
+var shadowDigest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("0\n192.0.2.1")));
+Check(ShadowSnapshotComparison.AssessIntegrity("example.org", "A", shadowDigest, ["192.0.2.1"], 0).State == "verified", "SHADOW audit verifies DNS contents");
+Check(ShadowSnapshotComparison.AssessIntegrity("example.org", "A", shadowDigest, ["192.0.2.2"], 0).State == "mismatch", "SHADOW audit detects changed records");
+Check(ShadowSnapshotComparison.AssessIntegrity("example.org", "A", shadowDigest, ["192.0.2.1"], null).State == "unavailable", "SHADOW audit distinguishes legacy missing DNS status");
+var integrityGroups = ShadowSnapshotComparison.SummarizeIntegrity([
+    new("example.org", "A", shadowDigest, "verified") { SnapshotId = 1, ObservedAtUtc = DateTimeOffset.UnixEpoch },
+    new("example.org", "A", shadowDigest, "mismatch") { SnapshotId = 2, ObservedAtUtc = DateTimeOffset.UnixEpoch.AddDays(1) },
+    new("example.org", "CT", shadowDigest, "unavailable")
+]);
+Check(integrityGroups.Count == 2 && integrityGroups[0].Verified == 1 && integrityGroups[0].Mismatch == 1 &&
+    integrityGroups[0].LatestObservationUtc == DateTimeOffset.UnixEpoch.AddDays(1), "SHADOW audit groups results and retains latest observation");
+var shadowDates = ShadowSnapshotComparison.AssessCertificateDates(
+    ["""{"id":"1","issuer":"CA","notAfter":"2026-12-25 00:00:00","names":[]}""",
+     """{"id":"2","issuer":"CA","notAfter":"2027-01-02T00:00:00Z","names":[]}""",
+     """{"id":"3","issuer":"CA","notAfter":"2028-01-01T00:00:00Z","names":[]}""",
+     """{"id":"4","issuer":"CA","notAfter":"unknown","names":[]}"""],
+    DateTimeOffset.Parse("2026-12-26T00:00:00Z"), TimeSpan.FromDays(30));
+if (!shadowDates.Select(x => x.State).SequenceEqual(new[] { "unknown", "expiring", "valid", "unknown" }))
+    throw new Exception("SHADOW certificate date assessment failed.");
+
+var notificationEndpoints = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "CommunityEndpoints.cs"));
+var notificationReadStart = notificationEndpoints.IndexOf("/account/notifications/{id:long}/read", StringComparison.Ordinal);
+var notificationReadEnd = notificationEndpoints.IndexOf("/support/tickets", notificationReadStart, StringComparison.Ordinal);
+var notificationReadHandler = notificationEndpoints[notificationReadStart..notificationReadEnd];
+Check(notificationReadHandler.Contains("BlackOperationsPermissions.HasAsync", StringComparison.Ordinal) &&
+      notificationReadHandler.Contains("black_ops_operation_members", StringComparison.Ordinal) &&
+      notificationReadHandler.Contains("n.account=$2", StringComparison.Ordinal),
+      "Marking notifications read requires ownership and current BLACK OPS access");
+var manifestFixture = JsonSerializer.SerializeToUtf8Bytes(new { format = EvidenceManifest.Format,
+    entries = new[] { new { recordId = "one", name = "original", expectedSha256 = new string('a', 64), recordedSizeBytes = 10 } } });
+try
+{
+    var manifestText = Encoding.UTF8.GetString(manifestFixture);
+    var field = (char)34;
+    var ambiguousManifest = manifestText.Replace($"{field}recordId{field}:", $"{field}recordId{field}:null,{field}RecordId{field}:", StringComparison.Ordinal);
+    EvidenceManifest.Parse(Encoding.UTF8.GetBytes(ambiguousManifest));
+    throw new InvalidOperationException("Duplicate manifest field accepted.");
+}
+catch (InvalidDataException) { }
+var manifestEntries = EvidenceManifest.Parse(manifestFixture);
+var manifestCurrent = new Dictionary<string, EvidenceManifestEntry> {
+    ["one"] = new("one", "renamed", new string('A', 64), 11),
+    ["two"] = new("two", "new", null, null)
+};
+var manifestChanges = EvidenceManifest.Compare(manifestEntries, manifestCurrent);
+Check(manifestChanges.Count == 2 && manifestChanges[0].Description.Contains("размер") &&
+    !manifestChanges[0].Description.Contains("SHA-256"), "Evidence manifest compares metadata without hash case differences");
+Check(EvidenceManifest.Compare(manifestCurrent, manifestEntries).Any(x => x.RecordId == "two" && x.Description == "Запись отсутствует"),
+    "Evidence manifest identifies missing records");
+bool duplicateManifestRejected = false;
+try { EvidenceManifest.Parse(JsonSerializer.SerializeToUtf8Bytes(new { format = EvidenceManifest.Format,
+    entries = new[] { new { recordId = "x", name = "a" }, new { recordId = "x", name = "b" } } })); }
+catch (InvalidDataException) { duplicateManifestRejected = true; }
+Check(duplicateManifestRejected, "Evidence manifest rejects duplicate IDs");
+
+var reportFixture = JsonSerializer.SerializeToUtf8Bytes(new
+{
+    format = EvidenceVerificationReport.Format, total = 1, matched = 1,
+    results = new[] { new EvidenceVerificationResult("one", DateTimeOffset.UnixEpoch, true, "fixture") }
+});
+using (var duplicateFieldsDoc = JsonDocument.Parse("""{"outer":[{"id":1,"ID":2}]}"""))
+    Check(!UniqueJsonFields.AreUnique(duplicateFieldsDoc.RootElement), "Nested duplicate fields are rejected");
+    using var deepFields = System.Text.Json.JsonDocument.Parse(
+        new string('[', 2000) + "{\"key\":1,\"KEY\":2}" + new string(']', 2000),
+        new System.Text.Json.JsonDocumentOptions { MaxDepth = 2100 });
+    Check(!UniqueJsonFields.AreUnique(deepFields.RootElement), "Deep nested duplicate fields are rejected without recursion");
+    using var deepUnique = System.Text.Json.JsonDocument.Parse(
+        new string('[', 2000) + "null" + new string(']', 2000),
+        new System.Text.Json.JsonDocumentOptions { MaxDepth = 2100 });
+    Check(UniqueJsonFields.AreUnique(deepUnique.RootElement), "Deep unique JSON is accepted without recursion");
+try
+{
+    var field = (char)34;
+    var duplicateReport = Encoding.UTF8.GetString(reportFixture).Replace(
+        $"{field}total{field}:1", $"{field}total{field}:1,{field}TOTAL{field}:2", StringComparison.Ordinal);
+    EvidenceVerificationReport.Parse(Encoding.UTF8.GetBytes(duplicateReport));
+    throw new InvalidOperationException("Duplicate report field accepted.");
+}
+catch (InvalidDataException) { }
+foreach (var malformed in new[]
+{
+    "null", "[]", "{}", """{"format":3,"results":[]}""",
+    """{"format":"astatradon-local-evidence-verification-v1","results":[null],"total":1,"matched":0}""",
+    """{"format":"astatradon-local-evidence-verification-v1","results":[{"RecordId":"one","Result":"x","CheckedAtUtc":"2026-01-01T00:00:00+02:00","Match":true}],"total":1,"matched":1}""",
+    """{"format":"astatradon-local-evidence-verification-v1","results":[],"total":"0","matched":0}"""
+})
+{
+    bool rejected = false;
+    try { EvidenceVerificationReport.Parse(Encoding.UTF8.GetBytes(malformed)); }
+    catch (InvalidDataException) { rejected = true; }
+    Check(rejected, "Evidence report rejects malformed structure or non-UTC timestamps");
+}
+var parsedReport = EvidenceVerificationReport.Parse(reportFixture);
+Check(parsedReport.Count == 1 && EvidenceVerificationReport.Compare(parsedReport,
+    [new("one", DateTimeOffset.UnixEpoch, false, "changed"), new("two", DateTimeOffset.UnixEpoch, true, "new")])
+    .Contains("Изменился результат: 1"), "Evidence reports compare by record identity and outcome");
+try
+{
+    EvidenceVerificationReport.Parse(JsonSerializer.SerializeToUtf8Bytes(new
+    {
+        format = EvidenceVerificationReport.Format, total = 2, matched = 1,
+        results = new[] { new EvidenceVerificationResult("one", DateTimeOffset.UnixEpoch, true, "fixture") }
+    }));
+    throw new InvalidOperationException("Inconsistent report accepted");
+}
+catch (InvalidDataException) { }
+Check(EvidenceVerificationReport.DescribeChanges(
+    new Dictionary<string, EvidenceVerificationResult> { ["one"] = new("one", DateTimeOffset.UnixEpoch, true, "fixture") },
+    [new("one", DateTimeOffset.UnixEpoch, false, "changed"), new("two", DateTimeOffset.UnixEpoch, true, "new")]).Count == 2 &&
+    EvidenceVerificationReport.DescribeChanges(
+    new Dictionary<string, EvidenceVerificationResult> { ["one"] = new("one", DateTimeOffset.UnixEpoch, true, "fixture") }, []).Count == 1,
+    "Evidence comparison identifies changed, added and missing records");
+var batchResults = await EvidenceVerificationBatch.RunAsync(["match", "missing", "mismatch"], (id, _) =>
+{
+    if (id == "missing") throw new IOException("fixture");
+    return Task.FromResult((id == "match", "fixture"));
+});
+Check(batchResults.Count == 3 && batchResults[0].Match && !batchResults[1].Match && !batchResults[2].Match,
+    "Batch evidence verification preserves failures and continues through remaining records");
+using (var batchCancellation = new CancellationTokenSource())
+{
+    batchCancellation.Cancel();
+    try
+    {
+        await EvidenceVerificationBatch.RunAsync(["one"], (_, _) => Task.FromResult((true, "fixture")), cancellationToken: batchCancellation.Token);
+        throw new InvalidOperationException("Cancelled evidence verification unexpectedly completed");
+    }
+    catch (OperationCanceledException) { }
+}
+var deadlineNow = DateTimeOffset.Parse("2026-12-24T12:00:00Z");
+Check(TaskDeadlineAssessment.Evaluate("open", deadlineNow, deadlineNow) == TaskDeadlineState.Overdue &&
+    TaskDeadlineAssessment.Evaluate("open", deadlineNow.AddHours(24), deadlineNow) == TaskDeadlineState.DueSoon &&
+    TaskDeadlineAssessment.Evaluate("open", deadlineNow.AddHours(25), deadlineNow) == TaskDeadlineState.Scheduled &&
+    TaskDeadlineAssessment.Evaluate("done", deadlineNow.AddDays(-1), deadlineNow) == TaskDeadlineState.Finished &&
+    TaskDeadlineAssessment.Evaluate("open", null, deadlineNow) == TaskDeadlineState.Unscheduled,
+    "Task deadlines distinguish overdue, upcoming, finished and unscheduled tasks");
+
+var deadlineTasks = new[] { ("later", (DateTimeOffset?)deadlineNow.AddDays(3), "open"),
+    ("finished", (DateTimeOffset?)deadlineNow.AddDays(-2), "done"), ("late", (DateTimeOffset?)deadlineNow.AddDays(-1), "open"),
+    ("soon", (DateTimeOffset?)deadlineNow.AddHours(1), "open"), ("none", (DateTimeOffset?)null, "open") };
+Check(TaskDeadlineAssessment.MatchesFilter("open", deadlineNow.AddHours(-1), 1, "open", 1, true, deadlineNow) &&
+      !TaskDeadlineAssessment.MatchesFilter("done", deadlineNow.AddHours(-1), 1, null, null, true, deadlineNow) &&
+      !TaskDeadlineAssessment.MatchesFilter("open", null, 2, null, 1, false, deadlineNow) &&
+      !TaskDeadlineAssessment.MatchesFilter("open", null, 1, "in_progress", null, false, deadlineNow),
+    "Task filters combine status, priority and overdue state");
+var deadlineSummaryTest = TaskDeadlineAssessment.Summarize(deadlineTasks, t => t.Item3, t => t.Item2, deadlineNow);
+Check(deadlineSummaryTest.Overdue == 1 && deadlineSummaryTest.Finished == 1 &&
+      deadlineSummaryTest.Unscheduled == 1 && TaskDeadlineAssessment.PriorityLabel(1) == "Высокий" &&
+      TaskDeadlineAssessment.PriorityLabel(99) == "Неизвестный", "Deadline summary and priority labels");
+Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ => 2, deadlineNow)
+    .Select(t => t.Item1).SequenceEqual(["late", "soon", "later", "none", "finished"]),
+    "Task deadline ordering keeps finished tasks last");
+
+{
+    var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid();
+    WorkflowTask[] tasks = [new(a, "done", [], true, "approved"), new(b, "open", [a], false, null), new(c, "open", [b], false, null)];
+    var result = OperationWorkflowAnalysis.Analyze(tasks);
+    Check(!result.HasCycle && result.LongestChain.SequenceEqual(new[] { a, b, c }) &&
+        result.Tasks.Single(t => t.Id == b).Ready && result.Tasks.Single(t => t.Id == c).Blocking.Contains(b),
+        "Workflow identifies ready tasks and longest dependency chain");
+    Check(OperationWorkflowAnalysis.CountDownstream(tasks, a) == 2 &&
+        OperationWorkflowAnalysis.CountDownstream(tasks, c) == 0, "Workflow counts downstream unfinished tasks");
+    WorkflowTask[] diamond = [new(a, "open", [], false, null),
+        new(b, "open", [a], false, null), new(c, "open", [a], false, null),
+        new(Guid.Empty, "open", [b, c], false, null)];
+    Check(OperationWorkflowAnalysis.CountDownstream(diamond, a) == 3, "Workflow counts shared descendants once");
+    var shortcut = Guid.NewGuid();
+    WorkflowTask[] uneven = [new(a, "open", [], false, null), new(b, "open", [a], false, null),
+        new(c, "done", [b], false, null), new(shortcut, "open", [a, c], false, null)];
+    Check(OperationWorkflowAnalysis.DownstreamTasks(uneven, a).SequenceEqual(new[] { b, shortcut }),
+        "Workflow orders dependencies before tasks with shortcut edges");
+    var affected = OperationWorkflowAnalysis.DownstreamTasks(diamond, a);
+    Check(affected.Count == 3 && affected.Distinct().Count() == 3 && affected[^1] == Guid.Empty,
+        "Workflow lists affected tasks breadth-first without duplicates");
+    Check(OperationWorkflowAnalysis.DownstreamTasks(tasks, a).SequenceEqual(new[] { b, c }),
+        "Workflow returns affected tasks in dependency order");
+    Check(OperationWorkflowAnalysis.UnresolvedPrerequisites(diamond, Guid.Empty).SequenceEqual(new[] { a, b, c }),
+        "Workflow orders unresolved prerequisites and deduplicates shared ancestors");
+    Check(OperationWorkflowAnalysis.UnresolvedPrerequisites(tasks, c).SequenceEqual(new[] { b }),
+        "Workflow excludes completed approved prerequisites");
+    Check(OperationWorkflowAnalysis.UnresolvedPrerequisites([new(a, "open", [b], false, null)], a).SequenceEqual(new[] { b }),
+        "Workflow includes missing prerequisite identifiers");
+    Check(OperationWorkflowAnalysis.UnresolvedPrerequisites([new(a, "open", [b], false, null), new(b, "open", [a], false, null)], a).SequenceEqual(new[] { b }),
+        "Workflow prerequisite traversal terminates on cycles");
+    var rejected = OperationWorkflowAnalysis.Analyze([new(a, "done", [], true, "rejected"), tasks[1]]);
+    Check(!rejected.Tasks.Single(t => t.Id == b).Ready, "Workflow requires approved independent review");
+    var cyclic = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null), new(b, "open", [a], false, null)]);
+    Check(cyclic.HasCycle && cyclic.LongestChain.Count == 0, "Workflow detects cycles");
+    var cyclePath = OperationWorkflowAnalysis.FindCycle([new(a, "open", [b], false, null), new(b, "open", [a], false, null)]);
+    Check(cyclePath.Count == 3 && cyclePath[0] == cyclePath[^1] && cyclePath.Contains(a) && cyclePath.Contains(b),
+        "Workflow returns a closed path for a dependency cycle");
+    Check(OperationWorkflowAnalysis.FindCycle(tasks).Count == 0 &&
+        OperationWorkflowAnalysis.FindCycle([new(a, "open", [a], false, null)]).SequenceEqual(new[] { a, a }) &&
+        OperationWorkflowAnalysis.FindCycle([new(a, "open", [b], false, null)]).Count == 0,
+        "Workflow distinguishes self cycles, missing tasks and acyclic dependencies");
+    var pages = new WorkflowTaskPageAccumulator<Guid>(id => id, 4);
+    pages.AddPage(new[] { a, b }, 2);
+    pages.AddPage(new[] { b, c }, 2);
+    Check(pages.HasDuplicates && pages.MayHaveMore && pages.Items.SequenceEqual(new[] { a, b, c }),
+        "Workflow task paging detects concurrent duplicates and preserves unique tasks");
+    var completePages = new WorkflowTaskPageAccumulator<Guid>(id => id, 4);
+    completePages.AddPage(new[] { a, b }, 2);
+    completePages.AddPage(new[] { c }, 2);
+    Check(!completePages.MayHaveMore && !completePages.HasDuplicates && completePages.Items.Count == 3,
+        "Workflow task paging recognizes a complete final page");
+    var boundedPages = new WorkflowTaskPageAccumulator<Guid>(id => id, 3);
+    boundedPages.AddPage(new[] { a, b }, 2);
+    boundedPages.AddPage(new[] { c, Guid.NewGuid() }, 2);
+    Check(boundedPages.Items.Count == 3 && boundedPages.LimitReached && boundedPages.MayHaveMore,
+        "Workflow task paging reports a capped incomplete result");
+    var invalidPages = new WorkflowTaskPageAccumulator<Guid>(id => id);
+    try { invalidPages.AddPage(new[] { a, Guid.Empty }, 2); throw new Exception("Empty task ID accepted"); }
+    catch (InvalidDataException) { }
+    Check(invalidPages.Items.Count == 0 && invalidPages.MayHaveMore,
+        "Workflow task paging rejects invalid pages atomically");
+    var independent = Guid.NewGuid(); var dependent = Guid.NewGuid();
+    var mixed = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null), new(b, "open", [a], false, null),
+        new(independent, "open", [], false, null), new(dependent, "open", [a], false, null)]);
+    Check(mixed.HasCycle && mixed.Tasks.Single(t => t.Id == independent).Ready &&
+        !mixed.Tasks.Single(t => t.Id == dependent).Ready, "Unrelated tasks remain ready when another component has a cycle");
+    var independentChild = Guid.NewGuid();
+    var partialChain = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null),
+        new(b, "open", [a], false, null), new(independent, "open", [], false, null),
+        new(independentChild, "open", [independent], false, null), new(dependent, "open", [a], false, null)]);
+    Check(partialChain.HasCycle && partialChain.LongestChain.SequenceEqual(new[] { independent, independentChild }),
+        "Workflow preserves valid chains outside cyclic components");
+    var missing = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null)]);
+    Check(!missing.Tasks[0].Ready, "Workflow treats missing prerequisites as blockers");
+    Check(!missing.HasCycle && missing.LongestChain.Count == 0,
+        "Missing prerequisites do not produce a valid chain or a cycle");
+    var missingChild = Guid.NewGuid();
+    var incomplete = OperationWorkflowAnalysis.Analyze([new(a, "open", [b], false, null),
+        new(missingChild, "open", [a], false, null), new(c, "open", [], false, null)]);
+    Check(!incomplete.HasCycle && incomplete.LongestChain.SequenceEqual(new[] { c }) &&
+        !incomplete.Tasks.Single(t => t.Id == missingChild).Ready,
+        "Missing prerequisites block downstream chains while independent tasks remain visible");
+
+}
+{
+    var receiptIds = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+    var receipt = JsonSerializer.SerializeToElement(new
+    {
+        templateId = "evidence_intake_v1",
+        tasks = receiptIds.Select((id, i) => new { id, requiresIndependentReview = i == 3,
+            dependsOn = i == 0 ? Array.Empty<Guid>() : new[] { receiptIds[i - 1] } })
+    });
+    Check(WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "evidence_intake_v1", 4) &&
+        !WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "evidence_intake_v1", 3) &&
+        !WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "unknown", 4),
+        "Template receipts require registered size, dependencies and independent review");
+    var workflowBytes = CustomWorkflowDefinition.Export([new("Sources", "Record source details", 1, [], false),
+        new("Review", "Review source details", 2, [0], true)]);
+    Check(CustomWorkflowDefinition.Import(workflowBytes).Length == 2, "Custom workflow JSON round trips");
+    var duplicateWorkflow = Encoding.UTF8.GetString(workflowBytes).Replace("\"Priority\":", "\"Priority\": 1, \"Priority\":", StringComparison.Ordinal);
+    try { CustomWorkflowDefinition.Import(Encoding.UTF8.GetBytes(duplicateWorkflow)); throw new Exception("Duplicate workflow fields accepted"); }
+    catch (InvalidDataException) { }
+    try { CustomWorkflowDefinition.Import(new byte[CustomWorkflowDefinition.MaximumJsonBytes + 1]); throw new Exception("Oversized workflow accepted"); }
+    catch (InvalidDataException) { }
+    var quote = (char)34;
+    var unexpectedWorkflow = Encoding.UTF8.GetString(workflowBytes).Replace($"{quote}Title{quote}:", $"{quote}Unexpected{quote}: 1, {quote}Title{quote}:", StringComparison.Ordinal);
+    try { CustomWorkflowDefinition.Import(Encoding.UTF8.GetBytes(unexpectedWorkflow)); throw new Exception("Unknown workflow fields accepted"); }
+    catch (JsonException) { }
+    CustomWorkflowStep[] valid = [new("Sources", "Record source details", 1, [], false),
+        new("Review", "Independent review", 2, [0], true)];
+    Check(CustomWorkflowDefinition.Validate([valid[0], valid[1] with { Title = "", Priority = 9 }]).Count == 2,
+        "Custom workflow validation identifies step errors");
+    Check(CustomWorkflowDefinition.IsValid(valid), "Custom workflow accepts ordered review steps");
+    Check(!CustomWorkflowDefinition.IsValid([valid[0] with { Title = "Bad\0title" }, valid[1]]) &&
+          !CustomWorkflowDefinition.IsValid([valid[0] with { Description = "Bad\u001bdescription" }, valid[1]]) &&
+          CustomWorkflowDefinition.IsValid([valid[0] with { Description = "First line\nSecond line" }, valid[1]]),
+        "Custom workflow rejects control characters while preserving multiline descriptions");
+    Check(!CustomWorkflowDefinition.IsValid([valid[0] with { Title = "Hidden\u202Etitle" }, valid[1]]) &&
+          !CustomWorkflowDefinition.IsValid([valid[0] with { Description = "Hidden\u202Edescription" }, valid[1]]) &&
+          !CustomWorkflowDefinition.IsValid([valid[0] with { Title = "Bad\uD800title" }, valid[1]]) &&
+          CustomWorkflowDefinition.IsValid([valid[0] with { Description = "Valid \uD83D\uDE00 description" }, valid[1]]),
+        "Custom workflow rejects hidden formatting and invalid UTF-16");
+    Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { DependsOn = [1] }]),
+        "Custom workflow rejects cyclic dependencies");
+    Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { DependsOn = [0, 0] }]),
+        "Custom workflow rejects duplicate dependencies");
+    Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { Priority = 4 }]),
+        "Custom workflow rejects invalid priority");
+}
+Check(RoomHistoryGap.MayHaveGap(0, 100, 200) && !RoomHistoryGap.MayHaveGap(-1, 100, 200) && !RoomHistoryGap.MayHaveGap(50, 99, 60) &&
+      !RoomHistoryGap.MayHaveGap(50, 100, 50) && RoomHistoryGap.MayHaveGap(50, 100, 60),
+    "Room history detects a possible gap only after a full newer page");
+Check(!RoomHistoryGap.ReachedPrevious(0, 100, 60) && RoomHistoryGap.ReachedPrevious(0, 20, 60) &&
+      !RoomHistoryGap.ReachedPrevious(50, 100, 60) && RoomHistoryGap.ReachedPrevious(50, 100, 50) &&
+      RoomHistoryGap.ReachedPrevious(50, 20, 60), "Room history resolves gaps on overlap or end of history");
+var difference = ReportVersionComparison.Compare("a\r\nb\r\nc", "a\nx\nc");
+Check(difference.FirstChangedLine == 2 && difference.Removed.SequenceEqual(new[] { "b" }) &&
+    difference.Added.SequenceEqual(new[] { "x" }), "Report version comparison identifies changed lines");
+var identical = ReportVersionComparison.Compare("a\r\nb", "a\nb");
+Check(identical.Removed.Count == 0 && identical.Added.Count == 0, "Report comparison normalizes line endings");
+var appended = ReportVersionComparison.Compare("a", "a\nb");
+Check(appended.FirstChangedLine == 2 && appended.Removed.Count == 0 && appended.Added.Single() == "b", "Report comparison detects appended lines");
+
+Check(ReportVersionComparison.OnlyLineEndingsChanged("a\r\nb", "a\nb") &&
+      ReportVersionComparison.OnlyLineEndingsChanged("a\u2028b", "a\nb") &&
+      !ReportVersionComparison.OnlyLineEndingsChanged("a\nb", "a\nb") &&
+      !ReportVersionComparison.OnlyLineEndingsChanged("a\r\nb", "a\nc"),
+    "Report comparison distinguishes separator-only changes from content changes");
+var separated = ReportVersionComparison.CompareChanges("a\nb\nc\nd", "A\nb\nc\nD");
+Check(!separated.UsedSingleRangeFallback && separated.Changes.Count == 2 &&
+    separated.Changes[1].BeforeLine == 4 && separated.Changes[1].Added.Single() == "D",
+    "Report comparison separates changes around unchanged lines");
+var largeComparison = ReportVersionComparison.CompareChanges(string.Concat(Enumerable.Repeat("a\n", 1100)), string.Concat(Enumerable.Repeat("b\n", 1100)));
+Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count == 1,
+    "Report comparison bounds memory for large line counts");
+
+{
+    var id = Guid.NewGuid();
+    const string before = "a\nb";
+    const string after = "a\nx";
+    static string HashReport(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    var diff = ReportVersionComparison.CompareChanges(before, after);
+    var artifact = System.Text.Json.JsonSerializer.Serialize(new
+    {
+        format = "astatradon-report-comparison-v1", comparedAtUtc = DateTimeOffset.UtcNow, operationId = id,
+        before = new { version = 1, sha256 = HashReport(before) },
+        after = new { version = 2, sha256 = HashReport(after) },
+        diff.UsedSingleRangeFallback, diff.Changes
+    });
+    bool VerifyArtifact(string value) => ReportComparisonArtifact.Verify(value, id, 1, before, HashReport(before), 2, after, HashReport(after));
+    Check(!VerifyArtifact(null!), "Report comparison rejects missing JSON");
+    var endingArtifact = ReportComparisonArtifact.Create(id, 1, "a\r\nb", HashReport("a\r\nb"),
+        2, "a\nb", HashReport("a\nb"), DateTimeOffset.UtcNow);
+    var endingNode = JsonNode.Parse(endingArtifact)!;
+    Check(endingNode["onlyLineEndingsChanged"]!.GetValue<bool>() &&
+        ReportComparisonArtifact.Verify(endingArtifact, id, 1, "a\r\nb", HashReport("a\r\nb"),
+            2, "a\nb", HashReport("a\nb")), "Report comparison preserves line ending changes");
+    endingNode["onlyLineEndingsChanged"] = false;
+    Check(!ReportComparisonArtifact.Verify(endingNode.ToJsonString(), id, 1, "a\r\nb", HashReport("a\r\nb"),
+        2, "a\nb", HashReport("a\nb")), "Report comparison rejects altered line ending flag");
+    var serverResponse = System.Text.Json.JsonSerializer.SerializeToElement(new
+    {
+        operationId = id, before = new { version = 1, sha256 = HashReport(before) },
+        after = new { version = 2, sha256 = HashReport(after) }, comparison = diff, onlyLineEndingsChanged = ReportVersionComparison.OnlyLineEndingsChanged(before, after)
+    }, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+    Check(ReportComparisonResponse.Verify(serverResponse, id, 1, before, HashReport(before), 2, after, HashReport(after)) &&
+          !ReportComparisonResponse.Verify(serverResponse, Guid.NewGuid(), 1, before, HashReport(before), 2, after, HashReport(after)) &&
+          !ReportComparisonResponse.Verify(serverResponse, id, 1, before, HashReport(before), 2, "modified", HashReport(after)),
+        "Server comparison is bound to the operation, hashes and source content");
+    var changedResponse = System.Text.Json.Nodes.JsonNode.Parse(serverResponse.GetRawText())!;
+    changedResponse["comparison"]!["usedSingleRangeFallback"] = true;
+    Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(changedResponse),
+        id, 1, before, HashReport(before), 2, after, HashReport(after)), "Server comparison rejects altered differences");
+    var alteredEndings = JsonNode.Parse(serverResponse.GetRawText())!;
+    alteredEndings["onlyLineEndingsChanged"] = !ReportVersionComparison.OnlyLineEndingsChanged(before, after);
+    Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(alteredEndings),
+        id, 1, before, HashReport(before), 2, after, HashReport(after)), "Server comparison rejects altered line ending flag");
+    var extraResponse = System.Text.Json.Nodes.JsonNode.Parse(serverResponse.GetRawText())!;
+    extraResponse["unexpected"] = true;
+    Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(extraResponse),
+        id, 1, before, HashReport(before), 2, after, HashReport(after)), "Server comparison rejects unexpected fields");
+    var extraVersion = System.Text.Json.Nodes.JsonNode.Parse(serverResponse.GetRawText())!;
+    extraVersion["before"]!["unexpected"] = true;
+    Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(extraVersion),
+        id, 1, before, HashReport(before), 2, after, HashReport(after)), "Server comparison rejects unexpected version fields");
+    var duplicateResponse = "{\"operationId\":\"00000000-0000-0000-0000-000000000000\"," + serverResponse.GetRawText()[1..];
+    using (var duplicateDoc = System.Text.Json.JsonDocument.Parse(duplicateResponse))
+        Check(!ReportComparisonResponse.Verify(duplicateDoc.RootElement, id, 1, before, HashReport(before), 2, after, HashReport(after)),
+            "Server comparison rejects duplicate fields");
+    using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(artifact)))
+        Check(await ReportContentIntegrity.VerifyExportAsync(stream, HashReport(artifact), maximumBytes: ReportComparisonArtifact.MaximumBytes),
+            "Comparison export verifies complete UTF-8 bytes");
+    using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(artifact)))
+        Check(!await ReportContentIntegrity.VerifyExportAsync(stream, HashReport(artifact), maximumBytes: 2),
+            "Comparison export respects explicit byte limit");
+    using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(artifact + " ")))
+        Check(!await ReportContentIntegrity.VerifyExportAsync(stream, HashReport(artifact), maximumBytes: ReportComparisonArtifact.MaximumBytes),
+            "Comparison export rejects changed bytes");
+    var createdArtifact = ReportComparisonArtifact.Create(id, 1, before, HashReport(before), 2, after, HashReport(after), DateTimeOffset.UtcNow);
+    Check(VerifyArtifact(createdArtifact), "Exported report comparison verifies against original versions");
+    try { ReportComparisonArtifact.Create(id, 2, after, HashReport(after), 1, before, HashReport(before), DateTimeOffset.UtcNow); throw new Exception("Reversed versions accepted"); }
+    catch (ArgumentException) { }
+    Check(VerifyArtifact(artifact), "Report comparison artifact verifies against source versions");
+    var extra = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
+    extra["unverifiedClaim"] = "verified";
+    Check(!VerifyArtifact(extra.ToJsonString()), "Report comparison rejects unverified top-level claims");
+    extra = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
+    extra["before"]!["unverifiedClaim"] = "verified";
+    Check(!VerifyArtifact(extra.ToJsonString()), "Report comparison rejects unverified version claims");
+    var utcTimestamp = System.Text.Json.Nodes.JsonNode.Parse(artifact)!["comparedAtUtc"]!.GetValue<string>();
+    var withoutOffset = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
+    withoutOffset["comparedAtUtc"] = utcTimestamp[..^6];
+    Check(!VerifyArtifact(withoutOffset.ToJsonString()), "Report comparison rejects timestamps without an offset");
+    var nonUtc = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
+    nonUtc["comparedAtUtc"] = "2026-12-28T12:00:00+02:00";
+    Check(!VerifyArtifact(nonUtc.ToJsonString()), "Report comparison rejects non-UTC timestamps");
+    var zulu = System.Text.Json.Nodes.JsonNode.Parse(artifact)!;
+    zulu["comparedAtUtc"] = "2026-12-28T12:00:00Z";
+    Check(VerifyArtifact(zulu.ToJsonString()), "Report comparison accepts explicit UTC timestamps");
+    Check(!VerifyArtifact(artifact.Replace("\"Added\":[\"x\"]", "\"Added\":[\"y\"]")), "Report comparison rejects altered changes");
+    Check(!ReportComparisonArtifact.Verify(artifact, Guid.NewGuid(), 1, before, HashReport(before), 2, after, HashReport(after)), "Report comparison rejects another operation");
+    Check(!ReportComparisonArtifact.Verify(artifact, Guid.Empty, 1, before, HashReport(before), 2, after, HashReport(after)) &&
+          !ReportComparisonArtifact.Verify(artifact, id, 0, before, HashReport(before), 2, after, HashReport(after)) &&
+          !ReportComparisonArtifact.Verify(artifact, id, 2, after, HashReport(after), 1, before, HashReport(before)),
+        "Report comparison requires an operation and ascending positive versions");
+    Check(!VerifyArtifact("{"), "Report comparison rejects malformed JSON");
+    Check(!VerifyArtifact(artifact + new string('\u3000', 2_700_000)),
+        "Report comparison enforces the UTF-8 byte limit");
+}
+
+{
+    var t = DateTimeOffset.Parse("2026-01-01T00:00:00Z");
+    using var messageFixture = JsonDocument.Parse("""[{"id":12,"createdAt":"2026-12-01T10:00:00Z","body":"private message"}]""");
+    var roomEntry = ReportTimeline.ReadRoomMessages(messageFixture.RootElement.EnumerateArray(), "coordination").Single();
+    Check(roomEntry.Kind == "MESSAGE" && roomEntry.Id == "12" && roomEntry.Label == "coordination",
+        "Report timeline includes room metadata without message content");
+    using var invalidDates = JsonDocument.Parse("""[{"id":1,"createdAt":"2026-01-01T10:00:00Z"},{"id":2,"createdAt":"2026-01-01T10:00:00"},{"id":0,"createdAt":"2026-01-01T10:00:00Z"},{"id":3,"createdAt":null},null]""");
+    Check(ReportTimeline.CountInvalidDatedRecords(invalidDates.RootElement.EnumerateArray(), "EVENT", "createdAt", "action", true) == 3,
+        "Report timeline counts malformed dated records without counting optional missing events");
+    var original = new ReportTimelineEntry(t, "TASK", "a", "first");
+    var conflicting = new ReportTimelineEntry(t, "TASK", "b", "second");
+    var result = ReportTimeline.Reconcile([original, original, conflicting, conflicting with { Label = "changed" },
+        new(t, "MATERIAL", "b", "independent")]);
+    Check(result.Entries.Count == 2 && result.Conflicts.SequenceEqual(["TASK b"]) &&
+        result.Entries.All(x => x.Kind != "TASK" || x.Id != "b"),
+        "Report timeline collapses duplicate records and excludes conflicting identities");
+}
+Check(ReportCitationValidator.ExtractReferences("[MESSAGE 00042] [MESSAGE 42]").SequenceEqual(new[] { "MESSAGE|42" }) &&
+      ReportCitationValidator.Validate(["[MESSAGE 42]"], ["MESSAGE|42"]).Unknown.Count == 0 &&
+      ReportCitationValidator.Validate(["[MESSAGE 43]"], ["MESSAGE|42"]).Unknown.Count == 1 &&
+      ReportCitationValidator.FindMalformedReportReferences("[MESSAGE 0] [MESSAGE invalid]").Count == 2,
+    "Report message citations normalize numeric IDs and reject invalid references");
+using (var pages = System.Text.Json.JsonDocument.Parse("""[{"id":7},{"id":9},{"id":9},{"id":0}]"""))
+{
+    var rows = pages.RootElement.EnumerateArray().ToArray();
+    Check(ReportMessagePage.TryGetNextCursor(rows[..2], 10, out var cursor) && cursor == 7,
+        "Room report accepts ascending pages and uses the oldest ID");
+    Check(ReportMessagePage.TryGetNextCursor(Array.Empty<System.Text.Json.JsonElement>(), null, out var emptyCursor) && emptyCursor is null &&
+        !ReportMessagePage.TryGetNextCursor(rows[..1], 0, out _) &&
+        !ReportMessagePage.TryGetNextCursor(Enumerable.Repeat(rows[0], 101).ToArray(), null, out _),
+        "Room report rejects invalid cursors and oversized pages");
+    Check(!ReportMessagePage.TryGetNextCursor(rows[..3], 10, out _) &&
+        !ReportMessagePage.TryGetNextCursor(rows[..2], 9, out _) &&
+        !ReportMessagePage.TryGetNextCursor(rows[3..], null, out _),
+        "Room report rejects duplicate, overlapping and invalid message IDs");
+}
+var reportText = "Отчёт\nEvidence";
+var reportHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reportText)));
+using (var zoneTest = System.Text.Json.JsonDocument.Parse("""[{"id":1,"createdAt":"2026-01-01T12:00:00"},{"id":2,"createdAt":"2026-01-01T12:00:00Z"},{"id":3,"createdAt":"2026-01-01T12:00:00-03:00"}]"""))
+{
+    var entries = ReportTimeline.Read(zoneTest.RootElement.EnumerateArray(), "EVENT", "createdAt", "action", true).ToArray();
+    Check(entries.Length == 2 && entries.All(x => x.Time.Offset == TimeSpan.Zero) && entries[0].Id == "2",
+        "Report timeline rejects ambiguous local timestamps");
+}
+{
+    using var timelineJson = System.Text.Json.JsonDocument.Parse("""[{"id":2,"createdAt":"2026-01-01T04:00:00+02:00","action":"later"},{"id":1,"createdAt":"2026-01-01T01:00:00Z","action":"earlier"},{"id":0,"createdAt":"2026-01-01T00:00:00Z"},{"id":3,"createdAt":"invalid"},null]""");
+    var timelineEntries = ReportTimeline.Order(ReportTimeline.Read(timelineJson.RootElement.EnumerateArray(), "EVENT", "createdAt", "action", true)).ToArray();
+    Check(timelineEntries.Length == 2 && timelineEntries[0].Id == "1" && timelineEntries[1].Time.Offset == TimeSpan.Zero && timelineEntries[1].Id == "2",
+        "Report timeline orders UTC timestamps and skips invalid records");
+}
+using (var reviewTimeline = System.Text.Json.JsonDocument.Parse("""[{"id":"00000000-0000-0000-0000-000000000001","submittedAt":"2026-01-01T00:00:00Z","reviewedAt":"2026-01-02T00:00:00Z","title":"Material","reviewStatus":"accepted"},{"id":"00000000-0000-0000-0000-000000000002","submittedAt":"2026-01-01T00:00:00Z","reviewedAt":null}]"""))
+{
+    var items = reviewTimeline.RootElement.EnumerateArray().ToArray();
+    var entries = ReportTimeline.Order(ReportTimeline.Read(items, "MATERIAL", "submittedAt", "title")
+        .Concat(ReportTimeline.Read(items, "MATERIAL_REVIEW", "reviewedAt", "reviewStatus"))).ToArray();
+    Check(entries.Length == 3 && entries[2].Kind == "MATERIAL_REVIEW" && entries[2].Label == "accepted",
+        "Report timeline includes recorded reviews and skips undecided materials");
+}
+{
+    var operation = Guid.NewGuid();
+    var material = Guid.NewGuid();
+    var valid = System.Text.Json.JsonSerializer.Serialize(new { operationId = operation, materialId = material, reason = "Review source" });
+    Check(ReportTransferMetadata.Parse(valid) is { } transfer && transfer.OperationId == operation &&
+          transfer.MaterialId == material && transfer.Reason == "Review source", "Report transfer metadata preserves source identifiers");
+    foreach (var reason in new[] { "short", " invalid reason", "invalid\nreason", new string('x', 501) })
+    {
+        var invalid = System.Text.Json.JsonSerializer.Serialize(new { operationId = operation, materialId = material, reason });
+        Check(ReportTransferMetadata.Parse(invalid) is null, "Report rejects invalid transfer reasons");
+    }
+    Check(ReportTransferMetadata.Parse("[]") is null && ReportTransferMetadata.Parse("{") is null &&
+          ReportTransferMetadata.Parse("{\"operationId\":1}") is null &&
+          ReportTransferMetadata.Parse(new string('x', 16385)) is null,
+        "Report transfer metadata rejects malformed and oversized records");
+}
+Check(!ReportContentIntegrity.Verify(new string((char)0xD800, 1), reportHash) &&
+    !await ReportContentIntegrity.VerifyExportAsync(null!, reportHash), "Report integrity rejects invalid UTF-16 and missing streams");
+Check(ReportContentIntegrity.Verify(reportText, reportHash.ToLowerInvariant()) &&
+    !ReportContentIntegrity.Verify(reportText + "!", reportHash) &&
+    !ReportContentIntegrity.Verify(reportText, reportHash[..62]) &&
+    !ReportContentIntegrity.Verify(reportText, reportHash + "00") &&
+    !ReportContentIntegrity.Verify(reportText, new string('Z', 64)) &&
+    !ReportContentIntegrity.Verify(reportText, null), "Report content integrity validates UTF-8 and rejects tampering");
+{
+    var maximum = new string('я', 250000);
+    var maximumHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(maximum)));
+    var oversized = maximum + "я";
+    var oversizedHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(oversized)));
+    Check(ReportContentIntegrity.Verify(maximum, maximumHash) &&
+          !ReportContentIntegrity.Verify(oversized, oversizedHash),
+        "Report integrity enforces the comparison size limit before hashing");
+}
+
+using (var exportedReport = new MemoryStream(Encoding.UTF8.GetBytes(reportText)))
+    Check(await ReportContentIntegrity.VerifyExportAsync(exportedReport, reportHash), "Export verification checks exact UTF-8 bytes");
+using (var alteredReport = new MemoryStream(Encoding.UTF8.GetBytes(reportText + "!")))
+    Check(!await ReportContentIntegrity.VerifyExportAsync(alteredReport, reportHash), "Export verification rejects altered bytes");
+using (var oversizedReport = new MemoryStream(new byte[1_000_001]))
+    Check(!await ReportContentIntegrity.VerifyExportAsync(oversizedReport, reportHash), "Export verification bounds streamed bytes");
+
+var protocolTimeline = new PcapTrafficTimeline();
+var tsharkSummary = TsharkMetadataImport.Analyze("0\t192.0.2.1\t192.0.2.2\t\t\tTCP\n60.5\t\t\t2001:db8::1\t2001:db8::2\tUDP\ninvalid");
+var tsharkNames = TsharkMetadataImport.Analyze("0\t192.0.2.1\t192.0.2.2\t\t\tTLS 1.3\n0\t2001:db8::1\t\t\t\tTCP");
+var tsharkExport = TsharkMetadataImport.ExportSummary(tsharkNames, new string('a', 64));
+var tsharkChanges = TsharkMetadataImport.Compare(tsharkNames, TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"));
+var tsharkComparisonJson = TsharkMetadataImport.ExportComparison(tsharkNames, new string('a', 64),
+    TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"), new string('b', 64));
+var duplicateTsharkComparison = tsharkComparisonJson.Replace("\"schema\":", "\"schema\": \"duplicate\", \"schema\":");
+Check(!TsharkMetadataImport.VerifyComparison(duplicateTsharkComparison, tsharkNames, new string('a', 64),
+    TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"), new string('b', 64)),
+    "TShark comparison rejects duplicate JSON fields");
+Check(TsharkMetadataImport.VerifyComparison(tsharkComparisonJson, tsharkNames, new string('a', 64),
+    TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"), new string('b', 64)) &&
+    !TsharkMetadataImport.VerifyComparison(tsharkComparisonJson, tsharkNames, new string('c', 64),
+        TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"), new string('b', 64)), "TShark comparison verifies both source hashes");
+using (var comparisonDoc = System.Text.Json.JsonDocument.Parse(tsharkComparisonJson))
+{
+    Check(comparisonDoc.RootElement.GetProperty("baselineSha256").GetString() == new string('A', 64) &&
+          comparisonDoc.RootElement.GetProperty("currentSha256").GetString() == new string('B', 64) &&
+          comparisonDoc.RootElement.GetProperty("changes").GetArrayLength() == 2, "TShark comparison export binds both source hashes");
+}
+Check(tsharkChanges.Count == 2 && tsharkChanges.Single(c => c.Protocol == "UDP").Difference == 1 &&
+    tsharkChanges.Single(c => c.Protocol == "TLS 1.3").Difference == -1, "TShark comparison detects added and removed protocols");
+Check(tsharkExport.Contains("astatradon.tshark.summary.v1") && !tsharkExport.Contains("192.0.2.1") &&
+    tsharkExport.Contains(new string('A', 64)), "TShark summary exports a fingerprint without addresses");
+var bomTshark = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes("0\t192.0.2.1\t192.0.2.2\t\t\tTCP")).ToArray();
+Check(TsharkMetadataImport.AnalyzeUtf8(bomTshark).Rows == 1, "TShark import accepts UTF-8 BOM");
+try { _ = TsharkMetadataImport.AnalyzeUtf8([0xFF, 0xFE, 0x00]); throw new Exception("Invalid UTF-8 accepted"); }
+catch (System.Text.DecoderFallbackException) { }
+Check(tsharkNames.Rows == 1 && tsharkNames.InvalidRows == 1 && tsharkNames.Protocols.ContainsKey("TLS 1.3"), "TShark protocol names with spaces and address families are handled");
+Check(tsharkSummary is { Rows: 2, InvalidRows: 1 } && tsharkSummary.Protocols["TCP"] == 1 &&
+    tsharkSummary.FirstUtc == DateTimeOffset.UnixEpoch && tsharkSummary.LastUtc == DateTimeOffset.UnixEpoch.AddSeconds(60.5),
+    "Offline TShark import validates rows and summarizes timestamps and protocols");
+try { _ = TsharkMetadataImport.Analyze(new string('x', TsharkMetadataImport.MaxBytes + 1)); throw new Exception("Oversized TShark export accepted"); }
+catch (InvalidDataException) { }
+protocolTimeline.Add(DateTimeOffset.UnixEpoch, "TCP");
+protocolTimeline.Add(DateTimeOffset.UnixEpoch.AddSeconds(5), "UDP");
+protocolTimeline.Add(DateTimeOffset.UnixEpoch, "IP protocol 99");
+protocolTimeline.Add(DateTimeOffset.UnixEpoch.AddMinutes(1), "TCP");
+var protocolMinutes = protocolTimeline.Snapshot();
+Check(protocolMinutes.Count == 2 && protocolMinutes[0].Packets == 3 &&
+      protocolMinutes[0].Protocols.GetValueOrDefault("TCP") == 1 &&
+      protocolMinutes[0].Protocols.GetValueOrDefault("UDP") == 1 &&
+      protocolMinutes[0].Protocols.GetValueOrDefault("Other") == 1 &&
+      PcapTrafficTimeline.ExportProtocolCsv(protocolMinutes).Contains("1970-01-01T00:01:00Z,TCP,1"),
+    "SPECTRE exports bounded per-protocol minute counts without arbitrary CSV fields");
+try
+{
+    PcapTrafficTimeline.ExportProtocolCsv([new(DateTimeOffset.UnixEpoch, 1)
+        { Protocols = new Dictionary<string, int> { ["=formula"] = 1 } }]);
+    throw new Exception("Unsafe protocol accepted");
+}
+catch (ArgumentException) { }
+var bursts = PcapTrafficTimeline.FindBursts([
+    new(DateTimeOffset.UnixEpoch, 10), new(DateTimeOffset.UnixEpoch.AddMinutes(1), 12),
+    new(DateTimeOffset.UnixEpoch.AddMinutes(2), 120)]);
+Check(bursts.Count == 1 && bursts[0].Packets == 120 && bursts[0].Ratio == 10,
+    "SPECTRE flags bounded traffic bursts against observed-minute median");
+Check(PcapTrafficTimeline.FindBursts([new(DateTimeOffset.UnixEpoch, 1000)]).Count == 0,
+    "SPECTRE does not infer a baseline from insufficient minutes");
+try { _ = PcapTrafficTimeline.FindBursts([new(DateTimeOffset.UnixEpoch, -1)]); throw new Exception("Negative packet count accepted"); }
+catch (ArgumentException) { }
+
+var burstReport = new PcapMetadataReport("PCAP", "Ethernet", 142, 0, 0, null, null,
+    new Dictionary<string, int>(), [], [], [], "") { TrafficTimeline = [
+        new(DateTimeOffset.UnixEpoch, 10), new(DateTimeOffset.UnixEpoch.AddMinutes(1), 12),
+        new(DateTimeOffset.UnixEpoch.AddMinutes(2), 120)] };
+var burstHash = new string('a', 64);
+var burstJson = PcapTrafficTimeline.ExportBurstReview(burstReport, burstHash, 100, 3, DateTimeOffset.UnixEpoch);
+Check(PcapTrafficTimeline.VerifyBurstReview(burstJson, burstReport, burstHash, 100, 3) &&
+    !PcapTrafficTimeline.VerifyBurstReview(burstJson, burstReport, burstHash, 101, 3) &&
+    !PcapTrafficTimeline.VerifyBurstReview(burstJson, burstReport, new string('b', 64), 100, 3),
+    "SPECTRE burst review binds thresholds and capture hash");
+
+var cerberusFixture = new CerberusObservationSummary(3, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(2),
+    new Dictionary<string, int> { ["monitor started"] = 1, ["process added"] = 1, ["monitor ended"] = 1 },
+    true, new string('c', 64), []);
+var cerberusLead = CerberusObservationReport.CreateMaterial(cerberusFixture);
+Check(cerberusLead.Classification == "lead" && cerberusLead.Sha256 == new string('c', 64) &&
+    cerberusLead.Summary.Contains("process added"), "CERBERUS lead retains log hash and event counts");
+try { _ = CerberusObservationReport.CreateMaterial(cerberusFixture with { SourceSha256 = "invalid" }); throw new Exception("Invalid log hash accepted"); }
+catch (ArgumentException) { }
+
+var signalFixture = new PcapMetadataReport("PCAP", "Ethernet", 4, 0, 0, null, null,
+    new Dictionary<string, int>(), [], [], [new("DNS response", "example.org · A · NXDOMAIN · 2 пак."),
+    new("HTTP response", "503 · 1 пак."), new("HTTP response", "200 · 3 пак.")], "bounded");
+var signalLead = SpectreMaterialSummary.Create(signalFixture, new string('b', 64));
+Check(signalLead.Summary.Contains("Ошибка DNS") && signalLead.Summary.Contains("Ошибка HTTP") &&
+    !signalLead.Summary.Contains("example.org"), "SPECTRE lead includes signal categories without queried names");
+var assessmentJson = SpectreObservedSignals.ExportAssessment(signalFixture, new string('b', 64), DateTimeOffset.UnixEpoch);
+Check(assessmentJson.Contains("Ошибка DNS") == false && !assessmentJson.Contains("example.org") &&
+    assessmentJson.Contains(new string('B', 64)), "SPECTRE assessment exports hash without queried names");
+using (var assessmentDoc = JsonDocument.Parse(assessmentJson))
+    Check(assessmentDoc.RootElement.GetProperty("categories").GetArrayLength() == 2 &&
+        assessmentDoc.RootElement.GetProperty("schema").GetString() == "astatradon.spectre.assessment.v1",
+        "SPECTRE assessment exports aggregate categories");
+var observedSignals = SpectreObservedSignals.Evaluate(signalFixture);
+Check(observedSignals.Count == 2 && observedSignals.All(s => s.Limitation.Length > 0),
+    "SPECTRE flags observed DNS and HTTP errors with explicit limitations");
+var weightedSignals = SpectreObservedSignals.Evaluate(signalFixture with
+{
+    ApplicationMetadata = [
+        new("DNS response", "NXDOMAIN.example · A · NOERROR · 4 пак.") { PacketOccurrences = 4 },
+        new("DNS response", "example.org · A · SERVFAIL · 7 пак.") { PacketOccurrences = 7 },
+        new("HTTP response", "503 · 12 пак.") { PacketOccurrences = 12 },
+        new("HTTP response", "5xx · 1 пак.")
+    ]
+});
+Check(weightedSignals.Count == 2 && weightedSignals.Single(s => s.Category == "Ошибка DNS").PacketOccurrences == 7 &&
+      weightedSignals.Single(s => s.Category == "Ошибка HTTP").PacketOccurrences == 12,
+    "SPECTRE distinguishes response codes from names and preserves packet counts");
+var spectreFixture = new PcapMetadataReport("PCAP", "Ethernet", 3, 0, 0, DateTimeOffset.UnixEpoch,
+    DateTimeOffset.UnixEpoch.AddMinutes(2), new Dictionary<string, int> { ["TCP"] = 3 },
+    [new("192.0.2.1", 3)], [], [], "bounded") { SummaryPacketCount = 3,
+        FirstSummaryPacketUtc = DateTimeOffset.UnixEpoch, LastSummaryPacketUtc = DateTimeOffset.UnixEpoch.AddMinutes(2) };
+var spectreLead = SpectreMaterialSummary.Create(spectreFixture, new string('a', 64));
+Check(spectreLead.Classification == "lead" && spectreLead.Sha256 == new string('a', 64) &&
+    !spectreLead.Summary.Contains("192.0.2.1") && spectreLead.Summary.Contains("TCP"),
+    "SPECTRE operation summary preserves capture hash without endpoint addresses");
+try { _ = SpectreMaterialSummary.Create(spectreFixture, "invalid"); throw new Exception("Invalid capture hash accepted"); }
+catch (ArgumentException) { }
+
+var comparison = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with {
+    ProtocolCounts = new Dictionary<string, int> { ["UDP"] = 2 }, SummaryPacketCount = 2, TruncatedPacketCount = 1 });
+Check(comparison.Protocols.Single(p => p.Protocol == "TCP").Difference == -3 &&
+    comparison.Protocols.Single(p => p.Protocol == "UDP").Difference == 2 &&
+    comparison.BeforePackets == 3 && comparison.AfterPackets == 2 && comparison.Limited,
+    "SPECTRE compares protocol totals and flags incomplete captures");
+Check(SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { TrafficTimelineTruncated = true }).Limitations.Count == 1 &&
+      SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { TrafficTimelineTruncated = true }).Limited &&
+      SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { TrafficTimelineTruncated = true }).BeforePackets == 3,
+    "SPECTRE marks comparisons with truncated timelines as limited");
+Check(comparison.BeforePacketsPerSecond == 3.0 / 120 && comparison.AfterPacketsPerSecond == 2.0 / 120,
+    "SPECTRE normalizes observed packet rates by each capture span");
+var assessmentJson = SpectreObservedSignals.ExportAssessment(spectreFixture, new string('a',64), DateTimeOffset.UnixEpoch);
+Check(SpectreObservedSignals.VerifyAssessment(assessmentJson, spectreFixture, new string('a',64)) &&
+      !SpectreObservedSignals.VerifyAssessment(assessmentJson.Replace("astatradon.spectre.assessment.v1","modified"), spectreFixture, new string('a',64)) &&
+      !SpectreObservedSignals.VerifyAssessment(assessmentJson, spectreFixture, new string('b',64)),
+    "SPECTRE verifies assessment contents and capture hash");
+using (var bounded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{}")))
+    Check(await BoundedJsonReader.ReadAsync(bounded) == "{}", "Bounded JSON reads UTF-8");
+using (var bom = new MemoryStream(new byte[] { 0xef, 0xbb, 0xbf, 0x7b, 0x7d }))
+    Check(await BoundedJsonReader.ReadAsync(bom) == "{}", "Bounded JSON accepts UTF-8 BOM");
+using (var customLimit = new MemoryStream(new byte[2]))
+{
+    try { _ = await BoundedJsonReader.ReadAsync(customLimit, maximumBytes: 1); throw new Exception("Custom limit ignored"); }
+    catch (InvalidDataException) { }
+}
+using (var larger = new MemoryStream(new byte[BoundedJsonReader.MaximumExportBytes + 1]))
+    Check((await BoundedJsonReader.ReadAsync(larger, maximumBytes: 300000)).Length == BoundedJsonReader.MaximumExportBytes + 1,
+        "Bounded JSON respects a larger explicitly selected limit");
+try { _ = await BoundedJsonReader.ReadAsync(Stream.Null, maximumBytes: 4_000_001); throw new Exception("Unbounded read accepted"); }
+catch (ArgumentOutOfRangeException) { }
+using (var oversized = new MemoryStream(new byte[BoundedJsonReader.MaximumExportBytes + 1]))
+{
+    try { _ = await BoundedJsonReader.ReadAsync(oversized); throw new Exception("Oversized JSON accepted"); }
+    catch (InvalidDataException) { }
+}
+using (var invalidUtf8 = new MemoryStream(new byte[] { 0xff }))
+{
+    try { _ = await BoundedJsonReader.ReadAsync(invalidUtf8); throw new Exception("Invalid UTF-8 accepted"); }
+    catch (System.Text.DecoderFallbackException) { }
+}
+using (var cancelled = new CancellationTokenSource())
+{
+    cancelled.Cancel();
+    try { _ = await BoundedJsonReader.ReadAsync(Stream.Null, cancelled.Token); throw new Exception("Cancellation ignored"); }
+    catch (OperationCanceledException) { }
+}
+var comparisonExport = SpectreComparisonExport.Create(spectreFixture, spectreFixture,
+    new string('a', 64), new string('b', 64), DateTimeOffset.UnixEpoch);
+Check(comparisonExport.Contains("astatradon.spectre.comparison.v1") &&
+    comparisonExport.Contains(new string('a', 64).ToUpperInvariant()) &&
+    !comparisonExport.Contains("192.0.2.1"), "SPECTRE exports hash-bound aggregate comparison without endpoints");
+Check(SpectreComparisonExport.Verify(comparisonExport, spectreFixture, spectreFixture, new string('a',64), new string('b',64)) &&
+      !SpectreComparisonExport.Verify(comparisonExport.Replace("astatradon.spectre.comparison.v1","modified"), spectreFixture, spectreFixture, new string('a',64), new string('b',64)) &&
+      !SpectreComparisonExport.Verify(comparisonExport, spectreFixture, spectreFixture, new string('c',64), new string('b',64)),
+    "SPECTRE verifies comparison contents and source hashes");
+try { _ = SpectreComparisonExport.Create(spectreFixture, spectreFixture, "invalid", new string('b', 64), DateTimeOffset.UnixEpoch); throw new Exception("Invalid comparison hash accepted"); }
+catch (ArgumentException) { }
+var noSpan = SpectreCaptureComparer.Compare(spectreFixture,
+    spectreFixture with { LastSummaryPacketUtc = spectreFixture.FirstSummaryPacketUtc });
+Check(noSpan.AfterPacketsPerSecond is null, "SPECTRE does not invent a rate for zero duration");
+var missingTimes = SpectreCaptureComparer.Compare(spectreFixture,
+    spectreFixture with { SummaryTimestampsIncomplete = true });
+Check(missingTimes.AfterPacketsPerSecond is null && missingTimes.Limited,
+    "SPECTRE suppresses rates when matching packets lack timestamps");
+try { _ = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { AppliedPortFilter = 443 }); throw new Exception("Mismatched filters accepted"); }
+catch (ArgumentException) { }
+try { _ = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { LinkType = "Raw IP" }); throw new Exception("Mismatched link types accepted"); }
+catch (ArgumentException) { }
+try { _ = SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { SummaryPacketCount = -1 }); throw new Exception("Negative count accepted"); }
+catch (ArgumentException) { }
+var csvTimeline = PcapTrafficTimeline.ExportCsv([new(DateTimeOffset.UnixEpoch.AddMinutes(1), 2), new(DateTimeOffset.UnixEpoch, 3)]);
+Check(csvTimeline == "minute_utc,packets\n1970-01-01T00:00:00Z,3\n1970-01-01T00:01:00Z,2\n", "Capture timeline CSV exports all buckets in UTC order");
+
+var capturedText = await BoundedTextCapture.ReadAsync(new StringReader(new string('x', 10000)), 10);
+Check(capturedText.StartsWith(new string('x', 10) + "\n") && capturedText.Contains("вывод сокращён"), "Process output capture retains a bounded prefix");
+Check(await BoundedTextCapture.ReadAsync(new StringReader("abc"), 3) == "abc", "Process output at exact limit is not marked truncated");
+using (var captureCancellation = new CancellationTokenSource())
+{
+    captureCancellation.Cancel();
+    try { _ = await BoundedTextCapture.ReadAsync(new StringReader("abc"), 3, captureCancellation.Token); throw new InvalidOperationException("Cancellation ignored."); }
+    catch (OperationCanceledException) { }
+}
+
+Check(ReportMarkdown.Inline("hello\r\n# forged [link](url)<tag>") == @"hello  \# forged \[link\]\(url\)\<tag\>", "Report record fields cannot introduce Markdown blocks or links");
+Check(ReportMarkdown.Inline("a\u2028b\u2029c\u202Etxt\u2069") == "a b ctxt", "Report fields remove Unicode direction controls and line separators");
+Check(ReportMarkdown.Inline(null) == "—" && ReportMarkdown.Inline("a\0b") == "ab", "Report record fields handle missing and control characters");
+
+var linkCitation = Guid.NewGuid().ToString("D");
+Check(ReportCitationValidator.ExtractReferences($"[LINK {linkCitation}]").Contains($"LINK|{linkCitation}"), "Report references support entity links");
+var citationId = Guid.NewGuid().ToString("D");
+var citationCheck = AstatRadon.Core.Diagnostics.ReportCitationValidator.Validate(
+    [$"[MATERIAL {citationId}]", "[EVENT 42] [TASK invalid]", "[EVENT 99]"],
+    [$"MATERIAL|{citationId}", "EVENT|42"]);
+Check(citationCheck.Unknown.SequenceEqual(new[] { "EVENT|99" }) && citationCheck.Malformed.Contains("[TASK invalid]"),
+    "Report citations validate all sections and distinguish unknown and malformed references");
+
+var referenceLimitText = string.Join(" ", Enumerable.Range(1, ReportCitationValidator.MaximumReferences)
+    .Select(n => $"[EVENT {n}]"));
+Check(ReportPreflight.Inspect(referenceLimitText).CanSave &&
+      ReportPreflight.Inspect(referenceLimitText + " [EVENT 1]").CanSave &&
+      ReportPreflight.Inspect(referenceLimitText + " [EVENT 2001]").TooManyReferences &&
+      !ReportPreflight.Inspect(referenceLimitText + " [EVENT 2001]").CanSave,
+    "Report preflight bounds distinct references and permits duplicates");
+var findingMap = ReportCitationValidator.MapFindingReferences("[EVENT 42] known\n[EVENT 43] unknown\nUnreferenced", ["EVENT|42"]);
+Check(ReportPreflight.Inspect(new string('x', ReportPreflight.MaximumCharacters + 1) + "[EVENT invalid]").TooLong && !ReportPreflight.Inspect(new string('x', ReportPreflight.MaximumCharacters + 1)).CanSave, "Oversized reports fail preflight before parsing");
+using (var transferPage = JsonDocument.Parse("""[{"destinationMaterial":"11111111-1111-4111-8111-111111111111"},{"destinationMaterial":"22222222-2222-4222-8222-222222222222"}]"""))
+{
+    var rows = transferPage.RootElement.EnumerateArray().ToArray();
+    var seen = new HashSet<Guid>();
+    Check(ReportTransferPage.TryAccept(seen, [rows[0]]) &&
+          !ReportTransferPage.TryAccept(seen, rows) && seen.Count == 1 &&
+          ReportTransferPage.TryAccept(seen, [rows[1]]) && seen.Count == 2,
+          "Transfer report rejects overlapping pages without partially accepting them");
+}
+using (var custodyBinding = JsonDocument.Parse("""[{"materialId":"11111111-1111-4111-8111-111111111111","verified":true,"events":[]},{"materialId":"11111111-1111-4111-8111-111111111111","verified":true,"events":[],"events":[]}]"""))
+{
+    var rows = custodyBinding.RootElement.EnumerateArray().ToArray();
+    var material = Guid.Parse("11111111-1111-4111-8111-111111111111");
+    Check(CustodyResponseBinding.Matches(rows[0], material) &&
+          !CustodyResponseBinding.Matches(rows[0], Guid.NewGuid()) &&
+          !CustodyResponseBinding.Matches(rows[1], material), "Custody response must match material and have unique fields");
+}
+using (var historyPage = JsonDocument.Parse("""[{"id":12},{"id":9},{"id":3},{"id":null}]"""))
+{
+    var rows = historyPage.RootElement.EnumerateArray().ToArray();
+    Check(ReportHistoryPage.TryAccept(null, [rows[0], rows[1]]) &&
+          ReportHistoryPage.TryAccept(9, [rows[2]]) &&
+          !ReportHistoryPage.TryAccept(12, [rows[0]]) &&
+          !ReportHistoryPage.TryAccept(null, [rows[1], rows[0]]) &&
+          !ReportHistoryPage.TryAccept(null, [rows[3]]), "Report history requires descending valid IDs");
+}
+using (var approvalPage = JsonDocument.Parse("""[{"id":"11111111-1111-4111-8111-111111111111"},{"id":"22222222-2222-4222-8222-222222222222"},{"id":null}]"""))
+{
+    var rows = approvalPage.RootElement.EnumerateArray().ToArray();
+    Check(ReportGuidPage.TryAccept([rows[0]], [rows[1]]) &&
+          !ReportGuidPage.TryAccept([rows[0]], [rows[0]]) &&
+          !ReportGuidPage.TryAccept([], [rows[1], rows[1]]) &&
+          !ReportGuidPage.TryAccept([], [rows[2]]), "Report approval pagination rejects repeated or missing IDs");
+}
+Check(ReportPreflight.IsValidReason("Reviewed source") && !ReportPreflight.IsValidReason("Reviewed\u202Esource") && !ReportPreflight.IsValidReason("Reviewed\nsource") && !ReportPreflight.IsValidReason("short"), "Report version reasons reject hidden controls and line breaks");
+Check(ReportPreflight.Inspect("valid \uD83D\uDE00").CanSave && !ReportPreflight.Inspect("bad \uD800").CanSave && !ReportPreflight.Inspect("bad \uDC00").CanSave, "Report preflight rejects invalid UTF-16 while allowing valid surrogate pairs");
+Check(!ReportPreflight.Inspect("abc\u202Etxt").CanSave && ReportPreflight.Inspect("a\n\tb").CanSave, "Report preflight rejects hidden formatting controls");
+Check(ReportPreflight.Inspect("Valid [EVENT 42]").CanSave &&
+    !ReportPreflight.Inspect(" ").CanSave && !ReportPreflight.Inspect("bad\0text").CanSave &&
+    !ReportPreflight.Inspect("[EVENT invalid]").CanSave &&
+    ReportPreflight.Inspect(new string('x', 250001)).TooLong,
+    "Report preflight checks empty, malformed, null and oversized content");
+Check(findingMap.Count == 3 && findingMap[0].Known.SequenceEqual(["EVENT|42"]) &&
+    findingMap[1].Unknown.SequenceEqual(["EVENT|43"]) && findingMap[2].Known.Count == 0,
+    "Report maps known and unknown references to individual finding lines");
+Check(ReportCitationValidator.FindUnreferencedFindingLines("first\u2028second\u2029third\u0085fourth", []).SequenceEqual(new[] { 1, 2, 3, 4 }), "Finding line checks recognize Unicode line separators");
+Check(ReportCitationValidator.MapFindingReferences("first\u2028second", []).Count == 2, "Finding reference maps recognize Unicode line separators");
+Check(ReportVersionComparison.CompareChanges("a\u2028b", "a\nb").Changes.Count == 0 && ReportVersionComparison.Compare("a\u2029b", "a\nb").Removed.Count == 0, "Report comparisons normalize Unicode line separators");
+var missingFindingRefs = ReportCitationValidator.FindUnreferencedFindingLines(
+    $"[MATERIAL {citationId}] Supported\nUnreferenced\n[EVENT 99] Unknown\n[EVENT 42] Known", [$"MATERIAL|{citationId}", "EVENT|42"]);
+Check(missingFindingRefs.SequenceEqual(new[] { 2, 3 }), "Report finding lines require references to known export records");
+var extractedReportRefs = ReportCitationValidator.ExtractReferences($"[MATERIAL {citationId}] [EVENT 42] [EVENT 42] [TASK invalid]");
+Check(extractedReportRefs.Count == 2 && extractedReportRefs.Contains("EVENT|42") && extractedReportRefs.Contains($"MATERIAL|{citationId}"),
+    "Server report reference extraction deduplicates valid typed references");
+Check(ReportCitationValidator.FindMalformedReportReferences("[EVENT 42] [TASK invalid]\n[ENTITY").Count == 2,
+    "Server rejects malformed and incomplete report references");
+using (var reviewMaterials = System.Text.Json.JsonDocument.Parse($$"""[{"id":"{{citationId}}","reviewStatus":"accepted"},{"id":"{{citationId}}","reviewStatus":"rejected"}]"""))
+{
+    var reviews = ReportCitationValidator.GetCitedMaterialReviews($"[MATERIAL {citationId}] [MATERIAL 00000000-0000-0000-0000-000000000001]", reviewMaterials.RootElement.EnumerateArray());
+    var conflicting = ReportCitationValidator.GetCitedMaterialReviews($"[MATERIAL {citationId}]", reviewMaterials.RootElement.EnumerateArray());
+    var acrossSections = ReportCitationValidator.GetCitedMaterialReviews(
+        [new string('x', 7900), new string('y', 7900), new string('z', 7900) + $"\n[MATERIAL {citationId}]"], reviewMaterials.RootElement.EnumerateArray());
+    Check(ReportCitationValidator.FindMaterialReviewWarnings(
+        [new string('x', 7900), new string('y', 7900), $"[MATERIAL {citationId}]"], reviewMaterials.RootElement.EnumerateArray()).Count <= 1,
+        "Material warnings accept separate full report sections");
+    Check(acrossSections.Accepted + acrossSections.Pending + acrossSections.Rejected + acrossSections.Unknown == 1,
+        "Report material review includes citations across combined analyst sections");
+    Check(conflicting.Unknown == 1 && conflicting.Accepted == 0 &&
+          ReportCitationValidator.FindMaterialReviewWarnings($"[MATERIAL {citationId}]", reviewMaterials.RootElement.EnumerateArray()).Single().Contains("unknown"),
+        "Conflicting material review statuses remain unknown");
+    var warnings = ReportCitationValidator.FindMaterialReviewWarnings($"[MATERIAL {citationId}] [MATERIAL 00000000-0000-0000-0000-000000000001]", reviewMaterials.RootElement.EnumerateArray());
+    Check(warnings.Count == 2 && warnings.Any(w => w.Contains("00000000-0000-0000-0000-000000000001") && w.Contains("unknown")),
+        "Report warnings identify missing cited materials");
+    Check(reviews.Accepted == 0 && reviews.Rejected == 0 && reviews.Unknown == 2,
+        "Report distinguishes cited material review status and missing records");
+}
+var reportCoverage = ReportCitationValidator.GetFindingCoverage($"[MATERIAL {citationId}] [MATERIAL {citationId}] [EVENT 99]", [$"MATERIAL|{citationId}", "EVENT|42"]);
+var combinedReportCoverage = ReportCitationValidator.GetSectionCoverage(
+    [$"[MATERIAL {citationId}] [EVENT 0042]", $"[MATERIAL {citationId}] [EVENT 99]", "[EVENT 42]"],
+    [$"MATERIAL|{citationId}", "EVENT|42", "EVENT|43"]);
+Check(combinedReportCoverage.KnownCount == 3 && combinedReportCoverage.ReferencedCount == 2 &&
+      combinedReportCoverage.Unreferenced.SequenceEqual(new[] { "EVENT|43" }),
+    "Report section coverage counts distinct known references across sections");
+Check(reportCoverage.KnownCount == 2 && reportCoverage.ReferencedCount == 1 && reportCoverage.Unreferenced.SequenceEqual(new[] { "EVENT|42" }),
+    "Report coverage counts distinct known references only");
+var normalizedReferences = ReportCitationValidator.ExtractReferences("[EVENT 0042] [EVENT 42]");
+Check(normalizedReferences.SequenceEqual(new[] { "EVENT|42" }) &&
+    ReportCitationValidator.Validate(["[EVENT 0042]"], ["EVENT|42"]).Unknown.Count == 0 &&
+    ReportCitationValidator.FindUnreferencedFindingLines("[EVENT 0042] Finding", ["EVENT|42"]).Count == 0 &&
+    ReportCitationValidator.GetFindingCoverage("[EVENT 0042]", ["EVENT|42"]).ReferencedCount == 1,
+    "Report citations normalize numeric event identifiers consistently");
+var incompleteCitations = ReportCitationValidator.Validate(["[EVENT 42\n[TASK unfinished", "[ENTITY"], []);
+using (var linkedMessage = JsonDocument.Parse("""{"materialId":"11111111-1111-1111-1111-111111111111"}"""))
+using (var hiddenMessage = JsonDocument.Parse("""{"materialId":null}"""))
+using (var invalidMessage = JsonDocument.Parse("""{"materialId":"[EVENT 1]"}"""))
+{
+    Check(ReportMessageReference.Read(linkedMessage.RootElement) == "[MATERIAL 11111111-1111-1111-1111-111111111111]" &&
+          ReportMessageReference.Read(hiddenMessage.RootElement) is null &&
+          ReportMessageReference.Read(invalidMessage.RootElement) is null,
+        "Room report includes only visible valid material references");
+}
+var literalCitation = ReportMarkdown.Inline("[TASK invalid]");
+Check(ReportCitationValidator.ExtractReferences(@"\[TASK literal [EVENT 42]").Contains("EVENT|42") &&
+      ReportCitationValidator.FindMalformedReportReferences("[TASK [EVENT 42]").Count == 1,
+    "Report citations recognize nested starts without consuming subsequent references");
+Check(ReportCitationValidator.FindMalformedReportReferences(literalCitation).Count == 0 &&
+      ReportCitationValidator.ExtractReferences(ReportMarkdown.Inline("[EVENT 42]")).Count == 0 &&
+      ReportCitationValidator.ExtractReferences(@"\\[EVENT 42]").Contains("EVENT|42"),
+    "Report citations ignore escaped Markdown labels and respect escaped backslashes");
+Check(incompleteCitations.Malformed.Count == 3 && incompleteCitations.Unknown.Count == 0,
+    "Report citations detect missing closing brackets across lines");
+
+var custodyMaterial = Guid.NewGuid();
+Check(ReportVersionPage.IsValid([42, 41, 40]) && ReportVersionPage.IsValid([39, 38], 40) &&
+      ReportVersionPage.IsValid([], 1) && !ReportVersionPage.IsValid([39, 39], 40) &&
+      !ReportVersionPage.IsValid([38], 40) && !ReportVersionPage.IsValid([0]) &&
+      !ReportVersionPage.IsValid(Enumerable.Range(1, 21).Reverse().ToArray()),
+    "Report version pages reject duplicates, gaps and invalid cursors");
+var custodyActor = Guid.NewGuid();
+var custodyAt = DateTimeOffset.FromUnixTimeMilliseconds(1700000000000);
+var custodyGenesis = new string('0', 64);
+var custodyCanonical = string.Join('\n', custodyGenesis, custodyMaterial.ToString("N"), "1", "submitted",
+    custodyActor.ToString("N"), custodyAt.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture), "source");
+var custodyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(custodyCanonical)));
+var invalidCustodyCanonical = string.Join('\n', custodyGenesis, custodyMaterial.ToString("N"), "1", "submitted",
+    Guid.Empty.ToString("N"), custodyAt.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture), "source");
+var invalidCustodyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(invalidCustodyCanonical)));
+using (var invalidCustody = JsonDocument.Parse(JsonSerializer.Serialize(new
+{
+    format = "astatradon-black-vault-custody-v1", materialId = custodyMaterial,
+    events = new[] { new { sequence = 1, action = "submitted", actorId = Guid.Empty, detail = "source",
+        occurredAt = custodyAt, previousHash = custodyGenesis, eventHash = invalidCustodyHash } }
+})))
+    Check(!CustodyExportVerifier.Verify(invalidCustody.RootElement, out _),
+        "Custody export rejects empty actor even with a matching hash");
+using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
+{
+    format = "astatradon-black-vault-custody-v1", materialId = custodyMaterial,
+    events = new[] { new { sequence = 1, action = "submitted", actorId = custodyActor, detail = "source",
+        occurredAt = custodyAt, previousHash = custodyGenesis, eventHash = custodyHash } }
+})))
+{
+    Check(CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, custodyMaterial, custodyHash, out _) &&
+          !CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, Guid.NewGuid(), custodyHash, out _) &&
+          !CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, Guid.Empty, null, out _),
+        "Custody verification binds exports to independently specified material identity");
+    Check(AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, custodyHash, out _) &&
+          !AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, new string('0', 64), out _) &&
+          !AstatRadon.Core.Diagnostics.CustodyExportVerifier.Verify(custodyDoc.RootElement, "invalid", out _),
+        "Custody verification checks independently recorded terminal hashes");
+    var secondCanonical = string.Join('\n', custodyHash, custodyMaterial.ToString("N"), "2", "file_downloaded",
+        custodyActor.ToString("N"), custodyAt.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture), "download");
+    var secondHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secondCanonical)));
+    using var extended = JsonDocument.Parse(JsonSerializer.Serialize(new
+    {
+        format = "astatradon-black-vault-custody-v1", materialId = custodyMaterial,
+        events = new[] {
+            new { sequence = 1, action = "submitted", actorId = custodyActor, detail = "source", occurredAt = custodyAt, previousHash = custodyGenesis, eventHash = custodyHash },
+            new { sequence = 2, action = "file_downloaded", actorId = custodyActor, detail = "download", occurredAt = custodyAt, previousHash = custodyHash, eventHash = secondHash }
+        }
+    }));
+    Check(CustodyExportVerifier.CompareHistory(custodyDoc.RootElement, extended.RootElement, custodyMaterial, out _) &&
+          !CustodyExportVerifier.CompareHistory(extended.RootElement, custodyDoc.RootElement, custodyMaterial, out _) &&
+          !CustodyExportVerifier.CompareHistory(custodyDoc.RootElement, extended.RootElement, Guid.NewGuid(), out _),
+        "Custody history comparison verifies prefix, ordering and material identity");
+    var earlierWithOperation = System.Text.Json.Nodes.JsonNode.Parse(custodyDoc.RootElement.GetRawText())!;
+    var laterWithOperation = System.Text.Json.Nodes.JsonNode.Parse(extended.RootElement.GetRawText())!;
+    var custodyOperation = Guid.NewGuid();
+    earlierWithOperation["operationId"] = custodyOperation;
+    laterWithOperation["operationId"] = custodyOperation;
+    using var earlierOperationDoc = JsonDocument.Parse(earlierWithOperation.ToJsonString());
+    using var laterOperationDoc = JsonDocument.Parse(laterWithOperation.ToJsonString());
+    Check(CustodyExportVerifier.CompareHistory(earlierOperationDoc.RootElement, laterOperationDoc.RootElement, custodyMaterial, out _) &&
+          !CustodyExportVerifier.CompareHistory(custodyDoc.RootElement, laterOperationDoc.RootElement, custodyMaterial, out _),
+        "Custody history comparison checks operation metadata");
+    laterWithOperation["operationId"] = Guid.NewGuid();
+    using var differentOperationDoc = JsonDocument.Parse(laterWithOperation.ToJsonString());
+    Check(!CustodyExportVerifier.CompareHistory(earlierOperationDoc.RootElement, differentOperationDoc.RootElement, custodyMaterial, out _),
+        "Custody history comparison rejects different operations");
+    var receiptJson = CustodyHistoryReceipt.Create(custodyDoc.RootElement, extended.RootElement, custodyMaterial, DateTimeOffset.UtcNow);
+    using var receiptDoc = JsonDocument.Parse(receiptJson);
+    Check(CustodyHistoryReceipt.Verify(receiptDoc.RootElement, custodyDoc.RootElement, extended.RootElement, custodyMaterial) &&
+          !CustodyHistoryReceipt.Verify(receiptDoc.RootElement, extended.RootElement, custodyDoc.RootElement, custodyMaterial),
+        "Custody comparison receipt binds both ordered exports");
+    var alteredReceipt = System.Text.Json.Nodes.JsonNode.Parse(receiptJson)!;
+    alteredReceipt["later"]!["count"] = 999;
+    using var alteredDoc = JsonDocument.Parse(alteredReceipt.ToJsonString());
+    Check(!CustodyHistoryReceipt.Verify(alteredDoc.RootElement, custodyDoc.RootElement, extended.RootElement, custodyMaterial),
+        "Custody comparison receipt rejects changed counts");
+}
+
+var snapshotOperation = Guid.NewGuid();
+var snapshotAsset = Guid.NewGuid();
+var snapshotJson = JsonSerializer.Serialize(new VulnerabilitySnapshotFile.Snapshot(1, snapshotOperation, snapshotAsset, "cpe:test", DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(Array.Empty<object>())));
+Check(VulnerabilitySnapshotFile.Read(Encoding.UTF8.GetBytes(snapshotJson), snapshotOperation, snapshotAsset, "cpe:test").Version == 1, "Valid vulnerability snapshot imports");
+var snapshotQuote = (char)34;
+var ambiguousSnapshot = snapshotJson.Replace($"{snapshotQuote}Version{snapshotQuote}:1", $"{snapshotQuote}Version{snapshotQuote}:1,{snapshotQuote}version{snapshotQuote}:2", StringComparison.Ordinal);
+try
+{
+    VulnerabilitySnapshotFile.Read(Encoding.UTF8.GetBytes(ambiguousSnapshot), snapshotOperation, snapshotAsset, "cpe:test");
+    throw new InvalidOperationException("Duplicate snapshot field accepted.");
+}
+catch (InvalidDataException) { }
+var integrityFixture = Encoding.UTF8.GetBytes("forensic fixture");
+var integrityHash = Convert.ToHexString(SHA256.HashData(integrityFixture));
+using (var bounded = new MemoryStream(integrityFixture))
+{
+    var exact = await ForensicIntegrityComparison.CompareAsync(bounded, integrityHash, maximumBytes: integrityFixture.Length);
+    Check(exact.Matches, "Integrity comparison accepts exact remaining budget");
+    bounded.Position = 0;
+    try { await ForensicIntegrityComparison.CompareAsync(bounded, integrityHash, maximumBytes: integrityFixture.Length - 1); throw new Exception("Budget exceeded."); }
+    catch (InvalidDataException) { }
+}
+var forensicBatchResults = await ForensicIntegrityBatch.CompareAsync([
+    new("match.txt", integrityHash, () => Task.FromResult<Stream>(new MemoryStream(integrityFixture))),
+    new("different.txt", new string('0', 64), () => Task.FromResult<Stream>(new MemoryStream(integrityFixture))),
+    new("invalid.txt", "invalid", () => throw new InvalidOperationException("Invalid reference must be rejected before opening.")),
+    new("oversize.txt", integrityHash, () => Task.FromException<Stream>(new InvalidDataException("Fixture failure.")))
+]);
+Check(forensicBatchResults.Count == 4 && forensicBatchResults[0].Comparison?.Matches == true &&
+      forensicBatchResults[1].Comparison?.Matches == false && forensicBatchResults[2].Error is not null && forensicBatchResults[3].Error is not null,
+    "Forensic batch preserves per-file matches, mismatches and errors");
+var batchJsonBytes = Encoding.UTF8.GetBytes(ForensicIntegrityBatch.Export(forensicBatchResults, DateTimeOffset.UnixEpoch));
+var parsedBatch = ForensicIntegrityBatch.Parse(batchJsonBytes);
+Check(parsedBatch.Records.Count == 4 && parsedBatch.Records[0].Comparison?.Matches == true &&
+      parsedBatch.Records[2].Error == "comparison_failed", "Batch integrity report round trips");
+var rechecks = await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, [
+    new("match.txt", "", () => Task.FromResult<Stream>(new MemoryStream(integrityFixture))),
+    new("different.txt", "", () => Task.FromResult<Stream>(new MemoryStream(new byte[] { 1 })))
+]);
+Check(rechecks[0].Status == "matches_report" && rechecks[1].Status == "differs_from_report" &&
+      rechecks[2].Status == "no_recorded_hash", "Rechecking files detects changes and missing hashes");
+var recheckReportHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(batchJsonBytes));
+using (var recheckExport = System.Text.Json.JsonDocument.Parse(ForensicIntegrityBatch.ExportRecheck(rechecks, recheckReportHash, DateTimeOffset.UnixEpoch)))
+{
+    Check(recheckExport.RootElement.GetProperty("sourceReportSha256").GetString() == recheckReportHash &&
+          recheckExport.RootElement.GetProperty("records")[0].GetProperty("status").GetString() == "matches_report" &&
+          recheckExport.RootElement.GetProperty("records")[0].GetProperty("recordedSha256").GetString() == integrityHash &&
+          recheckExport.RootElement.GetProperty("records")[0].GetProperty("observedSha256").GetString() == integrityHash &&
+          recheckExport.RootElement.GetProperty("records")[1].GetProperty("observedBytes").GetInt64() == 1,
+        "Recheck export binds results to the supplied report hash");
+}
+var recheckBytes = Encoding.UTF8.GetBytes(ForensicIntegrityBatch.ExportRecheck(rechecks, recheckReportHash, DateTimeOffset.UnixEpoch));
+var importedRecheck = ForensicIntegrityBatch.ParseRecheck(recheckBytes);
+try
+{
+    var altered = Encoding.UTF8.GetString(recheckBytes).Replace("Unsigned comparison with the supplied report.", "Altered limitation.");
+    ForensicIntegrityBatch.ParseRecheck(Encoding.UTF8.GetBytes(altered));
+    throw new Exception("Altered recheck accepted.");
+}
+catch (ArgumentException) { }
+
+Check(importedRecheck.SourceReportSha256 == recheckReportHash &&
+      importedRecheck.Records[0].ObservedSha256 == integrityHash && importedRecheck.Records[1].Status == "differs_from_report",
+    "Forensic recheck report round trips with recorded and observed hashes");
+try
+{
+    ForensicIntegrityBatch.ParseRecheck(Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(recheckBytes)
+        .Replace("\"status\":", "\"status\":\"matches_report\",\"status\":")));
+    throw new Exception("Duplicate recheck fields accepted.");
+}
+catch (ArgumentException) { }
+try
+{
+    ForensicIntegrityBatch.ExportRecheck([new("file.txt", "unknown")], recheckReportHash, DateTimeOffset.UnixEpoch);
+    throw new Exception("Invalid recheck status accepted.");
+}
+catch (ArgumentException) { }
+try
+{
+    ForensicIntegrityBatch.ExportRecheck([new("file.txt", "file_missing")], recheckReportHash, DateTimeOffset.UnixEpoch);
+    throw new Exception("Missing recorded hash accepted for a missing file.");
+}
+catch (ArgumentException) { }
+try
+{
+    ForensicIntegrityBatch.ExportRecheck([new("file.txt", "differs_from_report")
+        { RecordedSha256 = integrityHash, ObservedSha256 = integrityHash.ToLowerInvariant(), ObservedBytes = 1 }],
+        recheckReportHash, DateTimeOffset.UnixEpoch);
+    throw new Exception("Contradictory integrity status accepted.");
+}
+catch (ArgumentException) { }
+try
+{
+    ForensicIntegrityBatch.ExportRecheck([new("file.txt", "not_in_report") { RecordedSha256 = integrityHash }], recheckReportHash, DateTimeOffset.UnixEpoch);
+    throw new Exception("Recorded hash accepted for an unreported file.");
+}
+catch (ArgumentException) { }
+var missingRechecks = await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, []);
+Check(missingRechecks[0].Status == "file_missing", "Rechecking reports unselected files");
+var extraRechecks = await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, [
+    new("unexpected.txt", "", () => throw new Exception("Unrecorded files must not be opened"))
+]);
+Check(extraRechecks.Last() == new ForensicIntegrityBatch.RecheckResult("unexpected.txt", "not_in_report"),
+    "Rechecking identifies selected files absent from the report without reading them");
+try
+{
+    await ForensicIntegrityBatch.RecheckAsync(parsedBatch.Records, [
+        new("../match.txt", "", () => Task.FromResult<Stream>(new MemoryStream(integrityFixture)))
+    ]);
+    throw new Exception("Path in recheck selection accepted");
+}
+catch (ArgumentException) { }
+var tamperedBatch = Encoding.UTF8.GetString(batchJsonBytes).Replace("\"matches\": true", "\"matches\": false");
+try { ForensicIntegrityBatch.Parse(Encoding.UTF8.GetBytes(tamperedBatch)); throw new Exception("Tampered report accepted."); }
+catch (ArgumentException) { }
+var duplicateBatch = Encoding.UTF8.GetString(batchJsonBytes).Replace("\"format\":", "\"format\":\"duplicate\", \"format\":");
+try { ForensicIntegrityBatch.Parse(Encoding.UTF8.GetBytes(duplicateBatch)); throw new Exception("Duplicate field accepted."); }
+catch (ArgumentException) { }
+using (var batchExport = System.Text.Json.JsonDocument.Parse(ForensicIntegrityBatch.Export(forensicBatchResults, DateTimeOffset.UnixEpoch)))
+{
+    var records = batchExport.RootElement.GetProperty("records");
+    Check(records.GetArrayLength() == 4 && records[0].GetProperty("matches").GetBoolean() &&
+          !records[1].GetProperty("matches").GetBoolean() &&
+          records[2].GetProperty("error").GetString() == "comparison_failed",
+        "Batch export preserves comparisons and omits raw exception messages");
+}
+try
+{
+    await ForensicIntegrityBatch.CompareAsync([
+        new("a", integrityHash, () => Task.FromResult<Stream>(new MemoryStream())),
+        new("A", integrityHash, () => Task.FromResult<Stream>(new MemoryStream()))]);
+    throw new InvalidOperationException("Duplicate batch names accepted.");
+}
+catch (ArgumentException) { }
+using (var integrityStream = new MemoryStream(integrityFixture))
+{
+    var match = await ForensicIntegrityComparison.CompareAsync(integrityStream, integrityHash.ToLowerInvariant());
+    Check(match.Matches && match.BytesRead == integrityFixture.Length, "Forensics compares local SHA-256 with reference");
+    using (var manifest = System.Text.Json.JsonDocument.Parse(ForensicIntegrityManifest.Export("fixture.txt", match, DateTimeOffset.UnixEpoch)))
+    {
+        Check(manifest.RootElement.GetProperty("matches").GetBoolean() &&
+              manifest.RootElement.GetProperty("actualSha256").GetString() == integrityHash &&
+              manifest.RootElement.GetProperty("fileName").GetString() == "fixture.txt",
+            "Forensics exports a local unsigned integrity record");
+    }
+    try { ForensicIntegrityManifest.Export("../fixture.txt", match, DateTimeOffset.UnixEpoch); throw new InvalidOperationException("Path accepted."); }
+    catch (ArgumentException) { }
+    try { ForensicIntegrityManifest.Export("fixture.txt", match with { Matches = false }, DateTimeOffset.UnixEpoch); throw new InvalidOperationException("Inconsistent result accepted."); }
+    catch (ArgumentException) { }
+    using var cancelled = new CancellationTokenSource();
+    cancelled.Cancel();
+    try { await ForensicIntegrityComparison.CompareAsync(integrityStream, integrityHash, cancelled.Token); throw new InvalidOperationException("Cancellation ignored."); }
+    catch (OperationCanceledException) { }
+    integrityStream.Position = 0;
+    var mismatch = await ForensicIntegrityComparison.CompareAsync(integrityStream, new string('0', 64));
+    Check(!mismatch.Matches, "Forensics reports mismatched reference");
+    try { await ForensicIntegrityComparison.CompareAsync(integrityStream, "invalid"); throw new InvalidOperationException("Invalid hash accepted."); }
+    catch (ArgumentException) { }
+}
+var timelineFixture = Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-02T00:00:00Z","summary":"Second","detailsAndSourceReference":"source B"},{"eventTimeAsEntered":"2026-01-01T00:00:00Z","summary":"First","detailsAndSourceReference":"source A"}]}""");
+try
+{
+    ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-01T00:00:00Z","summary":"A","Summary":"B","detailsAndSourceReference":"source"}]}"""));
+    throw new InvalidOperationException("Duplicate timeline property accepted.");
+}
+catch (ArgumentException) { }
+var timelineEvents = ForensicTimelineImport.Parse(timelineFixture);
+Check(timelineEvents.Count == 2 && timelineEvents[0].Summary == "First" && timelineEvents[0].Details == "source A", "Timeline import preserves sources and sorts event times");
+var offsetEvent = new ImportedTimelineEvent(DateTimeOffset.Parse("2026-01-01T10:00:00+05:30"), "offset", "source",
+    DateTimeOffset.Parse("2026-01-02T10:00:00-04:00"));
+var offsetRoundTrip = ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(
+    ForensicTimelineImport.Export([offsetEvent], DateTimeOffset.UnixEpoch))).Single();
+Check(offsetRoundTrip.EventTime.EqualsExact(offsetEvent.EventTime) &&
+      offsetRoundTrip.NoteSavedAtUtc == offsetEvent.NoteSavedAtUtc &&
+      offsetRoundTrip.NoteSavedAtUtc?.Offset == TimeSpan.Zero &&
+      ForensicTimelineImport.ExportCsv([offsetEvent]).Contains("2026-01-01T04:30:00", StringComparison.Ordinal),
+    "Forensic timeline preserves entered offset in JSON and exports UTC in CSV");
+var savedTimeline = new[] { new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "fixture", "source", DateTimeOffset.UnixEpoch.AddDays(1)) };
+Check(ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(ForensicTimelineImport.Export(savedTimeline, DateTimeOffset.UnixEpoch))).SequenceEqual(savedTimeline),
+    "Forensic timeline preserves recorded note time separately from event time");
+Check(ForensicTimelineImport.NewEvents([timelineEvents[0], timelineEvents[0] with { Details = "different" },
+    timelineEvents[0] with { EventTime = timelineEvents[0].EventTime.ToOffset(TimeSpan.FromHours(2)), Details = "different" }],
+    [timelineEvents[0]]).Count == 1, "Timeline import skips exact duplicates and normalizes time zones");
+Check(ForensicTimelineImport.HasConflictingDetails(timelineEvents[0] with { Details = "different" }, timelineEvents) &&
+    !ForensicTimelineImport.HasConflictingDetails(timelineEvents[0], timelineEvents), "Timeline review flags differing details without flagging exact matches");
+var windowsEventXml = """
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Fixture"/><EventID>4625</EventID><TimeCreated SystemTime="2026-01-01T10:00:00Z"/><EventRecordID>42</EventRecordID></System><EventData><Data>private-content</Data></EventData></Event>
+""";
+var windowsEvents = ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes(windowsEventXml));
+Check(windowsEvents.Count == 1 && windowsEvents[0].Summary.Contains("4625") &&
+    !windowsEvents[0].Details.Contains("private-content"), "Windows event XML imports system metadata only");
+var enrichedWindowsXml = windowsEventXml.Replace("</System>", "<Channel>Security</Channel><Computer>lab.example</Computer><Level>2</Level></System>");
+var enrichedWindowsEvent = ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes(enrichedWindowsXml)).Single();
+Check(enrichedWindowsEvent.Details.Contains("Channel=Security") && enrichedWindowsEvent.Details.Contains("Computer=lab.example") &&
+    enrichedWindowsEvent.Details.Contains("Level=2") && !enrichedWindowsEvent.Details.Contains("private-content"),
+    "Windows event XML retains channel, computer and level without event payload");
+bool invalidLevelRejected = false;
+try { ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes(enrichedWindowsXml.Replace("<Level>2</Level>", "<Level>invalid</Level>"))); }
+catch (ArgumentException) { invalidLevelRejected = true; }
+Check(invalidLevelRejected, "Windows event XML rejects invalid severity level");
+bool xmlDtdRejected = false;
+try { ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes("<!DOCTYPE Event [<!ENTITY x SYSTEM 'file:///invalid'>]>" + windowsEventXml)); }
+catch (ArgumentException) { xmlDtdRejected = true; }
+Check(xmlDtdRejected, "Windows event XML rejects DTDs");
+var csvEvents = new[] { new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "Event", "line 1, \"quoted\"\nline 2", DateTimeOffset.UnixEpoch) };
+var csvRoundTrip = ForensicTimelineImport.ParseCsv(Encoding.UTF8.GetBytes(ForensicTimelineImport.ExportCsv(csvEvents)));
+Check(csvRoundTrip.SequenceEqual(csvEvents), "Forensic CSV round trip preserves quoted multiline details and UTC timestamps");
+bool badCsvRejected = false;
+try { ForensicTimelineImport.ParseCsv(Encoding.UTF8.GetBytes("wrong,header\n")); }
+catch (ArgumentException) { badCsvRejected = true; }
+Check(badCsvRejected, "Forensic CSV rejects unknown headers");
+var timelineCsv = ForensicTimelineImport.ExportCsv([new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "=formula", "a, \"quoted\"", null)]);
+Check(timelineCsv.Contains("\"'=formula\"", StringComparison.Ordinal) && timelineCsv.Contains("\"a, \"\"quoted\"\"\"", StringComparison.Ordinal) &&
+    timelineCsv.StartsWith("event_time_utc,summary_escaped,details_and_source_escaped,note_saved_at_utc", StringComparison.Ordinal),
+    "Timeline CSV escapes fields and prevents spreadsheet formula evaluation");
+var formulaEvents = new[] { new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "=formula", "'original", null),
+    new ImportedTimelineEvent(DateTimeOffset.UnixEpoch.AddSeconds(1), "'literal", "  @formula", null) };
+Check(ForensicTimelineImport.ParseCsv(Encoding.UTF8.GetBytes(ForensicTimelineImport.ExportCsv(formulaEvents))).SequenceEqual(formulaEvents),
+    "Timeline CSV reverses spreadsheet escaping without changing original text");
+var ambiguousTimelineRejected = false;
+try
+{
+    ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"2026-01-01T10:00:00","summary":"x","detailsAndSourceReference":""}]}"""));
+}
+catch (ArgumentException) { ambiguousTimelineRejected = true; }
+Check(ambiguousTimelineRejected, "Forensic timeline rejects timestamps without explicit time zones");
+var reviewEvents = new[] {
+    new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "A", "source 1"),
+    new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "A", "source 1"),
+    new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "A", "source 2"),
+    new ImportedTimelineEvent(DateTimeOffset.UnixEpoch.AddHours(2), "B", "source 3") };
+var timelineReview = ForensicTimelineReview.Analyze(reviewEvents, TimeSpan.FromHours(1));
+Check(timelineReview.DuplicateCount == 1 && timelineReview.Conflicts.Count == 1 &&
+      timelineReview.Conflicts[0].Variants == 2 && timelineReview.Gaps.Single().Duration == TimeSpan.FromHours(2),
+    "Forensic timeline identifies duplicate entries, conflicting sources and gaps");
+var reviewExport = ForensicTimelineReviewExport.Create(reviewEvents, TimeSpan.FromHours(1), DateTimeOffset.UnixEpoch);
+Check(ForensicTimelineReviewExport.Verify(reviewExport, reviewEvents, TimeSpan.FromHours(1)) &&
+      !ForensicTimelineReviewExport.Verify(reviewExport, reviewEvents, TimeSpan.FromHours(3)) &&
+      !ForensicTimelineReviewExport.Verify(reviewExport.Replace("astatradon-timeline-review-v1", "modified"), reviewEvents, TimeSpan.FromHours(1)),
+    "Timeline review verifies exported findings against source events and gap");
+
+using (var reviewJson = JsonDocument.Parse(reviewExport))
+    Check(reviewJson.RootElement.GetProperty("DuplicateCount").GetInt32() == 1 &&
+          reviewJson.RootElement.GetProperty("conflicts").GetArrayLength() == 1 &&
+          reviewJson.RootElement.GetProperty("serializedTimelineSha256").GetString()?.Length == 64 &&
+          !reviewExport.Contains("source 1") && !reviewExport.Contains("source 2"),
+        "Timeline review export binds aggregate findings without source notes");
+var timelineExport = ForensicTimelineImport.Export(timelineEvents, DateTimeOffset.UnixEpoch);
+Check(ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes(timelineExport)).SequenceEqual(timelineEvents),
+    "Timeline export round trips event times, summaries and sources");
+try { ForensicTimelineImport.Export(Array.Empty<ImportedTimelineEvent>(), DateTimeOffset.UnixEpoch); throw new InvalidOperationException("Empty timeline exported."); }
+catch (ArgumentException) { }
+bool timelineRejected = false;
+try { ForensicTimelineImport.Parse(new byte[ForensicTimelineImport.MaximumBytes + 1]); } catch (ArgumentException) { timelineRejected = true; }
+Check(timelineRejected, "Timeline import rejects oversized input");
+timelineRejected = false;
+try { ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes("""{"format":"other","events":[]}""")); } catch (ArgumentException) { timelineRejected = true; }
+Check(timelineRejected, "Timeline import rejects unknown formats");
+timelineRejected = false;
+try { ForensicTimelineImport.Parse(Encoding.UTF8.GetBytes("""{"format":"astatradon-local-forensic-timeline-v1","events":[{"eventTimeAsEntered":"invalid","summary":"x","detailsAndSourceReference":""}]}""")); } catch (ArgumentException) { timelineRejected = true; }
+Check(timelineRejected, "Timeline import rejects invalid timestamps");
+
+var vaultFixture = Encoding.UTF8.GetBytes("Black Vault backup test");
+var vaultDigest = Convert.ToHexString(SHA256.HashData(vaultFixture));
+var vaultOperation = Guid.NewGuid();
+var vaultMaterial = Guid.NewGuid();
+var vaultBackup = BlackVaultBackup.Create(vaultOperation, vaultMaterial, "fixture.txt", vaultFixture, vaultDigest, "long test password");
+try { BlackVaultBackup.Open(vaultBackup, "short"); throw new InvalidOperationException("Short backup password accepted."); }
+catch (ArgumentException) { }
+foreach (var unsafeName in new[] { "../fixture.txt", "folder\\fixture.txt", "C:fixture.txt", "bad?.txt", "..", "trailing.", "CON.txt", "lpt1.log", "COM¹.dat", "NUL", "CONOUT$" })
+{
+    bool rejectedName = false;
+    try { BlackVaultBackup.Create(vaultOperation, vaultMaterial, unsafeName, vaultFixture, vaultDigest, "long test password"); }
+    catch (ArgumentException) { rejectedName = true; }
+    Check(rejectedName, "Black Vault rejects unsafe backup filename");
+}
+using (var backupStream = new MemoryStream(vaultBackup))
+{
+    var streamed = await BlackVaultBackup.OpenAsync(backupStream, "long test password");
+    Check(streamed.Operation == vaultOperation && streamed.Material == vaultMaterial && streamed.Content.SequenceEqual(vaultFixture),
+        "Black Vault bounded stream restores verified content");
+    CryptographicOperations.ZeroMemory(streamed.Content);
+}
+using (var unreadBackup = new MemoryStream(vaultBackup))
+{
+    try { await BlackVaultBackup.OpenAsync(unreadBackup, "short"); throw new InvalidOperationException("Short stream password accepted."); }
+    catch (ArgumentException) { }
+    Check(unreadBackup.Position == 0, "Invalid password rejected before reading backup");
+    using var cancelledBackup = new CancellationTokenSource();
+    cancelledBackup.Cancel();
+    try { await BlackVaultBackup.OpenAsync(unreadBackup, "long test password", cancelledBackup.Token); throw new InvalidOperationException("Cancelled import accepted."); }
+    catch (OperationCanceledException) { }
+    Check(unreadBackup.Position == 0, "Cancelled import does not read backup");
+}
+using (var oversizedBackup = new MemoryStream(new byte[BlackVaultBackup.MaximumArchiveBytes + 1]))
+{
+    try { await BlackVaultBackup.OpenAsync(oversizedBackup, "long test password"); throw new InvalidOperationException("Oversized backup accepted."); }
+    catch (InvalidDataException) { }
+}
+var duplicateVaultEnvelope = Encoding.UTF8.GetString(vaultBackup).Replace("\"Version\":1", "\"Version\":1,\"version\":1", StringComparison.Ordinal);
+Check(duplicateVaultEnvelope != Encoding.UTF8.GetString(vaultBackup), "Backup fixture includes version");
+try
+{
+    BlackVaultBackup.Open(Encoding.UTF8.GetBytes(duplicateVaultEnvelope), "long test password");
+    throw new InvalidOperationException("Duplicate backup fields accepted.");
+}
+catch (InvalidDataException) { }
+var extraVaultEnvelope = JsonNode.Parse(vaultBackup)!.AsObject();
+extraVaultEnvelope["unexpected"] = true;
+try
+{
+    BlackVaultBackup.Open(Encoding.UTF8.GetBytes(extraVaultEnvelope.ToJsonString()), "long test password");
+    throw new InvalidOperationException("Unexpected backup fields accepted.");
+}
+catch (InvalidDataException) { }
+using (var receipt = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new { materialId = vaultMaterial, sha256 = vaultDigest, bytes = vaultFixture.Length })))
+{
+    using var malformedReceipt = System.Text.Json.JsonDocument.Parse("""{"materialId":"00000000-0000-0000-0000-000000000001","sha256":"abc","bytes":"invalid"}""");
+    Check(!VaultRestoreReceipt.Matches(malformedReceipt.RootElement, vaultMaterial, null!, vaultFixture.Length) &&
+          !VaultRestoreReceipt.Matches(malformedReceipt.RootElement, vaultMaterial, vaultDigest, vaultFixture.Length),
+        "Vault restore rejects malformed receipt values");
+    Check(AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultMaterial, vaultDigest, vaultFixture.Length), "Vault restore receipt matches content");
+    Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, Guid.NewGuid(), vaultDigest, vaultFixture.Length), "Vault restore rejects wrong material receipt");
+    Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultMaterial, vaultDigest, vaultFixture.Length + 1), "Vault restore rejects wrong size receipt");
+}
+using (var firstAudit = new MemoryStream(vaultBackup))
+using (var duplicateAudit = new MemoryStream(vaultBackup))
+using (var invalidAudit = new MemoryStream(Encoding.UTF8.GetBytes("{}")))
+{
+    var audit = await AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryAudit.VerifyAsync(
+        [("first", firstAudit), ("duplicate", duplicateAudit), ("invalid", invalidAudit)], "long test password");
+    var report = AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Export(audit, DateTimeOffset.UnixEpoch);
+    using var reportJson = JsonDocument.Parse(report);
+    Check(reportJson.RootElement.GetProperty("Results").GetArrayLength() == 3, "Vault recovery report exports all checked archives");
+    var restoredReport = AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Read(report);
+    Check(AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Compare(restoredReport, audit).Count == 0,
+        "Vault recovery report round-trips and compares unchanged verified copies");
+    Check(AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Compare(restoredReport, []).Single().Change == "missing",
+        "Vault recovery comparison identifies missing verified copies");
+    Check(AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Compare(restoredReport, [audit[2]]).Single().Change == "unresolved",
+        "Failed archives prevent a definitive missing-copy conclusion");
+    var invalidReport = audit.ToArray();
+    invalidReport[0] = invalidReport[0] with { Status = "duplicate" };
+    try { AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Export(invalidReport, DateTimeOffset.UnixEpoch); throw new Exception("Invalid duplicate accepted."); }
+    catch (ArgumentException) { }
+    Check(audit.Count == 3 && audit[0].Status == "verified" && audit[0].Material == vaultMaterial &&
+          audit[1].Status == "duplicate" && audit[2].Status == "failed",
+        "Vault recovery audit verifies backups, detects duplicate identities and isolates invalid archives");
+}
+var conflictingContent = Encoding.UTF8.GetBytes("different evidence");
+var conflictingBackup = BlackVaultBackup.Create(vaultOperation, vaultMaterial, "evidence.txt", conflictingContent,
+    Convert.ToHexString(SHA256.HashData(conflictingContent)), "long test password");
+using (var originalCopy = new MemoryStream(vaultBackup))
+using (var conflictingCopy = new MemoryStream(conflictingBackup))
+{
+    var conflictingAudit = await BlackVaultRecoveryAudit.VerifyAsync(
+        [("original", originalCopy), ("conflicting", conflictingCopy)], "long test password");
+    Check(conflictingAudit[1].Status == "conflict", "Vault detects conflicting content under the same identity");
+    var conflictReport = BlackVaultRecoveryReport.Read(BlackVaultRecoveryReport.Export(conflictingAudit, DateTimeOffset.UtcNow));
+    try { BlackVaultRecoveryReport.Compare(conflictReport, conflictingAudit); throw new Exception("Conflict accepted."); }
+    catch (ArgumentException) { }
+}
+var vaultOpened = BlackVaultBackup.Open(vaultBackup, "long test password");
+Check(vaultOpened.Operation == vaultOperation && vaultOpened.Material == vaultMaterial && vaultOpened.Content.SequenceEqual(vaultFixture) && vaultOpened.Sha256 == vaultDigest, "Black Vault backup round-trips identity and verified content");
+CryptographicOperations.ZeroMemory(vaultOpened.Content);
+bool vaultRejected = false;
+try { BlackVaultBackup.Open(vaultBackup, "incorrect password"); } catch (CryptographicException) { vaultRejected = true; }
+Check(vaultRejected, "Black Vault backup rejects an incorrect password");
+vaultRejected = false;
+var damagedVaultBackup = vaultBackup.ToArray();
+var damagedEnvelope = JsonNode.Parse(damagedVaultBackup)!;
+var damagedCipher = Convert.FromBase64String(damagedEnvelope["Ciphertext"]!.GetValue<string>());
+damagedCipher[0] ^= 1;
+damagedEnvelope["Ciphertext"] = Convert.ToBase64String(damagedCipher);
+try { BlackVaultBackup.Open(Encoding.UTF8.GetBytes(damagedEnvelope.ToJsonString()), "long test password"); } catch (CryptographicException) { vaultRejected = true; }
+Check(vaultRejected, "Black Vault backup rejects modified ciphertext");
+
+}
 
 static async Task VerifyLocalStoreFixturesAsync()
 {
