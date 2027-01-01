@@ -1569,6 +1569,9 @@ System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsShortUdp.AsSpan(3
 var dnsOversizedUdp = dnsFrame.ToArray();
 System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsOversizedUdp.AsSpan(38, 2), 65535);
 var dnsResponse = dnsFrame.ToArray(); dnsResponse[44] |= 0x80;
+var mismatchedVersionDns = dnsFrame.ToArray(); mismatchedVersionDns[14] = 0x65;
+Check(PcapApplicationHeaderAnalyzer.Analyze(mismatchedVersionDns, 1) is null,
+    "Application metadata rejects IP version inconsistent with Ethernet type");
 var dnsMultiQuestion = dnsFrame.ToArray(); dnsMultiQuestion[47] = 2;
 var dnsWrongClass = dnsFrame.ToArray(); dnsWrongClass[^1] = 3;
 Check(PcapApplicationHeaderAnalyzer.Analyze(dnsFrame, 1) is { Kind: "DNS question" } &&

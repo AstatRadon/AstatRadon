@@ -21,7 +21,7 @@ public static class PcapApplicationHeaderAnalyzer
         int transportOffset;
         if (version == 4)
         {
-            if (frame.Length < networkOffset + 20) return null;
+            if (frame.Length < networkOffset + 20 || frame[networkOffset] >> 4 != 4) return null;
             var headerLength = (frame[networkOffset] & 15) * 4;
             if (headerLength < 20 || frame.Length < networkOffset + headerLength) return null;
             var totalLength = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(networkOffset + 2, 2));
@@ -33,7 +33,7 @@ public static class PcapApplicationHeaderAnalyzer
         }
         else
         {
-            if (frame.Length < networkOffset + 40) return null;
+            if (frame.Length < networkOffset + 40 || frame[networkOffset] >> 4 != 6) return null;
             var payloadLength = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(networkOffset + 4, 2));
             if (payloadLength == 0) return null;
             frame = frame[..Math.Min(frame.Length, networkOffset + 40 + payloadLength)];
