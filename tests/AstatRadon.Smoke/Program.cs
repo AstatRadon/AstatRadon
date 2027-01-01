@@ -1666,6 +1666,14 @@ Check(reordered.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value:
     "Offline TCP assembly handles bounded reordering and rejects conflicting pending segments");
 var splitTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, splitFrame2)));
 var splitTcpPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([splitFrame1, splitFrame2])));
+var ngFirst = BuildPcapNg(splitFrame1);
+var ngSecond = BuildPcapNg(splitFrame2);
+var otherInterfacePacket = ngSecond[48..].ToArray();
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(otherInterfacePacket.AsSpan(8, 4), 1);
+var separateInterfaces = ngFirst.Concat(ngFirst[28..48]).Concat(otherInterfacePacket).ToArray();
+var separatedReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(separateInterfaces));
+Check(separatedReport.ApplicationMetadata.Count == 0 && splitTcpPcapNgReport.ApplicationMetadata.Any(x => x.Kind == "HTTP request"),
+    "PCAP-NG never joins TCP segments across capture interfaces");
 var retransmittedTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, splitFrame1, splitFrame2)));
 var overlappingFrame = BuildEthernetTcpFrame(splitRequest[15..], 80, 90_015);
 var conflictingBytes = splitRequest[15..].ToArray(); conflictingBytes[0] ^= 0x01;
