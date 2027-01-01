@@ -735,7 +735,7 @@ internal static class ServerChecks
             "app.MapGet(\"/intel/epss\"",
             "api.first.org/data/v1/epss?cve=",
             "^CVE-\\d{4}-\\d{4,}$",
-            "o.status='active' AND EXISTS(SELECT 1 FROM regexp_split_to_table(o.authorized_scope,E'[,;\\\\n]+') AS scope_entries(scope_entry) WHERE lower(trim(scope_entry))=lower($6))",
+            "o.status='active' AND EXISTS(SELECT 1 FROM regexp_split_to_table(o.authorized_scope,'[,;' || chr(10) || chr(13) || ']+') AS scope_entries(scope_entry) WHERE lower(trim(scope_entry))=lower($6))",
             "surface_asset_added",
             "material.review_status='pending' AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members lead",
             "approval_required",
