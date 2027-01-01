@@ -5522,6 +5522,13 @@ finally
     try { _ = usage.AssessBackupSet([usageExport.RootElement, usageExport.RootElement]); }
     catch (InvalidDataException) { duplicateBackupRejected = true; }
     Check(duplicateBackupRejected, "Black Vault rejects duplicate backup inventory exports");
+    var missingBackupTime = System.Text.Json.Nodes.JsonNode.Parse(usage.Export(DateTimeOffset.UnixEpoch))!;
+    missingBackupTime.AsObject().Remove("observedAtUtc");
+    using var missingBackupTimeJson = JsonDocument.Parse(missingBackupTime.ToJsonString());
+    bool missingBackupTimeRejected = false;
+    try { _ = usage.AssessBackupSet([missingBackupTimeJson.RootElement]); }
+    catch (InvalidDataException) { missingBackupTimeRejected = true; }
+    Check(missingBackupTimeRejected, "Black Vault requires a UTC observation time for backup inventories");
     var changedInventory = new VaultKeyUsage("next", [new("next", true, true, 1), new("new", true, false, 1)]);
     using var changedExport = System.Text.Json.JsonDocument.Parse(changedInventory.Export(DateTimeOffset.UnixEpoch.AddDays(1)));
     var countChanges = VaultKeyUsage.CompareInventories(usageExport.RootElement, changedExport.RootElement);

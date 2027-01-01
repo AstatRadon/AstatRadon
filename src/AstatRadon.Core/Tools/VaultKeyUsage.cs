@@ -22,6 +22,9 @@ public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEnt
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("format", out var format) ||
                 format.ValueKind != JsonValueKind.String || format.GetString() != "astatradon-black-vault-key-usage-v1")
                 throw new InvalidDataException("Ожидается экспорт сводки ключей Black Vault.");
+            if (!root.TryGetProperty("observedAtUtc", out var observed) || observed.ValueKind != JsonValueKind.String ||
+                !observed.TryGetDateTimeOffset(out var observedAt) || observedAt == default || observedAt.Offset != TimeSpan.Zero)
+                throw new InvalidDataException("Сводка резервной копии должна содержать время UTC.");
             // Reformatting an identical export must not inflate backup coverage.
             var normalized = JsonSerializer.Serialize(root);
             var fingerprint = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(normalized)));
