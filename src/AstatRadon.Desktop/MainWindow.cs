@@ -3282,6 +3282,22 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Ошибка экспорта TShark: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("TShark в расследование", async () =>
+        {
+            if (latestTsharkSummary is not { } summary || latestTsharkHash is not { } hash)
+            { status.Text = "Сначала импортируйте TSV TShark."; return; }
+            try
+            {
+                var title = await Prompt("Название заметки расследования", "TShark · сводка протоколов");
+                if (string.IsNullOrWhiteSpace(title)) return;
+                var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+                await store.SaveNoteAsync(new Note(Guid.NewGuid().ToString("N"), title.Trim(),
+                    "TShark · локальная сводка. Происхождение TSV не подтверждено.\n\n" + TsharkMetadataImport.ExportSummary(summary, hash),
+                    false, false, DateTimeOffset.UtcNow, "Note", "Open", "Normal", "TShark"));
+                status.Text = "Сводка сохранена в локальных расследованиях. Адреса и пакеты не включены.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось сохранить сводку: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Копировать результат", () =>
         {
             if (string.IsNullOrWhiteSpace(output.Text)) { status.Text = "Пока нет результата для копирования."; return; }

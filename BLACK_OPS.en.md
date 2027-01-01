@@ -153,3 +153,6 @@ TShark import accepts UTF-8 with or without BOM and rejects invalid encoding. De
 
 
 TShark summaries can be exported as local JSON with the TSV SHA-256, timestamps and protocol counts. Addresses and packet payloads are excluded.
+
+
+TShark summaries can be saved as local investigation notes with the TSV hash. Addresses and packets are excluded.
