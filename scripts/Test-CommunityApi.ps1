@@ -1255,6 +1255,13 @@ END $$;
     Assert-Status $foreignLink 400 'Messages reject material from another operation'
     $reviewedCustody=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/custody") -SkipCertificateCheck -Headers $otherHeaders
     if($reviewedCustody.verified -ne $true -or @($reviewedCustody.events).Count -ne 13 -or $reviewedCustody.events[12].action -ne 'accepted'){throw 'BLACK OPS review did not extend a verifiable custody chain after attachment re-encryption and access.'}
+    Invoke-Sql "UPDATE astatradon.black_ops_operation_materials SET reviewed_by=submitted_by WHERE id='$materialId';"
+    try {
+        $selfReviewedTransfer=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/transfer") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{destinationOperation=$secondOperationId;reason='Reject non-independent source review';includeAttachment=$false}|ConvertTo-Json -Compress)
+        Assert-Status $selfReviewedTransfer 409 'Transfer rejects a legacy self-reviewed source'
+    } finally {
+        Invoke-Sql "UPDATE astatradon.black_ops_operation_materials SET reviewed_by='$otherFixtureId' WHERE id='$materialId';"
+    }
     $transferFixture=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/transfer") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{destinationOperation=$secondOperationId;reason='Verify outgoing transfer history fixture';includeAttachment=$true}|ConvertTo-Json -Compress)
     Assert-Status $transferFixture 201 'Transfer accepted fixture with attachment'
     $destinationMaterialId=[string]($transferFixture.Content|ConvertFrom-Json).id

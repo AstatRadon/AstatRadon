@@ -3872,6 +3872,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
         SELECT $1,$2,title,source_label,source_reference,summary,confidence,classification,sha256,$3
         FROM astatradon.black_ops_operation_materials
         WHERE id=$4 AND operation=$5 AND review_status='accepted'
+          AND reviewed_by IS NOT NULL AND reviewed_by<>submitted_by
         ON CONFLICT DO NOTHING
         """, connection, transaction)) {
         Add(insert, destination, request.DestinationOperation, actor.Value, materialId, operationId);
