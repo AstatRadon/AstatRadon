@@ -3305,10 +3305,11 @@ public sealed class MainWindow : Window
                 }
                 var preview = new ContentDialog
                 {
+                    RequestedTheme = ElementTheme.Dark,
                     XamlRoot = Content.XamlRoot,
                     Title = "Сохранённый результат",
                     CloseButtonText = "Закрыть",
-                    Content = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+                    Content = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
                         MaxHeight = 450, Text = $"{archive.OperationId}\n{archive.StartedAtUtc:O} — {archive.CompletedAtUtc:O}\n" +
                         $"Ввод: {archive.SubmittedTextCharacters} · результат: {archive.ResultCharacters}\n" +
                         details.ToString() + "Файл не подписан. Подлинность не подтверждена.\n\n" + archive.Result }
@@ -9727,7 +9728,7 @@ try {
                                     var checkedAt = s.TryGetProperty("lastCheckedAt", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
                                     return $"{s.GetProperty("domain").GetString()} · {s.GetProperty("type").GetString()} · {(s.GetProperty("enabled").GetBoolean() ? "включён" : "остановлен")} · {result ?? "ожидает"} · {checkedAt ?? "—"}";
                                 }).ToArray();
-                                var list = new ComboBox { RequestedTheme = ElementTheme.Dark, ItemsSource = labels, SelectedIndex = 0, MinWidth = 280 };
+                                var list = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), ItemsSource = labels, SelectedIndex = 0, MinWidth = 280 };
                                 var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Расписания SHADOW", Content = list,
                                     PrimaryButtonText = "Остановить выбранное", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
                                 if (await dialog.ShowAsync() == ContentDialogResult.Primary && list.SelectedIndex >= 0)
