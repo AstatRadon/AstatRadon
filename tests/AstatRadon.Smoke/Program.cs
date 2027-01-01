@@ -5826,6 +5826,14 @@ try
     }
     var legacyBackupPath = Path.Combine(directory.FullName, "legacy-backup.sqlite");
     File.Copy(legacyPath, legacyBackupPath);
+    await new LocalStore(legacyBackupPath, readOnly: true).CheckIntegrityAsync();
+    var corruptPath = Path.Combine(directory.FullName, "corrupt.sqlite");
+    File.WriteAllBytes(corruptPath, new byte[4096]);
+    bool corruptRejected = false;
+    try { await new LocalStore(corruptPath, readOnly: true).CheckIntegrityAsync(); }
+    catch (InvalidDataException) { corruptRejected = true; }
+    catch (Microsoft.Data.Sqlite.SqliteException) { corruptRejected = true; }
+    Check(corruptRejected, "Integrity check rejects corrupt database");
     var legacyReadOnly = new LocalStore(legacyBackupPath, readOnly: true);
     Check((await legacyReadOnly.SearchNotesAsync()).Single() is { Id: "legacy", Kind: "Note", Status: "Open", Priority: "Normal", Tags: "" }, "Legacy snapshots can be inspected without migration");
     using (var legacyCheck = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={legacyBackupPath};Mode=ReadOnly;Pooling=False"))

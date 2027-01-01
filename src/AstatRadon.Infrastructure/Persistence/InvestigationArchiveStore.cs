@@ -159,6 +159,7 @@ public static partial class InvestigationArchiveStore
                     throw new InvalidDataException("SHA-256 базы не совпадает с манифестом.");
             }
             var sourceStore = new LocalStore(databasePath, readOnly: true);
+            await sourceStore.CheckIntegrityAsync();
             var sourceNotes = await sourceStore.SearchNotesAsync();
             var notesById = sourceNotes.ToDictionary(note => note.Id, StringComparer.Ordinal);
             if (manifest.Evidence.Any(item => item is null || string.IsNullOrWhiteSpace(item.NoteId) ||

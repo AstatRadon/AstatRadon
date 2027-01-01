@@ -122,6 +122,18 @@ public sealed class LocalStore(string path, bool readOnly = false)
 		});
 	}
 
+	public Task CheckIntegrityAsync()
+	{
+		return WithConnection(db =>
+		{
+			using var command = db.CreateCommand();
+			command.CommandText = "PRAGMA integrity_check";
+			if (command.ExecuteScalar() as string != "ok")
+				throw new InvalidDataException("Резервная копия базы повреждена.");
+			return true;
+		});
+	}
+
 	public Task<List<Note>> SearchNotesAsync(string search = "")
 	{
 		return WithConnection((SqliteConnection db) =>
