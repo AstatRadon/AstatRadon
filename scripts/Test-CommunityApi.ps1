@@ -2151,7 +2151,7 @@ END
         $brokenCustodyFinal=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'closed' 'Verify final material custody before closure')
         Assert-Status $brokenCustodyFinal 409 'Closure rejects a cited material with a damaged custody history'
     } finally {
-        Invoke-Sql "UPDATE astatradon.black_ops_material_custody SET detail='$($initialCustody[0].detail.Replace("'","''"))' WHERE material='$materialId' AND sequence_no=1;"
+        Invoke-Sql "UPDATE astatradon.black_ops_material_custody SET detail='$($initialCustody.events[0].detail.Replace("'","''"))' WHERE material='$materialId' AND sequence_no=1;"
     }
     $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
     $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'closed' 'Complete the integration transition')
