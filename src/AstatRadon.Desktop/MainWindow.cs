@@ -3291,6 +3291,26 @@ public sealed class MainWindow : Window
             baselineTsharkHash = null;
             status.Text = "Эталон TShark сброшен.";
         }));
+        resultActions.Children.Add(Button("Проверить сравнение TShark…", async () =>
+        {
+            if (baselineTsharkSummary is not { } baseline || baselineTsharkHash is not { } baselineHash ||
+                latestTsharkSummary is not { } current || latestTsharkHash is not { } currentHash)
+            { status.Text = "Сначала задайте эталон и импортируйте текущий TSV."; return; }
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSingleFileAsync();
+                if (file is null) return;
+                var bytes = await ReadLocalFileBoundedAsync(file.Path, 262144, CancellationToken.None);
+                var json = new System.Text.UTF8Encoding(false, true).GetString(bytes);
+                bool matches = TsharkMetadataImport.VerifyComparison(json, baseline, baselineHash, current, currentHash);
+                status.Text = matches ? "Сравнение совпадает с обоими выбранными TSV. Авторство отчёта не подтверждено." :
+                    "Сравнение не совпадает с выбранными TSV.";
+            }
+            catch (Exception ex) { status.Text = "Ошибка проверки сравнения: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Экспорт сравнения TShark…", async () =>
         {
             if (baselineTsharkSummary is not { } baseline || baselineTsharkHash is not { } baselineHash ||

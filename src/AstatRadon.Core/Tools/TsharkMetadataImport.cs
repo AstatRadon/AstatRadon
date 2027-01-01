@@ -64,6 +64,23 @@ public static class TsharkMetadataImport
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
 
+    /// <summary>Checks an exported comparison against both locally analyzed inputs.</summary>
+    public static bool VerifyComparison(string json, Summary baseline, string baselineSha256, Summary current, string currentSha256)
+    {
+        if (json is null || Encoding.UTF8.GetByteCount(json) > 262144) return false;
+        try
+        {
+            var expected = ExportComparison(baseline, baselineSha256, current, currentSha256);
+            var actualNode = System.Text.Json.Nodes.JsonNode.Parse(json);
+            var expectedNode = System.Text.Json.Nodes.JsonNode.Parse(expected);
+            return System.Text.Json.Nodes.JsonNode.DeepEquals(actualNode, expectedNode);
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     public static Summary AnalyzeUtf8(byte[] bytes, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(bytes);

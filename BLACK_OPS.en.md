@@ -162,3 +162,6 @@ Desktop compares protocol counts across two TShark TSV summaries during the curr
 
 
 TShark comparisons export JSON with both source hashes, row counts and protocol changes.
+
+
+Exported TShark comparisons can be checked against both current summaries and TSV hashes. This does not authenticate authorship.

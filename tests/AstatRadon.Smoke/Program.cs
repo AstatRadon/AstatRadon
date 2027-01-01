@@ -579,6 +579,10 @@ var tsharkExport = TsharkMetadataImport.ExportSummary(tsharkNames, new string('a
 var tsharkChanges = TsharkMetadataImport.Compare(tsharkNames, TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"));
 var tsharkComparisonJson = TsharkMetadataImport.ExportComparison(tsharkNames, new string('a', 64),
     TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"), new string('b', 64));
+Check(TsharkMetadataImport.VerifyComparison(tsharkComparisonJson, tsharkNames, new string('a', 64),
+    TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"), new string('b', 64)) &&
+    !TsharkMetadataImport.VerifyComparison(tsharkComparisonJson, tsharkNames, new string('c', 64),
+        TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"), new string('b', 64)), "TShark comparison verifies both source hashes");
 using (var comparisonDoc = System.Text.Json.JsonDocument.Parse(tsharkComparisonJson))
 {
     Check(comparisonDoc.RootElement.GetProperty("baselineSha256").GetString() == new string('A', 64) &&
