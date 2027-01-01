@@ -32,9 +32,16 @@ public static class NemesisFirewallScript
             if ($existing.Count -eq 0) { Write-Output 'Rule absent.'; return }
             $rule = $existing[0]
             $addresses = @($rule | Get-NetFirewallAddressFilter -ErrorAction Stop)
+            $remote = if ($addresses.Count -eq 1 -and @($addresses[0].RemoteAddress).Count -eq 1) {
+                [string]$addresses[0].RemoteAddress[0]
+            } else { '' }
+            $hostPrefix = if ($address.Contains(':')) { '/128' } else { '/32' }
+            if ($remote.EndsWith($hostPrefix)) { $remote = $remote.Substring(0, $remote.Length - $hostPrefix.Length) }
+            $parsed = $null
+            $validAddress = [System.Net.IPAddress]::TryParse($remote, [ref]$parsed)
             if ($rule.Direction -ne 'Outbound' -or $rule.Action -ne 'Block' -or
                 $addresses.Count -ne 1 -or @($addresses[0].RemoteAddress).Count -ne 1 -or
-                ([System.Net.IPAddress]::Parse($addresses[0].RemoteAddress[0])).ToString() -ne $address) {
+                -not $validAddress -or $parsed.ToString() -ne $address) {
                 throw 'Rule settings changed; inspect manually before removal.'
             }
             if ($PSCmdlet.ShouldProcess($name, 'Remove outbound firewall rule')) {
