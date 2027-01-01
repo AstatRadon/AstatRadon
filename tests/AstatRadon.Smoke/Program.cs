@@ -3678,6 +3678,7 @@ var firewallScript = NemesisFirewallScript.Create("192.0.2.10", Guid.Parse("1111
 Check(firewallScript.Contains("-RemoteAddress $address") && firewallScript.Contains("-Rollback") == false &&
       firewallScript.Contains("$Rollback") && firewallScript.Contains("ShouldProcess") &&
       firewallScript.Contains("Remove-NetFirewallRule"), "NEMESIS prepares reversible, reviewable firewall rules");
+Check(firewallScript.Contains("Get-NetFirewallAddressFilter") && firewallScript.Contains("Rule settings changed"), "NEMESIS rollback checks rule direction, action and destination");
 foreach (var invalidIp in new[] { "0.0.0.0", "::", "127.1", "192.0.2.1;exit", "192.0.2.0/24", "192.0.2.1:80", "fe80::1%4" })
 {
     bool rejected = false;

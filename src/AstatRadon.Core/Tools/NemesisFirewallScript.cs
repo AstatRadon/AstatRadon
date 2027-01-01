@@ -30,6 +30,13 @@ public static class NemesisFirewallScript
         if ($existing.Count -eq 1 -and $existing[0].Description -ne $marker) { throw 'Rule ownership mismatch.' }
         if ($Rollback) {
             if ($existing.Count -eq 0) { Write-Output 'Rule absent.'; return }
+            $rule = $existing[0]
+            $addresses = @($rule | Get-NetFirewallAddressFilter -ErrorAction Stop)
+            if ($rule.Direction -ne 'Outbound' -or $rule.Action -ne 'Block' -or
+                $addresses.Count -ne 1 -or @($addresses[0].RemoteAddress).Count -ne 1 -or
+                ([System.Net.IPAddress]::Parse($addresses[0].RemoteAddress[0])).ToString() -ne $address) {
+                throw 'Rule settings changed; inspect manually before removal.'
+            }
             if ($PSCmdlet.ShouldProcess($name, 'Remove outbound firewall rule')) {
                 $existing[0] | Remove-NetFirewallRule -ErrorAction Stop
             }
