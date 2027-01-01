@@ -835,3 +835,7 @@ Target Matrix загружает до 50 страниц сущностей и с
 ## ASTAT BLACK OPS — порядок страниц материалов
 
 Экспорт отчёта и выбор материалов комнаты проверяют порядок времени и ID на границах страниц. Добавлены проверки нарушения порядка.
+
+## Portable 6bba8de
+
+Локальные smoke-тесты и сборка portable Windows x64 прошли. Архив E:\AstatRadon-Verify-6bba8de\artifacts\portable-ci\AstatRadon-0.5.0-win-x64.zip, SHA-256 6ABA3C7FC8902DF4FCA6C22A60EEAA4A1EC820DD8317A726F93BD6204F461F75. Проверены структура и отсутствие закрытых файлов. GitHub Windows, PostgreSQL и portable проверки прошли. Production не изменялся.
