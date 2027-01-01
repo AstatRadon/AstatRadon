@@ -4781,3 +4781,5 @@ Desktop открывает экспортированный JSON после пр
 В шаблоне INTELLIGENCE → TRANSFER → REVIEW → BLACK OPS → FORENSICS → RESPONSE → REPORT этапы REVIEW, RESPONSE и REPORT требуют независимого одобрения.
 
 Локальный JPEG EXIF Inspector сохраняет смещения времени и доли секунды при отображении метаданных.
+
+SPECTRE отклоняет неизвестные типы канального уровня при разборе метаданных приложений. Core Release и отдельная проверка прошли.

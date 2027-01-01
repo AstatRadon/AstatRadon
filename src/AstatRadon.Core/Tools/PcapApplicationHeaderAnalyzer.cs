@@ -109,7 +109,7 @@ public static class PcapApplicationHeaderAnalyzer
             version = etherType switch { 0x0800 => 4, 0x86DD => 6, _ => 0 };
             return version != 0;
         }
-        if (frame.Length == 0) { version = 0; return false; }
+        if (linkType is not (101 or 12) || frame.Length == 0) { version = 0; return false; }
         version = frame[0] >> 4;
         return version is 4 or 6;
     }

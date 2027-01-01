@@ -1586,6 +1586,9 @@ Check(dnsReply is { Kind: "DNS response" } && dnsReply.Value.EndsWith("NOERROR",
     "DNS response metadata reports only the question and response code");
 var dnsTcpPayload = new byte[2 + dnsQuestionBytes.Length]; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dnsTcpPayload.AsSpan(0, 2), (ushort)dnsQuestionBytes.Length); dnsQuestionBytes.CopyTo(dnsTcpPayload, 2);
 var dnsTcpMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(dnsTcpPayload, 53), 1);
+Check(PcapApplicationHeaderAnalyzer.Analyze(dnsFrame.AsSpan(14), 9999) is null &&
+      PcapApplicationHeaderAnalyzer.Analyze(dnsFrame.AsSpan(14), 101) is { Kind: "DNS question" },
+    "Application metadata rejects unknown link types even when bytes resemble IP");
 var httpFrame = BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nhost: Example.com\r\n\r\n"), 80);
 var responsePayload = Encoding.ASCII.GetBytes("HTTP/1.1 404 Not Found\r\nSet-Cookie: secret=value\r\n\r\nprivate body");
 var responseMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(responsePayload, 80), 1);
