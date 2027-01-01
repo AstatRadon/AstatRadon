@@ -106,15 +106,15 @@ public static class ShadowSnapshotComparison
 
     public static bool VerifyCertificateHash(IEnumerable<string> records, string expectedHash)
     {
-        if (expectedHash.Length != 64) return false;
+        if (records is null || expectedHash is null || expectedHash.Length != 64 || !expectedHash.All(Uri.IsHexDigit)) return false;
         try
         {
             var parsed = new List<CertificateRecord>();
             foreach (var record in records)
             {
-                if (parsed.Count >= 50) return false;
+                if (parsed.Count >= 50 || string.IsNullOrWhiteSpace(record) || record.Length > 16384) return false;
                 var item = System.Text.Json.JsonSerializer.Deserialize<CertificateRecord>(record);
-                if (item?.Names is null || item.Names.Length > 20) return false;
+                if (item?.Names is null || item.Names.Length > 20 || item.Names.Any(n => string.IsNullOrWhiteSpace(n) || n.Length > 253 || n.Any(char.IsControl))) return false;
                 parsed.Add(item);
             }
             // PostgreSQL jsonb may reorder object properties. Restore the server's serialization order.

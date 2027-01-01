@@ -4907,3 +4907,7 @@ Desktop позволяет выбрать интервал 15–1440 минут 
 ## ASTAT BLACK OPS - SHADOW receipt validation
 
 SHADOW rejects unsupported target types and default observation timestamps. Regression checks added.
+
+## SHADOW CT integrity validation
+
+CT hash verification rejects missing inputs, invalid digests, oversized records and malformed names. Regression checks added.

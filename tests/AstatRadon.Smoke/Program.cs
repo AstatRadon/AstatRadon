@@ -3243,6 +3243,7 @@ catch (ArgumentException) { }
 var ctCanonical = """[{"id":"1","issuer":"CA","loggedAt":null,"notBefore":null,"notAfter":null,"names":["example.org"]}]""";
 var ctHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ctCanonical)));
 var ctReordered = """{"names":["example.org"],"notAfter":null,"notBefore":null,"loggedAt":null,"issuer":"CA","id":"1"}""";
+Check(!ShadowSnapshotComparison.VerifyCertificateHash(null!, ctHash) && !ShadowSnapshotComparison.VerifyCertificateHash([ctReordered], null!) && !ShadowSnapshotComparison.VerifyCertificateHash([new string('x', 16385)], ctHash), "SHADOW rejects missing or oversized CT data");
 Check(ShadowSnapshotComparison.VerifyCertificateHash([ctReordered], ctHash) &&
       !ShadowSnapshotComparison.VerifyCertificateHash([ctReordered.Replace("CA", "other")], ctHash) &&
       !ShadowSnapshotComparison.VerifyCertificateHash(["invalid json"], ctHash),
