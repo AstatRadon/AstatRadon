@@ -76,7 +76,8 @@ public static class JpegExifInspector
                 var entry = directory + 2 + i * 12; var tag = U16(entry); var type = U16(entry + 2); var n = U32(entry + 4);
                 if (tag == 0x8825) gpsPresent = true;
                 if (tag == 0x8769 && type == 4 && n == 1) exifOffset = U32(entry + 8);
-                if (tag is not (0x010F or 0x0110 or 0x0112 or 0x0131 or 0x0132 or 0x9003 or 0x9004 or 0xA002 or 0xA003)) continue;
+                if (tag is not (0x010F or 0x0110 or 0x0112 or 0x0131 or 0x0132 or 0x9003 or 0x9004 or
+                    0x9010 or 0x9011 or 0x9012 or 0x9290 or 0x9291 or 0x9292 or 0xA002 or 0xA003)) continue;
                 if (n > 2048) continue;
                 var unit = type switch { 1 or 2 or 7 => 1, 3 => 2, 4 or 9 => 4, 5 or 10 => 8, _ => 0 };
                 if (unit == 0) continue;
@@ -114,7 +115,10 @@ public static class JpegExifInspector
                 ReadDirectory(sub, subCount);
             }
         }
-        var labels = new (ushort Tag, string Label)[] { (0x010F, "Производитель"), (0x0110, "Модель"), (0x0112, "Ориентация"), (0x0131, "ПО"), (0x0132, "Дата изменения"), (0x9003, "Дата съёмки"), (0x9004, "Дата оцифровки"), (0xA002, "Ширина изображения"), (0xA003, "Высота изображения") };
+        var labels = new (ushort Tag, string Label)[] { (0x010F, "Производитель"), (0x0110, "Модель"), (0x0112, "Ориентация"), (0x0131, "ПО"), (0x0132, "Дата изменения"), (0x9003, "Дата съёмки"), (0x9004, "Дата оцифровки"),
+            (0x9010, "Смещение времени изменения"), (0x9011, "Смещение времени съёмки"), (0x9012, "Смещение времени оцифровки"),
+            (0x9290, "Доли секунды изменения"), (0x9291, "Доли секунды съёмки"), (0x9292, "Доли секунды оцифровки"),
+            (0xA002, "Ширина изображения"), (0xA003, "Высота изображения") };
         return $"Файл: {name}\n" + string.Join("\n", labels.Where(x => fields.ContainsKey(x.Tag)).Select(x => $"{x.Label}: {fields[x.Tag]}")) + $"\nGPS-блок: {(gpsPresent ? "присутствует (координаты не показываются)" : "не найден")}\nEXIF прочитан локально; метаданные могут содержать личную информацию.";
     }
 

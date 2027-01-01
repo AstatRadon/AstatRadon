@@ -2851,6 +2851,15 @@ bool badExifRejected = false;
 try { JpegExifInspector.InspectJpegExif("sample.jpg", badExif); }
 catch (InvalidDataException) { badExifRejected = true; }
 Check(badExifRejected, "JPEG EXIF rejects truncated linked subdirectories");
+var timezoneTiff = new byte[61];
+exifTiff.CopyTo(timezoneTiff, 0);
+timezoneTiff[26] = 2;
+timezoneTiff[40] = 0x11; timezoneTiff[41] = 0x90; // OffsetTimeOriginal
+timezoneTiff[42] = 2; timezoneTiff[44] = 7; timezoneTiff[48] = 54;
+System.Text.Encoding.ASCII.GetBytes("+02:00\0").CopyTo(timezoneTiff, 54);
+var timezoneJpeg = new byte[] { 0xFF, 0xD8, 0xFF, 0xE1, 0, 69, 0x45, 0x78, 0x69, 0x66, 0, 0 }.Concat(timezoneTiff).ToArray();
+Check(JpegExifInspector.InspectJpegExif("timezone.jpg", timezoneJpeg).Contains("Смещение времени съёмки: +02:00", StringComparison.Ordinal),
+    "JPEG EXIF preserves the original timestamp offset without assuming UTC");
 Check(mainWindowSource.Contains("Запустить серию DNS-снимков", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Запустить серию CT-снимков", StringComparison.Ordinal) &&
       mainWindowSource.Contains("shadowSessionCts?.Cancel()", StringComparison.Ordinal) &&
