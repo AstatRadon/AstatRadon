@@ -5718,6 +5718,12 @@ try
         await archiveSource.SaveNoteAsync(new Note("archive-evidence", "Evidence · sample", $"SHA-256: {savedEvidence.Sha256}\nЛокальная копия: {archiveBlob}", false, false, DateTimeOffset.UtcNow, "Evidence"));
         var archivePath = Path.Combine(directory.FullName, "investigation.arvbackup");
         await InvestigationArchiveStore.ExportAsync(archiveSource, archivePath, archiveVault);
+        var readOnlyArchiveSource = new LocalStore(Path.Combine(directory.FullName, "archive-source.sqlite"), readOnly: true);
+        Check((await readOnlyArchiveSource.SearchNotesAsync()).Count == 2, "Read-only archive snapshot can be inspected");
+        bool readOnlyWriteRejected = false;
+        try { await readOnlyArchiveSource.SetSettingAsync("test-write", "blocked"); }
+        catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 8) { readOnlyWriteRejected = true; }
+        Check(readOnlyWriteRejected, "Read-only archive snapshot rejects writes");
         Check(await InvestigationArchiveStore.ValidateAsync(archivePath) == 1, "Investigation archive validates without importing");
         var tamperedDatabaseArchive = Path.Combine(directory.FullName, "tampered-database.arvbackup");
         using (var original = ZipFile.OpenRead(archivePath))

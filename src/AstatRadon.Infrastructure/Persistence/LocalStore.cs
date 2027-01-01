@@ -9,7 +9,7 @@ using Microsoft.Data.Sqlite;
 
 namespace AstatRadon.Infrastructure.Persistence;
 
-public sealed class LocalStore(string path)
+public sealed class LocalStore(string path, bool readOnly = false)
 {
 	private readonly SemaphoreSlim gate = new SemaphoreSlim(1, 1);
 
@@ -28,6 +28,7 @@ public sealed class LocalStore(string path)
 		SqliteConnection sqliteConnection = new SqliteConnection(new SqliteConnectionStringBuilder
 		{
 			DataSource = path,
+			Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate,
 			Pooling = false
 		}.ToString());
 		try

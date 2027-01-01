@@ -40,7 +40,7 @@ public static partial class InvestigationArchiveStore
         {
             await store.BackupAsync(databasePath);
             // Derive the manifest from the exact database snapshot included in the archive.
-            var snapshotStore = new LocalStore(databasePath);
+            var snapshotStore = new LocalStore(databasePath, readOnly: true);
             var evidenceNotes = (await snapshotStore.SearchNotesAsync()).Where(note => note.Kind == "Evidence").ToArray();
             if (evidenceNotes.Length > MaxEvidenceCount) throw new InvalidDataException("В архиве слишком много файлов Evidence Vault.");
             var evidence = new List<(EvidenceEntry Metadata, string Path)>();
@@ -158,7 +158,7 @@ public static partial class InvestigationArchiveStore
                 if (!CryptographicOperations.FixedTimeEquals(actual, Convert.FromHexString(expected)))
                     throw new InvalidDataException("SHA-256 базы не совпадает с манифестом.");
             }
-            var sourceStore = new LocalStore(databasePath);
+            var sourceStore = new LocalStore(databasePath, readOnly: true);
             var sourceNotes = await sourceStore.SearchNotesAsync();
             var notesById = sourceNotes.ToDictionary(note => note.Id, StringComparer.Ordinal);
             if (manifest.Evidence.Any(item => item is null || string.IsNullOrWhiteSpace(item.NoteId) ||
