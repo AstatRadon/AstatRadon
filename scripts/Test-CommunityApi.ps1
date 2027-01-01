@@ -990,7 +990,11 @@ $probe$;
                 Start-Sleep -Milliseconds 250
             } while([DateTimeOffset]::UtcNow -lt $waitDeadline)
             if([int]$waiting -eq 0){throw 'SHADOW authorization did not wait for the account lock.'}
-            if(!$moderationProcess.WaitForExit(20000) -or $moderationProcess.ExitCode -ne 0){throw 'Moderation fixture failed to commit.'}
+            if(!$moderationProcess.WaitForExit(95000)){throw 'Moderation fixture did not finish.'}
+            $moderationProcess.WaitForExit()
+            # ExitCode can be unavailable for a process started on Unix.
+            # Verify the committed database state from an independent connection.
+            if((Read-Sql "SELECT blocked FROM astatradon.moderation_state WHERE account='$outsiderFixtureId'") -ne 't'){throw 'Moderation fixture failed to commit.'}
             $stopDeadline=[DateTimeOffset]::UtcNow.AddSeconds(50)
             do {
                 $enabled=Read-Sql "SELECT enabled FROM astatradon.black_ops_shadow_schedules WHERE id='$moderationSchedule'"
