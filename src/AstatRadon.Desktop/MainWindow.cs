@@ -5642,13 +5642,7 @@ try {
 
     private static async Task<string> AuthorizedPortAuditAsync(string input, CancellationToken cancellationToken)
     {
-        var lines = input.Split('\n', 2, StringSplitOptions.TrimEntries);
-        if (lines.Length != 2) throw new ArgumentException("Первая строка — адрес цели, вторая — явный список портов через запятую (например: 22,80,443).");
-        var host = lines[0].TrimEnd('\r');
-        if (host.Length is < 1 or > 253 || host.Any(char.IsWhiteSpace)) throw new ArgumentException("Введите один IP-адрес или доменное имя.");
-        var ports = lines[1].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Select(p => int.TryParse(p, out var port) ? port : 0).Distinct().ToArray();
-        if (ports.Length is < 1 or > 32 || ports.Any(p => p is < 1 or > 65535)) throw new ArgumentException("Разрешено указать от 1 до 32 явных TCP-портов (1–65535).");
+        var (host, ports) = NetworkTargetInput.Parse(input, 32);
         IPAddress[] addresses;
         if (IPAddress.TryParse(host, out var parsed)) addresses = [parsed];
         else addresses = await Dns.GetHostAddressesAsync(host, cancellationToken);
@@ -5675,11 +5669,7 @@ try {
 
     private static async Task<string> InspectAuthorizedServicesAsync(string input, CancellationToken cancellationToken)
     {
-        var lines=input.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
-        if(lines.Length!=2)throw new ArgumentException("Первая строка — hostname/IP, вторая — явные TCP-порты через запятую.");
-        var host=lines[0];if(host.Length>253||host.Any(char.IsWhiteSpace))throw new ArgumentException("Некорректный hostname/IP.");
-        var ports=lines[1].Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(x=>int.TryParse(x,out var n)?n:0).Distinct().ToArray();
-        if(ports.Length is <1 or >16||ports.Any(p=>p is <1 or >65535))throw new ArgumentException("Укажите от 1 до 16 явных TCP-портов.");
+        var (host, ports) = NetworkTargetInput.Parse(input, 16);
         IPAddress[] addresses=IPAddress.TryParse(host,out var parsed)?[parsed]:await Dns.GetHostAddressesAsync(host, cancellationToken);
         var address=addresses.FirstOrDefault(x=>x.AddressFamily==AddressFamily.InterNetwork)??addresses.FirstOrDefault()??throw new InvalidOperationException("Имя не разрешилось в IP-адрес.");
         using var gate=new SemaphoreSlim(4,4);

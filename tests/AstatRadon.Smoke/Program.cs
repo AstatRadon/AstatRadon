@@ -28,6 +28,15 @@ Check(professionalTools.Count == 12 &&
 Check(professionalTools.Single(t => t.Name == "TShark").Integration.Contains("Импорт") &&
       professionalTools.Single(t => t.Name == "YARA").Integration.Contains("4.6.0"),
     "Professional tool catalog distinguishes import from bundled scanner");
+var networkTarget = NetworkTargetInput.Parse("example.org\n443,80,443", 16);
+Check(networkTarget.Host == "example.org" && networkTarget.Ports.SequenceEqual(new[] { 80, 443 }),
+    "Network target parses explicit ports in stable order");
+foreach (var invalidTarget in new[] { "https://example.org\n443", "127.1\n80", "example.org\n80,", "example.org\n0", "example.org\n65536", "example.org\n80-90", "example.org\n80\n443" })
+{
+    bool rejected = false;
+    try { NetworkTargetInput.Parse(invalidTarget, 16); } catch (ArgumentException) { rejected = true; }
+    Check(rejected, "Network target rejects malformed input");
+}
 var chefDecode = CyberChefRecipeInterop.Import("""[{"op":"From Base64","args":["A-Za-z0-9+/=",false,true]}]""");
 Check(chefDecode.Steps.Single() == "base64.decode" &&
       CyberChefRecipeInterop.Import(CyberChefRecipeInterop.Export(chefDecode)).Steps.Single() == "base64.decode",
