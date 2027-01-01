@@ -30,7 +30,7 @@ public static class TacticalReviewResponseValidator
     ];
 
     private static readonly Regex GuidPattern = new(
-        @"(?i)(?<![0-9a-f])\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b(?![0-9a-f])",
+        @"(?i)(?<![0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public sealed record HypothesisReview(string Text, Guid[] SelectedReferences, Guid[] UnknownReferences);

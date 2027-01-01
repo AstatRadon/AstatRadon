@@ -2862,6 +2862,10 @@ var missingReviewCitation = TacticalReviewResponseValidator.Validate(tacticalRev
 Check(!missingReviewCitation.IsStructurallyComplete && missingReviewCitation.UncitedRecordIds.Length == 2,
     "Tactical Review requires each selected ID in the record review section");
 var tacticalReviewUnknownId = Guid.Parse("11111111-1111-4111-8111-111111111111");
+var legacyUnknownId = Guid.Parse("11111111-1111-0111-0111-111111111111");
+Check(TacticalReviewResponseValidator.Validate(tacticalReviewResponse + "\n" + legacyUnknownId.ToString("D"),
+    [tacticalReviewAllowedId]).UnknownRecordIds.Contains(legacyUnknownId),
+    "Tactical review flags unknown legacy GUIDs regardless of version");
 var extractedHypotheses = TacticalReviewResponseValidator.ExtractHypotheses(
     $"## Reviewable hypotheses\n- Possible cause {tacticalReviewAllowedId:D} {tacticalReviewUnknownId:D}\n## Human checks\nCheck source",
     [tacticalReviewAllowedId]);
