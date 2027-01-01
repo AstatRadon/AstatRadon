@@ -9521,7 +9521,7 @@ try {
                                     {
                                         report.AppendLine($"Изменений в выборке: {changes.Length}. Сравнение ограничено показанными результатами.");
                                         foreach (var change in changes)
-                                            report.AppendLine($"{change.Id} · {change.Kind switch { "new_in_sample" => "новый в выборке", "absent_from_sample" => "отсутствует в выборке", _ => "изменены " + string.Join(", ", change.Fields) }}");
+                                            report.AppendLine($"{change.Id} · {change.Kind switch { "new_in_sample" => "новый в выборке", "absent_from_sample" => "отсутствует в выборке", "now_available" => "появились данные " + string.Join(", ", change.Fields), "no_longer_available" => "недоступны данные " + string.Join(", ", change.Fields), _ => "изменены " + string.Join(", ", change.Fields) }}");
                                     }
                                     report.AppendLine($"NIST NVD · точный CPE: {cpe}");
                                     report.AppendLine($"Совпадений в NVD: {total}; показано: {rows.Length}.");

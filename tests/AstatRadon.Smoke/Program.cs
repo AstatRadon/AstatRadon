@@ -3773,6 +3773,14 @@ Check(TacticalReviewResponseValidator.ExtractHypotheses(
     string.Join("\n", excessiveHypotheses.Split('\n').Take(TacticalReviewResponseValidator.MaximumHypotheses + 1)),
     [tacticalReviewAllowedId]).Count == TacticalReviewResponseValidator.MaximumHypotheses, "Tactical review accepts the hypothesis limit");
 var tacticalReviewResponseCheck = TacticalReviewResponseValidator.Validate(tacticalReviewResponse, [tacticalReviewAllowedId]);
+using (var oldAssessment = System.Text.Json.JsonDocument.Parse("""[{"id":"CVE-2025-1234","epss":null,"score":7}]"""))
+using (var newAssessment = System.Text.Json.JsonDocument.Parse("""[{"id":"CVE-2025-1234","epss":0.5,"score":null}]"""))
+{
+    var availability = VulnerabilitySnapshotComparison.Compare(oldAssessment.RootElement, newAssessment.RootElement);
+    Check(availability.Any(c => c.Kind == "now_available" && c.Fields.Contains("epss")) &&
+          availability.Any(c => c.Kind == "no_longer_available" && c.Fields.Contains("score")),
+        "Vulnerability snapshots distinguish missing assessment data from changed values");
+}
 var repeatedTacticalSection = TacticalReviewResponseValidator.Validate(tacticalReviewResponse + "\n## Record review\nRepeated", [tacticalReviewAllowedId]);
 Check(!repeatedTacticalSection.IsStructurallyComplete && repeatedTacticalSection.RepeatedSections?.Contains("Record review") == true,
     "Tactical Review rejects repeated required headings");
