@@ -3261,6 +3261,7 @@ public sealed class MainWindow : Window
         string? latestCaptureSha256 = null;
         TsharkMetadataImport.Summary? latestTsharkSummary = null;
         TsharkMetadataImport.Summary? baselineTsharkSummary = null;
+        string? baselineTsharkHash = null;
         string? latestTsharkHash = null;
         PcapMetadataReport? baselineCaptureReport = null;
         string? baselineCaptureSha256 = null;
@@ -3273,11 +3274,12 @@ public sealed class MainWindow : Window
             if (baselineTsharkSummary is not { } baseline)
             {
                 baselineTsharkSummary = current;
+                baselineTsharkHash = latestTsharkHash;
                 status.Text = "Текущая сводка сохранена как эталон. Импортируйте второй TSV и повторите сравнение.";
                 return;
             }
             var changes = TsharkMetadataImport.Compare(baseline, current);
-            output.Text = $"Сравнение TShark\nСтрок: {baseline.Rows} → {current.Rows}\nНекорректных: {baseline.InvalidRows} → {current.InvalidRows}\n" +
+            output.Text = $"Сравнение TShark\nSHA-256 эталона: {baselineTsharkHash}\nSHA-256 текущего TSV: {latestTsharkHash}\nСтрок: {baseline.Rows} → {current.Rows}\nНекорректных: {baseline.InvalidRows} → {current.InvalidRows}\n" +
                 (changes.Count == 0 ? "Изменений количества протоколов нет." :
                     string.Join("\n", changes.Select(c => $"{c.Protocol}: {c.Baseline} → {c.Current} ({c.Difference:+0;-0;0})"))) +
                 "\nСравниваются только количества в предоставленных TSV. Полнота и происхождение не подтверждены.";
@@ -3286,6 +3288,7 @@ public sealed class MainWindow : Window
         resultActions.Children.Add(Button("Сбросить эталон TShark", () =>
         {
             baselineTsharkSummary = null;
+            baselineTsharkHash = null;
             status.Text = "Эталон TShark сброшен.";
         }));
         resultActions.Children.Add(Button("Экспорт сводки TShark…", async () =>
