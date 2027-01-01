@@ -5464,6 +5464,12 @@ using (var invalidAudit = new MemoryStream(Encoding.UTF8.GetBytes("{}")))
 {
     var audit = await AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryAudit.VerifyAsync(
         [("first", firstAudit), ("duplicate", duplicateAudit), ("invalid", invalidAudit)], "long test password");
+    try
+    {
+        await BlackVaultRecoveryAudit.VerifyAsync([(@"C:\\private\\archive", firstAudit)], "long test password");
+        throw new Exception("Recovery audit accepted a local path.");
+    }
+    catch (ArgumentException) { }
     var report = AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Export(audit, DateTimeOffset.UnixEpoch);
     using var reportJson = JsonDocument.Parse(report);
     Check(reportJson.RootElement.GetProperty("Results").GetArrayLength() == 3, "Vault recovery report exports all checked archives");

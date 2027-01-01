@@ -13,6 +13,8 @@ public static class BlackVaultRecoveryAudit
         ArgumentNullException.ThrowIfNull(password);
         if (archives.Count is < 1 or > 32 || password.Length < 12)
             throw new ArgumentException("Выберите 1–32 копии и укажите пароль от 12 символов.");
+        if (archives.Any(a => !AstatRadon.Core.Tools.EvidenceFileName.IsValid(a.Name) || a.Stream is null))
+            throw new ArgumentException("Укажите допустимые имена архивов без путей и открытые потоки.", nameof(archives));
         var results = new List<Result>();
         var seen = new Dictionary<(Guid, Guid), (string Hash, int Bytes)>();
         foreach (var (name, stream) in archives)
