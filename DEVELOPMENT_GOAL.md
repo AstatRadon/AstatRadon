@@ -4971,3 +4971,5 @@ Forensic recheck exports and imports reject a “differs” status when the obse
 SPECTRE Desktop can verify exported burst reviews against the selected capture, its SHA-256 and the supplied thresholds. Verification recomputes results. Regression added.
 
 Desktop now verifies dependency and independent-review receipts for all nine registered workflow templates, including expected task counts. Core release build passed.
+
+Workflow creation accepts an optional request ID. The server stores the receipt with the tasks in one transaction and returns it on a matching retry. Desktop retries a lost HTTP response once with the same ID. Conflicting reuse is rejected. Integration regression added.

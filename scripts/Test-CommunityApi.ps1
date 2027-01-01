@@ -1547,7 +1547,17 @@ END
             }
         }
     }
-    $templateResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"evidence_intake_v1"}'
+    $workflowRequestId=[Guid]::NewGuid().ToString()
+    $workflowBody=@{templateId='evidence_intake_v1';requestId=$workflowRequestId}|ConvertTo-Json -Compress
+    $templateResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $workflowBody
+    $workflowReplay=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $workflowBody
+    Assert-Status $workflowReplay 200 'Workflow retry returns the saved receipt'
+    $originalIds=@(($templateResponse.Content|ConvertFrom-Json).tasks.id)
+    $replayedIds=@(($workflowReplay.Content|ConvertFrom-Json).tasks.id)
+    if(($originalIds -join ',') -ne ($replayedIds -join ',')){throw 'Workflow retry created different tasks.'}
+    $conflictBody=@{templateId='vulnerability_triage_v1';requestId=$workflowRequestId}|ConvertTo-Json -Compress
+    $workflowConflict=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $conflictBody
+    Assert-Status $workflowConflict 409 'Workflow request identifier cannot be reused for a different template'
     Assert-Status $templateResponse 201 'BLACK OPS lead can create the evidence intake workflow template'
     $templateTasks=@(($templateResponse.Content|ConvertFrom-Json).tasks)
     Assert-FixtureMandatoryReview $templateTasks 3 'intake'

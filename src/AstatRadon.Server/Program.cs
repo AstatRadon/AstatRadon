@@ -482,6 +482,14 @@ if (args.Contains("--migrate"))
             created_by uuid NOT NULL REFERENCES astatradon.accounts(id),
             created_at timestamptz NOT NULL DEFAULT now(),
             updated_at timestamptz NOT NULL DEFAULT now());
+        CREATE TABLE IF NOT EXISTS astatradon.black_ops_workflow_receipts (
+            operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
+            request_id uuid NOT NULL,
+            actor uuid NOT NULL REFERENCES astatradon.accounts(id),
+            request_hash text NOT NULL,
+            receipt jsonb NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            PRIMARY KEY(operation,request_id));
         CREATE INDEX IF NOT EXISTS black_ops_operation_tasks_list
             ON astatradon.black_ops_operation_tasks(operation,status,priority,created_at DESC);
         ALTER TABLE astatradon.black_ops_operation_tasks ADD COLUMN IF NOT EXISTS due_at timestamptz;
@@ -4699,6 +4707,23 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
     }
     if (operationStatus is null) return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (operationStatus == "closed") return Results.Conflict(new { error = "black_ops_operation_closed" });
+    string requestHash = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
+        new { request.TemplateId, request.Steps })));
+    if (request.RequestId == Guid.Empty) return Results.BadRequest(new { error = "invalid_workflow_request_id" });
+    if (request.RequestId is Guid requestId)
+    {
+        await using var previous = new NpgsqlCommand("SELECT actor,request_hash,receipt::text FROM astatradon.black_ops_workflow_receipts WHERE operation=$1 AND request_id=$2", connection, transaction);
+        Add(previous, operationId, requestId);
+        await using var reader = await previous.ExecuteReaderAsync(ct);
+        if (await reader.ReadAsync(ct))
+        {
+            if (reader.GetGuid(0) != accountId.Value || reader.GetString(1) != requestHash)
+                return Results.Conflict(new { error = "workflow_request_id_conflict" });
+            ctx.Response.Headers.CacheControl = "no-store";
+            return Results.Content(reader.GetString(2), "application/json", statusCode: 200);
+        }
+    }
+
 
     for (var index = 0; index < steps.Length; index++) {
         var step = steps[index];
@@ -4725,15 +4750,22 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
             await audit.ExecuteNonQueryAsync(ct);
         }
     }
-    await transaction.CommitAsync(ct);
-    ctx.Response.Headers.CacheControl = "no-store";
-    return Results.Created($"/black-ops/operations/{operationId:D}/tasks", new {
+    var receipt = new {
         templateId = request.TemplateId,
         tasks = steps.Select((step, index) => new { id = taskIds[index], title = step.Title, description = step.Description, priority = step.Priority,
             requiresIndependentReview = custom ? request.Steps![index].RequiresIndependentReview :
                 AstatRadon.Core.Tools.WorkflowTemplateReview.Required(request.TemplateId, index, steps.Length),
             dependsOn = custom ? request.Steps![index].DependsOn!.Select(parent => taskIds[parent]).ToArray() : index == 0 ? Array.Empty<Guid>() : new[] { taskIds[index - 1] } }).ToArray()
-    });
+    };
+    if (request.RequestId is Guid receiptId)
+    {
+        await using var saveReceipt = new NpgsqlCommand("INSERT INTO astatradon.black_ops_workflow_receipts(operation,request_id,actor,request_hash,receipt) VALUES($1,$2,$3,$4,$5::jsonb)", connection, transaction);
+        Add(saveReceipt, operationId, receiptId, accountId.Value, requestHash, JsonSerializer.Serialize(receipt, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        await saveReceipt.ExecuteNonQueryAsync(ct);
+    }
+    await transaction.CommitAsync(ct);
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Created($"/black-ops/operations/{operationId:D}/tasks", receipt);
 });
 
 app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/dependencies", async (Guid operationId, Guid taskId, HttpContext ctx, BlackOperationsTaskDependencyRequest request, CancellationToken ct) => {
@@ -6748,7 +6780,7 @@ record BlackOperationsTaskAssigneeRequest(Guid? AssignedTo,string? Reason,DateTi
 record BlackOperationsTaskPriorityRequest(int Priority,string? Reason,DateTimeOffset? ExpectedUpdatedAt);
 record BlackOperationsTaskDueDateRequest(DateTimeOffset? DueAt,string? Reason,DateTimeOffset? ExpectedUpdatedAt);
 record BlackOperationsTaskDependencyRequest(Guid DependsOn,string? Reason);
-record BlackOperationsTaskTemplateRequest(string? TemplateId, AstatRadon.Core.Tools.CustomWorkflowStep[]? Steps = null);
+record BlackOperationsTaskTemplateRequest(string? TemplateId, AstatRadon.Core.Tools.CustomWorkflowStep[]? Steps = null, Guid? RequestId = null);
 record BlackOperationsApprovalRequest(string? Reason);
 record BlackOperationsApprovalDecisionRequest(string? Decision,string? Reason);
 record BlackOperationsMaterialRequest(string? Title,string? SourceLabel,string? SourceReference,string? Summary,int Confidence,string? Classification,string? Sha256,Guid? SurfaceAssetId = null);

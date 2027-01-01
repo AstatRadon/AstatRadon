@@ -933,19 +933,34 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 
 	public async Task<JsonElement> CreateCustomWorkflowAsync(Guid operationId, AstatRadon.Core.Tools.CustomWorkflowStep[] steps, CancellationToken ct = default)
 	{
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post,
-			$"black-ops/operations/{operationId:D}/task-templates",
-			JsonContent.Create(new { templateId = "custom_v1", steps }), ct);
-		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+		return await CreateWorkflowWithReceiptAsync(operationId, new { templateId = "custom_v1", steps }, ct);
 	}
 
 	public async Task<JsonElement> CreateBlackOperationsTaskTemplateAsync(Guid operationId, string templateId,
 		CancellationToken ct = default)
 	{
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post,
-			$"black-ops/operations/{operationId:D}/task-templates",
-			JsonContent.Create(new { templateId }), ct);
-		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+		return await CreateWorkflowWithReceiptAsync(operationId, new { templateId }, ct);
+	}
+
+	private async Task<JsonElement> CreateWorkflowWithReceiptAsync<T>(Guid operationId, T payload, CancellationToken ct)
+	{
+		var requestId = Guid.NewGuid();
+		var body = JsonSerializer.SerializeToElement(payload);
+		var request = new Dictionary<string, object?> { ["requestId"] = requestId };
+		foreach (var property in body.EnumerateObject()) request[property.Name] = property.Value;
+		for (int attempt = 0; ; attempt++)
+		{
+			try
+			{
+				using var response = await AuthorizedAsync(HttpMethod.Post,
+					$"black-ops/operations/{operationId:D}/task-templates", JsonContent.Create(request), ct);
+				return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+			}
+			catch (HttpRequestException ex) when (attempt == 0 && ex.StatusCode is null && !ct.IsCancellationRequested)
+			{
+				// Retry a lost response using the same server-side receipt identifier.
+			}
+		}
 	}
 
 	public async Task<JsonElement> SetBlackOperationsTaskStatusAsync(Guid operationId, Guid taskId, string nextStatus, string reason,
