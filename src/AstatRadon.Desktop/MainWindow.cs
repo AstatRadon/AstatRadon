@@ -3830,11 +3830,14 @@ public sealed class MainWindow : Window
                 using var stream = await file.OpenStreamForReadAsync();
                 var baseline = await CerberusObservationReport.ReadAsync(stream);
                 var comparison = CerberusObservationReport.Compare(baseline, current);
+                static string Rate(CerberusObservationSummary report) =>
+                    CerberusObservationReport.ObservationsPerMinute(report)?.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) ?? "неизвестно";
                 var message = $"Базовый SHA-256: {comparison.BaselineSha256}\nТекущий SHA-256: {comparison.CurrentSha256}\n" +
                     $"Периоды наблюдения: {comparison.BaselineDuration:c} / {comparison.CurrentDuration:c}\n" +
+                    $"Наблюдений в минуту: {Rate(baseline)} / {Rate(current)}\n" +
                     $"Завершение отмечено: {comparison.BaselineEnded} / {comparison.CurrentEnded}\n\n" +
                     (comparison.Changes.Count == 0 ? "Количество событий по категориям совпадает." : string.Join("\n", comparison.Changes.Select(c => $"{c.Kind}: {c.Baseline} → {c.Current} ({c.Difference:+0;-0;0})"))) +
-                    "\n\nСравниваются количества без поправки на длительность. Подлинность журналов не подтверждена.";
+                    "\n\nКоличество показано без поправки на длительность. Скорость доступна для завершённых журналов с ненулевым интервалом. Подлинность журналов не подтверждена.";
                 await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение CERBERUS", Content = new ScrollViewer { MaxHeight = 440, Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap } }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
                 status.Text = "Журналы CERBERUS сравнены локально.";
             }

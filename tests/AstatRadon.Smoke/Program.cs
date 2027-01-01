@@ -4050,6 +4050,10 @@ try
         var summary = await CerberusObservationReport.ReadAsync(reportStream);
         using var export = System.Text.Json.JsonDocument.Parse(CerberusObservationReport.ExportJson(summary, DateTimeOffset.UnixEpoch));
         var exported = export.RootElement;
+        Check(CerberusObservationReport.ObservationsPerMinute(summary) == 30 &&
+            CerberusObservationReport.ObservationsPerMinute(summary with { EndObserved = false }) is null &&
+            CerberusObservationReport.ObservationsPerMinute(summary with { LastUtc = summary.FirstUtc }) is null,
+            "CERBERUS rates require completed observations and a positive interval");
         var exportedJson = export.RootElement.GetRawText();
         Check(CerberusObservationReport.VerifyExport(exportedJson, summary) &&
             !CerberusObservationReport.VerifyExport(exportedJson.Replace("astatradon.cerberus.summary.v1", "modified"), summary) &&

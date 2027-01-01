@@ -59,6 +59,17 @@ public static class CerberusObservationReport
             summary, 1, "lead", report.SourceSha256.ToLowerInvariant());
     }
 
+    // Rates describe observed intervals only. Missing completion or zero duration makes comparison uncertain.
+    public static double? ObservationsPerMinute(CerberusObservationSummary report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        var minutes = (report.LastUtc - report.FirstUtc).TotalMinutes;
+        if (!report.EndObserved || minutes <= 0) return null;
+        long observations = report.Counts.Where(p => p.Key.StartsWith("process ", StringComparison.Ordinal) ||
+            p.Key.StartsWith("file ", StringComparison.Ordinal) || p.Key.StartsWith("registry ", StringComparison.Ordinal))
+            .Sum(p => (long)p.Value);
+        return observations / minutes;
+    }
     public static bool VerifyExport(string json, CerberusObservationSummary report)
     {
         if (json is null || System.Text.Encoding.UTF8.GetByteCount(json) > BoundedJsonReader.MaximumExportBytes) return false;
