@@ -40,7 +40,15 @@ public static class WorkflowCreationReceipt
     // Validate the server receipt before presenting the workflow as created.
     public static bool MatchesLinearTemplate(JsonElement response, string template, int count)
     {
-        if (count < 1 || response.ValueKind != JsonValueKind.Object ||
+        int expectedCount = template switch
+        {
+            "division_handoff_v1" => 7,
+            "evidence_intake_v1" or "dns_observation_triage_v1" or "incident_response_planning_v1" => 4,
+            "vulnerability_triage_v1" or "nemesis_response_coordination_v1" or "forensic_acquisition_v1" or
+            "malware_static_triage_v1" or "responsible_handoff_v1" => 5,
+            _ => 0
+        };
+        if (expectedCount == 0 || count != expectedCount || response.ValueKind != JsonValueKind.Object ||
             !response.TryGetProperty("templateId", out var id) || id.ValueKind != JsonValueKind.String ||
             id.GetString() != template || !response.TryGetProperty("tasks", out var tasks) ||
             tasks.ValueKind != JsonValueKind.Array || tasks.GetArrayLength() != count) return false;

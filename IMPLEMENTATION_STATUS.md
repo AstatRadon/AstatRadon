@@ -4120,3 +4120,5 @@ The comparison API now returns a verified line-ending-only change flag. Desktop 
 Forensic recheck exports and imports reject a “differs” status when the observed and recorded hashes are identical. Regression added.
 
 SPECTRE Desktop can verify exported burst reviews against the selected capture, its SHA-256 and the supplied thresholds. Verification recomputes results. Regression added.
+
+Desktop now verifies dependency and independent-review receipts for all nine registered workflow templates, including expected task counts. Core release build passed.

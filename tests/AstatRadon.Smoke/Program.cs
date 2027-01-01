@@ -288,6 +288,17 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
 
 }
 {
+    var receiptIds = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+    var receipt = JsonSerializer.SerializeToElement(new
+    {
+        templateId = "evidence_intake_v1",
+        tasks = receiptIds.Select((id, i) => new { id, requiresIndependentReview = i == 3,
+            dependsOn = i == 0 ? Array.Empty<Guid>() : new[] { receiptIds[i - 1] } })
+    });
+    Check(WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "evidence_intake_v1", 4) &&
+        !WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "evidence_intake_v1", 3) &&
+        !WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "unknown", 4),
+        "Template receipts require registered size, dependencies and independent review");
     var workflowBytes = CustomWorkflowDefinition.Export([new("Sources", "Record source details", 1, [], false),
         new("Review", "Review source details", 2, [0], true)]);
     Check(CustomWorkflowDefinition.Import(workflowBytes).Length == 2, "Custom workflow JSON round trips");

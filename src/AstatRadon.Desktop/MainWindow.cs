@@ -10965,6 +10965,8 @@ try {
                             var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "evidence_intake_v1");
                             var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
                             if (count != 4) throw new InvalidDataException("Сервер вернул неполный список шагов шаблона.");
+                            if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "evidence_intake_v1", 4))
+                                throw new InvalidDataException("Не удалось проверить результат. Обновите задачи перед повторной попыткой.");
                             status.Text = "Добавлена последовательность из четырёх шагов с зависимостями и записью в историю операции.";
                             await LoadOperations();
                         }
@@ -10977,6 +10979,8 @@ try {
                             var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "vulnerability_triage_v1");
                             var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
                             if (count != 5) throw new InvalidDataException("Сервер вернул неполную последовательность проверки CVE.");
+                            if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "vulnerability_triage_v1", 5))
+                                throw new InvalidDataException("Не удалось проверить результат. Обновите задачи перед повторной попыткой.");
                             status.Text = "Добавлена последовательность из пяти задач для проверки области, CPE, применимости CVE, источников риска и независимого вывода.";
                             await LoadOperations();
                         }
@@ -10989,6 +10993,8 @@ try {
                             var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "dns_observation_triage_v1");
                             var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
                             if (count != 4) throw new InvalidDataException("Сервер вернул неполную последовательность разбора DNS-наблюдения.");
+                            if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "dns_observation_triage_v1", 4))
+                                throw new InvalidDataException("Не удалось проверить результат. Обновите задачи перед повторной попыткой.");
                             status.Text = "Добавлена последовательность из четырёх задач: область, фиксация ответа, пассивная сверка и независимое решение.";
                             await LoadOperations();
                         }
@@ -11001,6 +11007,8 @@ try {
                             var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "incident_response_planning_v1");
                             var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
                             if (count != 4) throw new InvalidDataException("Сервер вернул неполную последовательность плана реагирования.");
+                            if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "incident_response_planning_v1", 4))
+                                throw new InvalidDataException("Не удалось проверить результат. Обновите задачи перед повторной попыткой.");
                             status.Text = "Добавлена последовательность из четырёх задач: полномочия, фиксация сведений, план сдерживания и восстановления, независимое одобрение. Автоматические действия не выполняются.";
                             await LoadOperations();
                         }
@@ -11013,6 +11021,8 @@ try {
                             var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "nemesis_response_coordination_v1");
                             var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
                             if (count != 5) throw new InvalidDataException("Сервер вернул неполную последовательность NEMESIS.");
+                            if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "nemesis_response_coordination_v1", 5))
+                                throw new InvalidDataException("Не удалось проверить результат. Обновите задачи перед повторной попыткой.");
                             status.Text = "Добавлена аудируемая последовательность NEMESIS из пяти задач. Решения выполняет уполномоченный человек; автоматическая изоляция, блокировка и отправка не выполняются.";
                             await LoadOperations();
                         }
@@ -11207,6 +11217,8 @@ try {
                             var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "forensic_acquisition_v1");
                             var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
                             if (count != 5) throw new InvalidDataException("Сервер вернул неполную последовательность форензик-сбора.");
+                            if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "forensic_acquisition_v1", 5))
+                                throw new InvalidDataException("Не удалось проверить результат. Обновите задачи перед повторной попыткой.");
                             status.Text = "Добавлена последовательность из пяти задач: полномочия, исходное состояние, копия и SHA-256, передача, независимая проверка. Сбор с устройств не выполняется.";
                             await LoadOperations();
                         }
@@ -11219,6 +11231,8 @@ try {
                             var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "malware_static_triage_v1");
                             var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
                             if (count != 5) throw new InvalidDataException("Сервер вернул неполную последовательность статического анализа.");
+                            if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "malware_static_triage_v1", 5))
+                                throw new InvalidDataException("Не удалось проверить результат. Обновите задачи перед повторной попыткой.");
                             status.Text = "Добавлена последовательность из пяти задач для безопасного статического разбора. Образец не запускается и не отправляется внешним сервисам.";
                             await LoadOperations();
                         }
@@ -11231,6 +11245,8 @@ try {
                             var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "responsible_handoff_v1");
                             var count = created.TryGetProperty("tasks", out var createdTasks) && createdTasks.ValueKind == JsonValueKind.Array ? createdTasks.GetArrayLength() : 0;
                             if (count != 5) throw new InvalidDataException("Сервер вернул неполную последовательность подготовки передачи.");
+                            if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "responsible_handoff_v1", 5))
+                                throw new InvalidDataException("Не удалось проверить результат. Обновите задачи перед повторной попыткой.");
                             status.Text = "Добавлена последовательность из пяти задач для подготовки проверяемого пакета. Внешняя отправка и экспорт не выполняются.";
                             await LoadOperations();
                         }
