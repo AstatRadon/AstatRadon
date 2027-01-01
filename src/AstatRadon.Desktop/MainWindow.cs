@@ -3641,6 +3641,29 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось проверить JSON: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("\u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c JSON \u0432\u0441\u043f\u043b\u0435\u0441\u043a\u043e\u0432 SPECTRE", async () =>
+        {
+            if (latestCaptureReport is not { } report || latestCaptureSha256 is not { } hash)
+            { status.Text = "\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u043f\u0440\u043e\u0430\u043d\u0430\u043b\u0438\u0437\u0438\u0440\u0443\u0439\u0442\u0435 \u0437\u0430\u0445\u0432\u0430\u0442."; return; }
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSingleFileAsync();
+                if (file is null) return;
+                var countText = await Prompt("\u041f\u043e\u0440\u043e\u0433 \u043f\u0430\u043a\u0435\u0442\u043e\u0432 \u0437\u0430 \u043c\u0438\u043d\u0443\u0442\u0443", "100");
+                if (countText is null || !int.TryParse(countText, out var count) || count is < 1 or > 1000000) return;
+                var ratioText = await Prompt("\u041c\u043d\u043e\u0436\u0438\u0442\u0435\u043b\u044c \u043c\u0435\u0434\u0438\u0430\u043d\u044b", "3");
+                if (ratioText is null || !int.TryParse(ratioText, out var ratio) || ratio is < 1 or > 100) return;
+                using var stream = await file.OpenStreamForReadAsync();
+                var json = await BoundedJsonReader.ReadAsync(stream, maximumBytes: 524288);
+                status.Text = PcapTrafficTimeline.VerifyBurstReview(json, report, hash, count, ratio)
+                    ? "\u041e\u0442\u0447\u0451\u0442 \u0441\u043e\u043e\u0442\u0432\u0435\u0442\u0441\u0442\u0432\u0443\u0435\u0442 \u0437\u0430\u0445\u0432\u0430\u0442\u0443 \u0438 \u043f\u043e\u0440\u043e\u0433\u0430\u043c."
+                    : "\u041e\u0442\u0447\u0451\u0442 \u043d\u0435 \u0441\u043e\u043e\u0442\u0432\u0435\u0442\u0441\u0442\u0432\u0443\u0435\u0442 \u0437\u0430\u0445\u0432\u0430\u0442\u0443 \u0438\u043b\u0438 \u043f\u043e\u0440\u043e\u0433\u0430\u043c.";
+            }
+            catch (Exception ex) { status.Text = Explain(ex); }
+        }));
         static string FormatRate(double? rate) => rate?.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) ?? "неизвестно";
         resultActions.Children.Add(Button("Сравнить захваты SPECTRE", async () =>
         {

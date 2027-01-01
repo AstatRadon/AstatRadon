@@ -51,6 +51,31 @@ public sealed class PcapTrafficTimeline
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
 
+    /// <summary>Verifies an exported review against the selected capture and thresholds.</summary>
+    public static bool VerifyBurstReview(string json, PcapMetadataReport report, string captureSha256,
+        int minimumPackets, double minimumRatio)
+    {
+        if (json is null || System.Text.Encoding.UTF8.GetByteCount(json) > 524288) return false;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json, new System.Text.Json.JsonDocumentOptions { MaxDepth = 8 });
+            var root = doc.RootElement;
+            if (root.ValueKind != System.Text.Json.JsonValueKind.Object ||
+                !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root) ||
+                !root.TryGetProperty("reviewedAtUtc", out var time) ||
+                time.ValueKind != System.Text.Json.JsonValueKind.String ||
+                !time.TryGetDateTimeOffset(out var stamp) || stamp == default || stamp.Offset != TimeSpan.Zero)
+                return false;
+            var expected = ExportBurstReview(report, captureSha256, minimumPackets, minimumRatio, stamp);
+            return System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(json),
+                System.Text.Json.Nodes.JsonNode.Parse(expected));
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Flags unusually busy observed minutes against the median of observed minutes.</summary>
     public static IReadOnlyList<TrafficBurst> FindBursts(IReadOnlyList<PcapTrafficMinute> minutes, int minimumPackets = 100, double minimumRatio = 3)
     {

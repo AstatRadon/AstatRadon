@@ -4967,3 +4967,5 @@ Comparison exports distinguish line-ending-only changes and verify the flag agai
 Report comparison API now includes the line-ending-only flag, verified by Desktop. Server and core release builds passed; full CI remains required.
 
 Forensic recheck exports and imports reject a “differs” status when the observed and recorded hashes are identical. Regression added.
+
+SPECTRE Desktop can verify exported burst reviews against the selected capture, its SHA-256 and the supplied thresholds. Verification recomputes results. Regression added.

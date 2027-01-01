@@ -570,6 +570,17 @@ Check(PcapTrafficTimeline.FindBursts([new(DateTimeOffset.UnixEpoch, 1000)]).Coun
 try { _ = PcapTrafficTimeline.FindBursts([new(DateTimeOffset.UnixEpoch, -1)]); throw new Exception("Negative packet count accepted"); }
 catch (ArgumentException) { }
 
+var burstReport = new PcapMetadataReport("PCAP", "Ethernet", 142, 0, 0, null, null,
+    new Dictionary<string, int>(), [], [], [], "") { TrafficTimeline = [
+        new(DateTimeOffset.UnixEpoch, 10), new(DateTimeOffset.UnixEpoch.AddMinutes(1), 12),
+        new(DateTimeOffset.UnixEpoch.AddMinutes(2), 120)] };
+var burstHash = new string('a', 64);
+var burstJson = PcapTrafficTimeline.ExportBurstReview(burstReport, burstHash, 100, 3, DateTimeOffset.UnixEpoch);
+Check(PcapTrafficTimeline.VerifyBurstReview(burstJson, burstReport, burstHash, 100, 3) &&
+    !PcapTrafficTimeline.VerifyBurstReview(burstJson, burstReport, burstHash, 101, 3) &&
+    !PcapTrafficTimeline.VerifyBurstReview(burstJson, burstReport, new string('b', 64), 100, 3),
+    "SPECTRE burst review binds thresholds and capture hash");
+
 var cerberusFixture = new CerberusObservationSummary(3, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(2),
     new Dictionary<string, int> { ["monitor started"] = 1, ["process added"] = 1, ["monitor ended"] = 1 },
     true, new string('c', 64), []);
