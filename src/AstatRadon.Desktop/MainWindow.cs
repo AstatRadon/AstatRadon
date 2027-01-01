@@ -10978,7 +10978,12 @@ try {
                             };
                             if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
                             var steps = draft.ToArray();
-                            await account.CreateCustomWorkflowAsync(operation.Id, steps!);
+                            var receipt = await account.CreateCustomWorkflowAsync(operation.Id, steps!);
+                            if (!WorkflowCreationReceipt.MatchesCustom(receipt, steps!))
+                            {
+                                await LoadOperations();
+                                throw new InvalidDataException("Сервер не подтвердил шаги, зависимости и согласования. Проверьте обновлённый список перед повторным созданием.");
+                            }
                             status.Text = "Процесс создан. Задачи и защищённые зависимости записаны в аудит.";
                             await LoadOperations();
                         }

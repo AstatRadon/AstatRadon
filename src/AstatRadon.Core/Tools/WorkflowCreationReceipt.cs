@@ -4,6 +4,39 @@ namespace AstatRadon.Core.Tools;
 
 public static class WorkflowCreationReceipt
 {
+    public static bool MatchesCustom(JsonElement response, IReadOnlyList<CustomWorkflowStep> steps)
+    {
+        if (!CustomWorkflowDefinition.IsValid(steps) || response.ValueKind != JsonValueKind.Object ||
+            !response.TryGetProperty("templateId", out var template) || template.ValueKind != JsonValueKind.String ||
+            template.GetString() != "custom_v1" || !response.TryGetProperty("tasks", out var tasks) ||
+            tasks.ValueKind != JsonValueKind.Array || tasks.GetArrayLength() != steps.Count) return false;
+        var ids = new HashSet<Guid>();
+        var ordered = new List<Guid>();
+        foreach (var task in tasks.EnumerateArray())
+        {
+            if (task.ValueKind != JsonValueKind.Object || !task.TryGetProperty("id", out var id) ||
+                id.ValueKind != JsonValueKind.String || !id.TryGetGuid(out var key) || key == Guid.Empty || !ids.Add(key)) return false;
+            ordered.Add(key);
+        }
+        for (int i = 0; i < steps.Count; i++)
+        {
+            var task = tasks[i];
+            var step = steps[i];
+            if (!task.TryGetProperty("title", out var title) || title.ValueKind != JsonValueKind.String || title.GetString() != step.Title!.Trim() ||
+                !task.TryGetProperty("description", out var description) || description.ValueKind != JsonValueKind.String || description.GetString() != step.Description!.Trim() ||
+                !task.TryGetProperty("priority", out var priority) || !priority.TryGetInt32(out var p) || p != step.Priority ||
+                !task.TryGetProperty("requiresIndependentReview", out var review) || review.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
+                review.GetBoolean() != step.RequiresIndependentReview ||
+                !task.TryGetProperty("dependsOn", out var parents) || parents.ValueKind != JsonValueKind.Array ||
+                parents.GetArrayLength() != step.DependsOn!.Length) return false;
+            var expected = step.DependsOn.Select(index => ordered[index]).ToHashSet();
+            foreach (var parent in parents.EnumerateArray())
+                if (parent.ValueKind != JsonValueKind.String || !parent.TryGetGuid(out var key) || !expected.Remove(key)) return false;
+            if (expected.Count != 0) return false;
+        }
+        return true;
+    }
+
     // Validate the server receipt before presenting the workflow as created.
     public static bool MatchesLinearTemplate(JsonElement response, string template, int count)
     {
