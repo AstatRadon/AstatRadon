@@ -5,6 +5,13 @@ public sealed record ResponsePlanChange(string Field, string Before, string Afte
 /// <summary>Compares validated local plans by option position. No actions are executed.</summary>
 public static class IncidentResponseComparison
 {
+    public static bool VerifyExport(string text, IncidentResponseDocument before, IncidentResponseDocument after)
+    {
+        if (text is null || text.Length > 1_000_000) return false;
+        try { return string.Equals(text, Export(before, after), StringComparison.Ordinal); }
+        catch (ArgumentException) { return false; }
+    }
+
     /// <summary>Exports a local comparison without changing either source plan.</summary>
     public static string Export(IncidentResponseDocument before, IncidentResponseDocument after)
     {

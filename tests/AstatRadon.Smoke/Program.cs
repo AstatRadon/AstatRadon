@@ -2430,6 +2430,11 @@ var responseChanges = IncidentResponseComparison.Compare(responseDocument,
 Check(responseChanges.Count == 1 && responseChanges[0].After == "3", "NEMESIS compares changed option fields");
 Check(IncidentResponseComparison.Compare(responseDocument, responseDocument).Count == 0, "NEMESIS identifies identical plans");
 var comparisonReport = IncidentResponseComparison.Export(responseDocument, responseDocument with { Options = [responseOption with { Urgency = 3 }] });
+var changedResponse = responseDocument with { Options = [responseOption with { Urgency = 3 }] };
+Check(IncidentResponseComparison.VerifyExport(comparisonReport, responseDocument, changedResponse) &&
+      !IncidentResponseComparison.VerifyExport(comparisonReport, changedResponse, responseDocument) &&
+      !IncidentResponseComparison.VerifyExport(comparisonReport + "edited", responseDocument, changedResponse),
+    "NEMESIS comparison verifies both source plans and rejects altered exports");
 Check(comparisonReport.Contains("SHA-256") && comparisonReport.Contains("Срочность") && comparisonReport.Contains("→"),
     "NEMESIS comparison export includes source hashes and changes");
 var resetResponse = IncidentResponsePlan.ResetImportedConfirmations(responseDocument);
