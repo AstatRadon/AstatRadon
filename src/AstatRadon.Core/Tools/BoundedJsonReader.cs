@@ -21,6 +21,9 @@ public static class BoundedJsonReader
                 throw new InvalidDataException("Недопустимый размер JSON.");
             await buffer.WriteAsync(chunk.AsMemory(0, count), cancellation);
         }
-        return new UTF8Encoding(false, true).GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+        var bytes = buffer.GetBuffer();
+        // Accept an optional UTF-8 byte order mark from external JSON editors.
+        int offset = buffer.Length >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf ? 3 : 0;
+        return new UTF8Encoding(false, true).GetString(bytes, offset, (int)buffer.Length - offset);
     }
 }

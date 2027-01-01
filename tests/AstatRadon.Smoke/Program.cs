@@ -616,6 +616,8 @@ Check(SpectreObservedSignals.VerifyAssessment(assessmentJson, spectreFixture, ne
     "SPECTRE verifies assessment contents and capture hash");
 using (var bounded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{}")))
     Check(await BoundedJsonReader.ReadAsync(bounded) == "{}", "Bounded JSON reads UTF-8");
+using (var bom = new MemoryStream(new byte[] { 0xef, 0xbb, 0xbf, 0x7b, 0x7d }))
+    Check(await BoundedJsonReader.ReadAsync(bom) == "{}", "Bounded JSON accepts UTF-8 BOM");
 using (var oversized = new MemoryStream(new byte[BoundedJsonReader.MaximumExportBytes + 1]))
 {
     try { _ = await BoundedJsonReader.ReadAsync(oversized); throw new Exception("Oversized JSON accepted"); }
