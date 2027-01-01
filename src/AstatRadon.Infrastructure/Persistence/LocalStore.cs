@@ -127,7 +127,17 @@ public sealed class LocalStore(string path, bool readOnly = false)
 		return WithConnection((SqliteConnection db) =>
 		{
 			using SqliteCommand sqliteCommand = db.CreateCommand();
-			sqliteCommand.CommandText = "SELECT id,title,content,pinned,favorite,updated,kind,status,priority,tags FROM notes WHERE contains_text(title || ' ' || content || ' ' || kind || ' ' || status || ' ' || priority || ' ' || tags,$search)=1 ORDER BY pinned DESC,updated DESC";
+			bool legacySnapshot = false;
+			if (readOnly)
+			{
+				sqliteCommand.CommandText = "SELECT MAX(version) FROM schema_version";
+				int version = Convert.ToInt32(sqliteCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
+				if (version is < 1 or > 2) throw new InvalidOperationException("Версия базы данных не поддерживается.");
+				legacySnapshot = version == 1;
+			}
+			sqliteCommand.CommandText = legacySnapshot
+				? "SELECT id,title,content,pinned,favorite,updated,'Note','Open','Normal','' FROM notes WHERE contains_text(title || ' ' || content,$search)=1 ORDER BY pinned DESC,updated DESC"
+				: "SELECT id,title,content,pinned,favorite,updated,kind,status,priority,tags FROM notes WHERE contains_text(title || ' ' || content || ' ' || kind || ' ' || status || ' ' || priority || ' ' || tags,$search)=1 ORDER BY pinned DESC,updated DESC";
 			sqliteCommand.Parameters.AddWithValue("$search", search);
 			using SqliteDataReader sqliteDataReader = sqliteCommand.ExecuteReader();
 			List<Note> list = new List<Note>();

@@ -5826,6 +5826,15 @@ try
     }
     var legacyBackupPath = Path.Combine(directory.FullName, "legacy-backup.sqlite");
     File.Copy(legacyPath, legacyBackupPath);
+    var legacyReadOnly = new LocalStore(legacyBackupPath, readOnly: true);
+    Check((await legacyReadOnly.SearchNotesAsync()).Single() is { Id: "legacy", Kind: "Note", Status: "Open", Priority: "Normal", Tags: "" }, "Legacy snapshots can be inspected without migration");
+    using (var legacyCheck = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={legacyBackupPath};Mode=ReadOnly;Pooling=False"))
+    {
+        legacyCheck.Open();
+        using var version = legacyCheck.CreateCommand();
+        version.CommandText = "SELECT MAX(version) FROM schema_version";
+        Check(Convert.ToInt32(version.ExecuteScalar()) == 1, "Read-only inspection leaves legacy schema unchanged");
+    }
     var migrated = new LocalStore(legacyPath);
     await migrated.InitializeAsync();
     var migratedNote = (await migrated.SearchNotesAsync()).Single();
