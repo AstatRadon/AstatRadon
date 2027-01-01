@@ -71,9 +71,13 @@ public static class TsharkMetadataImport
         try
         {
             var expected = ExportComparison(baseline, baselineSha256, current, currentSha256);
-            var actualNode = System.Text.Json.Nodes.JsonNode.Parse(json);
-            var expectedNode = System.Text.Json.Nodes.JsonNode.Parse(expected);
-            return System.Text.Json.Nodes.JsonNode.DeepEquals(actualNode, expectedNode);
+            using var supplied = System.Text.Json.JsonDocument.Parse(json,
+                new System.Text.Json.JsonDocumentOptions { MaxDepth = 12 });
+            if (supplied.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object ||
+                !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(supplied.RootElement)) return false;
+            using var expectedDocument = System.Text.Json.JsonDocument.Parse(expected);
+            return System.Text.Json.JsonElement.DeepEquals(supplied.RootElement, expectedDocument.RootElement);
+
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or ArgumentException or InvalidOperationException)
         {
