@@ -9599,7 +9599,7 @@ try {
                                     var choice = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas),
                                         Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ручная оценка", MinWidth = 240 };
                                     choice.Items.Add("Не проверено");
-                                    choice.Items.Add("Подтверждено проверяющим");
+                                    choice.Items.Add(new ComboBoxItem { Content = "Подтверждено проверяющим", IsEnabled = hypothesis.SelectedReferences.Length > 0 && hypothesis.UnknownReferences.Length == 0 });
                                     choice.Items.Add("Отклонено проверяющим");
                                     choice.Items.Add("Нужны доказательства");
                                     choice.SelectedIndex = 0;

@@ -2836,6 +2836,13 @@ try
     throw new InvalidOperationException("Incomplete human review accepted.");
 }
 catch (ArgumentException) { }
+try
+{
+    TacticalReviewReport.Create(tacticalReviewResponse, [tacticalReviewAllowedId], DateTimeOffset.UnixEpoch,
+        [TacticalReviewReport.Disposition.Supported]);
+    throw new InvalidOperationException("Unsupported hypothesis accepted.");
+}
+catch (ArgumentException) { }
 using (var tacticalExport = System.Text.Json.JsonDocument.Parse(TacticalReviewReport.Create(tacticalReviewResponse, [tacticalReviewAllowedId], DateTimeOffset.UnixEpoch)))
 {
     var root = tacticalExport.RootElement;

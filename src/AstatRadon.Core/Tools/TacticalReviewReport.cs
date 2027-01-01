@@ -16,6 +16,9 @@ public static class TacticalReviewReport
         var hypotheses = TacticalReviewResponseValidator.ExtractHypotheses(response, ids);
         if (decisions is not null && (decisions.Count != hypotheses.Count || decisions.Any(d => !Enum.IsDefined(d))))
             throw new ArgumentException("Укажите допустимую ручную оценку для каждой гипотезы.", nameof(decisions));
+        if (decisions is not null && hypotheses.Where((h, i) => decisions[i] == Disposition.Supported &&
+                (h.SelectedReferences.Length == 0 || h.UnknownReferences.Length > 0)).Any())
+            throw new ArgumentException("Для подтверждения гипотезы нужны ссылки на выбранные материалы без неизвестных ID.", nameof(decisions));
         var humanReview = hypotheses.Select((h, index) => new
         {
             index,
