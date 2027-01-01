@@ -3563,6 +3563,9 @@ var responseChanges = IncidentResponseComparison.Compare(responseDocument,
     responseDocument with { Options = [responseOption with { Urgency = 3 }] });
 Check(responseChanges.Count == 1 && responseChanges[0].After == "3", "NEMESIS compares changed option fields");
 Check(IncidentResponseComparison.Compare(responseDocument, responseDocument).Count == 0, "NEMESIS identifies identical plans");
+var comparisonReport = IncidentResponseComparison.Export(responseDocument, responseDocument with { Options = [responseOption with { Urgency = 3 }] });
+Check(comparisonReport.Contains("SHA-256") && comparisonReport.Contains("Срочность") && comparisonReport.Contains("→"),
+    "NEMESIS comparison export includes source hashes and changes");
 var resetResponse = IncidentResponsePlan.ResetImportedConfirmations(responseDocument);
 Check(resetResponse.Options.All(o => !o.Authorized && !o.RecoveryVerified) &&
       resetResponse.Decision is null && resetResponse.Review is null &&

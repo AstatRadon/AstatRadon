@@ -5,6 +5,24 @@ public sealed record ResponsePlanChange(string Field, string Before, string Afte
 /// <summary>Compares validated local plans by option position. No actions are executed.</summary>
 public static class IncidentResponseComparison
 {
+    /// <summary>Exports a local comparison without changing either source plan.</summary>
+    public static string Export(IncidentResponseDocument before, IncidentResponseDocument after)
+    {
+        var changes = Compare(before, after);
+        static string Hash(IncidentResponseDocument plan) => Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(IncidentResponsePlan.Export(plan))));
+        var text = new System.Text.StringBuilder("# NEMESIS · Сравнение планов\n\n");
+        text.Append("SHA-256 первого плана · ").Append(Hash(before)).Append('\n');
+        text.Append("SHA-256 второго плана · ").Append(Hash(after)).Append("\n\n");
+        text.Append("Варианты сравниваются по позиции в списке.\n\n");
+        if (changes.Count == 0) text.Append("Изменений нет.\n");
+        foreach (var change in changes)
+            text.Append("- ").Append(AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(change.Field))
+                .Append(" · ").Append(AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(change.Before))
+                .Append(" → ").Append(AstatRadon.Core.Diagnostics.ReportMarkdown.Inline(change.After)).Append('\n');
+        return text.ToString();
+    }
+
     public static IReadOnlyList<ResponsePlanChange> Compare(IncidentResponseDocument before, IncidentResponseDocument after)
     {
         _ = IncidentResponsePlan.Export(before);

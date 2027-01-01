@@ -4084,3 +4084,7 @@ Desktop can export a verified handoff plan to a local JSON file and reread it fo
 ## NEMESIS import confirmation reset
 
 Imported plans clear manual authorization, recovery confirmation, decision and review through a shared validation step. Regression added.
+
+## NEMESIS comparison export
+
+Desktop exports a local Markdown comparison with source plan hashes and rereads the saved file.

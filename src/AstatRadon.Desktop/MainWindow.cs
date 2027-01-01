@@ -6371,8 +6371,22 @@ try {
                 if (changes.Count == 0) panel.Children.Add(new TextBlock { Text = "Изменений нет." });
                 foreach (var change in changes)
                     panel.Children.Add(new TextBlock { Text = $"{change.Field}\n{change.Before} → {change.After}", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
-                await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение планов NEMESIS",
-                    Content = new ScrollViewer { Content = panel, MaxHeight = 450 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                var report = IncidentResponseComparison.Export(first, second);
+                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение планов NEMESIS",
+                    Content = new ScrollViewer { Content = panel, MaxHeight = 450 },
+                    PrimaryButtonText = "Экспорт Markdown", CloseButtonText = "???????", XamlRoot = Content.XamlRoot };
+                if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+                {
+                    var save = new FileSavePicker { SuggestedFileName = "astat-nemesis-comparison" };
+                    save.FileTypeChoices.Add("Markdown", [".md"]);
+                    InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                    var destination = await save.PickSaveFileAsync();
+                    if (destination is null) return;
+                    await FileIO.WriteTextAsync(destination, report);
+                    using var saved = await destination.OpenStreamForReadAsync();
+                    using var reader = new StreamReader(saved, new System.Text.UTF8Encoding(false, true));
+                    if (await reader.ReadToEndAsync() != report) throw new IOException("Saved comparison differs.");
+                }
                 status.Text = "Сравнение завершено. Локальный план не изменён.";
             }
             catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
