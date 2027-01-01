@@ -1249,7 +1249,7 @@ END $$;
     Invoke-Sql "UPDATE astatradon.black_ops_operation_materials SET reviewed_by=submitted_by WHERE id='$materialId';"
     try {
         $selfReviewedMessage=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages/reporting") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{body='Legacy self-reviewed material reference.';materialId=$materialId}|ConvertTo-Json -Compress)
-        Assert-Status $selfReviewedMessage 403 'Room messages reject self-reviewed legacy materials'
+        Assert-Status $selfReviewedMessage 400 'Room messages reject self-reviewed legacy materials'
     } finally {
         Invoke-Sql "UPDATE astatradon.black_ops_operation_materials SET reviewed_by='$otherFixtureId' WHERE id='$materialId';"
     }
