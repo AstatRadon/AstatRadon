@@ -16,7 +16,7 @@ public static partial class InvestigationArchiveStore
     private const string ManifestEntry = "manifest.json";
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    private sealed record ArchiveManifest(int Version, List<EvidenceEntry> Evidence);
+    private sealed record ArchiveManifest(int Version, List<EvidenceEntry> Evidence, string? DatabaseSha256 = null);
     private sealed record EvidenceEntry(string NoteId, string Sha256, string Entry);
 
     [GeneratedRegex("(?m)^Локальная копия: (.+)$")]
@@ -74,7 +74,9 @@ public static partial class InvestigationArchiveStore
             using (var zip = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
             {
                 await CopyEntryAsync(zip, DatabaseEntry, databasePath, cancellationToken);
-                var manifest = new ArchiveManifest(1, evidence.Select(item => item.Metadata).ToList());
+                await using var databaseHashStream = new FileStream(databasePath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true);
+                var databaseHash = Convert.ToHexString(await SHA256.HashDataAsync(databaseHashStream, cancellationToken));
+                var manifest = new ArchiveManifest(2, evidence.Select(item => item.Metadata).ToList(), databaseHash);
                 var manifestBytes = JsonSerializer.SerializeToUtf8Bytes(manifest, JsonOptions);
                 if (manifestBytes.Length > 2_000_000 || totalBytes + manifestBytes.Length > MaxArchiveBytes)
                     throw new InvalidDataException("Манифест или архив превышает допустимый размер.");
@@ -146,7 +148,16 @@ public static partial class InvestigationArchiveStore
                 manifestBuffer.Position = 0;
                 manifest = await JsonSerializer.DeserializeAsync<ArchiveManifest>(manifestBuffer, JsonOptions, cancellationToken);
             }
-            if (manifest is null || manifest.Version != 1 || manifest.Evidence is null || manifest.Evidence.Count > MaxEvidenceCount) throw new InvalidDataException("Версия или содержимое манифеста не поддерживается.");
+            if (manifest is null || manifest.Version is not (1 or 2) || manifest.Evidence is null || manifest.Evidence.Count > MaxEvidenceCount) throw new InvalidDataException("Версия или содержимое манифеста не поддерживается.");
+            if (manifest.Version == 2)
+            {
+                if (manifest.DatabaseSha256 is not { Length: 64 } expected || !expected.All(Uri.IsHexDigit))
+                    throw new InvalidDataException("В манифесте отсутствует корректный SHA-256 базы.");
+                await using var databaseHashStream = new FileStream(databasePath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true);
+                var actual = await SHA256.HashDataAsync(databaseHashStream, cancellationToken);
+                if (!CryptographicOperations.FixedTimeEquals(actual, Convert.FromHexString(expected)))
+                    throw new InvalidDataException("SHA-256 базы не совпадает с манифестом.");
+            }
             var sourceStore = new LocalStore(databasePath);
             var sourceNotes = await sourceStore.SearchNotesAsync();
             var notesById = sourceNotes.ToDictionary(note => note.Id, StringComparer.Ordinal);

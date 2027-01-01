@@ -5719,6 +5719,22 @@ try
         var archivePath = Path.Combine(directory.FullName, "investigation.arvbackup");
         await InvestigationArchiveStore.ExportAsync(archiveSource, archivePath, archiveVault);
         Check(await InvestigationArchiveStore.ValidateAsync(archivePath) == 1, "Investigation archive validates without importing");
+        var tamperedDatabaseArchive = Path.Combine(directory.FullName, "tampered-database.arvbackup");
+        using (var original = ZipFile.OpenRead(archivePath))
+        using (var altered = ZipFile.Open(tamperedDatabaseArchive, ZipArchiveMode.Create))
+        {
+            foreach (var entry in original.Entries)
+            {
+                using var input = entry.Open();
+                using var output = altered.CreateEntry(entry.FullName).Open();
+                input.CopyTo(output);
+                if (entry.FullName == "database.sqlite") output.WriteByte(42);
+            }
+        }
+        bool databaseTamperRejected = false;
+        try { await InvestigationArchiveStore.ValidateAsync(tamperedDatabaseArchive); }
+        catch (InvalidDataException ex) { databaseTamperRejected = ex.Message.Contains("SHA-256 базы"); }
+        Check(databaseTamperRejected, "Investigation archive rejects modified database before opening it");
         var archiveTarget = new LocalStore(Path.Combine(directory.FullName, "archive-target.sqlite"));
         await archiveTarget.InitializeAsync();
         await archiveTarget.SaveNoteAsync(new Note("archive-case", "Local case", "Keep this version", false, false, DateTimeOffset.UtcNow, "Case"));
