@@ -13,19 +13,27 @@ public static class ReportStructureReview
             "Цель и разрешённая область", "Материалы и источники", "Сводная временная линия"];
         var sections = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         string? active = null;
-        bool fenced = false;
+        char fence = '\0';
         foreach (var raw in content.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
         {
             var line = raw.Trim();
             if (line.StartsWith("```", StringComparison.Ordinal) || line.StartsWith("~~~", StringComparison.Ordinal))
-            { fenced = !fenced; continue; }
-            if (!fenced && line.StartsWith("## ", StringComparison.Ordinal))
+            {
+                if (fence == '\0') fence = line[0];
+                else if (fence == line[0]) fence = '\0';
+                continue;
+            }
+            if (fence != '\0') continue;
+            if (line.StartsWith("## ", StringComparison.Ordinal))
             {
                 active = line[3..].Trim();
                 sections.TryAdd(active, false);
             }
-            else if (!fenced && line.StartsWith("# ", StringComparison.Ordinal)) active = null;
-            else if (active is not null && line.Length > 0) sections[active] = true;
+            else if (line.StartsWith("# ", StringComparison.Ordinal)) active = null;
+            else if (active is not null && line.Length > 0 &&
+                !line.StartsWith("Не заполнено.", StringComparison.OrdinalIgnoreCase) &&
+                !line.StartsWith("Не заполнены.", StringComparison.OrdinalIgnoreCase) &&
+                !line.StartsWith("Методика и ограничения не указаны.", StringComparison.OrdinalIgnoreCase)) sections[active] = true;
         }
         return titles.Select(t => new ReportSectionReview(t, sections.ContainsKey(t), sections.GetValueOrDefault(t))).ToArray();
     }
