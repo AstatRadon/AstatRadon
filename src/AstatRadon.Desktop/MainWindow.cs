@@ -1577,6 +1577,46 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось проверить шкалу: " + Explain(ex); }
         }));
+        body.Children.Add(Button("Сравнить две шкалы JSON", async () =>
+        {
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                async Task<IReadOnlyList<ImportedTimelineEvent>?> ReadTimeline()
+                {
+                    var file = await picker.PickSingleFileAsync();
+                    if (file is null) return null;
+                    using var stream = await file.OpenStreamForReadAsync();
+                    using var buffer = new MemoryStream();
+                    var chunk = new byte[8192];
+                    int count;
+                    while ((count = await stream.ReadAsync(chunk)) > 0)
+                    {
+                        if (buffer.Length + count > ForensicTimelineImport.MaximumBytes)
+                            throw new ArgumentException("Файл превышает 1 МиБ.");
+                        buffer.Write(chunk, 0, count);
+                    }
+                    return ForensicTimelineImport.Parse(buffer.ToArray());
+                }
+                status.Text = "Выберите исходную шкалу.";
+                var previous = await ReadTimeline();
+                if (previous is null) return;
+                status.Text = "Выберите текущую шкалу.";
+                var current = await ReadTimeline();
+                if (current is null) return;
+                var differences = ForensicTimelineComparison.Compare(previous, current);
+                var lines = differences.Select(d => $"{d.Event.EventTime:O} · {d.Event.Summary} · {d.PreviousCount} → {d.CurrentCount}");
+                await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Различия временных шкал",
+                    Content = new ScrollViewer { MaxHeight = 450, Content = new TextBlock {
+                        Text = differences.Count == 0 ? "Различий в событиях нет." : string.Join("\n", lines),
+                        TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
+                    CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                status.Text = "Сравнение завершено. Локальные заметки не изменены.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось сравнить шкалы: " + Explain(ex); }
+        }));
         body.Children.Add(Button("Экспорт проверки шкалы", async () =>
         {
             try

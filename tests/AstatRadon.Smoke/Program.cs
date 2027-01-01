@@ -5337,6 +5337,12 @@ var reviewEvents = new[] {
     new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "A", "source 2"),
     new ImportedTimelineEvent(DateTimeOffset.UnixEpoch.AddHours(2), "B", "source 3") };
 var timelineReview = ForensicTimelineReview.Analyze(reviewEvents, TimeSpan.FromHours(1));
+var timelineChanges = ForensicTimelineComparison.Compare(reviewEvents, reviewEvents.Skip(1).Append(
+    new ImportedTimelineEvent(DateTimeOffset.UnixEpoch.AddHours(3), "C", "source 4")));
+Check(timelineChanges.Count == 2 && timelineChanges.Any(d => d.PreviousCount == 2 && d.CurrentCount == 1) &&
+      timelineChanges.Any(d => d.PreviousCount == 0 && d.CurrentCount == 1) &&
+      ForensicTimelineComparison.Compare(reviewEvents, reviewEvents.Reverse()).Count == 0,
+    "Timeline comparison preserves duplicate counts and ignores ordering");
 Check(timelineReview.DuplicateCount == 1 && timelineReview.Conflicts.Count == 1 &&
       timelineReview.Conflicts[0].Variants == 2 && timelineReview.Gaps.Single().Duration == TimeSpan.FromHours(2),
     "Forensic timeline identifies duplicate entries, conflicting sources and gaps");
