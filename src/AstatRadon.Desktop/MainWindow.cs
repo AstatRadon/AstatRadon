@@ -9796,7 +9796,7 @@ try {
                             if (pathStart.SelectedItem is not ComboBoxItem { Tag: Guid start } || pathEnd.SelectedItem is not ComboBoxItem { Tag: Guid end })
                             { pathOutput.Text = "Выберите оба узла."; return; }
                             bool strict = factsOnly.IsChecked == true;
-                            var eligible = entities.Where(e => !strict || (EntityText(e, "classification") == "fact" && EntityText(e, "reviewStatus") == "accepted")).Select(EntityId).ToHashSet();
+                            var eligible = MatrixPathFinder.EligibleNodes(entities.Select(e => new MatrixNode(EntityId(e), EntityText(e, "classification"), EntityText(e, "reviewStatus"))), strict);
                             var edges = links.Where(e => e.TryGetProperty("fromEntity", out _) && e.TryGetProperty("toEntity", out _))
                                 .Select(e => new MatrixConnection(EntityId(e), e.GetProperty("fromEntity").GetGuid(), e.GetProperty("toEntity").GetGuid(), EntityText(e, "classification"), EntityText(e, "reviewStatus"))).ToArray();
                             var path = MatrixPathFinder.Find(eligible, edges, start, end, strict);

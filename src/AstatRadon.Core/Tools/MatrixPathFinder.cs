@@ -1,8 +1,14 @@
 namespace AstatRadon.Core.Tools;
 
 public sealed record MatrixConnection(Guid Id, Guid From, Guid To, string Classification, string ReviewStatus);
+public sealed record MatrixNode(Guid Id, string Classification, string ReviewStatus);
 public static class MatrixPathFinder
 {
+    public static HashSet<Guid> EligibleNodes(IEnumerable<MatrixNode> nodes, bool reviewedFactsOnly) =>
+        nodes.Where(n => n.ReviewStatus != "rejected" &&
+            (!reviewedFactsOnly || (n.Classification == "fact" && n.ReviewStatus == "accepted")))
+            .Select(n => n.Id).ToHashSet();
+
     // Directed shortest path through the currently loaded graph. Hypotheses are opt-in.
     public static IReadOnlyList<MatrixConnection>? Find(IReadOnlyCollection<Guid> nodes,
         IReadOnlyCollection<MatrixConnection> edges, Guid start, Guid end, bool reviewedFactsOnly)

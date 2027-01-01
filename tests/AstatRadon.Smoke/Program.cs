@@ -2166,6 +2166,13 @@ Check(MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixA, matrixC, false)?.
       MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixB, matrixD, false) is null &&
       MatrixPathFinder.Find(matrixNodes, matrixEdges, matrixA, matrixA, true)?.Count == 0,
     "Target Matrix finds directed paths, handles cycles and excludes unreviewed facts in strict mode");
+var eligibleMatrixNodes = MatrixPathFinder.EligibleNodes([
+    new(matrixA, "fact", "accepted"), new(matrixB, "hypothesis", "pending"),
+    new(matrixC, "fact", "rejected")], false);
+Check(eligibleMatrixNodes.SetEquals([matrixA, matrixB]) &&
+      MatrixPathFinder.Find(eligibleMatrixNodes, matrixEdges, matrixA, matrixC, false) is null &&
+      MatrixPathFinder.EligibleNodes([new(matrixA, "fact", "accepted"), new(matrixB, "hypothesis", "accepted")], true).SetEquals([matrixA]),
+    "Target Matrix excludes rejected nodes in all path modes");
 var rejectedShortcut = new MatrixConnection(Guid.NewGuid(), matrixA, matrixC, "hypothesis", "rejected");
 Check(MatrixPathFinder.Find(matrixNodes, matrixEdges.Append(rejectedShortcut).ToArray(), matrixA, matrixC, false)?.All(e => e.Id != rejectedShortcut.Id) == true &&
       MatrixPathFinder.Find(matrixNodes, [rejectedShortcut], matrixA, matrixC, false) is null,
