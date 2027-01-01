@@ -11774,7 +11774,8 @@ try {
                                     receipt = await account.SubmitCustomWorkflowAsync(operation.Id, steps!, requestId);
                                     break;
                                 }
-                                catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+                                catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException ||
+                                    ex is AccountApiException api && api.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout)
                                 {
                                     var retry = new ContentDialog
                                     {

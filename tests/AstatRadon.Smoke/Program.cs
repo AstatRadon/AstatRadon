@@ -1310,6 +1310,27 @@ using (var eventCancellation = new CancellationTokenSource())
     Check(bodies.Count == 2 && bodies[0] == bodies[1], "Workflow gateway retry preserves the request identifier");
 }
 
+{
+    var bodies = new List<string>();
+    using var http = new HttpClient(new DelegateHttpMessageHandler(async (request, _) =>
+    {
+        bodies.Add(await request.Content!.ReadAsStringAsync());
+        return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("{}") };
+    }));
+    var client = new AccountClient(http);
+    client.Configure("https://astatradon.online");
+    client.Restore(new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddMinutes(5)));
+    var id = Guid.NewGuid();
+    var operation = Guid.NewGuid();
+    CustomWorkflowStep[] steps = [new("Sources", "Record source details", 1, [], false),
+        new("Review", "Review source details", 2, [0], true)];
+    await client.SubmitCustomWorkflowAsync(operation, steps, id);
+    await client.SubmitCustomWorkflowAsync(operation, steps, id);
+    using var body = JsonDocument.Parse(bodies[0]);
+    Check(bodies.Count == 2 && bodies[0] == bodies[1] && body.RootElement.GetProperty("requestId").GetGuid() == id,
+        "Manual workflow retry preserves the caller request identifier and payload");
+}
+
 foreach (var deniedStatus in new[] { System.Net.HttpStatusCode.Unauthorized, System.Net.HttpStatusCode.Forbidden })
 {
     int requests = 0, denied = 0;
