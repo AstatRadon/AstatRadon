@@ -1270,6 +1270,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 					{
 						"source_custody_invalid" => "Передача отклонена. Проверьте принадлежность материала и цепочку хранения.",
 						"black_ops_report_changed_reload_required" => "Серверная версия отчёта изменилась. Сформируйте отчёт заново и проверьте актуальные данные перед сохранением.",
+                        "black_ops_final_material_review_required" => "Для закрытия операции проверьте независимое принятие всех материалов, на которые ссылается итоговый отчёт.",
 						"black_ops_report_integrity_check_failed" => "Проверка SHA-256 серверного отчёта не пройдена. Просмотр и экспорт остановлены.",
 						"transfer_already_exists" => "Материал уже передан в эту операцию.",
 						_ => message
