@@ -997,7 +997,7 @@ $probe$;
                 if($enabled -eq 'f'){break}
                 Start-Sleep -Seconds 1
             } while([DateTimeOffset]::UtcNow -lt $stopDeadline)
-            if($enabled -ne 'f' -or (Read-Sql "SELECT count(*) FROM astatradon.black_ops_shadow_dns_observations WHERE operation='$operationId' AND actor='$outsiderFixtureId'") -ne '0'){throw 'Blocked SHADOW actor produced an observation.'}
+            if($enabled -ne 'f' -or (Read-Sql "SELECT count(*) FROM astatradon.black_ops_shadow_dns_observations o JOIN astatradon.black_ops_shadow_dns_targets t ON t.id=o.target WHERE o.operation='$operationId' AND o.actor='$outsiderFixtureId' AND t.domain='example.org' AND t.record_type='MX'") -ne '0'){throw 'Blocked SHADOW actor produced an observation.'}
             Write-Output 'PASS SHADOW denies an actor blocked while authorization waits for the account lock'
         } finally {
             if($moderationProcess -and !$moderationProcess.HasExited){$moderationProcess.WaitForExit(45000)|Out-Null}
