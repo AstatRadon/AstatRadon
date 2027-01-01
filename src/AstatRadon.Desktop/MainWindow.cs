@@ -9819,7 +9819,13 @@ try {
                                 {
                                     var result = s.TryGetProperty("lastResult", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
                                     var checkedAt = s.TryGetProperty("lastCheckedAt", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
-                                    return $"{s.GetProperty("domain").GetString()} · {s.GetProperty("type").GetString()} · {(s.GetProperty("enabled").GetBoolean() ? "включён" : "остановлен")} · {result ?? "ожидает"} · {checkedAt ?? "—"}";
+                                    var interval = s.GetProperty("intervalMinutes").GetInt32();
+                                    var expiry = s.GetProperty("expiresAt").GetDateTimeOffset().ToLocalTime();
+                                    var next = s.GetProperty("nextAt").GetDateTimeOffset().ToLocalTime();
+                                    var enabled = s.GetProperty("enabled").GetBoolean() && expiry > DateTimeOffset.Now;
+                                    var failures = s.GetProperty("failures").GetInt32();
+                                    return $"{s.GetProperty("domain").GetString()} · {s.GetProperty("type").GetString()} · {(enabled ? "включён" : "остановлен")} · каждые {interval} мин. · до {expiry:g} · " +
+                                        $"{(enabled ? $"следующий {next:g} · " : "")}{result ?? "ожидает"} · проверка {checkedAt ?? "—"} · ошибок {failures}";
                                 }).ToArray();
                                 var list = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), ItemsSource = labels, SelectedIndex = 0, MinWidth = 280 };
                                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(list, "Расписание мониторинга SHADOW");
