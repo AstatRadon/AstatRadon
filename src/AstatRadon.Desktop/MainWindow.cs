@@ -54,6 +54,7 @@ public sealed class MainWindow : Window
         public const string BorderSubtle = "#292B35";
         public const string AccentDeep = "#FF4D0D";
         public const string AccentBright = "#FF7040";
+        public const string BlackOpsCanvas = "#050507";
         public const string AccentHover = "#FF7849";
         public const string Success = "#32D583";
         public const string SuccessBright = "#22C55E";
@@ -6136,7 +6137,7 @@ try {
         insigniaHeader.Children.Add(new TextBlock { Text = "BOS · Специалист BLACK OPS", FontSize = 20, Foreground = Brush(UiTokens.BlackOpsText), VerticalAlignment = VerticalAlignment.Center });
         var blackOpsHeader = new Border
         {
-            Background = Brush("#050507"),
+            Background = Brush(UiTokens.BlackOpsCanvas),
             BorderBrush = Brush(UiTokens.BlackOpsCrimson),
             BorderThickness = new Thickness(1, 1, 1, 3),
             CornerRadius = new CornerRadius(8),
