@@ -19,10 +19,14 @@ public static class ReportCitationLookup
             """, connection, transaction);
         command.Parameters.AddWithValue(operationId);
         command.Parameters.AddWithValue(ids);
-        int count = 0;
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) count++;
-        return count == ids.Length;
+        var accepted = new List<Guid>();
+        await using (var reader = await command.ExecuteReaderAsync(ct))
+            while (await reader.ReadAsync(ct)) accepted.Add(reader.GetGuid(0));
+        if (accepted.Count != ids.Length) return false;
+        foreach (var id in accepted.Order())
+            if (!await BlackVaultCustody.VerifyExistingAsync(connection, transaction, id, operationId, ct))
+                return false;
+        return true;
     }
 
     // Resolve only within the locked operation, using the caller's transaction.
