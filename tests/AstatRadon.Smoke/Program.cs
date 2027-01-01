@@ -5699,6 +5699,11 @@ finally
         "SHADOW receipt matches requested target");
     try { ShadowObservationReceipt.ParseForTarget(targetReceipt.RootElement, "example.org", "CT"); throw new Exception("DNS accepted as CT"); }
     catch (InvalidDataException) { }
+    try { ShadowObservationReceipt.ParseForTarget(targetReceipt.RootElement, "example.org", "INVALID"); throw new Exception("Invalid target type accepted"); }
+    catch (ArgumentException) { }
+    using var emptyTime = System.Text.Json.JsonDocument.Parse(targetReceipt.RootElement.GetRawText().Replace("2026-12-28T12:00:00Z", "0001-01-01T00:00:00Z"));
+    try { ShadowObservationReceipt.Parse(emptyTime.RootElement); throw new Exception("Default timestamp accepted"); }
+    catch (InvalidDataException) { }
     using var ctReceipt = System.Text.Json.JsonDocument.Parse(
         """{"domain":"example.org","results":[],"observedAt":"2026-12-28T12:00:00Z","changeKind":"baseline","contentHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""");
     Check(ShadowObservationReceipt.ParseForTarget(ctReceipt.RootElement, "example.org", "CT").ChangeKind == "baseline",

@@ -4903,3 +4903,7 @@ Desktop позволяет выбрать интервал 15–1440 минут 
 ## ASTAT BLACK OPS — состояние расписаний SHADOW
 
 Список расписаний показывает интервал, срок окончания, следующее время проверки и число ошибок.
+
+## ASTAT BLACK OPS - SHADOW receipt validation
+
+SHADOW rejects unsupported target types and default observation timestamps. Regression checks added.

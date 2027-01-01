@@ -6,6 +6,8 @@ public sealed record ShadowObservationReceipt(DateTimeOffset ObservedAt, string 
 {
     public static ShadowObservationReceipt ParseForTarget(JsonElement result, string domain, string recordType)
     {
+        if (recordType is not ("A" or "AAAA" or "CNAME" or "MX" or "NS" or "TXT" or "CT") || string.IsNullOrWhiteSpace(domain))
+            throw new ArgumentException("Invalid SHADOW target.");
         var receipt = Parse(result);
         if (!result.TryGetProperty("domain", out var target) || target.ValueKind != JsonValueKind.String ||
             !string.Equals(target.GetString(), domain.Trim().TrimEnd('.'), StringComparison.OrdinalIgnoreCase) ||
@@ -21,7 +23,7 @@ public sealed record ShadowObservationReceipt(DateTimeOffset ObservedAt, string 
         if (result.ValueKind != JsonValueKind.Object ||
             !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(result) ||
             !result.TryGetProperty("observedAt", out var time) || time.ValueKind != JsonValueKind.String ||
-            !time.TryGetDateTimeOffset(out var observed) ||
+            !time.TryGetDateTimeOffset(out var observed) || observed == default ||
             !result.TryGetProperty("contentHash", out var hash) || hash.ValueKind != JsonValueKind.String ||
             hash.GetString() is not { Length: 64 } digest || !digest.All(Uri.IsHexDigit) ||
             !result.TryGetProperty("changeKind", out var kind) || kind.ValueKind != JsonValueKind.String ||
