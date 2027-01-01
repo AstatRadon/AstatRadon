@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 
 namespace AstatRadon.Core.Tools;
@@ -31,8 +32,10 @@ public static class TsharkMetadataImport
             if (line.Length > 1024 || fields.Length != 6 ||
                 !decimal.TryParse(fields[0], NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var seconds) ||
                 seconds < -62135596800m || seconds >= 253402300800m ||
-                fields.Skip(1).Take(4).Any(value => value.Length > 0 && !IPAddress.TryParse(value, out _)) ||
-                fields[5].Length is < 1 or > 32 || !fields[5].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.'))
+                fields.Skip(1).Take(4).Select((value, index) => (value, index)).Any(field =>
+                    field.value.Length > 0 && (!IPAddress.TryParse(field.value, out var address) ||
+                    address.AddressFamily != (field.index < 2 ? AddressFamily.InterNetwork : AddressFamily.InterNetworkV6))) ||
+                fields[5].Length is < 1 or > 32 || !fields[5].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' or ' ' or '/'))
             { invalid++; continue; }
             var stamp = DateTimeOffset.UnixEpoch.AddTicks((long)(seconds * TimeSpan.TicksPerSecond));
             first = first is null || stamp < first ? stamp : first;

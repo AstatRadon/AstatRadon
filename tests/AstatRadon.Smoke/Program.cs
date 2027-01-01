@@ -574,6 +574,8 @@ using (var oversizedReport = new MemoryStream(new byte[1_000_001]))
 
 var protocolTimeline = new PcapTrafficTimeline();
 var tsharkSummary = TsharkMetadataImport.Analyze("0\t192.0.2.1\t192.0.2.2\t\t\tTCP\n60.5\t\t\t2001:db8::1\t2001:db8::2\tUDP\ninvalid");
+var tsharkNames = TsharkMetadataImport.Analyze("0\t192.0.2.1\t192.0.2.2\t\t\tTLS 1.3\n0\t2001:db8::1\t\t\t\tTCP");
+Check(tsharkNames.Rows == 1 && tsharkNames.InvalidRows == 1 && tsharkNames.Protocols.ContainsKey("TLS 1.3"), "TShark protocol names with spaces and address families are handled");
 Check(tsharkSummary is { Rows: 2, InvalidRows: 1 } && tsharkSummary.Protocols["TCP"] == 1 &&
     tsharkSummary.FirstUtc == DateTimeOffset.UnixEpoch && tsharkSummary.LastUtc == DateTimeOffset.UnixEpoch.AddSeconds(60.5),
     "Offline TShark import validates rows and summarizes timestamps and protocols");

@@ -138,3 +138,13 @@ CERBERUS also compares event counts by category across two local logs, showing d
 ## NEMESIS · local Firewall rule
 
 Desktop prepares a script for one outbound IP block. An administrator reviews and applies it separately. Rollback checks direction, action and destination before removal.
+
+### TShark import
+
+In PowerShell 7, use a separately installed TShark to prepare TSV from an authorized local capture. The command selects the first occurrence of each field per packet. The output contains network addresses and should be access-controlled.
+
+```powershell
+tshark -n -r capture.pcapng -T fields -E separator=/t -E quote=n -E occurrence=f -e frame.time_epoch -e ip.src -e ip.dst -e ipv6.src -e ipv6.dst -e _ws.col.Protocol > capture.tsv
+```
+
+Open Arsenal → File Analysis → TShark field import in Desktop. UTF-8 without a header is supported, up to 16 MB and 100,000 rows. Export provenance is not authenticated.
