@@ -5535,6 +5535,12 @@ finally
     try { _ = usage.AssessBackupSet([usageExport.RootElement, usageExport.RootElement]); }
     catch (InvalidDataException) { duplicateBackupRejected = true; }
     Check(duplicateBackupRejected, "Black Vault rejects duplicate backup inventory exports");
+    var duplicateFieldJson = usage.Export(DateTimeOffset.UnixEpoch).Replace('"format":', '"format":"astatradon-black-vault-key-usage-v1","format":');
+    using var duplicateFieldInventory = JsonDocument.Parse(duplicateFieldJson);
+    bool duplicateFieldRejected = false;
+    try { _ = usage.AssessBackupSet([duplicateFieldInventory.RootElement]); }
+    catch (InvalidDataException) { duplicateFieldRejected = true; }
+    Check(duplicateFieldRejected, "Black Vault rejects ambiguous inventory fields");
     var missingBackupTime = System.Text.Json.Nodes.JsonNode.Parse(usage.Export(DateTimeOffset.UnixEpoch))!;
     missingBackupTime.AsObject().Remove("observedAtUtc");
     using var missingBackupTimeJson = JsonDocument.Parse(missingBackupTime.ToJsonString());

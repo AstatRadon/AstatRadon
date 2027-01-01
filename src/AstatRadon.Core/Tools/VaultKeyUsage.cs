@@ -19,7 +19,7 @@ public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEnt
         var fingerprints = new HashSet<string>(StringComparer.Ordinal);
         var parsed = selected.Select(root =>
         {
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("format", out var format) ||
+            if (root.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root) || !root.TryGetProperty("format", out var format) ||
                 format.ValueKind != JsonValueKind.String || format.GetString() != "astatradon-black-vault-key-usage-v1")
                 throw new InvalidDataException("Ожидается экспорт сводки ключей Black Vault.");
             if (!root.TryGetProperty("observedAtUtc", out var observed) || observed.ValueKind != JsonValueKind.String ||
@@ -59,7 +59,7 @@ public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEnt
     {
         static VaultKeyUsage ReadExport(JsonElement root)
         {
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("format", out var format) ||
+            if (root.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root) || !root.TryGetProperty("format", out var format) ||
                 format.ValueKind != JsonValueKind.String || format.GetString() != "astatradon-black-vault-key-usage-v1")
                 throw new InvalidDataException("Ожидается экспорт сводки ключей Black Vault.");
             return Parse(root);

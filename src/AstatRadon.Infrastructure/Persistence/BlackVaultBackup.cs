@@ -88,6 +88,9 @@ public static class BlackVaultBackup
             var payloadFields = root.EnumerateObject().Select(field => field.Name).ToHashSet(StringComparer.Ordinal);
             if (!payloadFields.SetEquals(["operation", "material", "fileName", "content", "sha256"]))
                 throw new InvalidDataException("Unexpected or missing backup payload fields.");
+            foreach (var field in payloadFields)
+                if (root.GetProperty(field).ValueKind != JsonValueKind.String)
+                    throw new InvalidDataException("Invalid backup payload field type.");
             var hash = root.GetProperty("sha256").GetString() ?? "";
             var operation = root.GetProperty("operation").GetGuid();
             var material = root.GetProperty("material").GetGuid();
