@@ -6404,7 +6404,8 @@ try {
             try
             {
                 _ = ResponseSummary();
-                var package = IncidentResponsePackage.Create(CurrentPlan(), DateTimeOffset.UtcNow);
+                var exportPlan = CurrentPlan();
+                var package = IncidentResponsePackage.Create(exportPlan, DateTimeOffset.UtcNow);
                 var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Пакет передачи",
                     Content = "Пакет содержит план и отчёт. SHA-256 проверяет целостность и не подтверждает авторство. Сохранить локально?",
                     PrimaryButtonText = "Сохранить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
@@ -6415,6 +6416,12 @@ try {
                 var file = await picker.PickSaveFileAsync();
                 if (file is null) return;
                 await FileIO.WriteTextAsync(file, package);
+                using (var saved = await file.OpenStreamForReadAsync())
+                {
+                    var verified = await IncidentResponsePackage.VerifyAsync(saved);
+                    if (IncidentResponsePlan.Export(verified) != IncidentResponsePlan.Export(exportPlan))
+                        throw new IOException("Saved plan differs from current plan.");
+                }
                 status.Text = "Пакет сохранён локально.";
             }
             catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)

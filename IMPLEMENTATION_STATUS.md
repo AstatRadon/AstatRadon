@@ -4072,3 +4072,7 @@ Package verification requires an explicit time zone for the handoff timestamp. R
 ## NEMESIS legacy plan portability
 
 Canonical plan exports use LF. Legacy report verification uses the original verified plan bytes for its digest across platforms.
+
+## NEMESIS saved package verification
+
+Desktop reopens saved handoff packages, verifies their integrity and compares the recovered plan with the exported plan.
