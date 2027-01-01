@@ -10330,7 +10330,13 @@ try {
                                     var next = s.GetProperty("nextAt").GetDateTimeOffset().ToLocalTime();
                                     var enabled = s.GetProperty("enabled").GetBoolean() && expiry > DateTimeOffset.Now;
                                     var failures = s.GetProperty("failures").GetInt32();
-                                    return $"{s.GetProperty("domain").GetString()} · {s.GetProperty("type").GetString()} · {(enabled ? "включён" : "остановлен")} · каждые {interval} мин. · до {expiry:g} · " +
+                                    var state = enabled ? "включён" : result switch
+                                    {
+                                        "completed" => "завершён",
+                                        "provider_error" => "ошибка поставщика",
+                                        _ => "остановлен"
+                                    };
+                                    return $"{s.GetProperty("domain").GetString()} · {s.GetProperty("type").GetString()} · {state} · каждые {interval} мин. · до {expiry:g} · " +
                                         $"{(enabled ? $"следующий {next:g} · " : "")}{result ?? "ожидает"} · проверка {checkedAt ?? "—"} · ошибок {failures}";
                                 }).ToArray();
                                 var list = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), ItemsSource = labels, SelectedIndex = 0, MinWidth = 280 };
