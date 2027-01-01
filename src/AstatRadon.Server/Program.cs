@@ -5650,7 +5650,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
         Add(unfinished, operationId);
         var unfinishedCount = Convert.ToInt32(await unfinished.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
         if (unfinishedCount > 0) return Results.Conflict(new { error = "black_ops_tasks_not_resolved", unfinishedTaskCount = unfinishedCount });
-        if (currentStatus is "active" or "paused")
+        if (AstatRadon.Core.Models.BlackOperationsLifecycle.RequiresFinalReport(currentStatus, nextStatus))
         {
             await using var finalReport = new NpgsqlCommand("""
                 SELECT content,sha256 FROM astatradon.black_ops_operation_report_versions
@@ -5675,7 +5675,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
                 return Results.Conflict(new { error = "black_ops_final_material_review_required" });
         }
     }
-    if(currentStatus is ("draft" or "paused") && nextStatus=="active"){
+    if(AstatRadon.Core.Models.BlackOperationsLifecycle.RequiresActivationApproval(currentStatus, nextStatus)){
         // The latest decision must still belong to an eligible independent reviewer.
         // Lock their access and MFA rows until activation commits.
         await using var approval=new NpgsqlCommand("""

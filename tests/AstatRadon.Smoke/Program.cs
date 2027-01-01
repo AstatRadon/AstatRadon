@@ -2776,6 +2776,10 @@ foreach (var invalidSet in new[] {
 Console.WriteLine("PASS Tactical Review rejects empty and oversized accepted-material sets");
 var tacticalReviewAllowedId = Guid.Parse("83cc8e54-4505-4957-b4b2-166e2742ee11");
 Check(BlackOperationsLifecycle.CanTransition("draft", "active") &&
+      BlackOperationsLifecycle.RequiresActivationApproval("paused", "active") &&
+      BlackOperationsLifecycle.RequiresFinalReport("active", "closed") &&
+      BlackOperationsLifecycle.RequiresFinalReport("paused", "closed") &&
+      !BlackOperationsLifecycle.RequiresFinalReport("draft", "closed") &&
       BlackOperationsLifecycle.CanTransition("paused", "active") &&
       BlackOperationsLifecycle.CanTransition("active", "closed") &&
       !BlackOperationsLifecycle.CanTransition("closed", "active") &&

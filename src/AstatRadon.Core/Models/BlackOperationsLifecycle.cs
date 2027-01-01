@@ -12,4 +12,10 @@ public static class BlackOperationsLifecycle
 
     public static bool CanTransition(string? current, string? next) =>
         next is not null && NextStatuses(current).Contains(next, StringComparer.Ordinal);
+
+    public static bool RequiresFinalReport(string? current, string? next) =>
+        next == "closed" && current is "active" or "paused";
+
+    public static bool RequiresActivationApproval(string? current, string? next) =>
+        next == "active" && current is "draft" or "paused";
 }

@@ -11958,7 +11958,7 @@ try {
                         if (next.SelectedItem is not ComboBoxItem selected || selected.Tag is not string statusKey) { status.Text = "Выберите следующий статус."; return; }
                         try
                         {
-                            if (statusKey == "closed" && operation.Status is "active" or "paused")
+                            if (BlackOperationsLifecycle.RequiresFinalReport(operation.Status, statusKey))
                             {
                                 var versions = await account.GetBlackOperationsReportVersionsAsync(operation.Id);
                                 if (versions.Count == 0)
