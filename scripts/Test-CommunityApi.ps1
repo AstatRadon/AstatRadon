@@ -1376,6 +1376,11 @@ END $$;
     Assert-Status $surfaceRevision 200 'Assigned operation member can append a new Attack Surface asset revision'
     $surfaceRevisions=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/surface/$surfaceId/revisions") -SkipCertificateCheck -Headers $outsiderHeaders)
     if(@($surfaceRevisions|Where-Object{$_.previousDetails -eq 'Loopback test service observed in the isolated API fixture.' -and $_.previousClassification -eq 'fact' -and $_.details -eq 'Revised observation after independent source validation.' -and $_.classification -eq 'hypothesis' -and $_.actor -eq $outsiderFixtureId}).Count -ne 1){throw 'Attack Surface revision history did not expose the prior/current values and authorized actor.'}
+    $revisionCursor=[long]$surfaceRevisions[0].id
+    $nextSurfaceRevisions=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/surface/$surfaceId/revisions?afterId=$revisionCursor") -SkipCertificateCheck -Headers $outsiderHeaders)
+    if($nextSurfaceRevisions.Count -ne 0){throw 'Revision cursor repeated an earlier revision.'}
+    $invalidRevisionCursor=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface/$surfaceId/revisions?afterId=0") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    Assert-Status $invalidRevisionCursor 400 'Invalid surface revision cursor is rejected'
     $crossOperationSurfaceRevisionHistory=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/surface/$surfaceId/revisions") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
     Assert-Status $crossOperationSurfaceRevisionHistory 403 'A foreign operation asset revision history cannot be read through another operation URL'
     $surfaceAssetsAfterRevision=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/surface") -SkipCertificateCheck -Headers $otherHeaders)

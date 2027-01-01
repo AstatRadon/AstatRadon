@@ -713,6 +713,8 @@ if (args.Contains("--migrate"))
             created_at timestamptz NOT NULL DEFAULT now());
         CREATE INDEX IF NOT EXISTS black_ops_surface_asset_revisions_list
             ON astatradon.black_ops_surface_asset_revisions(operation,asset,created_at DESC);
+        CREATE INDEX IF NOT EXISTS black_ops_surface_asset_revisions_cursor
+            ON astatradon.black_ops_surface_asset_revisions(operation,asset,id);
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_shadow_dns_targets (
             id uuid PRIMARY KEY,
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
@@ -4034,10 +4036,11 @@ app.MapMethods("/black-ops/operations/{operationId:guid}/surface/{assetId:guid}"
     await transaction.CommitAsync(ct);return Results.Ok(new{id=assetId,classification,confidence=request.Confidence});
 });
 
-app.MapGet("/black-ops/operations/{operationId:guid}/surface/{assetId:guid}/revisions",async(Guid operationId,Guid assetId,HttpContext ctx,CancellationToken ct)=>{
+app.MapGet("/black-ops/operations/{operationId:guid}/surface/{assetId:guid}/revisions",async(Guid operationId,Guid assetId,long? afterId,HttpContext ctx,CancellationToken ct)=>{
+    if(afterId is <= 0)return Results.BadRequest(new { error="invalid_revision_cursor" });
     if(db is null)return Results.StatusCode(503);var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"ReadSurface",ct))return Results.StatusCode(403);
     await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_surface_assets a JOIN astatradon.black_ops_operation_members m ON m.operation=a.operation AND m.account=$3 WHERE a.id=$1 AND a.operation=$2)")){Add(member,assetId,operationId,actor.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
-    await using var command=db.CreateCommand("SELECT r.id,r.actor,r.previous_details,r.previous_classification,r.previous_confidence,r.previous_source_reference,r.details,r.classification,r.confidence,r.source_reference,r.created_at FROM astatradon.black_ops_surface_asset_revisions r JOIN astatradon.black_ops_operation_members viewer ON viewer.operation=r.operation AND viewer.account=$3 WHERE r.operation=$1 AND r.asset=$2 ORDER BY r.created_at,r.id LIMIT 200");Add(command,operationId,assetId,actor.Value);await using var reader=await command.ExecuteReaderAsync(ct);var revisions=new List<object>();while(await reader.ReadAsync(ct))revisions.Add(new{id=reader.GetInt64(0),actor=reader.GetGuid(1),previousDetails=reader.GetString(2),previousClassification=reader.GetString(3),previousConfidence=reader.GetInt16(4),previousSourceReference=reader.GetString(5),details=reader.GetString(6),classification=reader.GetString(7),confidence=reader.GetInt16(8),sourceReference=reader.GetString(9),createdAt=reader.GetDateTime(10)});ctx.Response.Headers.CacheControl="no-store";return Results.Ok(revisions);
+    await using var command=db.CreateCommand("SELECT r.id,r.actor,r.previous_details,r.previous_classification,r.previous_confidence,r.previous_source_reference,r.details,r.classification,r.confidence,r.source_reference,r.created_at FROM astatradon.black_ops_surface_asset_revisions r JOIN astatradon.black_ops_operation_members viewer ON viewer.operation=r.operation AND viewer.account=$3 WHERE r.operation=$1 AND r.asset=$2 AND ($4::bigint IS NULL OR r.id>$4) ORDER BY r.id LIMIT 200");Add(command,operationId,assetId,actor.Value,(object?)afterId??DBNull.Value);await using var reader=await command.ExecuteReaderAsync(ct);var revisions=new List<object>();while(await reader.ReadAsync(ct))revisions.Add(new{id=reader.GetInt64(0),actor=reader.GetGuid(1),previousDetails=reader.GetString(2),previousClassification=reader.GetString(3),previousConfidence=reader.GetInt16(4),previousSourceReference=reader.GetString(5),details=reader.GetString(6),classification=reader.GetString(7),confidence=reader.GetInt16(8),sourceReference=reader.GetString(9),createdAt=reader.GetDateTime(10)});ctx.Response.Headers.CacheControl="no-store";return Results.Ok(revisions);
 });
 
 app.MapPost("/black-ops/operations/{operationId:guid}/terminal-authorizations", async (Guid operationId, HttpContext ctx, BlackOperationsTerminalAuthorizationRequest request, CancellationToken ct) => {

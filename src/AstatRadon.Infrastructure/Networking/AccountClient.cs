@@ -707,9 +707,9 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
-	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsSurfaceAssetRevisionsAsync(Guid operationId, Guid assetId, CancellationToken ct = default)
+	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsSurfaceAssetRevisionsAsync(Guid operationId, Guid assetId, long? afterId = null, CancellationToken ct = default)
 	{
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/surface/{assetId:D}/revisions", null, ct);
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/surface/{assetId:D}/revisions{(afterId.HasValue ? $"?afterId={afterId.Value}" : "")}", null, ct);
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 

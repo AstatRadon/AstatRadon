@@ -10083,7 +10083,23 @@ try {
                             {
                                 try
                                 {
-                                    var revisions = await account.GetBlackOperationsSurfaceAssetRevisionsAsync(operation.Id, surfaceAssetId);
+                                    var revisions = new List<JsonElement>();
+                                    long? afterRevision = null;
+                                    while (revisions.Count < 5000)
+                                    {
+                                        var page = await account.GetBlackOperationsSurfaceAssetRevisionsAsync(operation.Id, surfaceAssetId, afterRevision);
+                                        if (page.Count > 200) throw new InvalidDataException("Слишком большая страница ревизий.");
+                                        foreach (var item in page)
+                                        {
+                                            if (item.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(item) ||
+                                                !item.TryGetProperty("id", out var value) || !value.TryGetInt64(out var id) || id <= 0 ||
+                                                (afterRevision.HasValue && id <= afterRevision.Value))
+                                                throw new InvalidDataException("Нарушен порядок ревизий.");
+                                            afterRevision = id;
+                                        }
+                                        revisions.AddRange(page);
+                                        if (page.Count < 200) break;
+                                    }
                                     var history = new StringBuilder();
                                     foreach (var revision in revisions)
                                     {
@@ -10095,6 +10111,7 @@ try {
                                         history.AppendLine($"После: {RevisionText("classification")} · {RevisionNumber("confidence")}/5 · {RevisionText("details")}");
                                         history.AppendLine($"Источник: {RevisionText("sourceReference")}\n");
                                     }
+                                    if (revisions.Count >= 5000) history.AppendLine("Достигнут предел 5000 ревизий.");
                                     if (revisions.Count == 0) history.AppendLine("Ревизий пока нет.");
                                     var historyDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "История ревизий актива", Content = new ScrollViewer { Content = new TextBlock { Text = history.ToString(), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) }, MaxHeight = 520 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
                                     await historyDialog.ShowAsync();
