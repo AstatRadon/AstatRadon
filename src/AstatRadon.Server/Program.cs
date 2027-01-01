@@ -4729,7 +4729,10 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Created($"/black-ops/operations/{operationId:D}/tasks", new {
         templateId = request.TemplateId,
-        tasks = steps.Select((step, index) => new { id = taskIds[index], title = step.Title, description = step.Description, priority = step.Priority, dependsOn = custom ? request.Steps![index].DependsOn!.Select(parent => taskIds[parent]).ToArray() : index == 0 ? Array.Empty<Guid>() : new[] { taskIds[index - 1] } }).ToArray()
+        tasks = steps.Select((step, index) => new { id = taskIds[index], title = step.Title, description = step.Description, priority = step.Priority,
+            requiresIndependentReview = custom ? request.Steps![index].RequiresIndependentReview :
+                AstatRadon.Core.Tools.WorkflowTemplateReview.Required(request.TemplateId, index, steps.Length),
+            dependsOn = custom ? request.Steps![index].DependsOn!.Select(parent => taskIds[parent]).ToArray() : index == 0 ? Array.Empty<Guid>() : new[] { taskIds[index - 1] } }).ToArray()
     });
 });
 

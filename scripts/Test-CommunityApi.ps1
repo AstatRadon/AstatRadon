@@ -1701,6 +1701,12 @@ END
     $divisionTasks=@(($divisionTemplate.Content|ConvertFrom-Json).tasks)
     $divisionIds = @($divisionTasks | ForEach-Object { "'$($_.id)'::uuid" }) -join ','
     $divisionReviewIds = @($divisionTasks[2].id, $divisionTasks[5].id, $divisionTasks[6].id)
+    for ($i=0; $i -lt $divisionTasks.Count; $i++) {
+        if ($divisionTasks[$i].requiresIndependentReview -isnot [bool] -or
+            $divisionTasks[$i].requiresIndependentReview -ne ($i -in @(2,5,6))) {
+            throw 'Division workflow response must identify each independent review.'
+        }
+    }
     $divisionReviewSqlIds = @($divisionReviewIds | ForEach-Object { "'$_'::uuid" }) -join ','
     $divisionReviewCount = [int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE operation='$operationId' AND id IN ($divisionIds) AND requires_independent_review")
     $divisionExpectedReviewCount = [int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE operation='$operationId' AND id IN ($divisionReviewSqlIds) AND requires_independent_review")
