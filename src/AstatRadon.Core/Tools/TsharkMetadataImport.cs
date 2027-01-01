@@ -14,6 +14,21 @@ public static class TsharkMetadataImport
     public sealed record Summary(int Rows, int InvalidRows, IReadOnlyDictionary<string, int> Protocols,
         DateTimeOffset? FirstUtc, DateTimeOffset? LastUtc);
 
+    public sealed record ProtocolChange(string Protocol, int Baseline, int Current)
+    {
+        public int Difference => Current - Baseline;
+    }
+
+    public static IReadOnlyList<ProtocolChange> Compare(Summary baseline, Summary current)
+    {
+        ArgumentNullException.ThrowIfNull(baseline);
+        ArgumentNullException.ThrowIfNull(current);
+        return baseline.Protocols.Keys.Union(current.Protocols.Keys, StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .Select(key => new ProtocolChange(key, baseline.Protocols.GetValueOrDefault(key), current.Protocols.GetValueOrDefault(key)))
+            .Where(change => change.Difference != 0).ToArray();
+    }
+
     public static string ExportSummary(Summary summary, string sourceSha256)
     {
         ArgumentNullException.ThrowIfNull(summary);

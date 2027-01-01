@@ -576,6 +576,9 @@ var protocolTimeline = new PcapTrafficTimeline();
 var tsharkSummary = TsharkMetadataImport.Analyze("0\t192.0.2.1\t192.0.2.2\t\t\tTCP\n60.5\t\t\t2001:db8::1\t2001:db8::2\tUDP\ninvalid");
 var tsharkNames = TsharkMetadataImport.Analyze("0\t192.0.2.1\t192.0.2.2\t\t\tTLS 1.3\n0\t2001:db8::1\t\t\t\tTCP");
 var tsharkExport = TsharkMetadataImport.ExportSummary(tsharkNames, new string('a', 64));
+var tsharkChanges = TsharkMetadataImport.Compare(tsharkNames, TsharkMetadataImport.Analyze("0\t\t\t\t\tUDP"));
+Check(tsharkChanges.Count == 2 && tsharkChanges.Single(c => c.Protocol == "UDP").Difference == 1 &&
+    tsharkChanges.Single(c => c.Protocol == "TLS 1.3").Difference == -1, "TShark comparison detects added and removed protocols");
 Check(tsharkExport.Contains("astatradon.tshark.summary.v1") && !tsharkExport.Contains("192.0.2.1") &&
     tsharkExport.Contains(new string('A', 64)), "TShark summary exports a fingerprint without addresses");
 var bomTshark = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes("0\t192.0.2.1\t192.0.2.2\t\t\tTCP")).ToArray();

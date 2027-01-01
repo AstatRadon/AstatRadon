@@ -3260,12 +3260,34 @@ public sealed class MainWindow : Window
         PcapMetadataReport? latestCaptureReport = null;
         string? latestCaptureSha256 = null;
         TsharkMetadataImport.Summary? latestTsharkSummary = null;
+        TsharkMetadataImport.Summary? baselineTsharkSummary = null;
         string? latestTsharkHash = null;
         PcapMetadataReport? baselineCaptureReport = null;
         string? baselineCaptureSha256 = null;
         var captureGraphButton = Button("Показать граф соединений", async () => { if (latestCaptureGraph is { } graph) await ShowCaptureGraphAsync(graph); });
         captureGraphButton.Visibility = Visibility.Collapsed;
         var resultActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 12) };
+        resultActions.Children.Add(Button("TShark · сравнить", () =>
+        {
+            if (latestTsharkSummary is not { } current) { status.Text = "Сначала импортируйте TSV TShark."; return; }
+            if (baselineTsharkSummary is not { } baseline)
+            {
+                baselineTsharkSummary = current;
+                status.Text = "Текущая сводка сохранена как эталон. Импортируйте второй TSV и повторите сравнение.";
+                return;
+            }
+            var changes = TsharkMetadataImport.Compare(baseline, current);
+            output.Text = $"Сравнение TShark\nСтрок: {baseline.Rows} → {current.Rows}\nНекорректных: {baseline.InvalidRows} → {current.InvalidRows}\n" +
+                (changes.Count == 0 ? "Изменений количества протоколов нет." :
+                    string.Join("\n", changes.Select(c => $"{c.Protocol}: {c.Baseline} → {c.Current} ({c.Difference:+0;-0;0})"))) +
+                "\nСравниваются только количества в предоставленных TSV. Полнота и происхождение не подтверждены.";
+            status.Text = "Сводки TShark сравнены локально. Эталон сохранён в текущем сеансе.";
+        }));
+        resultActions.Children.Add(Button("Сбросить эталон TShark", () =>
+        {
+            baselineTsharkSummary = null;
+            status.Text = "Эталон TShark сброшен.";
+        }));
         resultActions.Children.Add(Button("Экспорт сводки TShark…", async () =>
         {
             if (latestTsharkSummary is not { } summary || latestTsharkHash is not { } hash)

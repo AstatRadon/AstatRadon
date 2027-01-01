@@ -156,3 +156,6 @@ TShark summaries can be exported as local JSON with the TSV SHA-256, timestamps 
 
 
 TShark summaries can be saved as local investigation notes with the TSV hash. Addresses and packets are excluded.
+
+
+Desktop compares protocol counts across two TShark TSV summaries during the current session. The baseline can be reset. Differences do not establish capture provenance or completeness.
