@@ -3764,7 +3764,7 @@ public sealed class MainWindow : Window
                 var account = App.Services.GetRequiredService<AstatRadon.Infrastructure.Networking.AccountClient>();
                 var operations = (await account.GetBlackOperationsAsync()).Where(o => string.Equals(o.Status, "active", StringComparison.OrdinalIgnoreCase)).ToArray();
                 if (operations.Length == 0) { status.Text = "Нет доступных активных операций."; return; }
-                var picker = new ComboBox { Header = "Операция BLACK OPS", MinWidth = 340, HorizontalAlignment = HorizontalAlignment.Stretch };
+                var picker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.TextPrimary), BorderBrush = Brush(UiTokens.CardBorder), Header = "Операция BLACK OPS", MinWidth = 340, HorizontalAlignment = HorizontalAlignment.Stretch };
                 foreach (var operation in operations)
                     picker.Items.Add(new ComboBoxItem { Content = operation.Title, Tag = operation.Id });
                 picker.SelectedIndex = 0;
@@ -4195,7 +4195,7 @@ public sealed class MainWindow : Window
         reviewButton.Click += async (_, _) =>
         {
             var entries = new StackPanel { Spacing = 12 };
-            var search = new TextBox { PlaceholderText = "Поиск инструмента или лицензии" };
+            var search = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.TextPrimary), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Поиск инструмента или лицензии" };
             var count = new TextBlock();
             var content = new StackPanel { Spacing = 10 };
             void RenderCatalog()
@@ -6526,8 +6526,7 @@ try {
                 var dialog = new ContentDialog
                 {
                     RequestedTheme = ElementTheme.Dark, Title = "Проверка правила NEMESIS",
-                    Content = new ScrollViewer { MaxHeight = 400, Content = new TextBox
-                    {
+                    Content = new ScrollViewer { MaxHeight = 400, Content = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.TextPrimary), BorderBrush = Brush(UiTokens.CardBorder),
                         IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Text = script
                     }},
                     PrimaryButtonText = "Сохранить скрипт", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot
