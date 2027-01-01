@@ -5337,6 +5337,12 @@ var reviewEvents = new[] {
     new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "A", "source 2"),
     new ImportedTimelineEvent(DateTimeOffset.UnixEpoch.AddHours(2), "B", "source 3") };
 var timelineReview = ForensicTimelineReview.Analyze(reviewEvents, TimeSpan.FromHours(1));
+var comparisonCurrent = reviewEvents.Skip(1).ToArray();
+var comparisonReport = ForensicTimelineComparisonExport.Create(reviewEvents, comparisonCurrent, DateTimeOffset.UnixEpoch);
+Check(ForensicTimelineComparisonExport.Verify(comparisonReport, reviewEvents, comparisonCurrent) &&
+      !ForensicTimelineComparisonExport.Verify(comparisonReport, comparisonCurrent, reviewEvents) &&
+      !ForensicTimelineComparisonExport.Verify(comparisonReport.Replace("astatradon-timeline-comparison-v1", "modified"), reviewEvents, comparisonCurrent),
+    "Timeline comparison export verifies both source serializations and rejects tampering");
 var timelineChanges = ForensicTimelineComparison.Compare(reviewEvents, reviewEvents.Skip(1).Append(
     new ImportedTimelineEvent(DateTimeOffset.UnixEpoch.AddHours(3), "C", "source 4")));
 Check(timelineChanges.Count == 2 && timelineChanges.Any(d => d.PreviousCount == 2 && d.CurrentCount == 1) &&

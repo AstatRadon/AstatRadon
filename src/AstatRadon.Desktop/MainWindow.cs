@@ -1607,6 +1607,19 @@ public sealed class MainWindow : Window
                 var current = await ReadTimeline();
                 if (current is null) return;
                 var differences = ForensicTimelineComparison.Compare(previous, current);
+                var report = ForensicTimelineComparisonExport.Create(previous, current, DateTimeOffset.UtcNow);
+                var save = new FileSavePicker { SuggestedFileName = "astat-timeline-comparison" };
+                save.FileTypeChoices.Add("JSON файл", [".json"]);
+                InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                var destination = await save.PickSaveFileAsync();
+                if (destination is not null)
+                {
+                    await FileIO.WriteTextAsync(destination, report);
+                    using var savedStream = await destination.OpenStreamForReadAsync();
+                    var saved = await BoundedJsonReader.ReadAsync(savedStream, maximumBytes: 1_000_000);
+                    if (!ForensicTimelineComparisonExport.Verify(saved, previous, current))
+                        throw new InvalidDataException("Проверка сохранённой сводки не пройдена.");
+                }
                 var lines = differences.Select(d => $"{d.Event.EventTime.ToUniversalTime():O} · {d.Event.Summary} · {d.PreviousCount} → {d.CurrentCount}\n{d.Event.Details}");
                 await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Различия временных шкал",
                     Content = new ScrollViewer { MaxHeight = 450, Content = new TextBlock {
