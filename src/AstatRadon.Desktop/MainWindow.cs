@@ -3278,6 +3278,38 @@ public sealed class MainWindow : Window
             if (file is null) return;
             await FileIO.WriteTextAsync(file, output.Text); status.Text = "Результат сохранён локально.";
         }));
+        resultActions.Children.Add(Button("Сравнить изображения…", async () =>
+        {
+            byte[]? previous = null, current = null;
+            try
+            {
+                var picker = new FileOpenPicker();
+                foreach (var ext in new[] { ".jpg", ".jpeg", ".png" }) picker.FileTypeFilter.Add(ext);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var first = await picker.PickSingleFileAsync();
+                if (first is null) return;
+                var second = await picker.PickSingleFileAsync();
+                if (second is null) return;
+                using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+                previous = await ReadLocalFileBoundedAsync(first.Path, ImageMetadataReport.MaximumBytes, cancellation.Token);
+                current = await ReadLocalFileBoundedAsync(second.Path, ImageMetadataReport.MaximumBytes, cancellation.Token);
+                var comparison = ImageMetadataComparison.Compare(previous, current, cancellation.Token);
+                output.Text = $"Первый SHA-256: {comparison.PreviousSha256}\nВторой SHA-256: {comparison.CurrentSha256}\nБайты совпадают: {comparison.SameBytes}\nИзменения выбранных метаданных: {comparison.Changes.Length}\n" +
+                    string.Join("\n", comparison.Changes.Select(c => $"{c.Field}: {c.Before ?? "—"} → {c.After ?? "—"}"));
+                status.Text = "Сравнение выполнено локально. Содержимое пикселей не сравнивалось.";
+                var save = new FileSavePicker { SuggestedFileName = "astatradon-image-comparison" };
+                save.FileTypeChoices.Add("JSON", [".json"]);
+                InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                var destination = await save.PickSaveFileAsync();
+                if (destination is not null) await FileIO.WriteTextAsync(destination, comparison.ExportJson());
+            }
+            catch (Exception ex) { status.Text = "Сравнение не выполнено: " + Explain(ex); }
+            finally
+            {
+                if (previous is not null) CryptographicOperations.ZeroMemory(previous);
+                if (current is not null) CryptographicOperations.ZeroMemory(current);
+            }
+        }));
         resultActions.Children.Add(Button("Проверить метаданные…", async () =>
         {
             try

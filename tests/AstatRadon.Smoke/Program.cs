@@ -3002,6 +3002,8 @@ Check(validKeyword.Valid && validKeyword.Keyword == "A", "PNG reads text keyword
 var exportedImage = ImageMetadataReport.Inspect("sample.png", pngFixture).ExportJson();
 Check(ImageMetadataReport.VerifyJson(exportedImage, pngFixture), "Image report matches the original image");
 Check(!ImageMetadataReport.VerifyJson(exportedImage.Replace("PNG", "JPEG"), pngFixture), "Image report rejects modified fields");
+var sameImage = ImageMetadataComparison.Compare(pngFixture, pngFixture);
+Check(sameImage.SameBytes && sameImage.Changes.Length == 0, "Identical images have no metadata changes");
 var imageReport = ImageMetadataReport.Inspect("sample.png", pngFixture);
 using (var imageJson = JsonDocument.Parse(imageReport.ExportJson()))
 {
@@ -3053,6 +3055,9 @@ exifTiff[12] = 4; exifTiff[14] = 1; exifTiff[18] = 26;
 exifTiff[26] = 1; exifTiff[28] = 0x02; exifTiff[29] = 0xA0;
 exifTiff[30] = 4; exifTiff[32] = 1; exifTiff[36] = 0x80; exifTiff[37] = 0x07;
 var exifJpeg = new byte[] { 0xFF, 0xD8, 0xFF, 0xE1, 0, 52, 0x45, 0x78, 0x69, 0x66, 0, 0 }.Concat(exifTiff).ToArray();
+var changedImage = ImageMetadataComparison.Compare(exifJpeg, pngFixture);
+Check(!changedImage.SameBytes && changedImage.Changes.Any(c => c.Field == "Format"),
+    "Image comparison identifies format changes");
 var structuredExif = ImageMetadataReport.Inspect("private-name.jpg", exifJpeg);
 Check(structuredExif.ExifFields["A002"] == "1920" &&
       structuredExif.ExifFields["GPSPresent"] == "false" &&
