@@ -5642,9 +5642,11 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
             await using var reportReader = await finalReport.ExecuteReaderAsync(ct);
             if (!await reportReader.ReadAsync(ct))
                 return Results.Conflict(new { error = "black_ops_final_report_required" });
-            var reportHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reportReader.GetString(0))));
-            if (!string.Equals(reportHash, reportReader.GetString(1), StringComparison.OrdinalIgnoreCase))
+            var reportContent = reportReader.GetString(0);
+            if (!AstatRadon.Core.Diagnostics.ReportContentIntegrity.Verify(reportContent, reportReader.GetString(1)))
                 return Results.Conflict(new { error = "black_ops_report_integrity_check_failed" });
+            if (!AstatRadon.Core.Diagnostics.ReportPreflight.Inspect(reportContent).CanSave)
+                return Results.Conflict(new { error = "black_ops_report_reference_check_failed" });
         }
     }
     if(currentStatus is ("draft" or "paused") && nextStatus=="active"){

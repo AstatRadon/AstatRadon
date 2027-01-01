@@ -2019,6 +2019,17 @@ END
     } finally {
         Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$($reportContentTwo.Replace("'","''"))' WHERE operation='$operationId' AND version=2;"
     }
+    $invalidFinalContent='Malformed final report [TASK invalid]'
+    $invalidFinalHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($invalidFinalContent)))
+    Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$invalidFinalContent',sha256='$invalidFinalHash' WHERE operation='$operationId' AND version=2;"
+    try {
+        $invalidFinalClose=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'closed' 'Verify final report structure before closure')
+        Assert-Status $invalidFinalClose 409 'BLACK OPS rejects closure with an invalid final report structure'
+        if(($invalidFinalClose.Content|ConvertFrom-Json).error -ne 'black_ops_report_reference_check_failed'){throw 'Unexpected final report structure denial.'}
+    } finally {
+        $originalFinalHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($reportContentTwo)))
+        Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$($reportContentTwo.Replace("'","''"))',sha256='$originalFinalHash' WHERE operation='$operationId' AND version=2;"
+    }
     $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
     $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'closed' 'Complete the integration transition')
     Assert-Status $closedStatus 200 'BLACK OPS lead can close an active operation'
