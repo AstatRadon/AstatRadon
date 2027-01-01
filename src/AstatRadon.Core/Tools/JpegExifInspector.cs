@@ -33,7 +33,7 @@ public static class JpegExifInspector
         return null;
     }
 
-    public static string InspectJpegExif(string name, byte[] jpeg)
+    public static string InspectJpegExif(string name, byte[] jpeg, IDictionary<string, string>? metadata = null)
     {
         if (jpeg.Length < 4 || jpeg[0] != 0xFF || jpeg[1] != 0xD8) throw new ArgumentException("EXIF Inspector принимает JPEG. Исходный файл не изменяется.");
         var dimensions = ReadFrameDimensions(jpeg);
@@ -51,13 +51,13 @@ public static class JpegExifInspector
             if (size < 2 || position + size > jpeg.Length) break;
             var start = position + 2; var payloadLength = size - 2;
             if (marker == 0xE1 && payloadLength >= 14 && Encoding.ASCII.GetString(jpeg, start, 6) == "Exif\0\0")
-                return frame + ReadExifDirectory(name, jpeg, start + 6, payloadLength - 6);
+                return frame + ReadExifDirectory(name, jpeg, start + 6, payloadLength - 6, metadata);
             position += size;
         }
         return frame + $"Файл: {name}\nEXIF APP1: не найден\nВозможно, метаданные удалены или формат не содержит EXIF.";
     }
 
-    private static string ReadExifDirectory(string name, byte[] bytes, int tiff, int length)
+    private static string ReadExifDirectory(string name, byte[] bytes, int tiff, int length, IDictionary<string, string>? metadata)
     {
         var little = tiff + 2 < bytes.Length && bytes[tiff] == (byte)'I' && bytes[tiff + 1] == (byte)'I';
         if (!little && !(bytes[tiff] == (byte)'M' && bytes[tiff + 1] == (byte)'M')) throw new InvalidDataException("Некорректный TIFF byte order в EXIF.");
@@ -121,6 +121,12 @@ public static class JpegExifInspector
             (0x9010, "Смещение времени изменения"), (0x9011, "Смещение времени съёмки"), (0x9012, "Смещение времени оцифровки"),
             (0x9290, "Доли секунды изменения"), (0x9291, "Доли секунды съёмки"), (0x9292, "Доли секунды оцифровки"),
             (0xA002, "Ширина изображения"), (0xA003, "Высота изображения") };
+        if (metadata is not null)
+        {
+            foreach (var label in labels)
+                if (fields.TryGetValue(label.Tag, out var value)) metadata[label.Tag.ToString("X4")] = value;
+            metadata["GPSPresent"] = gpsPresent ? "true" : "false";
+        }
         return $"Файл: {name}\n" + string.Join("\n", labels.Where(x => fields.ContainsKey(x.Tag)).Select(x => $"{x.Label}: {fields[x.Tag]}")) + $"\nGPS-блок: {(gpsPresent ? "присутствует (координаты не показываются)" : "не найден")}\nEXIF прочитан локально; метаданные могут содержать личную информацию.";
     }
 

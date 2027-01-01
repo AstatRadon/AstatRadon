@@ -14,6 +14,8 @@ public sealed record ImageMetadataReport(int SchemaVersion, string Format, long 
     public int? TrailingBytes { get; init; }
     public PngMetadataChunk[] MetadataLocations { get; init; } = [];
 
+    public IReadOnlyDictionary<string, string> ExifFields { get; init; } = new Dictionary<string, string>();
+
     public const int MaximumBytes = 20 * 1024 * 1024;
 
     public static ImageMetadataReport Inspect(string name, byte[] bytes, CancellationToken cancellationToken = default)
@@ -36,10 +38,11 @@ public sealed record ImageMetadataReport(int SchemaVersion, string Format, long 
             };
         }
         var dimensions = JpegExifInspector.ReadFrameDimensions(bytes);
-        var summary = JpegExifInspector.InspectJpegExif("изображение", bytes);
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+        var summary = JpegExifInspector.InspectJpegExif("image", bytes, fields);
         cancellationToken.ThrowIfCancellationRequested();
         return new(1, "JPEG", bytes.Length, hash, dimensions?.Width, dimensions?.Height, null,
-            [], [], summary);
+            [], [], summary) { ExifFields = fields };
     }
 
     public string ExportJson() => JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
