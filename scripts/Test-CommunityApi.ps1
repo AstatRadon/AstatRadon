@@ -949,7 +949,7 @@ $probe$;
     Assert-Status $unconfirmedShadowCertificate 400 'ASTAT SHADOW requires explicit confirmation before a public CT request'
     $outOfScopeShadowCertificate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/certificate-snapshots") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org","confirmedExternalLookup":true}'
     Assert-Status $outOfScopeShadowCertificate 403 'ASTAT SHADOW denies CT targets outside the active operation scope before a provider request'
-    $originalScope=Read-Sql "SELECT authorized_scope FROM astatradon.black_ops_operations WHERE id='$operationId'"
+    $originalScope=Read-Sql "SELECT encode(convert_to(authorized_scope,'UTF8'),'hex') FROM astatradon.black_ops_operations WHERE id='$operationId'"
     try {
         Invoke-Sql "UPDATE astatradon.black_ops_operations SET authorized_scope=authorized_scope||';example.org' WHERE id='$operationId'"
         $scheduleRequest=@{domain='example.org';type='TXT';intervalMinutes=15;expiresAt=[DateTimeOffset]::UtcNow.AddHours(1).ToString('O');confirmedExternalLookup=$true}|ConvertTo-Json
@@ -980,7 +980,8 @@ $probe$;
         } while($enabled -eq 't' -and [DateTimeOffset]::UtcNow -lt $deadline)
         if($enabled -ne 'f' -or (Read-Sql "SELECT count(*) FROM astatradon.black_ops_shadow_ct_observations WHERE operation='$operationId' AND actor='$fixtureId'") -ne '0'){throw 'Revoked actor produced a CT observation or retained a schedule.'}
     } finally {
-        Invoke-Sql "UPDATE astatradon.black_ops_operations SET authorized_scope='$(($originalScope -replace "'","''"))' WHERE id='$operationId'"
+        if($originalScope -notmatch '^[0-9a-f]+$'){throw 'Invalid saved scope'}
+        Invoke-Sql "UPDATE astatradon.black_ops_operations SET authorized_scope=convert_from(decode('$originalScope','hex'),'UTF8') WHERE id='$operationId'"
     }
     $nonmemberShadowHistory=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/history") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $nonmemberShadowHistory 403 'ASTAT SHADOW history is limited to assigned operation members'
