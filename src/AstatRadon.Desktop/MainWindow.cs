@@ -3426,6 +3426,28 @@ public sealed class MainWindow : Window
                 output.Text = $"Первый SHA-256: {comparison.PreviousSha256}\nВторой SHA-256: {comparison.CurrentSha256}\nБайты совпадают: {comparison.SameBytes}\nИзменения выбранных метаданных: {comparison.Changes.Length}\n" +
                     string.Join("\n", comparison.Changes.Select(c => $"{c.Field}: {c.Before ?? "—"} → {c.After ?? "—"}"));
                 status.Text = "Сравнение выполнено локально. Содержимое пикселей не сравнивалось.";
+                var choice = await new ContentDialog
+                {
+                    RequestedTheme = ElementTheme.Dark,
+                    Title = "Сохранить сравнение?",
+                    Content = "JSON содержит выбранные метаданные изображений. В заметку попадут только хеши и число изменений.",
+                    PrimaryButtonText = "Экспорт JSON",
+                    SecondaryButtonText = "В расследование",
+                    CloseButtonText = "Закрыть",
+                    XamlRoot = Content.XamlRoot
+                }.ShowAsync();
+                if (choice == ContentDialogResult.Secondary)
+                {
+                    var title = await Prompt("Название заметки расследования", "Изменения метаданных изображений");
+                    if (string.IsNullOrWhiteSpace(title)) return;
+                    var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+                    await store.SaveNoteAsync(new Note(Guid.NewGuid().ToString("N"), title.Trim(),
+                        $"Локальное сравнение изображений.\nПервый SHA-256: {comparison.PreviousSha256}\nВторой SHA-256: {comparison.CurrentSha256}\nИзменений выбранных метаданных: {comparison.Changes.Length}\nПиксели не сравнивались.",
+                        false, false, DateTimeOffset.UtcNow, "Note", "Open", "Normal", "Image comparison"));
+                    status.Text = "Сводка сохранена в локальных расследованиях.";
+                    return;
+                }
+                if (choice != ContentDialogResult.Primary) return;
                 var save = new FileSavePicker { SuggestedFileName = "astatradon-image-comparison" };
                 save.FileTypeChoices.Add("JSON", [".json"]);
                 InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
