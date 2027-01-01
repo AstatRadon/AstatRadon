@@ -4284,213 +4284,8 @@ Check(mainWindowSource.Contains("В материал BLACK OPS…", StringCompar
       mainWindowSource.Contains("SubmitBlackOperationsMaterialAsync(operationId", StringComparison.Ordinal) &&
       mainWindowSource.Contains("hypothesis", StringComparison.Ordinal),
     "YARA reports are only explicitly submitted to active BLACK OPS operations as hypotheses, without uploading the sample");
-var yaraSmokeRoot = Path.Combine(Path.GetTempPath(), "astatradon-yara-smoke-" + Guid.NewGuid().ToString("N"));
-Directory.CreateDirectory(yaraSmokeRoot);
-try
-{
-    var terminalRoot = Path.Combine(yaraSmokeRoot, "restricted-terminal-lab");
-    Directory.CreateDirectory(terminalRoot);
-    await File.WriteAllTextAsync(Path.Combine(terminalRoot, "notes.txt"), "Synthetic lab note", new UTF8Encoding(false));
-    var terminal = new RestrictedLabTerminal(terminalRoot);
-    var terminalHelp = terminal.Execute("help");
-    var terminalList = terminal.Execute("ls");
-    var terminalText = terminal.Execute("cat notes.txt");
-    var terminalHash = terminal.Execute("sha256 notes.txt");
-    var terminalEscape = terminal.Execute("cat ../outside.txt");
-    var terminalShell = terminal.Execute("powershell.exe -Command whoami");
-    var terminalOversize = terminal.Execute(new string('x', 1025));
-    var terminalOversizeLogged = terminal.History.Last().Outcome == "rejected" && terminal.History.Last().Command.Length == 1024;
-    for (var index = 0; index < 106; index++) terminal.Execute("pwd");
-    Check(terminal.Execute("pwd") == Path.GetFullPath(terminalRoot) &&
-          terminalHelp.Contains("Shell", StringComparison.Ordinal) &&
-          terminalList.Contains("notes.txt", StringComparison.Ordinal) &&
-          terminalText == "Synthetic lab note" &&
-          terminalHash.Contains(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("Synthetic lab note"))), StringComparison.Ordinal) &&
-          terminalEscape.Contains("запрещены", StringComparison.Ordinal) &&
-          terminalShell.Contains("не входит", StringComparison.Ordinal) &&
-          terminalOversize.Contains("слишком длинная", StringComparison.Ordinal) && terminalOversizeLogged &&
-          terminal.History.Count == 100 && terminal.History.All(item => item.Outcome is "ok" or "rejected") &&
-          terminal.History.All(item => item.OutputCharacters <= 8192) &&
-          mainWindowSource.Contains("ASTAT Terminal · локальная лаборатория", StringComparison.Ordinal) &&
-          mainWindowSource.Contains("new RestrictedLabTerminal(folder.Path)", StringComparison.Ordinal) &&
-          mainWindowSource.Contains("local-folder-sha256:{fingerprint}", StringComparison.Ordinal) &&
-          mainWindowSource.Contains("Копировать токен папки для области операции", StringComparison.Ordinal) &&
-          mainWindowSource.Contains("scope операции до одобрения", StringComparison.Ordinal) &&
-          mainWindowSource.Contains("AuthorizeBlackOperationsTerminalCommandAsync", StringComparison.Ordinal) &&
-          mainWindowSource.Contains("Сервер не авторизовал команду; локальное выполнение не запускалось", StringComparison.Ordinal) &&
-          mainWindowSource.Contains("terminalScopeToken?.Split(':', 2)", StringComparison.Ordinal),
-        "ASTAT Terminal stays within the selected lab folder, requires its exact SHA-256 token in the approved operation scope, and records a bounded local session journal");
-    var detachedTerminalRoot = Path.Combine(yaraSmokeRoot, "detached-terminal-lab");
-    Directory.CreateDirectory(detachedTerminalRoot);
-    var detachedTerminal = new RestrictedLabTerminal(detachedTerminalRoot);
-    Directory.Delete(detachedTerminalRoot);
-    Check(detachedTerminal.Execute("pwd").Contains("больше не существует", StringComparison.Ordinal),
-        "ASTAT Terminal revalidates that its selected root still exists before each local command");
-    var terminalBoundaryPath = Path.Combine(terminalRoot, "terminal-text-boundary.txt");
-    await File.WriteAllBytesAsync(terminalBoundaryPath, Enumerable.Repeat((byte)'A', 64 * 1024).ToArray());
-    var terminalExactTextLimit = terminal.Execute("cat terminal-text-boundary.txt");
-    await File.WriteAllBytesAsync(terminalBoundaryPath, Enumerable.Repeat((byte)'A', 64 * 1024 + 1).ToArray());
-    var terminalBeyondTextLimit = terminal.Execute("cat terminal-text-boundary.txt");
-    Check(terminalExactTextLimit.Contains("вывод ограничен", StringComparison.Ordinal) &&
-          terminalBeyondTextLimit.Contains("превышает лимит 64 КиБ", StringComparison.Ordinal),
-        "ASTAT Terminal allows the exact UTF-8 byte limit and rejects an additional byte during bounded reads");
-    var yaraRule = Path.Combine(yaraSmokeRoot, "smoke.yar");
-    var yaraMatch = Path.Combine(yaraSmokeRoot, "match.bin");
-    var yaraNoMatch = Path.Combine(yaraSmokeRoot, "no-match.bin");
-    await File.WriteAllTextAsync(yaraRule, "rule AstatRadonSmoke { strings: $marker = \"ASTATRADON_YARA_SMOKE_MARKER\" condition: $marker }", new UTF8Encoding(false));
-    await File.WriteAllTextAsync(yaraMatch, "synthetic ASTATRADON_YARA_SMOKE_MARKER", new UTF8Encoding(false));
-    await File.WriteAllTextAsync(yaraNoMatch, "synthetic benign fixture", new UTF8Encoding(false));
-    var yaraPositive = await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraMatch, CancellationToken.None);
-    var yaraNegative = await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraNoMatch, CancellationToken.None);
-    Check(yaraPositive.Matched && yaraPositive.Output.Contains("AstatRadonSmoke", StringComparison.Ordinal) &&
-          !yaraNegative.Matched && yaraNegative.Output.Contains("Совпадений не найдено", StringComparison.Ordinal) &&
-          yaraPositive.SampleSha256 == Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(yaraMatch))) &&
-          yaraPositive.RulesSha256 == Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(yaraRule))),
-        "YARA reports synthetic match/no-match outcomes with sample and source-rule SHA-256 without network or sample execution");
-    await File.WriteAllTextAsync(yaraRule, "include \"external.yar\"\nrule Blocked { condition: true }", new UTF8Encoding(false));
-    try { await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraMatch, CancellationToken.None); throw new InvalidOperationException("YARA include was accepted."); }
-    catch (InvalidDataException ex) when (ex.Message.Contains("include", StringComparison.OrdinalIgnoreCase)) { }
-    Console.WriteLine("PASS YARA scanner rejects rule includes before starting the engine");
-    Check(CerberusSandboxMonitorScript.Content.Contains("$script:eventCount -ge ($script:maxEvents - 1)") &&
-        CerberusSandboxMonitorScript.Content.Contains("$eventCount -ge ($maxEvents - 1)"),
-        "CERBERUS reserves space for the termination marker at the event limit");
-    var sandboxProbeDirectory = Path.Combine(yaraSmokeRoot, "sandbox-probe");
-    Directory.CreateDirectory(sandboxProbeDirectory);
-    using (var reportStream = new MemoryStream(Encoding.UTF8.GetBytes("""
-        {"atUtc":"2026-12-25T10:00:00Z","kind":"monitor started","data":{}}
-        {"atUtc":"2026-12-25T10:00:00Z","kind":"sample process started in sandbox","data":{}}
-        {"atUtc":"2026-12-25T10:00:01Z","kind":"process added","data":{"name":"fixture"}}
-        {"atUtc":"2026-12-25T10:00:02Z","kind":"monitor ended","data":{}}
-        """)))
-    {
-        var summary = await CerberusObservationReport.ReadAsync(reportStream);
-        using var export = System.Text.Json.JsonDocument.Parse(CerberusObservationReport.ExportJson(summary, DateTimeOffset.UnixEpoch));
-        var exported = export.RootElement;
-        Check(CerberusObservationReport.ObservationsPerMinute(summary) == 30 &&
-            CerberusObservationReport.ObservationsPerMinute(summary with { EndObserved = false }) is null &&
-            CerberusObservationReport.ObservationsPerMinute(summary with { LastUtc = summary.FirstUtc }) is null,
-            "CERBERUS rates require completed observations and a positive interval");
-        var exportedJson = export.RootElement.GetRawText();
-        Check(CerberusObservationReport.VerifyExport(exportedJson, summary) &&
-            !CerberusObservationReport.VerifyExport(exportedJson.Replace("astatradon.cerberus.summary.v1", "modified"), summary) &&
-            !CerberusObservationReport.VerifyExport(exportedJson, summary with { Events = summary.Events + 1 }),
-            "CERBERUS verifies exported summary against imported observations");
+await VerifyLocalAnalysisFixturesAsync(mainWindowSource);
 
-        Check(exported.GetProperty("schema").GetString() == "astatradon.cerberus.summary.v1" &&
-            !exported.GetProperty("provenanceVerified").GetBoolean() &&
-            exported.GetProperty("omittedTimelineEvents").GetInt32() == 0 &&
-            !exported.GetRawText().Contains("fixture"), "CERBERUS export is versioned and excludes raw event data");
-        Check(summary.Timeline.Count == 4 && summary.Timeline[2].Kind == "process added", "CERBERUS timeline preserves event order");
-        Check(summary.Events == 4 && summary.EndObserved && summary.Counts["process added"] == 1 &&
-            summary.SourceSha256 == Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(reportStream.ToArray())), "CERBERUS imports bounded guest observations with source hash");
-    }
-    var longReport = "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n" +
-        "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"sample process started in sandbox\",\"data\":{}}\n" +
-        string.Concat(Enumerable.Repeat("{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"file added\",\"data\":{}}\n", 205));
-    using (var longStream = new MemoryStream(Encoding.UTF8.GetBytes(longReport)))
-    {
-        var limited = await CerberusObservationReport.ReadAsync(longStream);
-        Check(limited.Events == 207 && limited.Timeline.Count == CerberusObservationReport.TimelineLimit, "CERBERUS timeline is bounded");
-        Check(limited.ActivityMinutes.Count == 1 && limited.ActivityMinutes[0].Observations == 205 &&
-            limited.OmittedActivityEvents == 0, "CERBERUS activity includes observations beyond the timeline limit");
-    }
-    var minuteReport = string.Join("\n", new[] {
-        System.Text.Json.JsonSerializer.Serialize(new { atUtc = DateTimeOffset.UnixEpoch, kind = "monitor started", data = new { } }),
-        System.Text.Json.JsonSerializer.Serialize(new { atUtc = DateTimeOffset.UnixEpoch, kind = "sample process started in sandbox", data = new { } })
-    }.Concat(Enumerable.Range(0, 121).Select(i =>
-        System.Text.Json.JsonSerializer.Serialize(new { atUtc = DateTimeOffset.UnixEpoch.AddMinutes(i), kind = "file added", data = new { } }))));
-    using (var minuteStream = new MemoryStream(Encoding.UTF8.GetBytes(minuteReport)))
-    {
-        var activity = await CerberusObservationReport.ReadAsync(minuteStream);
-        Check(activity.ActivityMinutes.Count == 120 && activity.OmittedActivityEvents == 1,
-            "CERBERUS activity limits distinct minutes and counts omitted observations");
-    }
-    foreach (var invalidLifecycle in new[] {
-        """{"atUtc":"2026-12-25T10:00:00Z","kind":"monitor started","data":{"name":1,"Name":2}}""",
-        """{"atUtc":"2026-12-25T10:00:00Z","kind":"monitor started","Kind":"monitor started","data":{}}""",
-        "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"file added\",\"data\":{}}",
-        "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"sample not started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:02Z\",\"kind\":\"monitor ended\",\"data\":{}}"
-    })
-    {
-        using var lifecycleStream = new MemoryStream(Encoding.UTF8.GetBytes(invalidLifecycle));
-        try { await CerberusObservationReport.ReadAsync(lifecycleStream); throw new InvalidOperationException("Invalid lifecycle accepted."); }
-        catch (InvalidDataException) { }
-    }
-    foreach (var invalidSequence in new[] {
-        "{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"process added\",\"data\":{}}",
-        "{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor ended\",\"data\":{}}",
-        "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"monitor ended\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:02Z\",\"kind\":\"file added\",\"data\":{}}"
-    })
-    {
-        using var sequenceStream = new MemoryStream(Encoding.UTF8.GetBytes(invalidSequence));
-        try { await CerberusObservationReport.ReadAsync(sequenceStream); throw new InvalidOperationException("Invalid sequence accepted."); }
-        catch (InvalidDataException) { }
-    }
-    foreach (var invalid in new[] { "{}", """{"atUtc":"2026-12-25T10:00:00Z","kind":"unknown","data":{}}""", "not json" })
-    {
-        using var invalidStream = new MemoryStream(Encoding.UTF8.GetBytes(invalid));
-        try { await CerberusObservationReport.ReadAsync(invalidStream); throw new InvalidOperationException("Invalid report accepted."); }
-        catch (InvalidDataException) { }
-    }
-    Check(!CerberusSandboxAvailability.IsAvailable(sandboxProbeDirectory),
-        "CERBERUS reports Windows Sandbox unavailable when its executable is missing");
-    await File.WriteAllBytesAsync(Path.Combine(sandboxProbeDirectory, CerberusSandboxAvailability.ExecutableName), [0x4D, 0x5A]);
-    Check(CerberusSandboxAvailability.IsAvailable(sandboxProbeDirectory) &&
-          mainWindowSource.Contains("На этом компьютере WindowsSandbox.exe не обнаружен", StringComparison.Ordinal) &&
-          mainWindowSource.Contains("CerberusSandboxAvailability.IsAvailable", StringComparison.Ordinal),
-        "CERBERUS detects the local Sandbox executable and warns when this computer cannot open the profile");
-    var cerberusProfilePath = Path.Combine(yaraSmokeRoot, "offline-lab.wsb");
-    var cerberus = await CerberusSandboxProfileBuilder.PrepareAsync(
-        yaraMatch, cerberusProfilePath, Path.Combine(yaraSmokeRoot, "cerberus-stage"), CancellationToken.None);
-    var sandboxConfig = System.Xml.Linq.XDocument.Load(cerberus.ProfilePath);
-    Check(File.Exists(cerberus.StagedSamplePath) &&
-          cerberus.SampleSha256 == Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(cerberus.StagedSamplePath))) &&
-          sandboxConfig.Root?.Element("ProtectedClient")?.Value == "Enable" &&
-          sandboxConfig.Root?.Element("Networking")?.Value == "Disable" &&
-          sandboxConfig.Root?.Element("ClipboardRedirection")?.Value == "Disable" &&
-          sandboxConfig.Root?.Element("LogonCommand")?.Element("Command")?.Value.Contains("-File C:\\Samples\\monitor.ps1", StringComparison.Ordinal) == true &&
-          sandboxConfig.Descendants("ReadOnly").Single().Value == "true" &&
-          sandboxConfig.Descendants("SandboxFolder").Single().Value == @"C:\Samples" &&
-          File.Exists(Path.Combine(Path.GetDirectoryName(cerberus.StagedSamplePath)!, CerberusSandboxMonitorScript.FileName)) &&
-          (await File.ReadAllBytesAsync(Path.Combine(Path.GetDirectoryName(cerberus.StagedSamplePath)!, CerberusSandboxMonitorScript.FileName))).Take(3).SequenceEqual(new byte[] { 0xEF, 0xBB, 0xBF }) &&
-          CerberusSandboxMonitorScript.Content.Contains("$maxEvents = 10000", StringComparison.Ordinal) &&
-          CerberusSandboxMonitorScript.Content.Contains("$limit = 5 * 60", StringComparison.Ordinal) &&
-          CerberusSandboxMonitorScript.Content.Contains("Select-Object -First 512", StringComparison.Ordinal) &&
-          CerberusSandboxMonitorScript.Content.Contains("Select-Object -First 256", StringComparison.Ordinal) &&
-          CerberusSandboxMonitorScript.Content.Contains("$answer -cne 'RUN'", StringComparison.Ordinal) &&
-          CerberusSandboxMonitorScript.Content.Contains("HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce", StringComparison.Ordinal) &&
-          !CerberusSandboxMonitorScript.Content.Contains("Invoke-WebRequest", StringComparison.OrdinalIgnoreCase),
-        "CERBERUS prepares a hash-verified read-only sample and bounded, guest-only monitor with explicit RUN confirmation and networking disabled");
-    var boundedFixture = Path.Combine(yaraSmokeRoot, "bounded-fixture.bin");
-    using (var fixture = new FileStream(boundedFixture, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
-    {
-        fixture.SetLength(CerberusSandboxProfileBuilder.MaximumSampleBytes + 1);
-        fixture.Position = 0;
-        var rejected = false;
-        try { await CerberusSandboxProfileBuilder.CopyAndHashAsync(fixture); }
-        catch (InvalidDataException) { rejected = true; }
-        Check(rejected, "CERBERUS bounds actual stream bytes even without a length precheck");
-    }
-    using (var cancelled = new CancellationTokenSource())
-    {
-        cancelled.Cancel();
-        try { await CerberusSandboxProfileBuilder.CopyAndHashAsync(new MemoryStream([1]), cancellationToken: cancelled.Token); throw new InvalidOperationException("Cancellation ignored."); }
-        catch (OperationCanceledException) { }
-    }
-    var rejectedCerberusProfile = false;
-    try { await CerberusSandboxProfileBuilder.PrepareAsync(yaraMatch, Path.Combine(yaraSmokeRoot, "unsafe.txt"), Path.Combine(yaraSmokeRoot, "cerberus-stage"), CancellationToken.None); }
-    catch (ArgumentException) { rejectedCerberusProfile = true; }
-    Check(rejectedCerberusProfile && !File.Exists(Path.Combine(yaraSmokeRoot, "unsafe.txt")),
-        "CERBERUS rejects non-WSB output paths before creating a profile");
-    var samePathSample = Path.Combine(yaraSmokeRoot, "source.wsb");
-    await File.WriteAllTextAsync(samePathSample, "sample bytes must not be overwritten");
-    var samePathRejected = false;
-    try { await CerberusSandboxProfileBuilder.PrepareAsync(samePathSample, samePathSample, Path.Combine(yaraSmokeRoot, "cerberus-stage"), CancellationToken.None); }
-    catch (ArgumentException) { samePathRejected = true; }
-    Check(samePathRejected && await File.ReadAllTextAsync(samePathSample) == "sample bytes must not be overwritten",
-        "CERBERUS prevents a selected profile path from overwriting the source sample");
-}
-finally { Directory.Delete(yaraSmokeRoot, recursive: true); }
 Check(mainWindowSource.Contains("Согласие с условиями использования", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Согласие с политикой конфиденциальности", StringComparison.Ordinal) &&
       mainWindowSource.Contains("privacy.IsChecked == true", StringComparison.Ordinal) &&
@@ -5934,6 +5729,217 @@ Check(metadataExport.Contains("astatradon-credential-metadata-review-v1", String
       !metadataExport.Contains("0011223344556677", StringComparison.Ordinal),
       "Credential metadata export excludes identifiers and salts.");
 
+
+static async Task VerifyLocalAnalysisFixturesAsync(string mainWindowSource)
+{
+var yaraSmokeRoot = Path.Combine(Path.GetTempPath(), "astatradon-yara-smoke-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(yaraSmokeRoot);
+try
+{
+    var terminalRoot = Path.Combine(yaraSmokeRoot, "restricted-terminal-lab");
+    Directory.CreateDirectory(terminalRoot);
+    await File.WriteAllTextAsync(Path.Combine(terminalRoot, "notes.txt"), "Synthetic lab note", new UTF8Encoding(false));
+    var terminal = new RestrictedLabTerminal(terminalRoot);
+    var terminalHelp = terminal.Execute("help");
+    var terminalList = terminal.Execute("ls");
+    var terminalText = terminal.Execute("cat notes.txt");
+    var terminalHash = terminal.Execute("sha256 notes.txt");
+    var terminalEscape = terminal.Execute("cat ../outside.txt");
+    var terminalShell = terminal.Execute("powershell.exe -Command whoami");
+    var terminalOversize = terminal.Execute(new string('x', 1025));
+    var terminalOversizeLogged = terminal.History.Last().Outcome == "rejected" && terminal.History.Last().Command.Length == 1024;
+    for (var index = 0; index < 106; index++) terminal.Execute("pwd");
+    Check(terminal.Execute("pwd") == Path.GetFullPath(terminalRoot) &&
+          terminalHelp.Contains("Shell", StringComparison.Ordinal) &&
+          terminalList.Contains("notes.txt", StringComparison.Ordinal) &&
+          terminalText == "Synthetic lab note" &&
+          terminalHash.Contains(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("Synthetic lab note"))), StringComparison.Ordinal) &&
+          terminalEscape.Contains("запрещены", StringComparison.Ordinal) &&
+          terminalShell.Contains("не входит", StringComparison.Ordinal) &&
+          terminalOversize.Contains("слишком длинная", StringComparison.Ordinal) && terminalOversizeLogged &&
+          terminal.History.Count == 100 && terminal.History.All(item => item.Outcome is "ok" or "rejected") &&
+          terminal.History.All(item => item.OutputCharacters <= 8192) &&
+          mainWindowSource.Contains("ASTAT Terminal · локальная лаборатория", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("new RestrictedLabTerminal(folder.Path)", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("local-folder-sha256:{fingerprint}", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("Копировать токен папки для области операции", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("scope операции до одобрения", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("AuthorizeBlackOperationsTerminalCommandAsync", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("Сервер не авторизовал команду; локальное выполнение не запускалось", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("terminalScopeToken?.Split(':', 2)", StringComparison.Ordinal),
+        "ASTAT Terminal stays within the selected lab folder, requires its exact SHA-256 token in the approved operation scope, and records a bounded local session journal");
+    var detachedTerminalRoot = Path.Combine(yaraSmokeRoot, "detached-terminal-lab");
+    Directory.CreateDirectory(detachedTerminalRoot);
+    var detachedTerminal = new RestrictedLabTerminal(detachedTerminalRoot);
+    Directory.Delete(detachedTerminalRoot);
+    Check(detachedTerminal.Execute("pwd").Contains("больше не существует", StringComparison.Ordinal),
+        "ASTAT Terminal revalidates that its selected root still exists before each local command");
+    var terminalBoundaryPath = Path.Combine(terminalRoot, "terminal-text-boundary.txt");
+    await File.WriteAllBytesAsync(terminalBoundaryPath, Enumerable.Repeat((byte)'A', 64 * 1024).ToArray());
+    var terminalExactTextLimit = terminal.Execute("cat terminal-text-boundary.txt");
+    await File.WriteAllBytesAsync(terminalBoundaryPath, Enumerable.Repeat((byte)'A', 64 * 1024 + 1).ToArray());
+    var terminalBeyondTextLimit = terminal.Execute("cat terminal-text-boundary.txt");
+    Check(terminalExactTextLimit.Contains("вывод ограничен", StringComparison.Ordinal) &&
+          terminalBeyondTextLimit.Contains("превышает лимит 64 КиБ", StringComparison.Ordinal),
+        "ASTAT Terminal allows the exact UTF-8 byte limit and rejects an additional byte during bounded reads");
+    var yaraRule = Path.Combine(yaraSmokeRoot, "smoke.yar");
+    var yaraMatch = Path.Combine(yaraSmokeRoot, "match.bin");
+    var yaraNoMatch = Path.Combine(yaraSmokeRoot, "no-match.bin");
+    await File.WriteAllTextAsync(yaraRule, "rule AstatRadonSmoke { strings: $marker = \"ASTATRADON_YARA_SMOKE_MARKER\" condition: $marker }", new UTF8Encoding(false));
+    await File.WriteAllTextAsync(yaraMatch, "synthetic ASTATRADON_YARA_SMOKE_MARKER", new UTF8Encoding(false));
+    await File.WriteAllTextAsync(yaraNoMatch, "synthetic benign fixture", new UTF8Encoding(false));
+    var yaraPositive = await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraMatch, CancellationToken.None);
+    var yaraNegative = await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraNoMatch, CancellationToken.None);
+    Check(yaraPositive.Matched && yaraPositive.Output.Contains("AstatRadonSmoke", StringComparison.Ordinal) &&
+          !yaraNegative.Matched && yaraNegative.Output.Contains("Совпадений не найдено", StringComparison.Ordinal) &&
+          yaraPositive.SampleSha256 == Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(yaraMatch))) &&
+          yaraPositive.RulesSha256 == Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(yaraRule))),
+        "YARA reports synthetic match/no-match outcomes with sample and source-rule SHA-256 without network or sample execution");
+    await File.WriteAllTextAsync(yaraRule, "include \"external.yar\"\nrule Blocked { condition: true }", new UTF8Encoding(false));
+    try { await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraMatch, CancellationToken.None); throw new InvalidOperationException("YARA include was accepted."); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("include", StringComparison.OrdinalIgnoreCase)) { }
+    Console.WriteLine("PASS YARA scanner rejects rule includes before starting the engine");
+    Check(CerberusSandboxMonitorScript.Content.Contains("$script:eventCount -ge ($script:maxEvents - 1)") &&
+        CerberusSandboxMonitorScript.Content.Contains("$eventCount -ge ($maxEvents - 1)"),
+        "CERBERUS reserves space for the termination marker at the event limit");
+    var sandboxProbeDirectory = Path.Combine(yaraSmokeRoot, "sandbox-probe");
+    Directory.CreateDirectory(sandboxProbeDirectory);
+    using (var reportStream = new MemoryStream(Encoding.UTF8.GetBytes("""
+        {"atUtc":"2026-12-25T10:00:00Z","kind":"monitor started","data":{}}
+        {"atUtc":"2026-12-25T10:00:00Z","kind":"sample process started in sandbox","data":{}}
+        {"atUtc":"2026-12-25T10:00:01Z","kind":"process added","data":{"name":"fixture"}}
+        {"atUtc":"2026-12-25T10:00:02Z","kind":"monitor ended","data":{}}
+        """)))
+    {
+        var summary = await CerberusObservationReport.ReadAsync(reportStream);
+        using var export = System.Text.Json.JsonDocument.Parse(CerberusObservationReport.ExportJson(summary, DateTimeOffset.UnixEpoch));
+        var exported = export.RootElement;
+        Check(CerberusObservationReport.ObservationsPerMinute(summary) == 30 &&
+            CerberusObservationReport.ObservationsPerMinute(summary with { EndObserved = false }) is null &&
+            CerberusObservationReport.ObservationsPerMinute(summary with { LastUtc = summary.FirstUtc }) is null,
+            "CERBERUS rates require completed observations and a positive interval");
+        var exportedJson = export.RootElement.GetRawText();
+        Check(CerberusObservationReport.VerifyExport(exportedJson, summary) &&
+            !CerberusObservationReport.VerifyExport(exportedJson.Replace("astatradon.cerberus.summary.v1", "modified"), summary) &&
+            !CerberusObservationReport.VerifyExport(exportedJson, summary with { Events = summary.Events + 1 }),
+            "CERBERUS verifies exported summary against imported observations");
+
+        Check(exported.GetProperty("schema").GetString() == "astatradon.cerberus.summary.v1" &&
+            !exported.GetProperty("provenanceVerified").GetBoolean() &&
+            exported.GetProperty("omittedTimelineEvents").GetInt32() == 0 &&
+            !exported.GetRawText().Contains("fixture"), "CERBERUS export is versioned and excludes raw event data");
+        Check(summary.Timeline.Count == 4 && summary.Timeline[2].Kind == "process added", "CERBERUS timeline preserves event order");
+        Check(summary.Events == 4 && summary.EndObserved && summary.Counts["process added"] == 1 &&
+            summary.SourceSha256 == Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(reportStream.ToArray())), "CERBERUS imports bounded guest observations with source hash");
+    }
+    var longReport = "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n" +
+        "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"sample process started in sandbox\",\"data\":{}}\n" +
+        string.Concat(Enumerable.Repeat("{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"file added\",\"data\":{}}\n", 205));
+    using (var longStream = new MemoryStream(Encoding.UTF8.GetBytes(longReport)))
+    {
+        var limited = await CerberusObservationReport.ReadAsync(longStream);
+        Check(limited.Events == 207 && limited.Timeline.Count == CerberusObservationReport.TimelineLimit, "CERBERUS timeline is bounded");
+        Check(limited.ActivityMinutes.Count == 1 && limited.ActivityMinutes[0].Observations == 205 &&
+            limited.OmittedActivityEvents == 0, "CERBERUS activity includes observations beyond the timeline limit");
+    }
+    var minuteReport = string.Join("\n", new[] {
+        System.Text.Json.JsonSerializer.Serialize(new { atUtc = DateTimeOffset.UnixEpoch, kind = "monitor started", data = new { } }),
+        System.Text.Json.JsonSerializer.Serialize(new { atUtc = DateTimeOffset.UnixEpoch, kind = "sample process started in sandbox", data = new { } })
+    }.Concat(Enumerable.Range(0, 121).Select(i =>
+        System.Text.Json.JsonSerializer.Serialize(new { atUtc = DateTimeOffset.UnixEpoch.AddMinutes(i), kind = "file added", data = new { } }))));
+    using (var minuteStream = new MemoryStream(Encoding.UTF8.GetBytes(minuteReport)))
+    {
+        var activity = await CerberusObservationReport.ReadAsync(minuteStream);
+        Check(activity.ActivityMinutes.Count == 120 && activity.OmittedActivityEvents == 1,
+            "CERBERUS activity limits distinct minutes and counts omitted observations");
+    }
+    foreach (var invalidLifecycle in new[] {
+        """{"atUtc":"2026-12-25T10:00:00Z","kind":"monitor started","data":{"name":1,"Name":2}}""",
+        """{"atUtc":"2026-12-25T10:00:00Z","kind":"monitor started","Kind":"monitor started","data":{}}""",
+        "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"file added\",\"data\":{}}",
+        "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"sample not started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:02Z\",\"kind\":\"monitor ended\",\"data\":{}}"
+    })
+    {
+        using var lifecycleStream = new MemoryStream(Encoding.UTF8.GetBytes(invalidLifecycle));
+        try { await CerberusObservationReport.ReadAsync(lifecycleStream); throw new InvalidOperationException("Invalid lifecycle accepted."); }
+        catch (InvalidDataException) { }
+    }
+    foreach (var invalidSequence in new[] {
+        "{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"process added\",\"data\":{}}",
+        "{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor ended\",\"data\":{}}",
+        "{\"atUtc\":\"2026-12-25T10:00:00Z\",\"kind\":\"monitor started\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:01Z\",\"kind\":\"monitor ended\",\"data\":{}}\n{\"atUtc\":\"2026-12-25T10:00:02Z\",\"kind\":\"file added\",\"data\":{}}"
+    })
+    {
+        using var sequenceStream = new MemoryStream(Encoding.UTF8.GetBytes(invalidSequence));
+        try { await CerberusObservationReport.ReadAsync(sequenceStream); throw new InvalidOperationException("Invalid sequence accepted."); }
+        catch (InvalidDataException) { }
+    }
+    foreach (var invalid in new[] { "{}", """{"atUtc":"2026-12-25T10:00:00Z","kind":"unknown","data":{}}""", "not json" })
+    {
+        using var invalidStream = new MemoryStream(Encoding.UTF8.GetBytes(invalid));
+        try { await CerberusObservationReport.ReadAsync(invalidStream); throw new InvalidOperationException("Invalid report accepted."); }
+        catch (InvalidDataException) { }
+    }
+    Check(!CerberusSandboxAvailability.IsAvailable(sandboxProbeDirectory),
+        "CERBERUS reports Windows Sandbox unavailable when its executable is missing");
+    await File.WriteAllBytesAsync(Path.Combine(sandboxProbeDirectory, CerberusSandboxAvailability.ExecutableName), [0x4D, 0x5A]);
+    Check(CerberusSandboxAvailability.IsAvailable(sandboxProbeDirectory) &&
+          mainWindowSource.Contains("На этом компьютере WindowsSandbox.exe не обнаружен", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("CerberusSandboxAvailability.IsAvailable", StringComparison.Ordinal),
+        "CERBERUS detects the local Sandbox executable and warns when this computer cannot open the profile");
+    var cerberusProfilePath = Path.Combine(yaraSmokeRoot, "offline-lab.wsb");
+    var cerberus = await CerberusSandboxProfileBuilder.PrepareAsync(
+        yaraMatch, cerberusProfilePath, Path.Combine(yaraSmokeRoot, "cerberus-stage"), CancellationToken.None);
+    var sandboxConfig = System.Xml.Linq.XDocument.Load(cerberus.ProfilePath);
+    Check(File.Exists(cerberus.StagedSamplePath) &&
+          cerberus.SampleSha256 == Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(cerberus.StagedSamplePath))) &&
+          sandboxConfig.Root?.Element("ProtectedClient")?.Value == "Enable" &&
+          sandboxConfig.Root?.Element("Networking")?.Value == "Disable" &&
+          sandboxConfig.Root?.Element("ClipboardRedirection")?.Value == "Disable" &&
+          sandboxConfig.Root?.Element("LogonCommand")?.Element("Command")?.Value.Contains("-File C:\\Samples\\monitor.ps1", StringComparison.Ordinal) == true &&
+          sandboxConfig.Descendants("ReadOnly").Single().Value == "true" &&
+          sandboxConfig.Descendants("SandboxFolder").Single().Value == @"C:\Samples" &&
+          File.Exists(Path.Combine(Path.GetDirectoryName(cerberus.StagedSamplePath)!, CerberusSandboxMonitorScript.FileName)) &&
+          (await File.ReadAllBytesAsync(Path.Combine(Path.GetDirectoryName(cerberus.StagedSamplePath)!, CerberusSandboxMonitorScript.FileName))).Take(3).SequenceEqual(new byte[] { 0xEF, 0xBB, 0xBF }) &&
+          CerberusSandboxMonitorScript.Content.Contains("$maxEvents = 10000", StringComparison.Ordinal) &&
+          CerberusSandboxMonitorScript.Content.Contains("$limit = 5 * 60", StringComparison.Ordinal) &&
+          CerberusSandboxMonitorScript.Content.Contains("Select-Object -First 512", StringComparison.Ordinal) &&
+          CerberusSandboxMonitorScript.Content.Contains("Select-Object -First 256", StringComparison.Ordinal) &&
+          CerberusSandboxMonitorScript.Content.Contains("$answer -cne 'RUN'", StringComparison.Ordinal) &&
+          CerberusSandboxMonitorScript.Content.Contains("HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce", StringComparison.Ordinal) &&
+          !CerberusSandboxMonitorScript.Content.Contains("Invoke-WebRequest", StringComparison.OrdinalIgnoreCase),
+        "CERBERUS prepares a hash-verified read-only sample and bounded, guest-only monitor with explicit RUN confirmation and networking disabled");
+    var boundedFixture = Path.Combine(yaraSmokeRoot, "bounded-fixture.bin");
+    using (var fixture = new FileStream(boundedFixture, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+    {
+        fixture.SetLength(CerberusSandboxProfileBuilder.MaximumSampleBytes + 1);
+        fixture.Position = 0;
+        var rejected = false;
+        try { await CerberusSandboxProfileBuilder.CopyAndHashAsync(fixture); }
+        catch (InvalidDataException) { rejected = true; }
+        Check(rejected, "CERBERUS bounds actual stream bytes even without a length precheck");
+    }
+    using (var cancelled = new CancellationTokenSource())
+    {
+        cancelled.Cancel();
+        try { await CerberusSandboxProfileBuilder.CopyAndHashAsync(new MemoryStream([1]), cancellationToken: cancelled.Token); throw new InvalidOperationException("Cancellation ignored."); }
+        catch (OperationCanceledException) { }
+    }
+    var rejectedCerberusProfile = false;
+    try { await CerberusSandboxProfileBuilder.PrepareAsync(yaraMatch, Path.Combine(yaraSmokeRoot, "unsafe.txt"), Path.Combine(yaraSmokeRoot, "cerberus-stage"), CancellationToken.None); }
+    catch (ArgumentException) { rejectedCerberusProfile = true; }
+    Check(rejectedCerberusProfile && !File.Exists(Path.Combine(yaraSmokeRoot, "unsafe.txt")),
+        "CERBERUS rejects non-WSB output paths before creating a profile");
+    var samePathSample = Path.Combine(yaraSmokeRoot, "source.wsb");
+    await File.WriteAllTextAsync(samePathSample, "sample bytes must not be overwritten");
+    var samePathRejected = false;
+    try { await CerberusSandboxProfileBuilder.PrepareAsync(samePathSample, samePathSample, Path.Combine(yaraSmokeRoot, "cerberus-stage"), CancellationToken.None); }
+    catch (ArgumentException) { samePathRejected = true; }
+    Check(samePathRejected && await File.ReadAllTextAsync(samePathSample) == "sample bytes must not be overwritten",
+        "CERBERUS prevents a selected profile path from overwriting the source sample");
+}
+finally { Directory.Delete(yaraSmokeRoot, recursive: true); }
+}
 
 static async Task VerifyShadowAndVaultReceiptsAsync()
 {
