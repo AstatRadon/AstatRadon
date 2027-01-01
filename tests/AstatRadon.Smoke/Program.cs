@@ -19,6 +19,14 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+var chefRecipe = CyberChefRecipeInterop.Import("""[{"op":"To Upper case","args":["All"]},{"op":"JSON Minify","args":[]}]""");
+Check(chefRecipe.Steps.SequenceEqual(new[] { "upper", "json.minify" }) &&
+      CyberChefRecipeInterop.Import(CyberChefRecipeInterop.Export(chefRecipe)).Steps.SequenceEqual(chefRecipe.Steps),
+    "CyberChef supported recipes round-trip");
+bool unsupportedChefRejected = false;
+try { CyberChefRecipeInterop.Import("""[{"op":"To Upper case","args":["Word"]}]"""); }
+catch (ArgumentException) { unsupportedChefRejected = true; }
+Check(unsupportedChefRejected, "CyberChef unsupported options are rejected");
 var shadowPages = new ShadowHistoryPage();
 Check(shadowPages.TryAccept([("A", 1), ("CT", 1)]) &&
       !shadowPages.TryAccept([("A", 2), ("A", 1)]) &&

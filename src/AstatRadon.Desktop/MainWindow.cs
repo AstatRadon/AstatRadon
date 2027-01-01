@@ -3472,6 +3472,21 @@ public sealed class MainWindow : Window
                 try { var imported = LocalTransformationRecipe.Import(recipeJson.Text); steps.Clear(); steps.AddRange(imported.Steps); RenderSteps(); error.Text = ""; }
                 catch (ArgumentException ex) { error.Text = ex.Message; }
             }));
+            editor.Children.Add(Button("Импорт CyberChef из поля JSON", () =>
+            {
+                try
+                {
+                    var imported = CyberChefRecipeInterop.Import(recipeJson.Text);
+                    steps.Clear(); steps.AddRange(imported.Steps); RenderSteps();
+                    error.Text = "Шаги CyberChef загружены. Проверьте их перед выполнением.";
+                }
+                catch (ArgumentException ex) { error.Text = ex.Message; }
+            }));
+            editor.Children.Add(Button("Показать рецепт CyberChef", () =>
+            {
+                try { recipeJson.Text = CyberChefRecipeInterop.Export(new(1, steps.ToArray())); error.Text = "Рецепт CyberChef готов к копированию."; }
+                catch (ArgumentException ex) { error.Text = ex.Message; }
+            }));
             editor.Children.Add(Button("Импорт файла JSON…", async () =>
             {
                 try
