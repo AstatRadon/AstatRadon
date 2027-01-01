@@ -2974,7 +2974,7 @@ app.MapGet("/account/black-ops/access", async (HttpContext ctx, CancellationToke
 app.MapPost("/account/admin/black-ops/access", async (HttpContext ctx, BlackOperationsAccessRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var reason = request.Reason?.Trim();
-    if (request.AccountId == Guid.Empty || string.IsNullOrWhiteSpace(reason) || reason.Length is < 8 or > 500)
+    if (request.AccountId == Guid.Empty || reason is null || !AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason))
         return Results.BadRequest(new { error = "invalid_black_ops_access_request" });
 
     await using var connection = await db.OpenConnectionAsync(ct);
@@ -3099,7 +3099,7 @@ app.MapGet("/account/admin/black-ops/access", async (HttpContext ctx, Cancellati
 app.MapPost("/account/admin/black-ops/permissions", async (HttpContext ctx, BlackOperationsPermissionsRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var reason=request.Reason?.Trim();
-    if(request.AccountId==Guid.Empty || reason is null || reason.Length is <8 or >500 || request.Permissions is null || request.Permissions.Length>32)
+    if(request.AccountId==Guid.Empty || reason is null || !AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason) || request.Permissions is null || request.Permissions.Length>32)
         return Results.BadRequest(new { error="invalid_black_ops_permissions_request" });
     if(!BlackOperationsPermissions.IsValidSet(request.Permissions)) return Results.BadRequest(new { error="unknown_black_ops_permission" });
     await using var connection=await db.OpenConnectionAsync(ct); await using var tx=await connection.BeginTransactionAsync(ct);

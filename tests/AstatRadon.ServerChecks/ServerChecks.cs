@@ -811,6 +811,7 @@ internal static class ServerChecks
             "BlackOperationsPermissions.HasAsync(db, ctx, accountId.Value, \"ManageTasks\", ct)",
             "BlackOperationsPermissions.HasAsync(db, ctx,actorId.Value,\"ManageApprovals\",ct)",
             "owner_cannot_self_assign_black_ops_permissions",
+            "!AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason)",
             "black_ops_permissions_unchanged",
             "black_ops_member_not_eligible",
         })
