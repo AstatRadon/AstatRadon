@@ -4319,7 +4319,16 @@ public sealed class MainWindow : Window
                                 save.FileTypeChoices.Add("JSON", [".json"]);
                                 InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
                                 var destination = await save.PickSaveFileAsync();
-                                if (destination is not null) await FileIO.WriteTextAsync(destination, resultJson);
+                                if (destination is not null)
+                                {
+                                    await FileIO.WriteTextAsync(destination, resultJson);
+                                    using var source = await destination.OpenStreamForReadAsync();
+                                    var saved = await BoundedJsonReader.ReadAsync(source, maximumBytes: 1_048_576);
+                                    var parsed = ForensicIntegrityBatch.ParseRecheck(Encoding.UTF8.GetBytes(saved));
+                                    if (parsed.SourceReportSha256 != hash)
+                                        throw new InvalidDataException("Хеш исходного отчёта не совпадает.");
+                                    status.Text = "Отчёт повторной сверки сохранён и проверен.";
+                                }
                             }
                         }
                     }

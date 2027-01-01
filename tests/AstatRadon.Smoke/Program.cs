@@ -936,6 +936,14 @@ using (var recheckExport = System.Text.Json.JsonDocument.Parse(ForensicIntegrity
 }
 var recheckBytes = Encoding.UTF8.GetBytes(ForensicIntegrityBatch.ExportRecheck(rechecks, recheckReportHash, DateTimeOffset.UnixEpoch));
 var importedRecheck = ForensicIntegrityBatch.ParseRecheck(recheckBytes);
+try
+{
+    var altered = Encoding.UTF8.GetString(recheckBytes).Replace("Unsigned comparison with the supplied report.", "Altered limitation.");
+    ForensicIntegrityBatch.ParseRecheck(Encoding.UTF8.GetBytes(altered));
+    throw new Exception("Altered recheck accepted.");
+}
+catch (ArgumentException) { }
+
 Check(importedRecheck.SourceReportSha256 == recheckReportHash &&
       importedRecheck.Records[0].ObservedSha256 == integrityHash && importedRecheck.Records[1].Status == "differs_from_report",
     "Forensic recheck report round trips with recorded and observed hashes");

@@ -136,7 +136,11 @@ public static class ForensicIntegrityBatch
                     ObservedBytes = size.ValueKind == System.Text.Json.JsonValueKind.Null ? null : size.GetInt64()
                 });
             }
-            _ = ExportRecheck(results, hash, time);
+            var canonical = ExportRecheck(results, hash, time);
+            if (!System.Text.Json.Nodes.JsonNode.DeepEquals(
+                System.Text.Json.Nodes.JsonNode.Parse(bytes.Span),
+                System.Text.Json.Nodes.JsonNode.Parse(canonical)))
+                throw new ArgumentException("Содержимое отчёта сверки не соответствует формату.");
             return (time.ToUniversalTime(), hash.ToUpperInvariant(), results);
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or FormatException or OverflowException or KeyNotFoundException)
