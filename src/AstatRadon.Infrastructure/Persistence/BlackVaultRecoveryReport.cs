@@ -29,6 +29,7 @@ public static class BlackVaultRecoveryReport
     public static IReadOnlyList<Difference> Compare(Report earlier, IReadOnlyList<BlackVaultRecoveryAudit.Result> current)
     {
         _ = Export(earlier.Results, earlier.CheckedAtUtc);
+        if (earlier.Results.Any(r => r.Status == "conflict") || current.Any(r => r.Status == "conflict")) throw new ArgumentException("Сначала разрешите конфликт содержимого копий.");
         if (earlier.Version != 1) throw new ArgumentException("Неизвестная версия отчёта.");
         _ = Export(current, DateTimeOffset.UtcNow);
         static Dictionary<(Guid, Guid), BlackVaultRecoveryAudit.Result> Index(IReadOnlyList<BlackVaultRecoveryAudit.Result> rows) =>
@@ -48,7 +49,7 @@ public static class BlackVaultRecoveryReport
     {
         ArgumentNullException.ThrowIfNull(results);
         if (checkedAt == default || results.Count is < 1 or > 32) throw new ArgumentException("Некорректный отчёт.");
-        var seen = new HashSet<(Guid, Guid)>();
+        var seen = new Dictionary<(Guid, Guid), (string Hash, int Bytes)>();
         foreach (var row in results)
         {
             if (string.IsNullOrWhiteSpace(row.Archive) || row.Archive.Length > 255 || row.Archive.Any(char.IsControl))
@@ -59,11 +60,18 @@ public static class BlackVaultRecoveryReport
                     throw new ArgumentException("Некорректный результат проверки.");
                 continue;
             }
-            if (row.Status is not ("verified" or "duplicate") || row.Operation is not { } op || op == Guid.Empty ||
+            if (row.Status is not ("verified" or "duplicate" or "conflict") || row.Operation is not { } op || op == Guid.Empty ||
                 row.Material is not { } material || material == Guid.Empty ||
                 row.Sha256 is not { Length: 64 } hash || !hash.All(Uri.IsHexDigit) || row.Bytes is < 1 or > 1572864)
                 throw new ArgumentException("Некорректный результат проверки.");
-            if (seen.Add((op, material)) != (row.Status == "verified"))
+            var identity = (op, material);
+            var expected = "verified";
+            if (seen.TryGetValue(identity, out var prior))
+                expected = prior.Bytes == row.Bytes && string.Equals(prior.Hash, hash, StringComparison.OrdinalIgnoreCase)
+                    ? "duplicate" : "conflict";
+            else
+                seen.Add(identity, (hash, row.Bytes));
+            if (row.Status != expected)
                 throw new ArgumentException("Некорректная отметка повтора.");
         }
         return JsonSerializer.Serialize(new Report(1, checkedAt.ToUniversalTime(), results),

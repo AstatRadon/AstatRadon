@@ -6794,7 +6794,7 @@ try {
                 foreach (var file in files) streams.Add((file.Name, await file.OpenStreamForReadAsync()));
                 var results = await AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryAudit.VerifyAsync(streams, password.Password);
                 var lines = results.Select(r => r.Status == "failed" ? r.Archive + " · проверка не пройдена" :
-                    r.Archive + " · " + (r.Status == "duplicate" ? "повтор ID" : "проверено") +
+                    r.Archive + " · " + (r.Status == "conflict" ? "конфликт содержимого для ID" : r.Status == "duplicate" ? "повтор ID" : "проверено") +
                     "\n" + r.Operation + " / " + r.Material + " · " + r.Bytes + " байт\nSHA-256 " + r.Sha256).ToList();
                 lines.Add("Проверены выбранные копии в памяти. Полнота резервного набора и авторство не подтверждены.");
                 var resultDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Результаты проверки",

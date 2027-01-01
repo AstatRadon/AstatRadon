@@ -14,7 +14,7 @@ public static class BlackVaultRecoveryAudit
         if (archives.Count is < 1 or > 32 || password.Length < 12)
             throw new ArgumentException("Выберите 1–32 копии и укажите пароль от 12 символов.");
         var results = new List<Result>();
-        var seen = new HashSet<(Guid, Guid)>();
+        var seen = new Dictionary<(Guid, Guid), (string Hash, int Bytes)>();
         foreach (var (name, stream) in archives)
         {
             cancellation.ThrowIfCancellationRequested();
@@ -23,7 +23,13 @@ public static class BlackVaultRecoveryAudit
                 var opened = await BlackVaultBackup.OpenAsync(stream, password, cancellation);
                 try
                 {
-                    var status = seen.Add((opened.Operation, opened.Material)) ? "verified" : "duplicate";
+                    var identity = (opened.Operation, opened.Material);
+                    var status = "verified";
+                    if (seen.TryGetValue(identity, out var previous))
+                        status = previous.Bytes == opened.Content.Length && string.Equals(previous.Hash, opened.Sha256, StringComparison.OrdinalIgnoreCase)
+                            ? "duplicate" : "conflict";
+                    else
+                        seen.Add(identity, (opened.Sha256, opened.Content.Length));
                     results.Add(new(name, opened.Operation, opened.Material, opened.Sha256, opened.Content.Length, status));
                 }
                 finally { CryptographicOperations.ZeroMemory(opened.Content); }

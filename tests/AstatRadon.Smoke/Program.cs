@@ -1161,6 +1161,19 @@ using (var invalidAudit = new MemoryStream(Encoding.UTF8.GetBytes("{}")))
           audit[1].Status == "duplicate" && audit[2].Status == "failed",
         "Vault recovery audit verifies backups, detects duplicate identities and isolates invalid archives");
 }
+var conflictingContent = Encoding.UTF8.GetBytes("different evidence");
+var conflictingBackup = BlackVaultBackup.Create(vaultOperation, vaultMaterial, "evidence.txt", conflictingContent,
+    Convert.ToHexString(SHA256.HashData(conflictingContent)), "long test password");
+using (var originalCopy = new MemoryStream(vaultBackup))
+using (var conflictingCopy = new MemoryStream(conflictingBackup))
+{
+    var conflictingAudit = await BlackVaultRecoveryAudit.VerifyAsync(
+        [("original", originalCopy), ("conflicting", conflictingCopy)], "long test password");
+    Check(conflictingAudit[1].Status == "conflict", "Vault detects conflicting content under the same identity");
+    var conflictReport = BlackVaultRecoveryReport.Read(BlackVaultRecoveryReport.Export(conflictingAudit, DateTimeOffset.UtcNow));
+    try { BlackVaultRecoveryReport.Compare(conflictReport, conflictingAudit); throw new Exception("Conflict accepted."); }
+    catch (ArgumentException) { }
+}
 var vaultOpened = BlackVaultBackup.Open(vaultBackup, "long test password");
 Check(vaultOpened.Operation == vaultOperation && vaultOpened.Material == vaultMaterial && vaultOpened.Content.SequenceEqual(vaultFixture) && vaultOpened.Sha256 == vaultDigest, "Black Vault backup round-trips identity and verified content");
 CryptographicOperations.ZeroMemory(vaultOpened.Content);
