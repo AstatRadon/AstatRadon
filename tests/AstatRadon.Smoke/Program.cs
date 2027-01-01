@@ -1986,6 +1986,8 @@ Check(CredentialPolicyAssessment.ObservedCharacterDiversity(null) == 0 &&
       Math.Abs(CredentialPolicyAssessment.ObservedCharacterDiversity("aabb") - 4) < 0.000001 &&
       Math.Abs(CredentialPolicyAssessment.ObservedCharacterDiversity("😀😀x") - 2.754887502) < 0.000001,
     "Observed character diversity uses Unicode scalar frequencies and handles repeated input");
+var bcryptCosts = CredentialHashMetadataAssessment.Analyze("""[{"id":"a","scheme":"bcrypt","saltHex":"0011223344556677","workFactor":3},{"id":"b","scheme":"bcrypt","saltHex":"8899aabbccddeeff","workFactor":32}]""");
+Check(bcryptCosts.Findings.Any(f => f.Contains("4–31", StringComparison.Ordinal)), "Bcrypt metadata rejects out-of-range cost");
 var saltSetA = """[{"id":"a","scheme":"Argon2id","saltHex":"AABBCCDD","workFactor":1},{"id":"b","scheme":"Argon2id","saltHex":"11223344","workFactor":1}]""";
 var saltSetB = """[{"id":"c","scheme":"Argon2id","saltHex":"aabbccdd","workFactor":1}]""";
 Check(CredentialHashMetadataAssessment.CountSharedSalts(saltSetA, saltSetB) == 1 &&

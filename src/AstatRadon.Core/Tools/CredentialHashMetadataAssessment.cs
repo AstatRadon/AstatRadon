@@ -98,6 +98,8 @@ public static class CredentialHashMetadataAssessment
                 if (!fields.TryGetValue("workFactor", out var workFactorElement) || workFactorElement.ValueKind != JsonValueKind.Number || !workFactorElement.TryGetInt32(out var workFactor))
                     throw new FormatException("В каждой записи требуется целочисленный workFactor.");
                 if (workFactor <= 0) findings.Add("Есть отсутствующий или неположительный параметр стоимости.");
+                if (scheme.Equals("bcrypt", StringComparison.OrdinalIgnoreCase) && workFactor is < 4 or > 31)
+                    findings.Add("Параметр стоимости bcrypt вне допустимого диапазона 4–31.");
                 recordCount++;
             }
 
