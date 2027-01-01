@@ -1607,7 +1607,7 @@ public sealed class MainWindow : Window
                 var current = await ReadTimeline();
                 if (current is null) return;
                 var differences = ForensicTimelineComparison.Compare(previous, current);
-                var lines = differences.Select(d => $"{d.Event.EventTime:O} · {d.Event.Summary} · {d.PreviousCount} → {d.CurrentCount}");
+                var lines = differences.Select(d => $"{d.Event.EventTime.ToUniversalTime():O} · {d.Event.Summary} · {d.PreviousCount} → {d.CurrentCount}\n{d.Event.Details}");
                 await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Различия временных шкал",
                     Content = new ScrollViewer { MaxHeight = 450, Content = new TextBlock {
                         Text = differences.Count == 0 ? "Различий в событиях нет." : string.Join("\n", lines),
