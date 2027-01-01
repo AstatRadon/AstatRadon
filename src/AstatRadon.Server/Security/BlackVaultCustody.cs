@@ -34,7 +34,9 @@ public static class BlackVaultCustody
         // the canonical value identical before and after the database round trip.
         occurredAt = DateTimeOffset.FromUnixTimeMilliseconds(occurredAt.ToUnixTimeMilliseconds());
         var existingEvents = await ReadLockedAsync(connection, transaction, materialId, cancellationToken);
-        if (existingEvents.Count >= 10000 || !Verify(materialId, existingEvents))
+        if (materialId == Guid.Empty || actorId == Guid.Empty || occurredAt == default || string.IsNullOrWhiteSpace(action) || string.IsNullOrEmpty(detail) ||
+            existingEvents.Count == 0 && action != "submitted" || existingEvents.Count >= 10000 ||
+            existingEvents.Count > 0 && !Verify(materialId, existingEvents))
             throw new CryptographicException("Black Vault custody history failed integrity verification.");
         var sequence = checked(existingEvents.Count + 1);
         var previousHash = existingEvents.Count == 0 ? Genesis : existingEvents[^1].EventHash;
