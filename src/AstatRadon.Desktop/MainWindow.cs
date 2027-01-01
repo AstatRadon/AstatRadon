@@ -3278,6 +3278,39 @@ public sealed class MainWindow : Window
             if (file is null) return;
             await FileIO.WriteTextAsync(file, output.Text); status.Text = "Результат сохранён локально.";
         }));
+        resultActions.Children.Add(Button("Проверить сравнение изображений…", async () =>
+        {
+            byte[]? jsonBytes = null, first = null, second = null;
+            try
+            {
+                var reportPicker = new FileOpenPicker();
+                reportPicker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(reportPicker, WindowNative.GetWindowHandle(this));
+                var report = await reportPicker.PickSingleFileAsync();
+                if (report is null) return;
+                var picker = new FileOpenPicker();
+                foreach (var ext in new[] { ".jpg", ".jpeg", ".png" }) picker.FileTypeFilter.Add(ext);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var a = await picker.PickSingleFileAsync();
+                if (a is null) return;
+                var b = await picker.PickSingleFileAsync();
+                if (b is null) return;
+                using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+                jsonBytes = await ReadLocalFileBoundedAsync(report.Path, 1_000_000, cancellation.Token);
+                first = await ReadLocalFileBoundedAsync(a.Path, ImageMetadataReport.MaximumBytes, cancellation.Token);
+                second = await ReadLocalFileBoundedAsync(b.Path, ImageMetadataReport.MaximumBytes, cancellation.Token);
+                var json = new UTF8Encoding(false, true).GetString(jsonBytes).TrimStart('\uFEFF');
+                status.Text = ImageMetadataComparison.VerifyJson(json, first, second, cancellation.Token)
+                    ? "Сравнение совпадает с повторным анализом." : "Отчёт отличается от повторного сравнения.";
+            }
+            catch (Exception ex) { status.Text = "Проверка сравнения не выполнена: " + Explain(ex); }
+            finally
+            {
+                if (jsonBytes is not null) CryptographicOperations.ZeroMemory(jsonBytes);
+                if (first is not null) CryptographicOperations.ZeroMemory(first);
+                if (second is not null) CryptographicOperations.ZeroMemory(second);
+            }
+        }));
         resultActions.Children.Add(Button("Сравнить изображения…", async () =>
         {
             byte[]? previous = null, current = null;

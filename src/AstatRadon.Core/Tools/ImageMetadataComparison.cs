@@ -33,5 +33,19 @@ public sealed record ImageMetadataComparison(int SchemaVersion, string PreviousS
         return new(1, before.Sha256, after.Sha256, before.Sha256 == after.Sha256, changes);
     }
 
+    public static bool VerifyJson(string json, byte[] previous, byte[] current, CancellationToken cancellation = default)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        cancellation.ThrowIfCancellationRequested();
+        if (json.Length is 0 or > 1_000_000) throw new InvalidDataException("Invalid report size.");
+        using var supplied = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 12 });
+        if (supplied.RootElement.ValueKind != JsonValueKind.Object ||
+            !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(supplied.RootElement))
+            throw new InvalidDataException("Invalid report structure.");
+        using var expected = JsonDocument.Parse(Compare(previous, current, cancellation).ExportJson());
+        cancellation.ThrowIfCancellationRequested();
+        return JsonElement.DeepEquals(supplied.RootElement, expected.RootElement);
+    }
+
     public string ExportJson() => JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
 }

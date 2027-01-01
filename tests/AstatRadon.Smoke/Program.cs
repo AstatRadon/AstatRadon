@@ -3002,6 +3002,9 @@ Check(validKeyword.Valid && validKeyword.Keyword == "A", "PNG reads text keyword
 var exportedImage = ImageMetadataReport.Inspect("sample.png", pngFixture).ExportJson();
 Check(ImageMetadataReport.VerifyJson(exportedImage, pngFixture), "Image report matches the original image");
 Check(!ImageMetadataReport.VerifyJson(exportedImage.Replace("PNG", "JPEG"), pngFixture), "Image report rejects modified fields");
+var comparisonJson = ImageMetadataComparison.Compare(pngFixture, pngFixture).ExportJson();
+Check(ImageMetadataComparison.VerifyJson(comparisonJson, pngFixture, pngFixture), "Image comparison verifies against source images");
+Check(!ImageMetadataComparison.VerifyJson(comparisonJson.Replace("true", "false"), pngFixture, pngFixture), "Image comparison detects modified results");
 var sameImage = ImageMetadataComparison.Compare(pngFixture, pngFixture);
 Check(sameImage.SameBytes && sameImage.Changes.Length == 0, "Identical images have no metadata changes");
 var imageReport = ImageMetadataReport.Inspect("sample.png", pngFixture);
