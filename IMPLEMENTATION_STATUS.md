@@ -4108,3 +4108,7 @@ Report hash verification rejects invalid Unicode and missing streams and observe
 ## Report comparison validation
 
 Comparison verification rejects missing JSON and non-string timestamps before parsing values.
+
+## Report comparison line endings
+
+Comparison exports distinguish line-ending-only changes and verify the flag against source versions. Legacy exports remain readable.

@@ -363,6 +363,15 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
     });
     bool VerifyArtifact(string value) => ReportComparisonArtifact.Verify(value, id, 1, before, HashReport(before), 2, after, HashReport(after));
     Check(!VerifyArtifact(null!), "Report comparison rejects missing JSON");
+    var endingArtifact = ReportComparisonArtifact.Create(id, 1, "a\r\nb", HashReport("a\r\nb"),
+        2, "a\nb", HashReport("a\nb"), DateTimeOffset.UtcNow);
+    var endingNode = JsonNode.Parse(endingArtifact)!;
+    Check(endingNode["onlyLineEndingsChanged"]!.GetValue<bool>() &&
+        ReportComparisonArtifact.Verify(endingArtifact, id, 1, "a\r\nb", HashReport("a\r\nb"),
+            2, "a\nb", HashReport("a\nb")), "Report comparison preserves line ending changes");
+    endingNode["onlyLineEndingsChanged"] = false;
+    Check(!ReportComparisonArtifact.Verify(endingNode.ToJsonString(), id, 1, "a\r\nb", HashReport("a\r\nb"),
+        2, "a\nb", HashReport("a\nb")), "Report comparison rejects altered line ending flag");
     var serverResponse = System.Text.Json.JsonSerializer.SerializeToElement(new
     {
         operationId = id, before = new { version = 1, sha256 = HashReport(before) },

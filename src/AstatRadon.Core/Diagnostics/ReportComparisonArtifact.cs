@@ -20,6 +20,7 @@ public static class ReportComparisonArtifact
             format = "astatradon-report-comparison-v1", comparedAtUtc = comparedAt.ToUniversalTime(),
             operationId, before = new { version = beforeVersion, sha256 = beforeHash },
             after = new { version = afterVersion, sha256 = afterHash },
+            onlyLineEndingsChanged = ReportVersionComparison.OnlyLineEndingsChanged(before, after),
             diff.UsedSingleRangeFallback, diff.Changes
         }, new JsonSerializerOptions { WriteIndented = true });
         if (Encoding.UTF8.GetByteCount(json) > MaximumBytes)
@@ -39,7 +40,8 @@ public static class ReportComparisonArtifact
             using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 32 });
             var root = doc.RootElement;
             if (!UniqueJsonFields.AreUnique(root) ||
-                !HasFields(root, "format", "operationId", "comparedAtUtc", "before", "after", "UsedSingleRangeFallback", "Changes"))
+                !(HasFields(root, "format", "operationId", "comparedAtUtc", "before", "after", "UsedSingleRangeFallback", "Changes") ||
+                  HasFields(root, "format", "operationId", "comparedAtUtc", "before", "after", "UsedSingleRangeFallback", "Changes", "onlyLineEndingsChanged")))
                 return false;
             if (root.GetProperty("format").GetString() != "astatradon-report-comparison-v1" ||
                 root.GetProperty("operationId").GetGuid() != operationId ||
@@ -52,6 +54,9 @@ public static class ReportComparisonArtifact
                 string.Equals(e.GetProperty("sha256").GetString(), hash, StringComparison.OrdinalIgnoreCase);
             if (!Matches(root.GetProperty("before"), beforeVersion, beforeHash) ||
                 !Matches(root.GetProperty("after"), afterVersion, afterHash)) return false;
+            if (root.TryGetProperty("onlyLineEndingsChanged", out var endings) &&
+                (endings.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
+                 endings.GetBoolean() != ReportVersionComparison.OnlyLineEndingsChanged(before, after))) return false;
             var expected = ReportVersionComparison.CompareChanges(before, after);
             if (root.GetProperty("UsedSingleRangeFallback").GetBoolean() != expected.UsedSingleRangeFallback) return false;
             var supplied = JsonNode.Parse(root.GetProperty("Changes").GetRawText());
