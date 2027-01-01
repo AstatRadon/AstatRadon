@@ -572,6 +572,8 @@ $probe$;
     $secondTaskDependencyResponse=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Second-operation prerequisite';description='Foreign prerequisite for operation-binding checks';priority=2;assignedTo=$fixtureId}|ConvertTo-Json -Compress)
     Assert-Status $secondTaskDependencyResponse 201 'BLACK OPS lead can create a second task in the isolation fixture operation'
     $secondTaskDependencyId=[string]($secondTaskDependencyResponse.Content|ConvertFrom-Json).id
+    $missingFactSource=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/matrix/entities") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{label='Unsourced fact';kind='domain';summary='A fact must identify its source.';classification='fact';confidence=3;sourceReference=' '}|ConvertTo-Json -Compress)
+    Assert-Status $missingFactSource 400 'Target Matrix requires a source reference for facts'
     $foreignEntityOne=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/matrix/entities") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{label='Foreign entity one';kind='domain';summary='First entity exists only in operation B.';classification='fact';confidence=3;sourceReference='fixture:entity-one'}|ConvertTo-Json -Compress)
     Assert-Status $foreignEntityOne 201 'BLACK OPS lead can create a matrix entity in the second isolation fixture operation'
     $foreignEntityOneId=[string]($foreignEntityOne.Content|ConvertFrom-Json).id
@@ -964,6 +966,7 @@ $probe$;
         # Hold the account lock while a scheduled authorization is waiting.
         # Insert a moderation row before releasing the lock to exercise the fresh snapshot.
         $moderationSchedule=[guid]::NewGuid().ToString()
+        $observationBaseline=Read-Sql "SELECT count(*) FROM astatradon.black_ops_shadow_dns_observations WHERE operation='$operationId' AND actor='$outsiderFixtureId'"
         $moderationSql=Join-Path $tempDirectory "shadow-moderation-$moderationSchedule.sql"
         $moderationProcess=$null
         try {
@@ -1001,7 +1004,8 @@ $probe$;
                 if($enabled -eq 'f'){break}
                 Start-Sleep -Seconds 1
             } while([DateTimeOffset]::UtcNow -lt $stopDeadline)
-            if($enabled -ne 'f' -or (Read-Sql "SELECT count(*) FROM astatradon.black_ops_shadow_dns_observations o JOIN astatradon.black_ops_shadow_dns_targets t ON t.id=o.target WHERE o.operation='$operationId' AND o.actor='$outsiderFixtureId' AND t.domain='example.org' AND t.record_type='MX'") -ne '0'){throw 'Blocked SHADOW actor produced an observation.'}
+            $observationCount=Read-Sql "SELECT count(*) FROM astatradon.black_ops_shadow_dns_observations WHERE operation='$operationId' AND actor='$outsiderFixtureId'"
+            if($enabled -ne 'f' -or $observationCount -ne $observationBaseline){throw "Blocked SHADOW fixture: enabled=$enabled observations=$observationCount baseline=$observationBaseline"}
             Write-Output 'PASS SHADOW denies an actor blocked while authorization waits for the account lock'
         } finally {
             if($moderationProcess -and !$moderationProcess.HasExited){$moderationProcess.WaitForExit(95000)|Out-Null}

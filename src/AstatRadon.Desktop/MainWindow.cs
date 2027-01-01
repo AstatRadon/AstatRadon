@@ -9920,6 +9920,8 @@ try {
                         {
                             if (entityLabelInput.Text.Trim().Length < 2 || entitySummaryInput.Text.Trim().Length < 10 || entityKindInput.SelectedItem is not ComboBoxItem kindItem || kindItem.Tag is not string kind || entityClassInput.SelectedItem is not ComboBoxItem classificationItem || classificationItem.Tag is not string classification || entityConfidenceInput.SelectedItem is not ComboBoxItem scoreItem || scoreItem.Tag is not int score)
                             { status.Text = "Заполните идентификатор и описание, затем проверьте тип и классификацию."; return; }
+                            if (classification == "fact" && entitySourceInput.Text.Trim().Length < 3)
+                            { status.Text = "Для факта укажите источник минимум из трёх символов."; return; }
                             try { await account.AddBlackOperationsEntityAsync(operation.Id, new BlackOperationsEntityCreateRequest(entityLabelInput.Text.Trim(), kind, entitySummaryInput.Text.Trim(), classification, score, entitySourceInput.Text.Trim())); status.Text = "Сущность добавлена с указанной классификацией."; await LoadOperations(); }
                             catch (Exception ex) { status.Text = "Не удалось добавить сущность: " + Explain(ex); }
                         }));
