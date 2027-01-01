@@ -5632,6 +5632,20 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
         Add(unfinished, operationId);
         var unfinishedCount = Convert.ToInt32(await unfinished.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
         if (unfinishedCount > 0) return Results.Conflict(new { error = "black_ops_tasks_not_resolved", unfinishedTaskCount = unfinishedCount });
+        if (currentStatus is "active" or "paused")
+        {
+            await using var finalReport = new NpgsqlCommand("""
+                SELECT content,sha256 FROM astatradon.black_ops_operation_report_versions
+                WHERE operation=$1 ORDER BY version DESC LIMIT 1
+                """, connection, transaction);
+            Add(finalReport, operationId);
+            await using var reportReader = await finalReport.ExecuteReaderAsync(ct);
+            if (!await reportReader.ReadAsync(ct))
+                return Results.Conflict(new { error = "black_ops_final_report_required" });
+            var reportHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reportReader.GetString(0))));
+            if (!string.Equals(reportHash, reportReader.GetString(1), StringComparison.OrdinalIgnoreCase))
+                return Results.Conflict(new { error = "black_ops_report_integrity_check_failed" });
+        }
     }
     if(currentStatus is ("draft" or "paused") && nextStatus=="active"){
         // The latest decision must still belong to an eligible independent reviewer.

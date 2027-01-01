@@ -2011,6 +2011,14 @@ END
     if(([string]($closeWithUnfinished.Content|ConvertFrom-Json).error) -ne 'black_ops_tasks_not_resolved'){throw 'Unresolved-task closure denial returned an unexpected reason.'}
     $cancelUnfinished=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$unfinishedTaskId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Cancel task after confirming scope change'}|ConvertTo-Json -Compress)
     Assert-Status $cancelUnfinished 200 'BLACK OPS lead can cancel an unresolved task before closure'
+    Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='tampered' WHERE operation='$operationId' AND version=(SELECT max(version) FROM astatradon.black_ops_operation_report_versions WHERE operation='$operationId');"
+    try {
+        $closeWithCorruptReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'closed' 'Verify final report integrity before closure')
+        Assert-Status $closeWithCorruptReport 409 'BLACK OPS rejects closure with a corrupted final report'
+        if(($closeWithCorruptReport.Content|ConvertFrom-Json).error -ne 'black_ops_report_integrity_check_failed'){throw 'Unexpected report integrity denial.'}
+    } finally {
+        Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$($reportContentTwo.Replace("'","''"))' WHERE operation='$operationId' AND version=2;"
+    }
     $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
     $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'closed' 'Complete the integration transition')
     Assert-Status $closedStatus 200 'BLACK OPS lead can close an active operation'
