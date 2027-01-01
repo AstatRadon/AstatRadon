@@ -5468,6 +5468,14 @@ using (var invalidAudit = new MemoryStream(Encoding.UTF8.GetBytes("{}")))
     using var reportJson = JsonDocument.Parse(report);
     Check(reportJson.RootElement.GetProperty("Results").GetArrayLength() == 3, "Vault recovery report exports all checked archives");
     var restoredReport = AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Read(report);
+    try
+    {
+        var unsafeNames = audit.ToArray();
+        unsafeNames[0] = unsafeNames[0] with { Archive = @"C:\private\archive" };
+        AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Export(unsafeNames, DateTimeOffset.UnixEpoch);
+        throw new Exception("Path accepted as archive name.");
+    }
+    catch (ArgumentException) { }
     Check(AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Compare(restoredReport, audit).Count == 0,
         "Vault recovery report round-trips and compares unchanged verified copies");
     Check(AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Compare(restoredReport, []).Single().Change == "missing",

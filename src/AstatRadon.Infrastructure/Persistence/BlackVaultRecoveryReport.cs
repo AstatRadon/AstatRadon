@@ -52,7 +52,8 @@ public static class BlackVaultRecoveryReport
         var seen = new Dictionary<(Guid, Guid), (string Hash, int Bytes)>();
         foreach (var row in results)
         {
-            if (string.IsNullOrWhiteSpace(row.Archive) || row.Archive.Length > 255 || row.Archive.Any(char.IsControl))
+            if (string.IsNullOrWhiteSpace(row.Archive) || row.Archive.Length > 255 || row.Archive.Any(char.IsControl) ||
+                row.Archive.Contains('/') || row.Archive.Contains('\\') || row.Archive is "." or "..")
                 throw new ArgumentException("Некорректное имя архива.");
             if (row.Status == "failed")
             {
