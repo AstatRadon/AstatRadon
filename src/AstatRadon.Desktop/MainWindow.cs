@@ -3595,6 +3595,37 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось экспортировать сравнение: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("Проверить JSON сравнения", async () =>
+        {
+            if (baselineCaptureReport is not { } baseline || latestCaptureReport is not { } current ||
+                baselineCaptureSha256 is not { } firstHash || latestCaptureSha256 is not { } secondHash)
+            { status.Text = "Запомните базовый захват и проанализируйте второй."; return; }
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSingleFileAsync();
+                if (file is null) return;
+                var properties = await file.GetBasicPropertiesAsync();
+                if (properties.Size is 0 or > 262144) throw new InvalidDataException("Недопустимый размер JSON.");
+                using var stream = await file.OpenStreamForReadAsync();
+                var bytes = new byte[262145];
+                var count = 0;
+                while (count < bytes.Length)
+                {
+                    var read = await stream.ReadAsync(bytes.AsMemory(count));
+                    if (read == 0) break;
+                    count += read;
+                }
+                if (count > 262144) throw new InvalidDataException("Недопустимый размер JSON.");
+                var json = new System.Text.UTF8Encoding(false, true).GetString(bytes, 0, count);
+                status.Text = SpectreComparisonExport.Verify(json, baseline, current, firstHash, secondHash)
+                    ? "JSON соответствует обеим сводкам и хешам захватов."
+                    : "JSON не соответствует загруженным сводкам или хешам.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось проверить JSON: " + Explain(ex); }
+        }));
         static string FormatRate(double? rate) => rate?.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) ?? "неизвестно";
         resultActions.Children.Add(Button("Сравнить захваты SPECTRE", async () =>
         {
