@@ -1987,6 +1987,9 @@ Check(CredentialPolicyAssessment.ObservedCharacterDiversity(null) == 0 &&
       Math.Abs(CredentialPolicyAssessment.ObservedCharacterDiversity("😀😀x") - 2.754887502) < 0.000001,
     "Observed character diversity uses Unicode scalar frequencies and handles repeated input");
 var mixedSchemes = CredentialHashMetadataAssessment.Analyze("""[{"id":"a","scheme":"bcrypt","saltHex":"0011223344556677","workFactor":12},{"id":"b","scheme":"Argon2id","saltHex":"8899aabbccddeeff","workFactor":1}]""");
+Check(mixedSchemes.Findings.Any(f => f.Contains("128 бит", StringComparison.Ordinal)) &&
+      !CredentialHashMetadataAssessment.Analyze("""[{"id":"a","scheme":"bcrypt","saltHex":"00112233445566778899aabbccddeeff","workFactor":12}]""").HasFindings,
+    "Credential metadata flags short salts and accepts 128-bit salts");
 Check(mixedSchemes.Findings.Any(f => f.Contains("разные схемы", StringComparison.Ordinal)), "Mixed credential schemes require migration review");
 var bcryptCosts = CredentialHashMetadataAssessment.Analyze("""[{"id":"a","scheme":"bcrypt","saltHex":"0011223344556677","workFactor":3},{"id":"b","scheme":"bcrypt","saltHex":"8899aabbccddeeff","workFactor":32}]""");
 Check(bcryptCosts.Findings.Any(f => f.Contains("4–31", StringComparison.Ordinal)), "Bcrypt metadata rejects out-of-range cost");
