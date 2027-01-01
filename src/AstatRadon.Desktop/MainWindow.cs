@@ -9652,9 +9652,12 @@ try {
                 row.Children.Add(new TextBlock { Text = "Target Matrix · сущности и связи", Foreground = Brush(UiTokens.Accent), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
                 try
                 {
-                    var matrix = await account.GetBlackOperationsMatrixAsync(operation.Id);
-                    var entities = matrix.TryGetProperty("entities", out var entityArray) && entityArray.ValueKind == JsonValueKind.Array ? entityArray.EnumerateArray().ToArray() : Array.Empty<JsonElement>();
-                    var links = matrix.TryGetProperty("links", out var linkArray) && linkArray.ValueKind == JsonValueKind.Array ? linkArray.EnumerateArray().ToArray() : Array.Empty<JsonElement>();
+                    var matrix = new AstatRadon.Core.Tools.MatrixPageAccumulator();
+                    while (matrix.HasMore && !matrix.IsTruncated)
+                        matrix.Add(await account.GetBlackOperationsMatrixPageAsync(operation.Id, matrix.Pages * AstatRadon.Core.Tools.MatrixPageAccumulator.PageSize));
+                    var entities = matrix.Entities.ToArray();
+                    var links = matrix.Links.ToArray();
+                    if (matrix.IsTruncated) row.Children.Add(new TextBlock { Text = "Загружена часть матрицы. Достигнут предел 50 страниц.", TextWrapping = TextWrapping.Wrap });
                     string EntityText(JsonElement entity, string key, string fallback = "") => entity.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? fallback : fallback;
                     Guid EntityId(JsonElement entity) => entity.TryGetProperty("id", out var value) && value.TryGetGuid(out var id) ? id : Guid.Empty;
                     var labels = entities.ToDictionary(EntityId, entity => EntityText(entity, "label", "Сущность"));
@@ -9757,7 +9760,7 @@ try {
                         row.Children.Add(relatedLinks);
                         var pathStart = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Начальный узел", MinWidth = 250 };
                         var pathEnd = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Конечный узел", MinWidth = 250 };
-                        foreach (var node in displayedEntities)
+                        foreach (var node in entities)
                         {
                             pathStart.Items.Add(new ComboBoxItem { Content = EntityText(node, "label"), Tag = EntityId(node) });
                             pathEnd.Items.Add(new ComboBoxItem { Content = EntityText(node, "label"), Tag = EntityId(node) });
@@ -9773,11 +9776,14 @@ try {
                             if (pathStart.SelectedItem is not ComboBoxItem { Tag: Guid start } || pathEnd.SelectedItem is not ComboBoxItem { Tag: Guid end })
                             { pathOutput.Text = "Выберите оба узла."; return; }
                             bool strict = factsOnly.IsChecked == true;
-                            var eligible = displayedEntities.Where(e => !strict || (EntityText(e, "classification") == "fact" && EntityText(e, "reviewStatus") == "accepted")).Select(EntityId).ToHashSet();
-                            var edges = graphEdges.Select(e => new MatrixConnection(EntityId(e.Link), e.From, e.To, EntityText(e.Link, "classification"), EntityText(e.Link, "reviewStatus"))).ToArray();
+                            var eligible = entities.Where(e => !strict || (EntityText(e, "classification") == "fact" && EntityText(e, "reviewStatus") == "accepted")).Select(EntityId).ToHashSet();
+                            var edges = links.Where(e => e.TryGetProperty("fromEntity", out _) && e.TryGetProperty("toEntity", out _))
+                                .Select(e => new MatrixConnection(EntityId(e), e.GetProperty("fromEntity").GetGuid(), e.GetProperty("toEntity").GetGuid(), EntityText(e, "classification"), EntityText(e, "reviewStatus"))).ToArray();
                             var path = MatrixPathFinder.Find(eligible, edges, start, end, strict);
-                            if (path is null) { pathOutput.Text = "Подходящий путь в показанной части графа не найден."; FocusGraph(null); return; }
+                            if (path is null) { pathOutput.Text = "Подходящий путь в загруженных данных не найден."; FocusGraph(null); return; }
                             pathOutput.Text = path.Count == 0 ? labels[start] : string.Join("\n", path.Select(e => $"{labels[e.From]} → {labels[e.To]}"));
+                            if (path.Any(e => !nodePositions.ContainsKey(e.From) || !nodePositions.ContainsKey(e.To)))
+                                pathOutput.Text += "\nЧасть пути находится за пределами отображаемых 60 узлов.";
                             var pathIds = path.Select(e => e.Id).ToHashSet();
                             foreach (var edge in graphEdges)
                                 foreach (var part in edge.Parts) part.Opacity = pathIds.Contains(EntityId(edge.Link)) ? 1 : 0.12;
@@ -9788,7 +9794,9 @@ try {
                         row.Children.Add(Button("Показать весь граф", () => { FocusGraph(null); selectedNode.Text = "Выберите узел графа для просмотра деталей."; }));
                         if (entities.Length > 60) row.Children.Add(new TextBlock { Text = $"Граф показывает первые 60 из {entities.Length} сущностей, чтобы сохранить отзывчивость интерфейса.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
                     }
-                    foreach (var entity in entities)
+                    if (entities.Length > 300 || links.Length > 500)
+                        row.Children.Add(new TextBlock { Text = "Список подробностей ограничен 300 сущностями и 500 связями. Поиск пути использует все загруженные записи.", TextWrapping = TextWrapping.Wrap });
+                    foreach (var entity in entities.Take(300))
                     {
                         var confidence = entity.TryGetProperty("confidence", out var confidenceValue) && confidenceValue.TryGetInt32(out var score) ? score : 0;
                         row.Children.Add(new TextBlock { Text = $"{EntityText(entity, "label")} · {EntityText(entity, "kind")} · {EntityText(entity, "classification")} · уверенность {confidence}/5\n{EntityText(entity, "summary")}\nИсточник: {EntityText(entity, "sourceReference", "не указан")}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
@@ -9810,7 +9818,7 @@ try {
                             }));
                         }
                     }
-                    foreach (var link in links)
+                    foreach (var link in links.Take(500))
                     {
                         var from = link.TryGetProperty("fromEntity", out var fromValue) && fromValue.TryGetGuid(out var fromId) && labels.TryGetValue(fromId, out var fromLabel) ? fromLabel : "?";
                         var to = link.TryGetProperty("toEntity", out var toValue) && toValue.TryGetGuid(out var toId) && labels.TryGetValue(toId, out var toLabel) ? toLabel : "?";

@@ -357,6 +357,21 @@ internal static class ServerChecks
         var now = DateTimeOffset.Parse("2026-12-31T12:00:00Z");
         var interval = TimeSpan.FromMinutes(15);
         var expiry = now.AddDays(1);
+        var matrixPages = new AstatRadon.Core.Tools.MatrixPageAccumulator();
+        using (var page = JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            entities = Enumerable.Range(0, 200).Select(_ => new { id = Guid.NewGuid() }),
+            links = Array.Empty<object>()
+        })))
+        {
+            matrixPages.Add(page.RootElement);
+            try { matrixPages.Add(page.RootElement); throw new InvalidOperationException("Duplicate matrix page accepted."); }
+            catch (InvalidDataException) { }
+        }
+        using (var lastPage = JsonDocument.Parse("""{"entities":[],"links":[]}"""))
+            matrixPages.Add(lastPage.RootElement);
+        if (matrixPages.HasMore || matrixPages.Entities.Count != 200 || matrixPages.Pages != 2)
+            throw new InvalidOperationException("Matrix pagination must retain unique records and stop on the final page.");
         var reviewInstant = DateTimeOffset.Parse("2026-12-31T12:34:56Z");
         var zone = TimeZoneInfo.CreateCustomTimeZone("fixture", TimeSpan.FromHours(2), "fixture", "fixture");
         if (AstatRadon.Core.Tools.VaultReviewDate.Resolve("2026-12-31", reviewInstant, zone) != reviewInstant ||
