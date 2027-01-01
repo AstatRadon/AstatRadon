@@ -4080,3 +4080,7 @@ Desktop reopens saved handoff packages, verifies their integrity and compares th
 ## NEMESIS verified plan export
 
 Desktop can export a verified handoff plan to a local JSON file and reread it for comparison. Loading still clears manual approvals.
+
+## NEMESIS import confirmation reset
+
+Imported plans clear manual authorization, recovery confirmation, decision and review through a shared validation step. Regression added.

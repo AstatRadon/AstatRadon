@@ -3563,6 +3563,11 @@ var responseChanges = IncidentResponseComparison.Compare(responseDocument,
     responseDocument with { Options = [responseOption with { Urgency = 3 }] });
 Check(responseChanges.Count == 1 && responseChanges[0].After == "3", "NEMESIS compares changed option fields");
 Check(IncidentResponseComparison.Compare(responseDocument, responseDocument).Count == 0, "NEMESIS identifies identical plans");
+var resetResponse = IncidentResponsePlan.ResetImportedConfirmations(responseDocument);
+Check(resetResponse.Options.All(o => !o.Authorized && !o.RecoveryVerified) &&
+      resetResponse.Decision is null && resetResponse.Review is null &&
+      resetResponse.Options.Select(o => o.Asset).SequenceEqual(responseDocument.Options.Select(o => o.Asset)),
+    "NEMESIS import clears approvals and retains option data");
 var responsePackage = IncidentResponsePackage.Create(responseDocument, DateTimeOffset.UnixEpoch);
 var prioritizedHandoff = IncidentResponseHandoff.Create(responseDocument, DateTimeOffset.UnixEpoch);
 Check(prioritizedHandoff.Contains("Порядок рассмотрения") && prioritizedHandoff.Contains("Недостающие проверки") &&

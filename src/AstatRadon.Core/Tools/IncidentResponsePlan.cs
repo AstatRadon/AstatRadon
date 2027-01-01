@@ -52,6 +52,18 @@ public static class IncidentResponsePlan
         return $"Проверка UTC: {review.ReviewedAtUtc.ToUniversalTime():O} · {outcome} · {review.Notes.Trim()}";
     }
 
+    /// <summary>Imported plans require new human authorization and a new decision.</summary>
+    public static IncidentResponseDocument ResetImportedConfirmations(IncidentResponseDocument document)
+    {
+        ValidateDocument(document);
+        return document with
+        {
+            Options = document.Options.Select(option => option with { Authorized = false, RecoveryVerified = false }).ToArray(),
+            Decision = null,
+            Review = null
+        };
+    }
+
     public static string Export(IncidentResponseDocument document)
     {
         ValidateDocument(document);

@@ -6481,7 +6481,7 @@ try {
                 if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
                 incidentName.Text = document.Incident;
                 responseOptions.Clear();
-                responseOptions.AddRange(document.Options.Select(option => option with { Authorized = false, RecoveryVerified = false }));
+                responseOptions.AddRange(IncidentResponsePlan.ResetImportedConfirmations(document).Options);
                 foreach (var field in new[] { responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner, responseEvidence }) field.Text = "";
                 responseUrgency.SelectedIndex = 0;
                 responseDisruption.SelectedIndex = 0;
