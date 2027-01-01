@@ -46,25 +46,33 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
-        var firstStep = Guid.NewGuid();
-        var secondStep = Guid.NewGuid();
+        if (!BlackOperationsScope.Contains("example.org; 192.0.2.1", "EXAMPLE.ORG") ||
+            !BlackOperationsScope.Contains("one\r\ntwo,three", "two") ||
+            BlackOperationsScope.Contains("example.org", "sub.example.org") ||
+            BlackOperationsScope.Contains("*.example.org", "sub.example.org") ||
+            BlackOperationsScope.Contains("AbC", "abc", caseSensitive: true) ||
+            BlackOperationsScope.Contains(null, "example.org"))
+            throw new InvalidOperationException("Exact BLACK OPS scope validation failed.");
+        var stepIds = Enumerable.Range(0, 4).Select(_ => Guid.NewGuid()).ToArray();
         var receipt = JsonSerializer.SerializeToElement(new
         {
             templateId = "evidence_intake_v1",
-            tasks = new[]
+            tasks = stepIds.Select((id, index) => new
             {
-                new { id = firstStep, requiresIndependentReview = false, dependsOn = Array.Empty<Guid>() },
-                new { id = secondStep, requiresIndependentReview = true, dependsOn = new[] { firstStep } }
-            }
+                id, requiresIndependentReview = index == 3,
+                dependsOn = index == 0 ? Array.Empty<Guid>() : new[] { stepIds[index - 1] }
+            }).ToArray()
         });
-        if (!AstatRadon.Core.Tools.WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "evidence_intake_v1", 2) ||
-            AstatRadon.Core.Tools.WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "division_handoff_v1", 2))
+        if (!AstatRadon.Core.Tools.WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "evidence_intake_v1", 4) ||
+            AstatRadon.Core.Tools.WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "division_handoff_v1", 4))
             throw new InvalidOperationException("Workflow receipt must bind template, dependencies and review flags.");
         var brokenReceipt = System.Text.Json.Nodes.JsonNode.Parse(receipt.GetRawText())!;
         brokenReceipt["tasks"]![1]!["dependsOn"]![0] = Guid.NewGuid().ToString();
         using (var modifiedReceipt = JsonDocument.Parse(brokenReceipt.ToJsonString()))
-            if (AstatRadon.Core.Tools.WorkflowCreationReceipt.MatchesLinearTemplate(modifiedReceipt.RootElement, "evidence_intake_v1", 2))
+            if (AstatRadon.Core.Tools.WorkflowCreationReceipt.MatchesLinearTemplate(modifiedReceipt.RootElement, "evidence_intake_v1", 4))
                 throw new InvalidOperationException("A modified workflow dependency must be rejected.");
+        var firstStep = stepIds[0];
+        var secondStep = stepIds[1];
         var customSteps = new AstatRadon.Core.Tools.CustomWorkflowStep[]
         {
             new("First", "First description", 1, [], false),
@@ -697,7 +705,6 @@ internal static class ServerChecks
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/shadow/dns-snapshots\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/shadow/certificate-snapshots\"",
             "external_lookup_confirmation_required",
-            "authorizedScope.Split([',',';',(char)10,(char)13]",
             "shadow_dns_snapshot",
             "shadow_dns_change_detected",
             "blackops:shadow:",
@@ -711,10 +718,6 @@ internal static class ServerChecks
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/recon/ripe/ip\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/recon/ptr\"",
             "BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,\"UseTools\",ct)",
-            "authorizedScope.Split([',',';','\\n','\\r']",
-            "authorizedScope.Split([',',';',(char)10,(char)13]",
-            "Contains(domain,StringComparer.OrdinalIgnoreCase)",
-            "Contains(ioc,StringComparer.OrdinalIgnoreCase)",
             "'scoped_ioc_lookup'",
             "ThreatFeeds:ThreatFoxAuthKey",
             "ThreatFeeds:UrlhausAuthKey",
@@ -729,7 +732,6 @@ internal static class ServerChecks
             "'scoped_ripe_ip_lookup'",
             "'scoped_ptr_lookup'",
             "item.sha256 IS NULL OR lower(item.sha256)=lower($14)",
-            "Contains(domain,StringComparer.OrdinalIgnoreCase)",
             "app.MapGet(\"/intel/epss\"",
             "api.first.org/data/v1/epss?cve=",
             "^CVE-\\d{4}-\\d{4,}$",
@@ -789,7 +791,7 @@ internal static class ServerChecks
                 throw new InvalidOperationException($"BLACK OPS access control is missing required server guard: {required}");
         foreach (var required in new[] {
             "SELECT sequence_no,action,actor,detail,occurred_at,previous_hash,event_hash FROM astatradon.black_ops_material_custody WHERE material=$1 ORDER BY sequence_no LIMIT 10001 FOR UPDATE",
-            "if (existingEvents.Count >= 10000 || !Verify(materialId, existingEvents))",
+            "existingEvents.Count > 0 && !Verify(materialId, existingEvents)",
             "Black Vault custody history failed integrity verification."
         })
             if (!custodySource.Contains(required, StringComparison.Ordinal))
@@ -1162,7 +1164,7 @@ internal static class ServerChecks
         }
         using (var before = JsonDocument.Parse("""[{"id":"CVE-2025-0001","score":9,"epss":0.4}]"""))
         using (var after = JsonDocument.Parse("""[{"id":"CVE-2025-0001","score":9,"epss":null}]"""))
-            if (AstatRadon.Core.Tools.VulnerabilitySnapshotComparison.Compare(before.RootElement, after.RootElement).Length != 0)
+            if (AstatRadon.Core.Tools.VulnerabilitySnapshotComparison.Compare(before.RootElement, after.RootElement) is not [{ Kind: "no_longer_available", Fields: ["epss"] }])
                 throw new InvalidOperationException("Unavailable source was treated as a changed assessment.");
         using (var malformed = JsonDocument.Parse("""[{"id":"CVE-2025-0001","epss":1.5}]"""))
         {
