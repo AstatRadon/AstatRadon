@@ -573,6 +573,12 @@ using (var oversizedReport = new MemoryStream(new byte[1_000_001]))
     Check(!await ReportContentIntegrity.VerifyExportAsync(oversizedReport, reportHash), "Export verification bounds streamed bytes");
 
 var protocolTimeline = new PcapTrafficTimeline();
+var tsharkSummary = TsharkMetadataImport.Analyze("0\t192.0.2.1\t192.0.2.2\t\t\tTCP\n60.5\t\t\t2001:db8::1\t2001:db8::2\tUDP\ninvalid");
+Check(tsharkSummary is { Rows: 2, InvalidRows: 1 } && tsharkSummary.Protocols["TCP"] == 1 &&
+    tsharkSummary.FirstUtc == DateTimeOffset.UnixEpoch && tsharkSummary.LastUtc == DateTimeOffset.UnixEpoch.AddSeconds(60.5),
+    "Offline TShark import validates rows and summarizes timestamps and protocols");
+try { _ = TsharkMetadataImport.Analyze(new string('x', TsharkMetadataImport.MaxBytes + 1)); throw new Exception("Oversized TShark export accepted"); }
+catch (InvalidDataException) { }
 protocolTimeline.Add(DateTimeOffset.UnixEpoch, "TCP");
 protocolTimeline.Add(DateTimeOffset.UnixEpoch.AddSeconds(5), "UDP");
 protocolTimeline.Add(DateTimeOffset.UnixEpoch, "IP protocol 99");

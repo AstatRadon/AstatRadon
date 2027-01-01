@@ -1,0 +1,47 @@
+using System.Globalization;
+using System.Net;
+using System.Text;
+
+namespace AstatRadon.Core.Tools;
+
+/// <summary>Imports a fixed set of fields exported from an offline TShark capture.</summary>
+public static class TsharkMetadataImport
+{
+    public const int MaxBytes = 16_000_000;
+    public const int MaxRows = 100_000;
+
+    public sealed record Summary(int Rows, int InvalidRows, IReadOnlyDictionary<string, int> Protocols,
+        DateTimeOffset? FirstUtc, DateTimeOffset? LastUtc);
+
+    // Expected columns: frame.time_epoch, ip.src, ip.dst, ipv6.src, ipv6.dst, _ws.col.Protocol.
+    // Empty address columns are permitted for non-IP frames. No payload is retained.
+    public static Summary Analyze(string text, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (Encoding.UTF8.GetByteCount(text) > MaxBytes) throw new InvalidDataException("Экспорт TShark превышает 16 МБ.");
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        int rows = 0, invalid = 0, total = 0;
+        DateTimeOffset? first = null, last = null;
+        using var reader = new StringReader(text);
+        while (reader.ReadLine() is { } line)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (++total > MaxRows) throw new InvalidDataException("Экспорт TShark превышает 100 000 строк.");
+            var fields = line.Split('\t');
+            if (line.Length > 1024 || fields.Length != 6 ||
+                !decimal.TryParse(fields[0], NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var seconds) ||
+                seconds < -62135596800m || seconds >= 253402300800m ||
+                fields.Skip(1).Take(4).Any(value => value.Length > 0 && !IPAddress.TryParse(value, out _)) ||
+                fields[5].Length is < 1 or > 32 || !fields[5].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.'))
+            { invalid++; continue; }
+            var stamp = DateTimeOffset.UnixEpoch.AddTicks((long)(seconds * TimeSpan.TicksPerSecond));
+            first = first is null || stamp < first ? stamp : first;
+            last = last is null || stamp > last ? stamp : last;
+            var protocol = fields[5].ToUpperInvariant();
+            if (!counts.ContainsKey(protocol) && counts.Count >= 128) protocol = "OTHER";
+            counts[protocol] = counts.GetValueOrDefault(protocol) + 1;
+            rows++;
+        }
+        return new Summary(rows, invalid, counts, first, last);
+    }
+}

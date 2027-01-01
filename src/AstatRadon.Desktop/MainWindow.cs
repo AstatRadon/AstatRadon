@@ -4084,7 +4084,7 @@ public sealed class MainWindow : Window
             ["IP and ASN Analysis"] = [("Маршруты публичного IP", "ripe.ip", "Установлено · RIPEstat"), ("Обзор ASN", "ripe.asn", "Установлено · RIPEstat")],
             ["Web Security"] = [("Анализ HTTP · разрешённый домен", "http.inspect", "Установлено · с разрешением"), ("Заголовки безопасности", "headers.inspect", "Установлено · ручной ввод"), ("Анализ TLS · разрешённый домен", "tls.inspect", "Установлено · с разрешением"), ("Анализ Cookie", "cookies.inspect", "Установлено · ручной ввод"), ("Анализ URL", "url.inspect", "Установлено"), ("Проверка конфигурации сайта", "web.audit", "Установлено · с разрешением")],
             ["Digital Forensics"] = [("Сравнение SHA-256 с эталоном", "forensic.compare", "Установлено · локально"), ("Сравнение списков эталонов", "forensic.references", "Установлено · локально"), ("Проверка отчёта целостности", "forensic.report", "Установлено · локально"), ("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("CERBERUS · профиль изолированной лаборатории", "cerberus.prepare", "Экспериментально · Windows Sandbox"), ("CERBERUS · импорт наблюдений", "cerberus.report", "Установлено · локально"), ("Метаданные · JPEG / PNG", "file.exif", "Установлено"), ("Анализ PCAP · локально", "pcap.analyze", "Частично · PCAP и PCAP-NG"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
-            ["File Analysis"] = [("Метаданные файла", "file.inspect", "Установлено · локально"), ("SHA-256 файла", "file.hash", "Установлено · локально"), ("Сигнатура файла", "file.signature", "Установлено · локально"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("CERBERUS · изолированная лаборатория", "cerberus.prepare", "Экспериментально · Windows Sandbox"), ("EXIF JPEG", "file.exif", "Установлено · локально")],
+            ["File Analysis"] = [("Импорт полей TShark · TSV", "tshark.import", "Установлено · локальный импорт"), ("Метаданные файла", "file.inspect", "Установлено · локально"), ("SHA-256 файла", "file.hash", "Установлено · локально"), ("Сигнатура файла", "file.signature", "Установлено · локально"), ("YARA · статический анализ", "yara.scan", "Установлено · локально"), ("CERBERUS · изолированная лаборатория", "cerberus.prepare", "Экспериментально · Windows Sandbox"), ("EXIF JPEG", "file.exif", "Установлено · локально")],
             ["Log Analysis"] = [("Локальный анализ журнала", "logs.file", "Установлено · только локально")],
             ["Text Analysis"] = [("Анализ текста", "analyze", "Установлено · локально"), ("Проверка регулярного выражения", "regex.test", "Установлено · локально"), ("Кодировка UTF-8", "utf8", "Установлено · локально")],
             ["Threat Intelligence"] = [("Поиск IOC · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация IP · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация домена · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация URL · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Репутация хеша · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Обзор CVE · NVD", "cve.search", "Установлено · NVD"), ("CVE по точному CPE · NVD", "cpe.lookup", "Установлено · NVD CPE"), ("EPSS · вероятность эксплуатации", "epss.lookup", "Установлено · FIRST EPSS"), ("Лента угроз · CISA KEV", "kev.feed", "Установлено · CISA")],
@@ -4118,6 +4118,7 @@ public sealed class MainWindow : Window
             ["file.inspect"] = "Читает выбранный файл локально и показывает ограниченные метаданные; файл не загружается.",
             ["yara.scan"] = "Локальный YARA 4.6.0 проверяет один выбранный файл по отдельным исходным правилам .yar/.yara. Лимиты: образец 100 МиБ, правила 1 МиБ, 20 секунд. Скомпилированные правила и include запрещены; файл не запускается и не отправляется.",
             ["cerberus.prepare"] = "Подготавливает локальную копию образца и Windows Sandbox профиль с отключёнными сетью, буфером обмена, принтером, аудио/видео и GPU. Проверяет WindowsSandbox.exe и предупреждает, если этот компьютер не может открыть профиль. Образец не запускается приложением; копия и наблюдатель смонтированы только для чтения. Гостевой монитор ограничен пятью минутами/10 000 событиями; VM snapshots отсутствуют.",
+            ["tshark.import"] = "Читает локальный UTF-8 TSV без заголовка с полями frame.time_epoch, ip.src, ip.dst, ipv6.src, ipv6.dst, _ws.col.Protocol. До 16 МБ и 100 000 строк. TShark не запускается.",
             ["pcap.analyze"] = "Локально анализирует classic PCAP и PCAP-NG в пределах 100 МиБ; извлекает только DNS question, HTTP method/Host и TLS ClientHello SNI из доступного префикса, не сохраняет payload или прочие HTTP-заголовки. TCP-потоки не собираются; перехват трафика не выполняется.",
             ["case.manager"] = "Открывает локальные дела и заметки в существующем хранилище приложения.",
             ["evidence.vault"] = "Сохраняет локальную копию материала, зашифрованную Windows DPAPI для текущей учётной записи, и SHA-256.",
@@ -4353,6 +4354,25 @@ public sealed class MainWindow : Window
         {
             if (activeRun is not null) { status.Text = "Дождитесь завершения или отмените текущую операцию."; return; }
             if (tool.SelectedItem is not ComboBoxItem selected || selected.Tag is not ValueTuple<string, string?, string> entry) { status.Text = "Выберите инструмент из каталога."; return; }
+            if (entry.Item2 == "tshark.import")
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".tsv");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSingleFileAsync();
+                if (file is null) return;
+                try
+                {
+                    var bytes = await ReadLocalFileBoundedAsync(file.Path, TsharkMetadataImport.MaxBytes, CancellationToken.None);
+                    var summary = TsharkMetadataImport.Analyze(new System.Text.UTF8Encoding(false, true).GetString(bytes));
+                    output.Text = $"Экспорт TShark · локальная сводка\nСтрок: {summary.Rows}, некорректных: {summary.InvalidRows}\nПервый UTC: {summary.FirstUtc:O}\nПоследний UTC: {summary.LastUtc:O}\n" +
+                        string.Join("\n", summary.Protocols.OrderByDescending(pair => pair.Value).Select(pair => $"{pair.Key}: {pair.Value}")) +
+                        "\nПроисхождение экспорта не подтверждено. Пакеты не перехватывались.";
+                    status.Text = "Экспорт TShark прочитан локально.";
+                }
+                catch (Exception ex) { status.Text = "Ошибка импорта TShark: " + Explain(ex); }
+                return;
+            }
             if (entry.Item2 is null) { status.Text = "Этот инструмент пока обозначен как «" + ToolAvailabilityDisplayText.Label(entry.Item3) + "»."; return; }
             if (entry.Item3 == "API Required") { status.Text = "Сохраните локальный ключ источника в разделе «Настройки», чтобы использовать этот инструмент."; return; }
             if (ToolEngine.Operations.Any(operation => operation.Id == entry.Item2))
