@@ -4947,3 +4947,7 @@ The BLACK OPS workspace header and cards now use the specified black, crimson, d
 ## Black Vault restore receipt validation
 
 Restore receipt matching rejects missing hashes, invalid sizes and nonnumeric byte counts. Regression added.
+
+## Operation report local export
+
+Desktop rereads locally exported operation reports and verifies their SHA-256 against the generated text.
