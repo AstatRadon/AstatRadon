@@ -9,9 +9,9 @@ public static class IncidentResponseHandoff
 {
     public static string Create(IncidentResponseDocument plan, DateTimeOffset generatedAt) => Create(plan, generatedAt, true);
 
-    internal static string Create(IncidentResponseDocument plan, DateTimeOffset generatedAt, bool includePriorities)
+    internal static string Create(IncidentResponseDocument plan, DateTimeOffset generatedAt, bool includePriorities, string? originalPlanJson = null)
     {
-        var json = IncidentResponsePlan.Export(plan);
+        var json = originalPlanJson ?? IncidentResponsePlan.Export(plan);
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
         var text = new StringBuilder("# NEMESIS · Передача на рассмотрение\n\n");
         text.AppendLine($"Сформировано UTC · {generatedAt.ToUniversalTime():O}");

@@ -4919,3 +4919,7 @@ Reports use consistent line endings. Package verification supports legacy Window
 ## NEMESIS package timestamp
 
 Package verification requires an explicit time zone for the handoff timestamp. Regression added.
+
+## NEMESIS legacy plan portability
+
+Canonical plan exports use LF. Legacy report verification uses the original verified plan bytes for its digest across platforms.

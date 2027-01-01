@@ -55,7 +55,7 @@ public static class IncidentResponsePlan
     public static string Export(IncidentResponseDocument document)
     {
         ValidateDocument(document);
-        return JsonSerializer.Serialize(document, JsonOptions);
+        return JsonSerializer.Serialize(document, JsonOptions).Replace("\r\n", "\n");
     }
 
     /// <summary>Parses an explicitly zoned ISO 8601 review time. Empty input means no review is scheduled.</summary>

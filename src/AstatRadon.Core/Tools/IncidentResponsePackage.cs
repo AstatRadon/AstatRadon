@@ -48,8 +48,8 @@ public static class IncidentResponsePackage
             // Older packages used the host's line endings. Check the original digest
             // first, then compare normalized reports across Windows and Unix.
             static string Normalize(string value) => value.Replace("\r\n", "\n");
-            if (Normalize(IncidentResponseHandoff.Create(plan, package.GeneratedAtUtc)) != Normalize(package.ReportMarkdown) &&
-                Normalize(IncidentResponseHandoff.Create(plan, package.GeneratedAtUtc, false)) != Normalize(package.ReportMarkdown))
+            if (Normalize(IncidentResponseHandoff.Create(plan, package.GeneratedAtUtc, true, package.PlanJson)) != Normalize(package.ReportMarkdown) &&
+                Normalize(IncidentResponseHandoff.Create(plan, package.GeneratedAtUtc, false, package.PlanJson)) != Normalize(package.ReportMarkdown))
                 throw new ArgumentException("Отчёт не соответствует плану.");
             return plan;
         }

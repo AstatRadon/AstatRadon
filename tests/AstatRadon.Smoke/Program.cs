@@ -3573,6 +3573,16 @@ var unzonedResponsePackage = System.Text.Json.Nodes.JsonNode.Parse(responsePacka
 unzonedResponsePackage["GeneratedAtUtc"] = "1970-01-01T00:00:00";
 try { IncidentResponsePackage.Verify(unzonedResponsePackage.ToJsonString()); throw new Exception("Unzoned package time accepted."); }
 catch (ArgumentException) { }
+var crossPlatformPackage = System.Text.Json.Nodes.JsonNode.Parse(responsePackage)!;
+var oldPlan = crossPlatformPackage["PlanJson"]!.GetValue<string>();
+var windowsPlan = oldPlan.Replace("\n", "\r\n");
+string TestDigest(string value) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)));
+var crossReport = crossPlatformPackage["ReportMarkdown"]!.GetValue<string>().Replace(TestDigest(oldPlan), TestDigest(windowsPlan)).Replace("\n", "\r\n");
+crossPlatformPackage["PlanJson"] = windowsPlan;
+crossPlatformPackage["PlanSha256"] = TestDigest(windowsPlan);
+crossPlatformPackage["ReportMarkdown"] = crossReport;
+crossPlatformPackage["ReportSha256"] = TestDigest(crossReport);
+Check(IncidentResponsePackage.Verify(crossPlatformPackage.ToJsonString()).Incident == responseDocument.Incident, "NEMESIS verifies legacy plan serialization across platforms");
 var legacyResponsePackage = System.Text.Json.Nodes.JsonNode.Parse(responsePackage)!;
 var legacyReport = legacyResponsePackage["ReportMarkdown"]!.GetValue<string>().Replace("\n", "\r\n");
 legacyResponsePackage["ReportMarkdown"] = legacyReport;
