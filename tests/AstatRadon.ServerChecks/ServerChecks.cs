@@ -357,6 +357,13 @@ internal static class ServerChecks
         var now = DateTimeOffset.Parse("2026-12-31T12:00:00Z");
         var interval = TimeSpan.FromMinutes(15);
         var expiry = now.AddDays(1);
+        var reviewInstant = DateTimeOffset.Parse("2026-12-31T12:34:56Z");
+        var zone = TimeZoneInfo.CreateCustomTimeZone("fixture", TimeSpan.FromHours(2), "fixture", "fixture");
+        if (AstatRadon.Core.Tools.VaultReviewDate.Resolve("2026-12-31", reviewInstant, zone) != reviewInstant ||
+            AstatRadon.Core.Tools.VaultReviewDate.Resolve("2027-01-01", reviewInstant, zone) != DateTimeOffset.Parse("2026-12-31T22:00:00Z"))
+            throw new InvalidOperationException("Vault review dates must preserve unchanged instants and convert changed local dates.");
+        try { AstatRadon.Core.Tools.VaultReviewDate.Resolve("2027-02-30", null, zone); throw new InvalidOperationException("Invalid review date accepted."); }
+        catch (ArgumentException) { }
         if (AstatRadon.Core.Tools.ShadowMonitorSchedule.Result(false, 0, false) != "completed" ||
             AstatRadon.Core.Tools.ShadowMonitorSchedule.Result(false, 3, false) != "provider_error" ||
             AstatRadon.Core.Tools.ShadowMonitorSchedule.Result(true, 0, true) != "stopped" ||

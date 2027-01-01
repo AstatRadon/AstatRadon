@@ -9288,7 +9288,8 @@ try {
                                 {
                                     var policy = await account.GetBlackVaultRetentionAsync(operation.Id, materialId);
                                     var configured = policy.GetProperty("configured").GetBoolean();
-                                    var due = configured ? policy.GetProperty("reviewDueAt").GetDateTimeOffset().ToLocalTime().ToString("yyyy-MM-dd") : DateTimeOffset.Now.AddDays(90).ToString("yyyy-MM-dd");
+                                    var originalDue = configured ? policy.GetProperty("reviewDueAt").GetDateTimeOffset() : (DateTimeOffset?)null;
+                                    var due = originalDue?.ToLocalTime().ToString("yyyy-MM-dd") ?? DateTimeOffset.Now.AddDays(90).ToString("yyyy-MM-dd");
                                     var hold = new CheckBox { Content = "Удержание для юридической проверки", IsChecked = configured && policy.GetProperty("legalHold").GetBoolean() };
                                     var date = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Дата пересмотра (ГГГГ-ММ-ДД, местное время)", Text = due };
                                     var reason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина изменения", MaxLength = 800, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true };
@@ -9307,7 +9308,8 @@ try {
                                         if (await confirmation.ShowAsync() != ContentDialogResult.Primary) return;
                                         confirmRelease = true;
                                     }
-                                    await account.SetBlackVaultRetentionAsync(operation.Id, materialId, new DateTimeOffset(DateTime.SpecifyKind(parsed, DateTimeKind.Local)).ToUniversalTime(), hold.IsChecked == true, reason.Text.Trim(), confirmRelease, configured ? policy.GetProperty("updatedAt").GetDateTimeOffset() : null);
+                                    var reviewAt = AstatRadon.Core.Tools.VaultReviewDate.Resolve(date.Text, originalDue, TimeZoneInfo.Local);
+                                    await account.SetBlackVaultRetentionAsync(operation.Id, materialId, reviewAt, hold.IsChecked == true, reason.Text.Trim(), confirmRelease, configured ? policy.GetProperty("updatedAt").GetDateTimeOffset() : null);
                                     status.Text = "План пересмотра сохранён и записан в журнал.";
                                 }
                                 catch (AccountApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Conflict)
