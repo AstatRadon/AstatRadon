@@ -2920,7 +2920,7 @@ Check(mainWindowSource.Contains("В материал BLACK OPS…", StringCompar
       mainWindowSource.Contains("SubmitBlackOperationsMaterialAsync(operationId", StringComparison.Ordinal) &&
       mainWindowSource.Contains("hypothesis", StringComparison.Ordinal),
     "YARA reports are only explicitly submitted to active BLACK OPS operations as hypotheses, without uploading the sample");
-await VerifyLocalAnalysisFixturesAsync(mainWindowSource);
+await VerifyLocalAnalysisFixturesAsync(mainWindowSource, yaraEnginePath);
 
 Check(mainWindowSource.Contains("Согласие с условиями использования", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Согласие с политикой конфиденциальности", StringComparison.Ordinal) &&
@@ -4820,10 +4820,10 @@ Check(SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { Traff
     "SPECTRE marks comparisons with truncated timelines as limited");
 Check(comparison.BeforePacketsPerSecond == 3.0 / 120 && comparison.AfterPacketsPerSecond == 2.0 / 120,
     "SPECTRE normalizes observed packet rates by each capture span");
-var assessmentJson = SpectreObservedSignals.ExportAssessment(spectreFixture, new string('a',64), DateTimeOffset.UnixEpoch);
-Check(SpectreObservedSignals.VerifyAssessment(assessmentJson, spectreFixture, new string('a',64)) &&
-      !SpectreObservedSignals.VerifyAssessment(assessmentJson.Replace("astatradon.spectre.assessment.v1","modified"), spectreFixture, new string('a',64)) &&
-      !SpectreObservedSignals.VerifyAssessment(assessmentJson, spectreFixture, new string('b',64)),
+var spectreAssessmentJson = SpectreObservedSignals.ExportAssessment(spectreFixture, new string('a',64), DateTimeOffset.UnixEpoch);
+Check(SpectreObservedSignals.VerifyAssessment(spectreAssessmentJson, spectreFixture, new string('a',64)) &&
+      !SpectreObservedSignals.VerifyAssessment(spectreAssessmentJson.Replace("astatradon.spectre.assessment.v1","modified"), spectreFixture, new string('a',64)) &&
+      !SpectreObservedSignals.VerifyAssessment(spectreAssessmentJson, spectreFixture, new string('b',64)),
     "SPECTRE verifies assessment contents and capture hash");
 using (var bounded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{}")))
     Check(await BoundedJsonReader.ReadAsync(bounded) == "{}", "Bounded JSON reads UTF-8");
@@ -5743,7 +5743,7 @@ finally
 
 }
 
-static async Task VerifyLocalAnalysisFixturesAsync(string mainWindowSource)
+static async Task VerifyLocalAnalysisFixturesAsync(string mainWindowSource, string yaraEnginePath)
 {
 var yaraSmokeRoot = Path.Combine(Path.GetTempPath(), "astatradon-yara-smoke-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(yaraSmokeRoot);
