@@ -4531,7 +4531,7 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     var receipt = JsonSerializer.SerializeToElement(new
     {
         templateId = "evidence_intake_v1",
-        tasks = receiptIds.Select((id, i) => new { id, requiresIndependentReview = i == 3,
+        tasks = receiptIds.Select((id, i) => new { id, title = "Task", description = "Task description", priority = 1, requiresIndependentReview = i == 3,
             dependsOn = i == 0 ? Array.Empty<Guid>() : new[] { receiptIds[i - 1] } })
     });
     Check(WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "evidence_intake_v1", 4) &&

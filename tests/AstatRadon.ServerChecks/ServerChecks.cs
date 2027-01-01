@@ -59,13 +59,21 @@ internal static class ServerChecks
             templateId = "evidence_intake_v1",
             tasks = stepIds.Select((id, index) => new
             {
-                id, requiresIndependentReview = index == 3,
+                id, title = "Task", description = "Task description", priority = 1, requiresIndependentReview = index == 3,
                 dependsOn = index == 0 ? Array.Empty<Guid>() : new[] { stepIds[index - 1] }
             }).ToArray()
         });
         if (!AstatRadon.Core.Tools.WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "evidence_intake_v1", 4) ||
             AstatRadon.Core.Tools.WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "division_handoff_v1", 4))
             throw new InvalidOperationException("Workflow receipt must bind template, dependencies and review flags.");
+        foreach (var field in new[] { "title", "description", "priority" })
+        {
+            var incomplete = System.Text.Json.Nodes.JsonNode.Parse(receipt.GetRawText())!;
+            incomplete["tasks"]![0]!.AsObject().Remove(field);
+            using var incompleteDocument = JsonDocument.Parse(incomplete.ToJsonString());
+            if (AstatRadon.Core.Tools.WorkflowCreationReceipt.MatchesLinearTemplate(incompleteDocument.RootElement, "evidence_intake_v1", 4))
+                throw new InvalidOperationException("Incomplete workflow task content must be rejected.");
+        }
         var brokenReceipt = System.Text.Json.Nodes.JsonNode.Parse(receipt.GetRawText())!;
         brokenReceipt["tasks"]![1]!["dependsOn"]![0] = Guid.NewGuid().ToString();
         using (var modifiedReceipt = JsonDocument.Parse(brokenReceipt.ToJsonString()))
