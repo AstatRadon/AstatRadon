@@ -10,6 +10,16 @@ public sealed record VaultBackupKeyCoverage(string KeyId, int InventoriesReferen
 
 public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEntry> Keys)
 {
+    private static DateTimeOffset ReadExportTime(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root) ||
+            !root.TryGetProperty("format", out var format) || format.ValueKind != JsonValueKind.String ||
+            format.GetString() != "astatradon-black-vault-key-usage-v1" ||
+            !root.TryGetProperty("observedAtUtc", out var time) || time.ValueKind != JsonValueKind.String ||
+            !time.TryGetDateTimeOffset(out var observed) || observed == default || observed.Offset != TimeSpan.Zero)
+            throw new InvalidDataException("Сводка должна содержать формат Black Vault и время UTC.");
+        return observed;
+    }
     // Inventories may overlap. Counts are references across snapshots, not unique files.
     public IReadOnlyList<VaultBackupKeyCoverage> AssessBackupSet(IEnumerable<JsonElement> inventories)
     {
@@ -19,12 +29,7 @@ public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEnt
         var fingerprints = new HashSet<string>(StringComparer.Ordinal);
         var parsed = selected.Select(root =>
         {
-            if (root.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root) || !root.TryGetProperty("format", out var format) ||
-                format.ValueKind != JsonValueKind.String || format.GetString() != "astatradon-black-vault-key-usage-v1")
-                throw new InvalidDataException("Ожидается экспорт сводки ключей Black Vault.");
-            if (!root.TryGetProperty("observedAtUtc", out var observed) || observed.ValueKind != JsonValueKind.String ||
-                !observed.TryGetDateTimeOffset(out var observedAt) || observedAt == default || observedAt.Offset != TimeSpan.Zero)
-                throw new InvalidDataException("Сводка резервной копии должна содержать время UTC.");
+            ReadExportTime(root);
             // Reformatting an identical export must not inflate backup coverage.
             var normalized = JsonSerializer.Serialize(root);
             var fingerprint = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(normalized)));
@@ -47,6 +52,7 @@ public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEnt
         if (key.FileCount > 0) return new(keyId, "live_files");
         if (backupInventory is null) return new(keyId, "backup_inventory_required");
         var historical = backupInventory.Value;
+        ReadExportTime(historical);
         if (historical.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(historical) ||
             !historical.TryGetProperty("format", out var format) ||
             format.ValueKind != JsonValueKind.String || format.GetString() != "astatradon-black-vault-key-usage-v1")
@@ -58,6 +64,8 @@ public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEnt
     }
     public static IReadOnlyList<VaultKeyCountChange> CompareInventories(JsonElement earlier, JsonElement later)
     {
+        if (ReadExportTime(earlier) > ReadExportTime(later))
+            throw new InvalidDataException("Ранняя сводка содержит более позднее время UTC.");
         static VaultKeyUsage ReadExport(JsonElement root)
         {
             if (root.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root) || !root.TryGetProperty("format", out var format) ||
@@ -77,6 +85,7 @@ public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEnt
     // The inventory describes one database snapshot, not every backup.
     public IReadOnlyList<VaultKeyRecoveryCheck> CheckRecoveryInventory(JsonElement exported)
     {
+        ReadExportTime(exported);
         if (exported.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(exported) ||
             !exported.TryGetProperty("format", out var format) || format.ValueKind != JsonValueKind.String ||
             format.GetString() != "astatradon-black-vault-key-usage-v1")

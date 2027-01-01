@@ -6029,6 +6029,14 @@ static async Task VerifyShadowAndVaultReceiptsAsync()
     Check(missingBackupTimeRejected, "Black Vault requires a UTC observation time for backup inventories");
     var changedInventory = new VaultKeyUsage("next", [new("next", true, true, 1), new("new", true, false, 1)]);
     using var changedExport = System.Text.Json.JsonDocument.Parse(changedInventory.Export(DateTimeOffset.UnixEpoch.AddDays(1)));
+    bool reversedInventoryRejected = false;
+    try { VaultKeyUsage.CompareInventories(changedExport.RootElement, usageExport.RootElement); }
+    catch (InvalidDataException) { reversedInventoryRejected = true; }
+    Check(reversedInventoryRejected, "Black Vault rejects reversed inventory timestamps");
+    bool missingTimeRecoveryRejected = false;
+    try { usage.CheckRecoveryInventory(missingBackupTimeJson.RootElement); }
+    catch (InvalidDataException) { missingTimeRecoveryRejected = true; }
+    Check(missingTimeRecoveryRejected, "Black Vault recovery requires a timestamped export");
     var countChanges = VaultKeyUsage.CompareInventories(usageExport.RootElement, changedExport.RootElement);
     Check(countChanges.Count == 3 && countChanges.Single(c => c.KeyId == "new").LaterCount == 1 &&
           countChanges.Single(c => c.KeyId == "old").LaterCount is null &&
