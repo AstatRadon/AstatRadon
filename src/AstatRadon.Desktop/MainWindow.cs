@@ -10009,6 +10009,7 @@ try {
                                 var panel = new StackPanel { Spacing = 10 };
                                 var message = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) };
                                 int loaded = 0, pending = 0;
+                                var acceptedPages = new List<JsonElement>();
                                 DateTime? beforeTime = null;
                                 Guid? beforeId = null;
                                 bool loading = false;
@@ -10020,6 +10021,10 @@ try {
                                     try
                                     {
                                         var page = await account.GetBlackOperationsAssetMaterialsAsync(operation.Id, surfaceAssetId, beforeTime, beforeId);
+                                        if (!AstatRadon.Core.Diagnostics.MaterialCursorPage.TryAccept(acceptedPages, page) ||
+                                            !AstatRadon.Core.Diagnostics.MaterialCursorPage.MatchesAsset(page, surfaceAssetId))
+                                            throw new InvalidDataException("Порядок или принадлежность материалов активу не подтверждены. Закройте окно и повторите загрузку.");
+                                        acceptedPages.AddRange(page);
                                         foreach (var item in page)
                                         {
                                             string Field(string key) => item.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
@@ -10032,8 +10037,8 @@ try {
                                             beforeTime = page[^1].GetProperty("submittedAt").GetDateTime().ToUniversalTime();
                                             beforeId = page[^1].GetProperty("id").GetGuid();
                                         }
-                                        message.Text = $"Загружено: {loaded} · ожидают проверки среди загруженных: {pending}" + (page.Count < 200 ? " · конец списка" : "");
-                                        if (more is not null) more.Visibility = page.Count == 200 ? Visibility.Visible : Visibility.Collapsed;
+                                        message.Text = $"Загружено: {loaded} · ожидают проверки среди загруженных: {pending}" + (page.Count < 200 ? " · конец списка" : loaded >= 5000 ? " · достигнут предел 5000" : "");
+                                        if (more is not null) more.Visibility = page.Count == 200 && loaded < 5000 ? Visibility.Visible : Visibility.Collapsed;
                                     }
                                     catch (Exception ex) { message.Text = "Не удалось загрузить материалы: " + Explain(ex); }
                                     finally { loading = false; }

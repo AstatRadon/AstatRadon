@@ -4976,6 +4976,15 @@ using (var historyPage = JsonDocument.Parse("""[{"id":12},{"id":9},{"id":3},{"id
           !ReportHistoryPage.TryAccept(null, [rows[1], rows[0]]) &&
           !ReportHistoryPage.TryAccept(null, [rows[3]]), "Report history requires descending valid IDs");
 }
+using (var assetBinding = JsonDocument.Parse("""[{"surfaceAssetId":"11111111-1111-4111-8111-111111111111"},{"surfaceAssetId":null},{"surfaceAssetId":"22222222-2222-4222-8222-222222222222"}]"""))
+{
+    var rows = assetBinding.RootElement.EnumerateArray().ToArray();
+    var asset = Guid.Parse("11111111-1111-4111-8111-111111111111");
+    Check(MaterialCursorPage.MatchesAsset([rows[0]], asset) &&
+          !MaterialCursorPage.MatchesAsset([rows[1]], asset) &&
+          !MaterialCursorPage.MatchesAsset([rows[2]], asset) &&
+          !MaterialCursorPage.MatchesAsset([rows[0]], Guid.Empty), "Asset material pages require matching asset IDs");
+}
 using (var materialPage = JsonDocument.Parse("""[{"id":"11111111-1111-4111-8111-111111111111","submittedAt":"2026-01-02T00:00:00Z"},{"id":"22222222-2222-4222-8222-222222222222","submittedAt":"2026-01-02T00:00:00Z"},{"id":"33333333-3333-4333-8333-333333333333","submittedAt":"2026-01-01T00:00:00Z"},{"id":"44444444-4444-4444-8444-444444444444"}]"""))
 {
     var rows = materialPage.RootElement.EnumerateArray().ToArray();
