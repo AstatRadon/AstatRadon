@@ -4943,3 +4943,7 @@ Desktop exports a local Markdown comparison with source plan hashes and rereads 
 ## BLACK OPS Desktop palette
 
 The BLACK OPS workspace header and cards now use the specified black, crimson, dark red and orange palette. Other workspace cards retain their existing styling. Visual verification remains pending.
+
+## Black Vault restore receipt validation
+
+Restore receipt matching rejects missing hashes, invalid sizes and nonnumeric byte counts. Regression added.

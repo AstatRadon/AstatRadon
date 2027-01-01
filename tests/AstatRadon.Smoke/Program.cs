@@ -1208,6 +1208,10 @@ try
 catch (InvalidDataException) { }
 using (var receipt = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new { materialId = vaultMaterial, sha256 = vaultDigest, bytes = vaultFixture.Length })))
 {
+    using var malformedReceipt = System.Text.Json.JsonDocument.Parse("""{"materialId":"00000000-0000-0000-0000-000000000001","sha256":"abc","bytes":"invalid"}""");
+    Check(!VaultRestoreReceipt.Matches(malformedReceipt.RootElement, vaultMaterial, null!, vaultFixture.Length) &&
+          !VaultRestoreReceipt.Matches(malformedReceipt.RootElement, vaultMaterial, vaultDigest, vaultFixture.Length),
+        "Vault restore rejects malformed receipt values");
     Check(AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultMaterial, vaultDigest, vaultFixture.Length), "Vault restore receipt matches content");
     Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, Guid.NewGuid(), vaultDigest, vaultFixture.Length), "Vault restore rejects wrong material receipt");
     Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultMaterial, vaultDigest, vaultFixture.Length + 1), "Vault restore rejects wrong size receipt");
