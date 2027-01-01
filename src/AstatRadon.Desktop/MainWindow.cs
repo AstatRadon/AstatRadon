@@ -9700,6 +9700,9 @@ try {
                         }
                         var factsOnly = new CheckBox { Content = "Только принятые факты", IsChecked = true };
                         var pathOutput = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) };
+                        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pathStart, "Начальный узел пути");
+                        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pathEnd, "Конечный узел пути");
+                        Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(pathOutput, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
                         row.Children.Add(pathStart); row.Children.Add(pathEnd); row.Children.Add(factsOnly);
                         row.Children.Add(Button("Найти направленный путь", () =>
                         {
