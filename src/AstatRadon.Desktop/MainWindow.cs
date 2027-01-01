@@ -3600,6 +3600,33 @@ public sealed class MainWindow : Window
         });
         shareYaraButton.Visibility = Visibility.Collapsed;
         resultActions.Children.Add(shareYaraButton);
+        var shareImageButton = Button("Метаданные в BLACK OPS…", async () =>
+        {
+            if (latestImageReport is not { } report) { status.Text = "Сначала проанализируйте изображение."; return; }
+            try
+            {
+                var account = App.Services.GetRequiredService<AstatRadon.Infrastructure.Networking.AccountClient>();
+                var operations = (await account.GetBlackOperationsAsync()).Where(o => string.Equals(o.Status, "active", StringComparison.OrdinalIgnoreCase)).ToArray();
+                if (operations.Length == 0) { status.Text = "Нет доступных активных операций."; return; }
+                var picker = new ComboBox { Header = "Операция BLACK OPS", MinWidth = 340, HorizontalAlignment = HorizontalAlignment.Stretch };
+                foreach (var operation in operations)
+                    picker.Items.Add(new ComboBoxItem { Content = operation.Title, Tag = operation.Id });
+                picker.SelectedIndex = 0;
+                var panel = new StackPanel { Spacing = 10, MaxWidth = 520 };
+                panel.Children.Add(new TextBlock { Text = "На сервер будут переданы формат, размер, SHA-256, размеры изображения и число предупреждений. EXIF, текстовые ключи, имя и сам файл исключены.", TextWrapping = TextWrapping.Wrap });
+                panel.Children.Add(picker);
+                var dialog = new ContentDialog { Title = "Отправить сводку изображения?", Content = panel, PrimaryButtonText = "Отправить", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary || (picker.SelectedItem as ComboBoxItem)?.Tag is not Guid id) return;
+                var summary = $"Local image inspection. Format: {report.Format}; bytes: {report.Bytes}; dimensions: {report.Width} x {report.Height}; SHA-256: {report.Sha256}; structural warnings: {report.Warnings.Length}. Metadata observation only. Original file and private metadata were not uploaded.";
+                await account.SubmitBlackOperationsMaterialAsync(id, new BlackOperationsMaterialCreateRequest(
+                    $"Image metadata · {report.Sha256[..12]}", "Local image inspection", $"SHA-256 {report.Sha256}", summary, 1, "hypothesis", report.Sha256));
+                status.Text = "Сводка добавлена в материалы операции.";
+            }
+            catch (Exception ex) { status.Text = "Сервер не принял материал: " + Explain(ex); }
+        });
+        shareImageButton.Visibility = Visibility.Collapsed;
+        resultActions.Children.Add(shareImageButton);
+
         resultActions.Children.Add(Button("Экспорт SPECTRE…", async () =>
         {
             if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте PCAP или PCAP-NG."; return; }
@@ -4329,6 +4356,7 @@ public sealed class MainWindow : Window
             latestCaptureGraph = null; captureGraphButton.Visibility = Visibility.Collapsed;
             latestYaraScan = null;
             latestImageReport = null;
+            shareImageButton.Visibility = Visibility.Collapsed;
             latestYaraRulesName = null;
             shareYaraButton.Visibility = Visibility.Collapsed;
             runProgress.IsIndeterminate = true; runProgress.Value = 0;
@@ -4823,6 +4851,7 @@ public sealed class MainWindow : Window
                                 ? $"SHA-256: {report.Sha256}\nPNG: {report.Width} × {report.Height}\nОшибок CRC: {report.CrcErrors} · глубина {report.BitDepth} · цвет {report.ColorType}\nБлоков: {report.ChunkCount} · IEND: {report.HasEnd} · дополнительных байт: {report.TrailingBytes}\nМетаданные: {string.Join(", ", report.MetadataBlocks)}\n{string.Join("\n", report.MetadataLocations.Select(chunk => $"{chunk.Type} · 0x{chunk.Offset:X} · {chunk.DataLength} B · CRC {chunk.CrcValid}"))}\nПредупреждения: {string.Join("; ", report.Warnings)}"
                                 : $"SHA-256: {report.Sha256}\n{report.Summary}";
                             latestImageReport = report;
+                            shareImageButton.Visibility = Visibility.Visible;
                         }
                         finally { CryptographicOperations.ZeroMemory(data); }
                     }
