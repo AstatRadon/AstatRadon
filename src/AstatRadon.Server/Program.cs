@@ -3283,7 +3283,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/messages/{room?}",async(Gu
     await using(var allowed=new NpgsqlCommand("SELECT o.id FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$1 AND o.status<>'closed' FOR UPDATE OF o",connection,transaction)){Add(allowed,operationId,actor.Value);if(await allowed.ExecuteScalarAsync(ct) is not Guid)return Results.StatusCode(403);}
     if(request.MaterialId is Guid materialId){
         if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"ReadMaterials",ct))return Results.StatusCode(403);
-        await using var materialCheck=new NpgsqlCommand("SELECT id FROM astatradon.black_ops_operation_materials WHERE id=$1 AND operation=$2 AND review_status='accepted' FOR SHARE",connection,transaction);
+        await using var materialCheck=new NpgsqlCommand("SELECT id FROM astatradon.black_ops_operation_materials WHERE id=$1 AND operation=$2 AND review_status='accepted' AND reviewed_by IS NOT NULL AND reviewed_by<>submitted_by FOR SHARE",connection,transaction);
         Add(materialCheck,materialId,operationId);
         if(await materialCheck.ExecuteScalarAsync(ct) is not Guid)return Results.BadRequest(new{error="invalid_black_ops_material_reference"});
     }

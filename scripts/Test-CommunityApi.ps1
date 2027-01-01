@@ -1246,6 +1246,13 @@ END $$;
     Assert-Status $nonLeadMaterialReview 403 'A nonlead cannot review submitted operation material'
     $materialReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/review") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{decision='accepted';reason='Source context and integrity reference reviewed'}|ConvertTo-Json -Compress)
     Assert-Status $materialReview 200 'BLACK OPS lead can review a different member material submission'
+    Invoke-Sql "UPDATE astatradon.black_ops_operation_materials SET reviewed_by=submitted_by WHERE id='$materialId';"
+    try {
+        $selfReviewedMessage=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages/reporting") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{body='Legacy self-reviewed material reference.';materialId=$materialId}|ConvertTo-Json -Compress)
+        Assert-Status $selfReviewedMessage 403 'Room messages reject self-reviewed legacy materials'
+    } finally {
+        Invoke-Sql "UPDATE astatradon.black_ops_operation_materials SET reviewed_by='$otherFixtureId' WHERE id='$materialId';"
+    }
     $linkedMessage=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages/reporting") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{body='Reviewed material reference fixture.';materialId=$materialId}|ConvertTo-Json -Compress)
     Assert-Status $linkedMessage 201 'Accepted operation material can be referenced in a message'
     $linkedId=($linkedMessage.Content|ConvertFrom-Json).id
