@@ -2775,6 +2775,13 @@ foreach (var invalidSet in new[] {
 }
 Console.WriteLine("PASS Tactical Review rejects empty and oversized accepted-material sets");
 var tacticalReviewAllowedId = Guid.Parse("83cc8e54-4505-4957-b4b2-166e2742ee11");
+Check(BlackOperationsLifecycle.CanTransition("draft", "active") &&
+      BlackOperationsLifecycle.CanTransition("paused", "active") &&
+      BlackOperationsLifecycle.CanTransition("active", "closed") &&
+      !BlackOperationsLifecycle.CanTransition("closed", "active") &&
+      !BlackOperationsLifecycle.CanTransition("draft", "paused") &&
+      BlackOperationsLifecycle.NextStatuses("unknown").Count == 0,
+    "Operation lifecycle exposes only valid next statuses");
 var tacticalReviewResponse = """
     ## Record review
     Reviewed the cited material: {ID}.

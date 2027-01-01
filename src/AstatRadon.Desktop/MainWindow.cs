@@ -11946,13 +11946,8 @@ try {
                 if (operation.MemberRole == "lead" && operation.Status != "closed")
                 {
                     var next = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Следующий статус операции", MinWidth = 180 };
-                    var transitions = operation.Status switch
-                    {
-                        "draft" => new[] { ("active", "Активна"), ("closed", "Закрыта") },
-                        "active" => new[] { ("paused", "На паузе"), ("closed", "Закрыта") },
-                        "paused" => new[] { ("active", "Возобновить"), ("closed", "Закрыта") },
-                        _ => Array.Empty<(string, string)>()
-                    };
+                    var transitions = BlackOperationsLifecycle.NextStatuses(operation.Status)
+                        .Select(key => (key, key switch { "active" => operation.Status == "paused" ? "Возобновить" : "Активна", "paused" => "На паузе", _ => "Закрыта" }));
                     foreach (var transition in transitions) next.Items.Add(new ComboBoxItem { Content = transition.Item2, Tag = transition.Item1 });
                     if (next.Items.Count > 0) next.SelectedIndex = 0;
                     var reason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Причина изменения статуса", Header = "Причина для журнала", MaxLength = 500 };

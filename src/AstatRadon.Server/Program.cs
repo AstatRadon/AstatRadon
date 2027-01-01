@@ -5639,10 +5639,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
         return Results.BadRequest(new { error = "expected_operation_version_required" });
     if (expected.UtcDateTime != currentUpdatedAt)
         return Results.Conflict(new { error = "operation_changed_reload_required" });
-    var allowedTransition = (currentStatus, nextStatus) is
-        ("draft", "active") or ("draft", "closed") or
-        ("active", "paused") or ("active", "closed") or
-        ("paused", "active") or ("paused", "closed");
+    var allowedTransition = AstatRadon.Core.Models.BlackOperationsLifecycle.CanTransition(currentStatus, nextStatus);
     if (!allowedTransition) return Results.Conflict(new { error = "invalid_black_ops_status_transition", currentStatus });
     if (nextStatus == "closed") {
         await using var unfinished = new NpgsqlCommand("SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND status NOT IN ('done','cancelled')", connection, transaction);
