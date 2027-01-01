@@ -3250,6 +3250,7 @@ public sealed class MainWindow : Window
         body.Children.Add(runIndicator);
         CancellationTokenSource? activeRun = null;
         YaraStaticScanner.ScanResult? latestYaraScan = null;
+        ImageMetadataReport? latestImageReport = null;
         string? latestYaraRulesName = null;
         var cancelRun = Button("Отменить выполнение", () => activeRun?.Cancel());
         cancelRun.Visibility = Visibility.Collapsed;
@@ -3276,6 +3277,17 @@ public sealed class MainWindow : Window
             var file = await picker.PickSaveFileAsync();
             if (file is null) return;
             await FileIO.WriteTextAsync(file, output.Text); status.Text = "Результат сохранён локально.";
+        }));
+        resultActions.Children.Add(Button("Экспорт метаданных…", async () =>
+        {
+            if (latestImageReport is not { } report) { status.Text = "Сначала проанализируйте изображение."; return; }
+            var picker = new FileSavePicker { SuggestedFileName = "astatradon-image-metadata" };
+            picker.FileTypeChoices.Add("JSON", [".json"]);
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var file = await picker.PickSaveFileAsync();
+            if (file is null) return;
+            await FileIO.WriteTextAsync(file, report.ExportJson());
+            status.Text = "Метаданные сохранены локально.";
         }));
         resultActions.Children.Add(Button("Экспорт JSON…", async () =>
         {
@@ -4225,6 +4237,7 @@ public sealed class MainWindow : Window
             latestCaptureSha256 = null;
             latestCaptureGraph = null; captureGraphButton.Visibility = Visibility.Collapsed;
             latestYaraScan = null;
+            latestImageReport = null;
             latestYaraRulesName = null;
             shareYaraButton.Visibility = Visibility.Collapsed;
             runProgress.IsIndeterminate = true; runProgress.Value = 0;
@@ -4718,7 +4731,7 @@ public sealed class MainWindow : Window
                             output.Text = report.Format == "PNG"
                                 ? $"SHA-256: {report.Sha256}\nPNG: {report.Width} × {report.Height}\nОшибок CRC: {report.CrcErrors} · глубина {report.BitDepth} · цвет {report.ColorType}\nБлоков: {report.ChunkCount} · IEND: {report.HasEnd} · дополнительных байт: {report.TrailingBytes}\nМетаданные: {string.Join(", ", report.MetadataBlocks)}\n{string.Join("\n", report.MetadataLocations.Select(chunk => $"{chunk.Type} · 0x{chunk.Offset:X} · {chunk.DataLength} B · CRC {chunk.CrcValid}"))}\nПредупреждения: {string.Join("; ", report.Warnings)}"
                                 : $"SHA-256: {report.Sha256}\n{report.Summary}";
-                            latestStructuredResult = ToolExecutionResult.FromResult(entry.Item2, data.Length, report.ExportJson(), runStartedAt);
+                            latestImageReport = report;
                         }
                         finally { CryptographicOperations.ZeroMemory(data); }
                     }
