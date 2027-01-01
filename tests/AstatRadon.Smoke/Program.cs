@@ -3569,6 +3569,10 @@ Check(prioritizedHandoff.Contains("Порядок рассмотрения") && 
       prioritizedHandoff.Contains($"срочность {responseOption.Urgency}/3"),
     "NEMESIS handoff includes manual priorities and missing checks");
 Check(IncidentResponsePackage.Verify(responsePackage).Incident == responseDocument.Incident, "NEMESIS package verifies plan and generated report");
+var unzonedResponsePackage = System.Text.Json.Nodes.JsonNode.Parse(responsePackage)!;
+unzonedResponsePackage["GeneratedAtUtc"] = "1970-01-01T00:00:00";
+try { IncidentResponsePackage.Verify(unzonedResponsePackage.ToJsonString()); throw new Exception("Unzoned package time accepted."); }
+catch (ArgumentException) { }
 var legacyResponsePackage = System.Text.Json.Nodes.JsonNode.Parse(responsePackage)!;
 var legacyReport = legacyResponsePackage["ReportMarkdown"]!.GetValue<string>().Replace("\n", "\r\n");
 legacyResponsePackage["ReportMarkdown"] = legacyReport;

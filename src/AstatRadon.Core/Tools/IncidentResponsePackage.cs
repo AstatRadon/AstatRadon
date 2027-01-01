@@ -32,6 +32,11 @@ public static class IncidentResponsePackage
             var names = new HashSet<string>(StringComparer.Ordinal);
             foreach (var field in doc.RootElement.EnumerateObject())
                 if (!names.Add(field.Name)) throw new ArgumentException("Повторяющееся поле пакета.");
+            if (!doc.RootElement.TryGetProperty("GeneratedAtUtc", out var timestamp) ||
+                timestamp.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(timestamp.GetString()) ||
+                IncidentResponsePlan.ParseReviewTime(timestamp.GetString()) is null)
+                throw new ArgumentException("Укажите время передачи с часовым поясом.");
             var package = JsonSerializer.Deserialize<Package>(json, new JsonSerializerOptions {
                 UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow, MaxDepth = 4
             }) ?? throw new ArgumentException("Пустой пакет.");

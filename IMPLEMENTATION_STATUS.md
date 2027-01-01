@@ -4064,3 +4064,7 @@ CT hash verification rejects missing inputs, invalid digests, oversized records 
 ## NEMESIS portable handoff
 
 Reports use consistent line endings. Package verification supports legacy Windows line endings after checking original hashes.
+
+## NEMESIS package timestamp
+
+Package verification requires an explicit time zone for the handoff timestamp. Regression added.
