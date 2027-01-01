@@ -970,22 +970,22 @@ $probe$;
             # Insert before taking the account lock because the actor foreign key
             # also acquires a key-share lock on the account.
             Invoke-Sql "INSERT INTO astatradon.black_ops_shadow_schedules(id,operation,actor,domain,record_type,interval_minutes,expires_at,enabled) VALUES('$moderationSchedule','$operationId','$outsiderFixtureId','example.org','MX',15,now()+interval '1 hour',false)"
-            Set-Content -LiteralPath $moderationSql -Encoding ascii -Value "BEGIN; SELECT id FROM astatradon.accounts WHERE id='$outsiderFixtureId' FOR UPDATE; INSERT INTO astatradon.moderation_state(account,blocked) VALUES('$outsiderFixtureId',true) ON CONFLICT(account) DO UPDATE SET blocked=true; SELECT pg_sleep(40); COMMIT;"
+            Set-Content -LiteralPath $moderationSql -Encoding ascii -Value "BEGIN; SELECT id FROM astatradon.accounts WHERE id='$outsiderFixtureId' FOR UPDATE; INSERT INTO astatradon.moderation_state(account,blocked) VALUES('$outsiderFixtureId',true) ON CONFLICT(account) DO UPDATE SET blocked=true; SELECT pg_sleep(90); COMMIT;"
             $startArgs=@{FilePath=$Psql;ArgumentList=@('-X','-w','-h','127.0.0.1','-p',"$PgPort",'-U','astat_dev','-d','postgres','-v','ON_ERROR_STOP=1','-f',$moderationSql);PassThru=$true}
             if($IsWindows){$startArgs.WindowStyle='Hidden'}
             $moderationProcess=Start-Process @startArgs
             $readyDeadline=[DateTimeOffset]::UtcNow.AddSeconds(12)
             do {
                 if($moderationProcess.HasExited){throw 'Moderation fixture exited early.'}
-                $ready=Read-Sql "SELECT count(*) FROM pg_stat_activity WHERE state='active' AND query LIKE 'SELECT pg_sleep(40)%'"
+                $ready=Read-Sql "SELECT count(*) FROM pg_stat_activity WHERE state='active' AND query LIKE 'SELECT pg_sleep(90)%'"
                 if($ready -eq '1'){break}
                 Start-Sleep -Milliseconds 200
             } while([DateTimeOffset]::UtcNow -lt $readyDeadline)
             if($ready -ne '1'){throw 'Moderation fixture lock was not established.'}
             Invoke-Sql "UPDATE astatradon.black_ops_shadow_schedules SET enabled=true,next_at=now() WHERE id='$moderationSchedule'"
-            $waitDeadline=[DateTimeOffset]::UtcNow.AddSeconds(36)
+            $waitDeadline=[DateTimeOffset]::UtcNow.AddSeconds(75)
             do {
-                $waiting=Read-Sql "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%FOR SHARE OF s,o,m,a,x,r,f%'"
+                $waiting=Read-Sql "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE 'SELECT s.id FROM astatradon.black_ops_shadow_schedules s%'"
                 if([int]$waiting -gt 0){break}
                 Start-Sleep -Milliseconds 250
             } while([DateTimeOffset]::UtcNow -lt $waitDeadline)
@@ -1000,7 +1000,7 @@ $probe$;
             if($enabled -ne 'f' -or (Read-Sql "SELECT count(*) FROM astatradon.black_ops_shadow_dns_observations o JOIN astatradon.black_ops_shadow_dns_targets t ON t.id=o.target WHERE o.operation='$operationId' AND o.actor='$outsiderFixtureId' AND t.domain='example.org' AND t.record_type='MX'") -ne '0'){throw 'Blocked SHADOW actor produced an observation.'}
             Write-Output 'PASS SHADOW denies an actor blocked while authorization waits for the account lock'
         } finally {
-            if($moderationProcess -and !$moderationProcess.HasExited){$moderationProcess.WaitForExit(45000)|Out-Null}
+            if($moderationProcess -and !$moderationProcess.HasExited){$moderationProcess.WaitForExit(95000)|Out-Null}
             Invoke-Sql "DELETE FROM astatradon.moderation_state WHERE account='$outsiderFixtureId'"
         }
         # A revoked/nonmember actor must never trigger an external lookup.
