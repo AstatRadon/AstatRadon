@@ -3674,6 +3674,17 @@ Check(mainWindowSource.Contains("restoreChoice == ContentDialogResult.Secondary"
     mainWindowSource.Contains("opened.FileName, Convert.ToBase64String(content), opened.Sha256", StringComparison.Ordinal),
     "Black Vault restore uploads verified content only after explicit confirmation");
 var linkedResponse = responseOption with { EvidenceReference = "Vault item 42" };
+var firewallScript = NemesisFirewallScript.Create("192.0.2.10", Guid.Parse("11111111-1111-1111-1111-111111111111"));
+Check(firewallScript.Contains("-RemoteAddress $address") && firewallScript.Contains("-Rollback") == false &&
+      firewallScript.Contains("$Rollback") && firewallScript.Contains("ShouldProcess") &&
+      firewallScript.Contains("Remove-NetFirewallRule"), "NEMESIS prepares reversible, reviewable firewall rules");
+foreach (var invalidIp in new[] { "0.0.0.0", "::", "127.1", "192.0.2.1;exit", "192.0.2.0/24", "192.0.2.1:80", "fe80::1%4" })
+{
+    bool rejected = false;
+    try { _ = NemesisFirewallScript.Create(invalidIp, Guid.NewGuid()); }
+    catch (ArgumentException) { rejected = true; }
+    Check(rejected, "NEMESIS rejects unsafe firewall address " + invalidIp);
+}
 var linkedRoundTrip = IncidentResponsePlan.Import(IncidentResponsePlan.Export(new(1, "Fixture incident", [linkedResponse])));
 Check(linkedRoundTrip.Options[0].EvidenceReference == "Vault item 42" &&
       IncidentResponsePlan.Summarize("Fixture incident", [linkedResponse]).Contains("Vault item 42", StringComparison.Ordinal),

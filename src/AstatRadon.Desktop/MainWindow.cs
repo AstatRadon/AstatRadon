@@ -6344,6 +6344,33 @@ try {
         });
         body.Children.Add(shareHydra);
         Card("ASTAT NEMESIS · план реагирования", "Запишите варианты для собственных или управляемых активов. План проверяет полноту полей; действия выполняет ответственный отдельно.");
+        body.Children.Add(Button("Подготовить правило Windows Firewall…", async () =>
+        {
+            try
+            {
+                var ip = await Prompt("IP для исходящей блокировки на этом компьютере");
+                if (ip is null) return;
+                var script = NemesisFirewallScript.Create(ip, Guid.NewGuid());
+                var dialog = new ContentDialog
+                {
+                    RequestedTheme = ElementTheme.Dark, Title = "Проверка правила NEMESIS",
+                    Content = new ScrollViewer { MaxHeight = 400, Content = new TextBox
+                    {
+                        IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Text = script
+                    }},
+                    PrimaryButtonText = "Сохранить скрипт", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot
+                };
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                var picker = new FileSavePicker { SuggestedFileName = "astat-nemesis-firewall" };
+                picker.FileTypeChoices.Add("PowerShell", [".ps1"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return;
+                await FileIO.WriteTextAsync(file, script);
+                status.Text = "Скрипт сохранён. Проверьте полномочия и используйте -WhatIf для просмотра, -Rollback для удаления правила. Правило не применялось.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось подготовить правило: " + Explain(ex); }
+        }));
         TextBox ResponseField(string label) => new() { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = label, MaxLength = 300 };
         var incidentName = ResponseField("Название инцидента");
         var responseAsset = ResponseField("Точный объект");
