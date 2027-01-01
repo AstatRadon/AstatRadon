@@ -54,19 +54,19 @@ public static class WorkflowCreationReceipt
             !response.TryGetProperty("templateId", out var id) || id.ValueKind != JsonValueKind.String ||
             id.GetString() != template || !response.TryGetProperty("tasks", out var tasks) ||
             tasks.ValueKind != JsonValueKind.Array || tasks.GetArrayLength() != count) return false;
+        var expectedSteps = WorkflowTemplates.Get(template);
+        if (expectedSteps.Length != count) return false;
         var seen = new HashSet<Guid>();
         Guid previous = Guid.Empty;
         int index = 0;
         foreach (var task in tasks.EnumerateArray())
         {
             if (task.ValueKind != JsonValueKind.Object ||
-                !task.TryGetProperty("title", out var title) || title.ValueKind != JsonValueKind.String ||
-                string.IsNullOrWhiteSpace(title.GetString()) || title.GetString()!.Length > 160 ||
-                !task.TryGetProperty("description", out var description) || description.ValueKind != JsonValueKind.String ||
-                string.IsNullOrWhiteSpace(description.GetString()) || description.GetString()!.Length > 2000 ||
-                !task.TryGetProperty("priority", out var priority) || !priority.TryGetInt32(out var priorityValue) || priorityValue is < 1 or > 3 ||
                 !task.TryGetProperty("id", out var taskId) ||
                 taskId.ValueKind != JsonValueKind.String || !taskId.TryGetGuid(out var key) ||
+                !task.TryGetProperty("title", out var title) || title.ValueKind != JsonValueKind.String || title.GetString() != expectedSteps[index].Title ||
+                !task.TryGetProperty("description", out var description) || description.ValueKind != JsonValueKind.String || description.GetString() != expectedSteps[index].Description ||
+                !task.TryGetProperty("priority", out var priority) || !priority.TryGetInt32(out var priorityValue) || priorityValue != expectedSteps[index].Priority ||
                 key == Guid.Empty || !seen.Add(key) ||
                 !task.TryGetProperty("requiresIndependentReview", out var review) ||
                 review.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||

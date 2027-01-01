@@ -59,13 +59,22 @@ internal static class ServerChecks
             templateId = "evidence_intake_v1",
             tasks = stepIds.Select((id, index) => new
             {
-                id, title = "Task", description = "Task description", priority = 1, requiresIndependentReview = index == 3,
+                id, title = AstatRadon.Core.Tools.WorkflowTemplates.Get("evidence_intake_v1")[index].Title, description = AstatRadon.Core.Tools.WorkflowTemplates.Get("evidence_intake_v1")[index].Description, priority = AstatRadon.Core.Tools.WorkflowTemplates.Get("evidence_intake_v1")[index].Priority, requiresIndependentReview = index == 3,
                 dependsOn = index == 0 ? Array.Empty<Guid>() : new[] { stepIds[index - 1] }
             }).ToArray()
         });
         if (!AstatRadon.Core.Tools.WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "evidence_intake_v1", 4) ||
             AstatRadon.Core.Tools.WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "division_handoff_v1", 4))
             throw new InvalidOperationException("Workflow receipt must bind template, dependencies and review flags.");
+        foreach (var field in new[] { "title", "description", "priority" })
+        {
+            var changed = System.Text.Json.Nodes.JsonNode.Parse(receipt.GetRawText())!;
+            if (field == "priority") changed["tasks"]![0]![field] = 2;
+            else changed["tasks"]![0]![field] = "Changed";
+            using var changedDocument = JsonDocument.Parse(changed.ToJsonString());
+            if (AstatRadon.Core.Tools.WorkflowCreationReceipt.MatchesLinearTemplate(changedDocument.RootElement, "evidence_intake_v1", 4))
+                throw new InvalidOperationException("Modified workflow task content must be rejected.");
+        }
         foreach (var field in new[] { "title", "description", "priority" })
         {
             var incomplete = System.Text.Json.Nodes.JsonNode.Parse(receipt.GetRawText())!;
@@ -912,29 +921,30 @@ internal static class ServerChecks
         var taskTemplateStart = programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/task-templates\"", StringComparison.Ordinal);
         var taskTemplateEnd = taskTemplateStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/dependencies\"", taskTemplateStart, StringComparison.Ordinal);
         var taskTemplateRoute = taskTemplateEnd > taskTemplateStart ? programSource[taskTemplateStart..taskTemplateEnd] : "";
-        if (!taskTemplateRoute.Contains("evidence_intake_v1", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("vulnerability_triage_v1", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("dns_observation_triage_v1", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("incident_response_planning_v1", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("nemesis_response_coordination_v1", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("Ничего не изолировать и не блокировать автоматически", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("не отправлять данные автоматически", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("forensic_acquisition_v1", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("malware_static_triage_v1", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("responsible_handoff_v1", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("внешняя отправка выполняются отдельно вне этого шаблона", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("ненужные персональные данные", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("Не запускать файл", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("не передавать его внешним сервисам", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("не подтверждает вредоносность", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("SHA-256 оригинала и копии", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("не выполняет сбор с устройств", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("не изолирует и не блокирует автоматически", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("Не выполнять ответные атаки", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("не подтверждает владение доменом", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("не выполнять активное разрешение", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("CPE 2.3", StringComparison.Ordinal) ||
-            !taskTemplateRoute.Contains("CISA KEV", StringComparison.Ordinal) ||
+        var templateDefinitions = File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Core", "Tools", "WorkflowTemplates.cs"));
+        if (!templateDefinitions.Contains("evidence_intake_v1", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("vulnerability_triage_v1", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("dns_observation_triage_v1", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("incident_response_planning_v1", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("nemesis_response_coordination_v1", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("Ничего не изолировать и не блокировать автоматически", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("не отправлять данные автоматически", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("forensic_acquisition_v1", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("malware_static_triage_v1", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("responsible_handoff_v1", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("внешняя отправка выполняются отдельно вне этого шаблона", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("ненужные персональные данные", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("Не запускать файл", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("не передавать его внешним сервисам", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("не подтверждает вредоносность", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("SHA-256 оригинала и копии", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("не выполняет сбор с устройств", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("не изолирует и не блокирует автоматически", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("Не выполнять ответные атаки", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("не подтверждает владение доменом", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("не выполнять активное разрешение", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("CPE 2.3", StringComparison.Ordinal) ||
+            !templateDefinitions.Contains("CISA KEV", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("\"ManageTasks\"", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("member_role='lead'", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("FOR UPDATE OF o", StringComparison.Ordinal) ||
