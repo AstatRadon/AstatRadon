@@ -134,3 +134,7 @@ Credential Security Lab compares two validated local metadata sets by distinct s
 Desktop supports MESSAGE citations for room messages. The server verifies that cited messages belong to the operation and requires the corresponding resource permissions to save, read or compare cited versions.
 
 CERBERUS also compares event counts by category across two local logs, showing durations and hashes. Counts are not normalized by duration and authenticity is unverified.
+
+## NEMESIS · local Firewall rule
+
+Desktop prepares a script for one outbound IP block. An administrator reviews and applies it separately. Rollback checks direction, action and destination before removal.
