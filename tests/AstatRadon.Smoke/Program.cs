@@ -6179,8 +6179,12 @@ static async Task VerifyShadowAndVaultReceiptsAsync()
     try { ShadowSeriesSummary.Describe([receipt with { ChangeKind = "invalid" }]); throw new Exception("Invalid series state accepted"); }
     catch (ArgumentException) { }
 
-    Check(ShadowSeriesSummary.Describe([receipt, receipt with { ObservedAt = receipt.ObservedAt.AddMinutes(15), ContentHash = new string('B', 64) }])
+    Check(ShadowSeriesSummary.Describe([receipt, receipt with { ObservedAt = receipt.ObservedAt.AddMinutes(15), ContentHash = new string('B', 64), ChangeKind = "changed" }])
         .Contains("переходов с изменением хеша: 1"), "SHADOW series counts changes between consecutive observations");
+    try { ShadowSeriesSummary.Describe([receipt, receipt with { ObservedAt = receipt.ObservedAt.AddMinutes(15), ChangeKind = "changed" }]); throw new Exception("Inconsistent change kind accepted"); }
+    catch (ArgumentException) { }
+    try { ShadowSeriesSummary.Describe([receipt, receipt]); throw new Exception("Duplicate observation time accepted"); }
+    catch (ArgumentException) { }
     try { ShadowSeriesSummary.Describe([receipt, receipt with { ObservedAt = receipt.ObservedAt.AddMinutes(-1) }]); throw new Exception("Unordered series accepted"); }
     catch (ArgumentException) { }
     try { ShadowSeriesSummary.Describe([receipt with { ContentHash = "invalid" }]); throw new Exception("Invalid series hash accepted"); }

@@ -51,9 +51,11 @@ public static class ShadowSeriesSummary
             if (current is null || current.ContentHash is not { Length: 64 } || !current.ContentHash.All(Uri.IsHexDigit) ||
                 current.ChangeKind is not ("baseline" or "unchanged" or "changed") || current.ObservedAt == default)
                 throw new ArgumentException("Некорректный снимок SHADOW.");
-            if (i > 0 && current.ObservedAt < observations[i - 1].ObservedAt)
+            if (i > 0 && current.ObservedAt <= observations[i - 1].ObservedAt)
                 throw new ArgumentException("Нарушен порядок времени снимков.");
             bool changed = i > 0 && !string.Equals(current.ContentHash, observations[i - 1].ContentHash, StringComparison.OrdinalIgnoreCase);
+            if (i > 0 && current.ChangeKind != (changed ? "changed" : "unchanged"))
+                throw new ArgumentException("Тип изменения не соответствует хешам последовательных снимков.");
             if (changed) changes++;
             lines.Add($"{i + 1} · {current.ObservedAt.ToUniversalTime():u} · {(i == 0 ? "базовый" : changed ? "изменился" : "без изменений")} · {current.ChangeKind}\nSHA-256: {current.ContentHash}");
         }
