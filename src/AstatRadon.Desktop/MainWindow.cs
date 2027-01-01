@@ -4170,6 +4170,28 @@ public sealed class MainWindow : Window
         resultActions.Children.Add(captureGraphButton);
         body.Children.Add(resultActions);
         Card("Публичные источники", "Запрошенный IOC передаётся выбранному URLhaus/ThreatFox; введённый публичный IP — RIPEstat для сведений о маршрутизации. Не отправляйте секреты или частные данные. RIPEstat не используется для геолокации или атрибуции.");
+        var reviewButton = new Button { Content = "Каталог интеграций и лицензий" };
+        reviewButton.Click += async (_, _) =>
+        {
+            var entries = new StackPanel { Spacing = 12 };
+            foreach (var tool in ProfessionalToolCatalog.Tools)
+            {
+                entries.Children.Add(new TextBlock
+                {
+                    Text = $"{tool.Name} · {tool.Integration}\n{tool.LicenseReview}\n{tool.Source}",
+                    TextWrapping = TextWrapping.Wrap
+                });
+            }
+            await new ContentDialog
+            {
+                RequestedTheme = ElementTheme.Dark,
+                Title = "Каталог интеграций",
+                Content = new ScrollViewer { Content = entries, MaxHeight = 480 },
+                CloseButtonText = "Закрыть",
+                XamlRoot = Content.XamlRoot
+            }.ShowAsync();
+        };
+        body.Children.Add(reviewButton);
         var urlhausReady = HasCredential(CredentialResource("URLhaus"));
         var threatFoxReady = HasCredential(CredentialResource("ThreatFox"));
         var catalog = new Dictionary<string, (string Label, string? Id, string State)[]>
