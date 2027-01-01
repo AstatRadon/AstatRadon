@@ -8546,8 +8546,13 @@ try {
                         var savePanel = new StackPanel { Spacing = 8 };
                         if (!reportPreflight.TooLong)
                         {
-                            var incomplete = AstatRadon.Core.Diagnostics.ReportStructureReview.Inspect(reportText)
-                                .Where(section => !section.HasContent).Select(section => section.Title).ToArray();
+                            var sections = AstatRadon.Core.Diagnostics.ReportStructureReview.Inspect(reportText);
+                            var incomplete = sections.Where(section => !section.HasContent).Select(section => section.Title).ToArray();
+                            var repeated = sections
+                                .Where(section => section.Repeated).Select(section => section.Title).ToArray();
+                            if (repeated.Length > 0)
+                                savePanel.Children.Add(new TextBlock { Text = "Повторяются разделы: " + string.Join(", ", repeated),
+                                    TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.WarningBright) });
                             if (incomplete.Length > 0)
                                 savePanel.Children.Add(new TextBlock { Text = "Проверьте разделы без текста: " + string.Join(", ", incomplete),
                                     TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.WarningBright) });

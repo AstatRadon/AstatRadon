@@ -1,6 +1,9 @@
 namespace AstatRadon.Core.Diagnostics;
 
-public sealed record ReportSectionReview(string Title, bool Present, bool HasContent);
+public sealed record ReportSectionReview(string Title, bool Present, bool HasContent)
+{
+    public bool Repeated { get; init; }
+}
 
 public static class ReportStructureReview
 {
@@ -12,6 +15,7 @@ public static class ReportStructureReview
         string[] titles = ["Краткое резюме", "Выводы аналитика", "Методика и ограничения",
             "Цель и разрешённая область", "Материалы и источники", "Сводная временная линия"];
         var sections = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var repeated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string? active = null;
         char fence = '\0';
         int fenceLength = 0;
@@ -32,7 +36,7 @@ public static class ReportStructureReview
             if (line.StartsWith("## ", StringComparison.Ordinal))
             {
                 active = line[3..].Trim();
-                sections.TryAdd(active, false);
+                if (!sections.TryAdd(active, false)) repeated.Add(active);
             }
             else if (line.StartsWith("# ", StringComparison.Ordinal)) active = null;
             else if (line.StartsWith("#", StringComparison.Ordinal)) continue;
@@ -41,6 +45,7 @@ public static class ReportStructureReview
                 !line.StartsWith("Не заполнены.", StringComparison.OrdinalIgnoreCase) &&
                 !line.StartsWith("Методика и ограничения не указаны.", StringComparison.OrdinalIgnoreCase)) sections[active] = true;
         }
-        return titles.Select(t => new ReportSectionReview(t, sections.ContainsKey(t), sections.GetValueOrDefault(t))).ToArray();
+        return titles.Select(t => new ReportSectionReview(t, sections.ContainsKey(t),
+            sections.GetValueOrDefault(t)) { Repeated = repeated.Contains(t) }).ToArray();
     }
 }
