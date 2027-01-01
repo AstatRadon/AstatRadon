@@ -5114,8 +5114,10 @@ public sealed class MainWindow : Window
             packagePicker.SelectedItem = null;
         });
 
+        var packageIntegrity = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         packagePicker.SelectionChanged += async (_, _) =>
         {
+            packageIntegrity.Text = (packagePicker.SelectedItem as ImportedToolPackage)?.IntegrityText ?? "";
             await viewModel.SelectImportedPackageAsync(packagePicker.SelectedItem as ImportedToolPackage);
             entryPicker.SelectedItem = viewModel.SelectedLinuxEntryFile;
         };
@@ -5156,6 +5158,7 @@ public sealed class MainWindow : Window
         row.Children.Add(packagePicker);
         row.Children.Add(remove);
         body.Children.Add(row);
+        body.Children.Add(packageIntegrity);
         body.Children.Add(runtimeStatus);
         var runRow = new ResponsiveWrapPanel { Spacing = 8, MinimumItemWidth = 150, MaximumItemWidth = 260, Margin = new Thickness(0, 8, 0, 8) };
         runRow.Children.Add(refresh);
