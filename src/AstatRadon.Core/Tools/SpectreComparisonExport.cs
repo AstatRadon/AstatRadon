@@ -34,4 +34,25 @@ public static class SpectreComparisonExport
             limitation = "Rates use observed packet spans. Aggregate differences do not establish an incident."
         }, new JsonSerializerOptions { WriteIndented = true });
     }
+    // Recompute the complete export from the selected source reports and hashes.
+    public static bool Verify(string json, PcapMetadataReport before, PcapMetadataReport after,
+        string beforeSha256, string afterSha256)
+    {
+        if (json is null || System.Text.Encoding.UTF8.GetByteCount(json) > 262144) return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 16 });
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root) ||
+                !root.TryGetProperty("exportedAtUtc", out var time) || time.ValueKind != JsonValueKind.String ||
+                !time.TryGetDateTimeOffset(out var stamp) || stamp == default || stamp.Offset != TimeSpan.Zero)
+                return false;
+            var expected = System.Text.Json.Nodes.JsonNode.Parse(Create(before, after, beforeSha256, afterSha256, stamp));
+            return System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(json), expected);
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
 }

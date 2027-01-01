@@ -614,6 +614,10 @@ var comparisonExport = SpectreComparisonExport.Create(spectreFixture, spectreFix
 Check(comparisonExport.Contains("astatradon.spectre.comparison.v1") &&
     comparisonExport.Contains(new string('a', 64).ToUpperInvariant()) &&
     !comparisonExport.Contains("192.0.2.1"), "SPECTRE exports hash-bound aggregate comparison without endpoints");
+Check(SpectreComparisonExport.Verify(comparisonExport, spectreFixture, spectreFixture, new string('a',64), new string('b',64)) &&
+      !SpectreComparisonExport.Verify(comparisonExport.Replace("astatradon.spectre.comparison.v1","modified"), spectreFixture, spectreFixture, new string('a',64), new string('b',64)) &&
+      !SpectreComparisonExport.Verify(comparisonExport, spectreFixture, spectreFixture, new string('c',64), new string('b',64)),
+    "SPECTRE verifies comparison contents and source hashes");
 try { _ = SpectreComparisonExport.Create(spectreFixture, spectreFixture, "invalid", new string('b', 64), DateTimeOffset.UnixEpoch); throw new Exception("Invalid comparison hash accepted"); }
 catch (ArgumentException) { }
 var noSpan = SpectreCaptureComparer.Compare(spectreFixture,

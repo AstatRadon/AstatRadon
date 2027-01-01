@@ -3584,6 +3584,7 @@ public sealed class MainWindow : Window
             try
             {
                 var json = SpectreComparisonExport.Create(baseline, current, firstHash, secondHash, DateTimeOffset.UtcNow);
+                if (!SpectreComparisonExport.Verify(json, baseline, current, firstHash, secondHash)) throw new InvalidDataException("Проверка сравнения не пройдена.");
                 var picker = new FileSavePicker { SuggestedFileName = "astatradon-spectre-comparison" };
                 picker.FileTypeChoices.Add("JSON", [".json"]);
                 InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
