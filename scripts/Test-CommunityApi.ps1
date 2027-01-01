@@ -2030,6 +2030,17 @@ END
         $originalFinalHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($reportContentTwo)))
         Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$($reportContentTwo.Replace("'","''"))',sha256='$originalFinalHash' WHERE operation='$operationId' AND version=2;"
     }
+    $unknownFinalContent="Final report [TASK $([guid]::NewGuid())]"
+    $unknownFinalHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($unknownFinalContent)))
+    Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$unknownFinalContent',sha256='$unknownFinalHash' WHERE operation='$operationId' AND version=2;"
+    try {
+        $unknownFinalClose=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'closed' 'Verify final report references before closure')
+        Assert-Status $unknownFinalClose 409 'BLACK OPS rejects closure with unknown final report references'
+        if(($unknownFinalClose.Content|ConvertFrom-Json).error -ne 'black_ops_report_reference_check_failed'){throw 'Unexpected final reference denial.'}
+    } finally {
+        $originalFinalHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($reportContentTwo)))
+        Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$($reportContentTwo.Replace("'","''"))',sha256='$originalFinalHash' WHERE operation='$operationId' AND version=2;"
+    }
     $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
     $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'closed' 'Complete the integration transition')
     Assert-Status $closedStatus 200 'BLACK OPS lead can close an active operation'
