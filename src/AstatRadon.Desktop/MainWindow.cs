@@ -3569,6 +3569,34 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось экспортировать оценку: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("Проверить JSON оценки SPECTRE", async () =>
+        {
+            if (latestCaptureReport is not { } report || latestCaptureSha256 is not { } hash)
+            { status.Text = "Сначала проанализируйте захват."; return; }
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSingleFileAsync();
+                if (file is null) return;
+                using var stream = await file.OpenStreamForReadAsync();
+                var bytes = new byte[262145];
+                var count = 0;
+                while (count < bytes.Length)
+                {
+                    var read = await stream.ReadAsync(bytes.AsMemory(count));
+                    if (read == 0) break;
+                    count += read;
+                }
+                if (count > 262144) throw new InvalidDataException("Недопустимый размер JSON.");
+                var json = new System.Text.UTF8Encoding(false, true).GetString(bytes, 0, count);
+                status.Text = SpectreObservedSignals.VerifyAssessment(json, report, hash)
+                    ? "JSON оценки соответствует загруженной сводке и хешу."
+                    : "JSON оценки не соответствует сводке или хешу.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось проверить JSON: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Запомнить базовый захват SPECTRE", () =>
         {
             if (latestCaptureReport is not { } report) { status.Text = "Сначала проанализируйте захват."; return; }

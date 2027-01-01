@@ -31,6 +31,27 @@ public static class SpectreObservedSignals
             limitation = "Ограниченная выборка метаданных. Признаки не доказывают инцидент. Происхождение захвата не проверено."
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
+    public static bool VerifyAssessment(string json, PcapMetadataReport report, string captureHash)
+    {
+        if (json is null || System.Text.Encoding.UTF8.GetByteCount(json) > 262144) return false;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json, new() { MaxDepth = 16 });
+            var root = doc.RootElement;
+            if (root.ValueKind != System.Text.Json.JsonValueKind.Object ||
+                !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root) ||
+                !root.TryGetProperty("assessedAtUtc", out var time) ||
+                time.ValueKind != System.Text.Json.JsonValueKind.String ||
+                !time.TryGetDateTimeOffset(out var stamp) || stamp == default || stamp.Offset != TimeSpan.Zero)
+                return false;
+            var expected = System.Text.Json.Nodes.JsonNode.Parse(ExportAssessment(report, captureHash, stamp));
+            return System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(json), expected);
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
     /// <summary>Reports visible error responses in bounded metadata, without inferring intent.</summary>
     public static IReadOnlyList<Signal> Evaluate(PcapMetadataReport report)
     {

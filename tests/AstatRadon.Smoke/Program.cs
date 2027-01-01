@@ -609,6 +609,11 @@ Check(SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { Traff
     "SPECTRE marks comparisons with truncated timelines as limited");
 Check(comparison.BeforePacketsPerSecond == 3.0 / 120 && comparison.AfterPacketsPerSecond == 2.0 / 120,
     "SPECTRE normalizes observed packet rates by each capture span");
+var assessmentJson = SpectreObservedSignals.ExportAssessment(spectreFixture, new string('a',64), DateTimeOffset.UnixEpoch);
+Check(SpectreObservedSignals.VerifyAssessment(assessmentJson, spectreFixture, new string('a',64)) &&
+      !SpectreObservedSignals.VerifyAssessment(assessmentJson.Replace("astatradon.spectre.assessment.v1","modified"), spectreFixture, new string('a',64)) &&
+      !SpectreObservedSignals.VerifyAssessment(assessmentJson, spectreFixture, new string('b',64)),
+    "SPECTRE verifies assessment contents and capture hash");
 var comparisonExport = SpectreComparisonExport.Create(spectreFixture, spectreFixture,
     new string('a', 64), new string('b', 64), DateTimeOffset.UnixEpoch);
 Check(comparisonExport.Contains("astatradon.spectre.comparison.v1") &&
