@@ -6037,6 +6037,13 @@ static async Task VerifyShadowAndVaultReceiptsAsync()
         "Black Vault inventory comparison distinguishes absent keys from zero counts");
     var changedUsage = new VaultKeyUsage("next", [new("next", true, true, 0), new("new", false, false, 2)]);
     var recovery = changedUsage.CheckRecoveryInventory(usageExport.RootElement);
+    using (var duplicateInventory = JsonDocument.Parse("""{"format":"astatradon-black-vault-key-usage-v1","format":"astatradon-black-vault-key-usage-v1"}"""))
+    {
+        try { changedUsage.CheckRecoveryInventory(duplicateInventory.RootElement); throw new Exception("Duplicate fields accepted."); }
+        catch (InvalidDataException) { }
+        try { usage.AssessRetirement("old", duplicateInventory.RootElement); throw new Exception("Duplicate fields accepted."); }
+        catch (InvalidDataException) { }
+    }
     Check(recovery.Count == 1 && recovery[0].KeyId == "new" && recovery[0].BackupFiles == 2 && !recovery[0].AvailableForRecovery &&
           usage.CheckRecoveryInventory(usageExport.RootElement).Single().AvailableForRecovery,
         "Black Vault recovery inventory identifies missing configured keys for historical files");
