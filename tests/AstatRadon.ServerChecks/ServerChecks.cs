@@ -46,6 +46,12 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        var handoffReviews = Enumerable.Range(0, 7)
+            .Where(i => AstatRadon.Core.Tools.WorkflowTemplateReview.Required("division_handoff_v1", i, 7)).ToArray();
+        if (!handoffReviews.SequenceEqual(new[] { 2, 5, 6 }) ||
+            !AstatRadon.Core.Tools.WorkflowTemplateReview.Required("forensic_acquisition_v1", 4, 5) ||
+            AstatRadon.Core.Tools.WorkflowTemplateReview.Required("forensic_acquisition_v1", 3, 5))
+            throw new InvalidOperationException("Workflow review gates must match the template stages.");
         var batchUpdates = new List<AstatRadon.Core.Tools.IntegrityBatchProgress>();
         var fixtureBytes = System.Text.Encoding.UTF8.GetBytes("fixture");
         var fixtureHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fixtureBytes));

@@ -4703,7 +4703,9 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
     for (var index = 0; index < steps.Length; index++) {
         var step = steps[index];
         await using (var insert = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_tasks(id,operation,title,description,priority,created_by,requires_independent_review) VALUES($1,$2,$3,$4,$5,$6,$7)", connection, transaction)) {
-            Add(insert, taskIds[index], operationId, step.Title, step.Description, step.Priority, accountId.Value, (custom && request.Steps![index].RequiresIndependentReview) || (request.TemplateId == "division_handoff_v1" && index == 2) || (request.TemplateId == "nemesis_response_coordination_v1" && index == 3) || (request.TemplateId is "evidence_intake_v1" or "dns_observation_triage_v1" or "incident_response_planning_v1" or "vulnerability_triage_v1" or "forensic_acquisition_v1" or "malware_static_triage_v1" or "responsible_handoff_v1" && index == steps.Length - 1));
+            Add(insert, taskIds[index], operationId, step.Title, step.Description, step.Priority, accountId.Value,
+                custom ? request.Steps![index].RequiresIndependentReview :
+                AstatRadon.Core.Tools.WorkflowTemplateReview.Required(request.TemplateId, index, steps.Length));
             await insert.ExecuteNonQueryAsync(ct);
         }
         await using (var audit = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'task_created',$3)", connection, transaction)) {
