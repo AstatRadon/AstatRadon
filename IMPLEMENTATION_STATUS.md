@@ -4112,3 +4112,7 @@ Comparison verification rejects missing JSON and non-string timestamps before pa
 ## Report comparison line endings
 
 Comparison exports distinguish line-ending-only changes and verify the flag against source versions. Legacy exports remain readable.
+
+## Report comparison API
+
+The comparison API now returns a verified line-ending-only change flag. Desktop validates the flag when present and accepts older responses. Server and core release builds passed.

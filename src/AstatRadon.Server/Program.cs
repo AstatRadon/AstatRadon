@@ -5429,7 +5429,8 @@ app.MapGet("/black-ops/operations/{operationId:guid}/report-versions/compare", a
     var comparison = AstatRadon.Core.Diagnostics.ReportVersionComparison.CompareChanges(first.Content, last.Content);
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(new { operationId, before = new { version = before, sha256 = first.Hash },
-        after = new { version = after, sha256 = last.Hash }, comparison });
+        after = new { version = after, sha256 = last.Hash }, comparison,
+        onlyLineEndingsChanged = AstatRadon.Core.Diagnostics.ReportVersionComparison.OnlyLineEndingsChanged(first.Content, last.Content) });
 });
 
 app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (Guid operationId, HttpContext ctx, BlackOperationsReportVersionRequest request, CancellationToken ct) => {

@@ -375,7 +375,7 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
     var serverResponse = System.Text.Json.JsonSerializer.SerializeToElement(new
     {
         operationId = id, before = new { version = 1, sha256 = HashReport(before) },
-        after = new { version = 2, sha256 = HashReport(after) }, comparison = diff
+        after = new { version = 2, sha256 = HashReport(after) }, comparison = diff, onlyLineEndingsChanged = ReportVersionComparison.OnlyLineEndingsChanged(before, after)
     }, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
     Check(ReportComparisonResponse.Verify(serverResponse, id, 1, before, HashReport(before), 2, after, HashReport(after)) &&
           !ReportComparisonResponse.Verify(serverResponse, Guid.NewGuid(), 1, before, HashReport(before), 2, after, HashReport(after)) &&
@@ -385,6 +385,10 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
     changedResponse["comparison"]!["usedSingleRangeFallback"] = true;
     Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(changedResponse),
         id, 1, before, HashReport(before), 2, after, HashReport(after)), "Server comparison rejects altered differences");
+    var alteredEndings = JsonNode.Parse(serverResponse.GetRawText())!;
+    alteredEndings["onlyLineEndingsChanged"] = !ReportVersionComparison.OnlyLineEndingsChanged(before, after);
+    Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(alteredEndings),
+        id, 1, before, HashReport(before), 2, after, HashReport(after)), "Server comparison rejects altered line ending flag");
     var extraResponse = System.Text.Json.Nodes.JsonNode.Parse(serverResponse.GetRawText())!;
     extraResponse["unexpected"] = true;
     Check(!ReportComparisonResponse.Verify(System.Text.Json.JsonSerializer.SerializeToElement(extraResponse),
