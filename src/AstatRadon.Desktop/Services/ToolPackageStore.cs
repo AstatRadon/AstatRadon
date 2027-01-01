@@ -127,7 +127,8 @@ public sealed class ToolPackageStore
 	{
 		ct.ThrowIfCancellationRequested();
 		string archivePath = GetArchivePath(package.Id);
-		VerifyArchiveHash(archivePath, package.ArchiveSha256);
+		using var archiveGuard = File.Open(archivePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+		VerifyArchiveHash(archiveGuard, package.ArchiveSha256);
 		InspectArchive(archivePath);
 		using ZipArchive zipArchive = ZipFile.OpenRead(archivePath);
 		return Task.FromResult((IReadOnlyList<string>)(from entry in zipArchive.Entries
@@ -139,7 +140,8 @@ public sealed class ToolPackageStore
 	public async Task<string> ExtractTemporaryAsync(ImportedToolPackage package, CancellationToken ct = default(CancellationToken))
 	{
 		string archivePath = GetArchivePath(package.Id);
-		VerifyArchiveHash(archivePath, package.ArchiveSha256);
+		using var archiveGuard = File.Open(archivePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+		VerifyArchiveHash(archiveGuard, package.ArchiveSha256);
 		InspectArchive(archivePath);
 		string target = Path.Combine(Path.GetTempPath(), "AstatRadon-Linux", Guid.NewGuid().ToString("N"));
 		string targetRoot = Path.GetFullPath(target) + Path.DirectorySeparatorChar;
@@ -234,11 +236,12 @@ public sealed class ToolPackageStore
 		return Convert.ToHexString(SHA256.HashData(stream));
 	}
 
-	private static void VerifyArchiveHash(string path, string? expected)
+	private static void VerifyArchiveHash(Stream stream, string? expected)
 	{
 		if (expected is null || expected.Length != 64 || !expected.All(Uri.IsHexDigit))
 			throw new InvalidDataException("У пакета нет сохранённого SHA-256. Импортируйте исходный ZIP заново.");
-		if (!string.Equals(HashArchive(path), expected, StringComparison.OrdinalIgnoreCase))
+		if (stream.Length > MaxArchiveBytes ||
+			!string.Equals(Convert.ToHexString(SHA256.HashData(stream)), expected, StringComparison.OrdinalIgnoreCase))
 			throw new InvalidDataException("ZIP изменился после импорта. Использование остановлено.");
 	}
 
