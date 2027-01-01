@@ -5612,6 +5612,12 @@ finally
     using var receiptJson = System.Text.Json.JsonDocument.Parse(
         """{"observedAt":"2026-12-28T12:00:00Z","changeKind":"unchanged","contentHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""");
     var receipt = ShadowObservationReceipt.Parse(receiptJson.RootElement);
+    var seriesJson = ShadowSeriesSummary.Export("example.org", "A", [receipt]);
+    Check(ShadowSeriesSummary.Verify(seriesJson, "example.org", "A", [receipt]) &&
+        !ShadowSeriesSummary.Verify(seriesJson, "other.org", "A", [receipt]) &&
+        !ShadowSeriesSummary.Verify(seriesJson.Replace("astatradon.shadow.series.v1", "modified"), "example.org", "A", [receipt]),
+        "SHADOW verifies exported series against target and receipts");
+
     using (var seriesExport = System.Text.Json.JsonDocument.Parse(ShadowSeriesSummary.Export("EXAMPLE.ORG.", "A", [receipt])))
     {
         Check(seriesExport.RootElement.GetProperty("domain").GetString() == "example.org" &&

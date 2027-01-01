@@ -9815,7 +9815,14 @@ try {
                                 save.FileTypeChoices.Add("JSON", [".json"]);
                                 InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
                                 var file = await save.PickSaveFileAsync();
-                                if (file is not null) await FileIO.WriteTextAsync(file, json);
+                                if (file is not null)
+                                {
+                                    await FileIO.WriteTextAsync(file, json);
+                                    using var source = await file.OpenStreamForReadAsync();
+                                    var saved = await BoundedJsonReader.ReadAsync(source, session.Token);
+                                    if (!ShadowSeriesSummary.Verify(saved, domain, dnsType, receipts))
+                                        throw new InvalidDataException("Проверка сохранённой серии не пройдена.");
+                                }
                             }
                             catch (OperationCanceledException) when (session.IsCancellationRequested) { status.Text = "Серия DNS остановлена."; }
                             catch (Exception ex) { shadowOutput.Text = "Серия остановлена: " + Explain(ex); }
@@ -9873,7 +9880,14 @@ try {
                                 save.FileTypeChoices.Add("JSON", [".json"]);
                                 InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
                                 var file = await save.PickSaveFileAsync();
-                                if (file is not null) await FileIO.WriteTextAsync(file, json);
+                                if (file is not null)
+                                {
+                                    await FileIO.WriteTextAsync(file, json);
+                                    using var source = await file.OpenStreamForReadAsync();
+                                    var saved = await BoundedJsonReader.ReadAsync(source, session.Token);
+                                    if (!ShadowSeriesSummary.Verify(saved, domain, "CT", receipts))
+                                        throw new InvalidDataException("Проверка сохранённой серии не пройдена.");
+                                }
                             }
                             catch (OperationCanceledException) when (session.IsCancellationRequested) { status.Text = "Серия CT остановлена."; }
                             catch (Exception ex) { shadowOutput.Text = "Серия остановлена: " + Explain(ex); }

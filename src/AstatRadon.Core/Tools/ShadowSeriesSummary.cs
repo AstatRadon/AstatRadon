@@ -23,6 +23,21 @@ public static class ShadowSeriesSummary
             limitation = "Сводка не удостоверяет происхождение снимков."
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
+    public static bool Verify(string json, string domain, string recordType, IReadOnlyList<ShadowObservationReceipt> observations)
+    {
+        if (json is null || System.Text.Encoding.UTF8.GetByteCount(json) > BoundedJsonReader.MaximumExportBytes) return false;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json, new() { MaxDepth = 16 });
+            if (!AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(doc.RootElement)) return false;
+            var expected = System.Text.Json.Nodes.JsonNode.Parse(Export(domain, recordType, observations));
+            return System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(json), expected);
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
     public static string Describe(IReadOnlyList<ShadowObservationReceipt> observations)
     {
         ArgumentNullException.ThrowIfNull(observations);
