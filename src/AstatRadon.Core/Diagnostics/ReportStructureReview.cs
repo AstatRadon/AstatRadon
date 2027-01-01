@@ -30,7 +30,7 @@ public static class ReportStructureReview
                 sections.TryAdd(active, false);
             }
             else if (line.StartsWith("# ", StringComparison.Ordinal)) active = null;
-            else if (line.StartsWith("### ", StringComparison.Ordinal)) continue;
+            else if (line.StartsWith("###", StringComparison.Ordinal)) continue;
             else if (active is not null && line.Length > 0 &&
                 !line.StartsWith("Не заполнено.", StringComparison.OrdinalIgnoreCase) &&
                 !line.StartsWith("Не заполнены.", StringComparison.OrdinalIgnoreCase) &&
