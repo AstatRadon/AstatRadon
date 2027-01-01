@@ -5827,6 +5827,14 @@ try
     var legacyBackupPath = Path.Combine(directory.FullName, "legacy-backup.sqlite");
     File.Copy(legacyPath, legacyBackupPath);
     await new LocalStore(legacyBackupPath, readOnly: true).CheckIntegrityAsync();
+    using (var cancelledCheck = new CancellationTokenSource())
+    {
+        cancelledCheck.Cancel();
+        bool cancelled = false;
+        try { await new LocalStore(legacyBackupPath, readOnly: true).CheckIntegrityAsync(cancelledCheck.Token); }
+        catch (OperationCanceledException) { cancelled = true; }
+        Check(cancelled, "Cancelled integrity checks stop before opening the database");
+    }
     var corruptPath = Path.Combine(directory.FullName, "corrupt.sqlite");
     File.WriteAllBytes(corruptPath, new byte[4096]);
     bool corruptRejected = false;
