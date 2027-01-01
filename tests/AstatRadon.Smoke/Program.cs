@@ -5343,6 +5343,8 @@ var reviewEvents = new[] {
     new ImportedTimelineEvent(DateTimeOffset.UnixEpoch.AddHours(2), "B", "source 3") };
 var timelineReview = ForensicTimelineReview.Analyze(reviewEvents, TimeSpan.FromHours(1));
 var structureReview = ReportStructureReview.Inspect("## Краткое резюме\nТекст\n## Выводы аналитика\n## Методика и ограничения\n```\n## Материалы и источники\n```");
+Check(!ReportStructureReview.Inspect("## Краткое резюме\n###Подзаголовок")[0].HasContent,
+    "Report structure review does not count compact subheadings as content");
 Check(!ReportStructureReview.Inspect("## Краткое резюме\nНе заполнено.")[0].HasContent,
     "Report structure review treats generated placeholders as incomplete");
 Check(structureReview.Single(s => s.Title == "Краткое резюме").HasContent &&
