@@ -7,6 +7,7 @@ public static class WorkflowCreationReceipt
     public static bool MatchesCustom(JsonElement response, IReadOnlyList<CustomWorkflowStep> steps)
     {
         if (!CustomWorkflowDefinition.IsValid(steps) || response.ValueKind != JsonValueKind.Object ||
+            !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(response) ||
             !response.TryGetProperty("templateId", out var template) || template.ValueKind != JsonValueKind.String ||
             template.GetString() != "custom_v1" || !response.TryGetProperty("tasks", out var tasks) ||
             tasks.ValueKind != JsonValueKind.Array || tasks.GetArrayLength() != steps.Count) return false;
@@ -49,6 +50,7 @@ public static class WorkflowCreationReceipt
             _ => 0
         };
         if (expectedCount == 0 || count != expectedCount || response.ValueKind != JsonValueKind.Object ||
+            !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(response) ||
             !response.TryGetProperty("templateId", out var id) || id.ValueKind != JsonValueKind.String ||
             id.GetString() != template || !response.TryGetProperty("tasks", out var tasks) ||
             tasks.ValueKind != JsonValueKind.Array || tasks.GetArrayLength() != count) return false;

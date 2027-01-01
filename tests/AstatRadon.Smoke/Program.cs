@@ -4487,6 +4487,10 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
         !WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "evidence_intake_v1", 3) &&
         !WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "unknown", 4),
         "Template receipts require registered size, dependencies and independent review");
+    var duplicateReceiptText = receipt.GetRawText().Replace("\"templateId\":", "\"templateId\":\"evidence_intake_v1\",\"templateId\":", StringComparison.Ordinal);
+    using (var duplicateReceipt = JsonDocument.Parse(duplicateReceiptText))
+        Check(!WorkflowCreationReceipt.MatchesLinearTemplate(duplicateReceipt.RootElement, "evidence_intake_v1", 4),
+            "Workflow receipts reject duplicate JSON fields");
     var workflowBytes = CustomWorkflowDefinition.Export([new("Sources", "Record source details", 1, [], false),
         new("Review", "Review source details", 2, [0], true)]);
     Check(CustomWorkflowDefinition.Import(workflowBytes).Length == 2, "Custom workflow JSON round trips");
