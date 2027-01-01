@@ -961,6 +961,48 @@ $probe$;
         $stopped=Invoke-WebRequest ($base+"black-ops/operations/$operationId/shadow/schedules/$scheduleId") -Method Delete -SkipCertificateCheck -Headers $outsiderHeaders
         Assert-Status $stopped 204 'SHADOW schedule can be stopped'
         if((Read-Sql "SELECT enabled FROM astatradon.black_ops_shadow_schedules WHERE id='$scheduleId'") -ne 'f'){throw 'Stopped schedule remains enabled.'}
+        # Hold the account lock while a scheduled authorization is waiting.
+        # Insert a moderation row before releasing the lock to exercise the fresh snapshot.
+        $moderationSchedule=[guid]::NewGuid().ToString()
+        $moderationSql=Join-Path $tempDirectory "shadow-moderation-$moderationSchedule.sql"
+        $moderationProcess=$null
+        try {
+            # Insert before taking the account lock because the actor foreign key
+            # also acquires a key-share lock on the account.
+            Invoke-Sql "INSERT INTO astatradon.black_ops_shadow_schedules(id,operation,actor,domain,record_type,interval_minutes,expires_at,enabled) VALUES('$moderationSchedule','$operationId','$outsiderFixtureId','example.org','MX',15,now()+interval '1 hour',false)"
+            Set-Content -LiteralPath $moderationSql -Encoding ascii -Value "BEGIN; SELECT id FROM astatradon.accounts WHERE id='$outsiderFixtureId' FOR UPDATE; INSERT INTO astatradon.moderation_state(account,blocked) VALUES('$outsiderFixtureId',true) ON CONFLICT(account) DO UPDATE SET blocked=true; SELECT pg_sleep(40); COMMIT;"
+            $startArgs=@{FilePath=$Psql;ArgumentList=@('-X','-w','-h','127.0.0.1','-p',"$PgPort",'-U','astat_dev','-d','postgres','-v','ON_ERROR_STOP=1','-f',$moderationSql);PassThru=$true}
+            if($IsWindows){$startArgs.WindowStyle='Hidden'}
+            $moderationProcess=Start-Process @startArgs
+            $readyDeadline=[DateTimeOffset]::UtcNow.AddSeconds(12)
+            do {
+                if($moderationProcess.HasExited){throw 'Moderation fixture exited early.'}
+                $ready=Read-Sql "SELECT count(*) FROM pg_stat_activity WHERE state='active' AND query LIKE 'SELECT pg_sleep(40)%'"
+                if($ready -eq '1'){break}
+                Start-Sleep -Milliseconds 200
+            } while([DateTimeOffset]::UtcNow -lt $readyDeadline)
+            if($ready -ne '1'){throw 'Moderation fixture lock was not established.'}
+            Invoke-Sql "UPDATE astatradon.black_ops_shadow_schedules SET enabled=true,next_at=now() WHERE id='$moderationSchedule'"
+            $waitDeadline=[DateTimeOffset]::UtcNow.AddSeconds(36)
+            do {
+                $waiting=Read-Sql "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%FOR SHARE OF s,o,m,a,x,r,f%'"
+                if([int]$waiting -gt 0){break}
+                Start-Sleep -Milliseconds 250
+            } while([DateTimeOffset]::UtcNow -lt $waitDeadline)
+            if([int]$waiting -eq 0){throw 'SHADOW authorization did not wait for the account lock.'}
+            if(!$moderationProcess.WaitForExit(20000) -or $moderationProcess.ExitCode -ne 0){throw 'Moderation fixture failed to commit.'}
+            $stopDeadline=[DateTimeOffset]::UtcNow.AddSeconds(50)
+            do {
+                $enabled=Read-Sql "SELECT enabled FROM astatradon.black_ops_shadow_schedules WHERE id='$moderationSchedule'"
+                if($enabled -eq 'f'){break}
+                Start-Sleep -Seconds 1
+            } while([DateTimeOffset]::UtcNow -lt $stopDeadline)
+            if($enabled -ne 'f' -or (Read-Sql "SELECT count(*) FROM astatradon.black_ops_shadow_dns_observations WHERE operation='$operationId' AND actor='$outsiderFixtureId'") -ne '0'){throw 'Blocked SHADOW actor produced an observation.'}
+            Write-Output 'PASS SHADOW denies an actor blocked while authorization waits for the account lock'
+        } finally {
+            if($moderationProcess -and !$moderationProcess.HasExited){$moderationProcess.WaitForExit(45000)|Out-Null}
+            Invoke-Sql "DELETE FROM astatradon.moderation_state WHERE account='$outsiderFixtureId'"
+        }
         # A revoked/nonmember actor must never trigger an external lookup.
         $revokedSchedule=[guid]::NewGuid().ToString()
         Invoke-Sql "INSERT INTO astatradon.black_ops_shadow_schedules(id,operation,actor,domain,record_type,interval_minutes,expires_at) VALUES('$revokedSchedule','$operationId','$fixtureId','example.org','AAAA',15,now()+interval '1 hour')"
