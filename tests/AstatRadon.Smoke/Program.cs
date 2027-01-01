@@ -2002,7 +2002,7 @@ try
 }
 catch (FormatException) { }
 var cleanHashMetadata = CredentialHashMetadataAssessment.Analyze("""
-    [{"id":"training-a","scheme":"PBKDF2-SHA256","saltHex":"0011223344556677","workFactor":1000},{"id":"training-b","scheme":"PBKDF2-SHA256","saltHex":"8899aabbccddeeff","workFactor":1000}]
+    [{"id":"training-a","scheme":"PBKDF2-SHA256","saltHex":"00112233445566778899aabbccddeeff","workFactor":1000},{"id":"training-b","scheme":"PBKDF2-SHA256","saltHex":"8899aabbccddeeff0011223344556677","workFactor":1000}]
     """);
 var unsafeHashMetadata = CredentialHashMetadataAssessment.Analyze("""
     [{"id":"training-a","scheme":"PBKDF2-SHA256","saltHex":"0011","workFactor":0},{"id":"training-b","scheme":"PBKDF2-SHA256","saltHex":"0011","workFactor":1},{"id":"training-c","scheme":"plaintext","saltHex":"1122334455667788","workFactor":1}]

@@ -95,6 +95,7 @@ public static class CredentialHashMetadataAssessment
                     throw new FormatException("saltHex должна содержать только полные байты в шестнадцатеричном виде.");
                 var saltBytes = salt.Length / 2;
                 if (saltBytes < MinimumSaltBytes) findings.Add("Есть соль короче минимальных 32 бит.");
+                else if (saltBytes < 16) findings.Add("Есть соль короче 128 бит. Проверьте рекомендации выбранной схемы хранения.");
                 if (salt.Length > 0) salts[salt] = salts.GetValueOrDefault(salt) + 1;
 
                 if (!fields.TryGetValue("workFactor", out var workFactorElement) || workFactorElement.ValueKind != JsonValueKind.Number || !workFactorElement.TryGetInt32(out var workFactor))
