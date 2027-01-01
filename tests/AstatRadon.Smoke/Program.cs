@@ -5612,6 +5612,18 @@ finally
     using var receiptJson = System.Text.Json.JsonDocument.Parse(
         """{"observedAt":"2026-12-28T12:00:00Z","changeKind":"unchanged","contentHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""");
     var receipt = ShadowObservationReceipt.Parse(receiptJson.RootElement);
+    using (var seriesExport = System.Text.Json.JsonDocument.Parse(ShadowSeriesSummary.Export("EXAMPLE.ORG.", "A", [receipt])))
+    {
+        Check(seriesExport.RootElement.GetProperty("domain").GetString() == "example.org" &&
+            seriesExport.RootElement.GetProperty("observations").GetArrayLength() == 1 &&
+            seriesExport.RootElement.GetProperty("recordType").GetString() == "A",
+            "SHADOW series exports normalized target and receipts");
+    }
+    try { ShadowSeriesSummary.Export("example.org", "INVALID", [receipt]); throw new Exception("Invalid series type accepted"); }
+    catch (ArgumentException) { }
+    try { ShadowSeriesSummary.Describe([receipt with { ChangeKind = "invalid" }]); throw new Exception("Invalid series state accepted"); }
+    catch (ArgumentException) { }
+
     Check(ShadowSeriesSummary.Describe([receipt, receipt with { ObservedAt = receipt.ObservedAt.AddMinutes(15), ContentHash = new string('B', 64) }])
         .Contains("переходов с изменением хеша: 1"), "SHADOW series counts changes between consecutive observations");
     try { ShadowSeriesSummary.Describe([receipt, receipt with { ObservedAt = receipt.ObservedAt.AddMinutes(-1) }]); throw new Exception("Unordered series accepted"); }

@@ -2,6 +2,27 @@ namespace AstatRadon.Core.Tools;
 
 public static class ShadowSeriesSummary
 {
+    // Export only receipt metadata. Source records remain on the server.
+    public static string Export(string domain, string recordType, IReadOnlyList<ShadowObservationReceipt> observations)
+    {
+        if (string.IsNullOrWhiteSpace(domain) || domain.Length > 253 ||
+            recordType is not ("A" or "AAAA" or "CNAME" or "MX" or "NS" or "TXT" or "CT"))
+            throw new ArgumentException("Некорректная цель SHADOW.");
+        _ = Describe(observations);
+        return System.Text.Json.JsonSerializer.Serialize(new
+        {
+            schema = "astatradon.shadow.series.v1",
+            domain = domain.Trim().TrimEnd('.').ToLowerInvariant(),
+            recordType,
+            observations = observations.Select(o => new
+            {
+                observedAt = o.ObservedAt.ToUniversalTime(),
+                changeKind = o.ChangeKind,
+                contentHash = o.ContentHash.ToUpperInvariant()
+            }),
+            limitation = "Сводка не удостоверяет происхождение снимков."
+        }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+    }
     public static string Describe(IReadOnlyList<ShadowObservationReceipt> observations)
     {
         ArgumentNullException.ThrowIfNull(observations);
@@ -13,7 +34,7 @@ public static class ShadowSeriesSummary
         {
             var current = observations[i];
             if (current is null || current.ContentHash is not { Length: 64 } || !current.ContentHash.All(Uri.IsHexDigit) ||
-                string.IsNullOrWhiteSpace(current.ChangeKind) || current.ObservedAt == default)
+                current.ChangeKind is not ("baseline" or "unchanged" or "changed") || current.ObservedAt == default)
                 throw new ArgumentException("Некорректный снимок SHADOW.");
             if (i > 0 && current.ObservedAt < observations[i - 1].ObservedAt)
                 throw new ArgumentException("Нарушен порядок времени снимков.");

@@ -9810,6 +9810,12 @@ try {
                                 }, session.Token);
 
                                 status.Text = "Серия DNS-снимков завершена.";
+                                var json = ShadowSeriesSummary.Export(domain, dnsType, receipts);
+                                var save = new FileSavePicker { SuggestedFileName = "astatradon-shadow-series" };
+                                save.FileTypeChoices.Add("JSON", [".json"]);
+                                InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                                var file = await save.PickSaveFileAsync();
+                                if (file is not null) await FileIO.WriteTextAsync(file, json);
                             }
                             catch (OperationCanceledException) when (session.IsCancellationRequested) { status.Text = "Серия DNS остановлена."; }
                             catch (Exception ex) { shadowOutput.Text = "Серия остановлена: " + Explain(ex); }
@@ -9862,6 +9868,12 @@ try {
                                 }, session.Token);
 
                                 status.Text = "Серия CT-снимков завершена.";
+                                var json = ShadowSeriesSummary.Export(domain, "CT", receipts);
+                                var save = new FileSavePicker { SuggestedFileName = "astatradon-shadow-series" };
+                                save.FileTypeChoices.Add("JSON", [".json"]);
+                                InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                                var file = await save.PickSaveFileAsync();
+                                if (file is not null) await FileIO.WriteTextAsync(file, json);
                             }
                             catch (OperationCanceledException) when (session.IsCancellationRequested) { status.Text = "Серия CT остановлена."; }
                             catch (Exception ex) { shadowOutput.Text = "Серия остановлена: " + Explain(ex); }
