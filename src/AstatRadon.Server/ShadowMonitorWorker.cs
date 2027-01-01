@@ -292,7 +292,7 @@ public sealed class ShadowMonitorWorker(IServiceProvider services, IHttpClientFa
             WHERE id=$1 AND lease_id=$2
             """,connection,tx);
         foreach(var value in new object[]{id,lease,!stop && next.HasValue,next ?? expires,failures,
-            stop?"stopped":failures>0?"provider_error":"observed"}) command.Parameters.AddWithValue(value);
+            ShadowMonitorSchedule.Result(stop,failures,next.HasValue)}) command.Parameters.AddWithValue(value);
         await command.ExecuteNonQueryAsync(ct);
     }
 }

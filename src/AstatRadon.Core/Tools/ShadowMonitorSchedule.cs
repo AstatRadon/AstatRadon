@@ -11,6 +11,9 @@ public static class ShadowMonitorSchedule
         interval >= MinimumInterval && interval <= MaximumInterval &&
         expires > now && expires - now <= MaximumConsent;
 
+    public static string Result(bool stopped, int failures, bool hasNext) =>
+        stopped ? "stopped" : failures > 0 ? "provider_error" : !hasNext ? "completed" : "observed";
+
     public static DateTimeOffset? Next(DateTimeOffset finished, DateTimeOffset expires,
         TimeSpan interval, int consecutiveFailures)
     {

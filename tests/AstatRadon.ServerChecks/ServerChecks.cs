@@ -357,6 +357,11 @@ internal static class ServerChecks
         var now = DateTimeOffset.Parse("2026-12-31T12:00:00Z");
         var interval = TimeSpan.FromMinutes(15);
         var expiry = now.AddDays(1);
+        if (AstatRadon.Core.Tools.ShadowMonitorSchedule.Result(false, 0, false) != "completed" ||
+            AstatRadon.Core.Tools.ShadowMonitorSchedule.Result(false, 3, false) != "provider_error" ||
+            AstatRadon.Core.Tools.ShadowMonitorSchedule.Result(true, 0, true) != "stopped" ||
+            AstatRadon.Core.Tools.ShadowMonitorSchedule.Result(false, 0, true) != "observed")
+            throw new InvalidOperationException("SHADOW must distinguish completed, failed and stopped schedules.");
         if (!AstatRadon.Core.Tools.ShadowMonitorSchedule.IsValidConsent(now, expiry, interval) ||
             AstatRadon.Core.Tools.ShadowMonitorSchedule.IsValidConsent(now, expiry, TimeSpan.FromMinutes(1)) ||
             AstatRadon.Core.Tools.ShadowMonitorSchedule.IsValidConsent(now, now.AddDays(31), interval) ||
