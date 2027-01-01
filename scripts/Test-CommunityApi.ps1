@@ -468,7 +468,7 @@ $probe$;
     if($specialistAccess.role -ne 'BlackOperationsSpecialist' -or !$specialistAccess.enabled -or $specialistAccess.roleMetadata.abbreviation -ne 'BOS' -or $specialistAccess.roleMetadata.color -ne '#C1121F' -or @($specialistAccess.roleMetadata.permissions) -notcontains 'AccessBlackOperations' -or (Read-Sql "SELECT role FROM astatradon.accounts WHERE id='$otherFixtureId'") -ne 'Member') {throw 'Protected BLACK OPS role assignment or scoped role metadata did not resolve without changing the administrative account role.'}
     Write-Output 'PASS protected BlackOperationsSpecialist assignment resolves its metadata and scoped permission without changing the account admin role'
     $terminalFingerprint='A' * 64
-    $operationBody=@{title='Integration operation';objective='Verify the authorized operation workflow';authorizedScope="Loopback test container only; no external targets; local-folder-sha256:$terminalFingerprint";authorizationBasis='Disposable automated integration fixture';priority=2}|ConvertTo-Json -Compress
+    $operationBody=@{title='Integration operation';objective='Verify the authorized operation workflow';authorizedScope="Loopback test container only`r`nno external targets; local-folder-sha256:$terminalFingerprint";authorizationBasis='Disposable automated integration fixture';priority=2}|ConvertTo-Json -Compress
     $createdOperation=Invoke-WebRequest ($base+'black-ops/operations') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $operationBody
     Assert-Status $createdOperation 201 'BLACK OPS lead can create a scoped draft operation'
     $operationId=([string]($createdOperation.Content|ConvertFrom-Json).id)
