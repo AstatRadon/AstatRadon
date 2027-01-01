@@ -614,6 +614,24 @@ Check(SpectreObservedSignals.VerifyAssessment(assessmentJson, spectreFixture, ne
       !SpectreObservedSignals.VerifyAssessment(assessmentJson.Replace("astatradon.spectre.assessment.v1","modified"), spectreFixture, new string('a',64)) &&
       !SpectreObservedSignals.VerifyAssessment(assessmentJson, spectreFixture, new string('b',64)),
     "SPECTRE verifies assessment contents and capture hash");
+using (var bounded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{}")))
+    Check(await BoundedJsonReader.ReadAsync(bounded) == "{}", "Bounded JSON reads UTF-8");
+using (var oversized = new MemoryStream(new byte[BoundedJsonReader.MaximumExportBytes + 1]))
+{
+    try { _ = await BoundedJsonReader.ReadAsync(oversized); throw new Exception("Oversized JSON accepted"); }
+    catch (InvalidDataException) { }
+}
+using (var invalidUtf8 = new MemoryStream(new byte[] { 0xff }))
+{
+    try { _ = await BoundedJsonReader.ReadAsync(invalidUtf8); throw new Exception("Invalid UTF-8 accepted"); }
+    catch (System.Text.DecoderFallbackException) { }
+}
+using (var cancelled = new CancellationTokenSource())
+{
+    cancelled.Cancel();
+    try { _ = await BoundedJsonReader.ReadAsync(Stream.Null, cancelled.Token); throw new Exception("Cancellation ignored"); }
+    catch (OperationCanceledException) { }
+}
 var comparisonExport = SpectreComparisonExport.Create(spectreFixture, spectreFixture,
     new string('a', 64), new string('b', 64), DateTimeOffset.UnixEpoch);
 Check(comparisonExport.Contains("astatradon.spectre.comparison.v1") &&

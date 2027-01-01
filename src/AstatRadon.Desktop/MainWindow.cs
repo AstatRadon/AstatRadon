@@ -3581,16 +3581,7 @@ public sealed class MainWindow : Window
                 var file = await picker.PickSingleFileAsync();
                 if (file is null) return;
                 using var stream = await file.OpenStreamForReadAsync();
-                var bytes = new byte[262145];
-                var count = 0;
-                while (count < bytes.Length)
-                {
-                    var read = await stream.ReadAsync(bytes.AsMemory(count));
-                    if (read == 0) break;
-                    count += read;
-                }
-                if (count > 262144) throw new InvalidDataException("Недопустимый размер JSON.");
-                var json = new System.Text.UTF8Encoding(false, true).GetString(bytes, 0, count);
+                var json = await BoundedJsonReader.ReadAsync(stream);
                 status.Text = SpectreObservedSignals.VerifyAssessment(json, report, hash)
                     ? "JSON оценки соответствует загруженной сводке и хешу."
                     : "JSON оценки не соответствует сводке или хешу.";
@@ -3638,16 +3629,7 @@ public sealed class MainWindow : Window
                 var properties = await file.GetBasicPropertiesAsync();
                 if (properties.Size is 0 or > 262144) throw new InvalidDataException("Недопустимый размер JSON.");
                 using var stream = await file.OpenStreamForReadAsync();
-                var bytes = new byte[262145];
-                var count = 0;
-                while (count < bytes.Length)
-                {
-                    var read = await stream.ReadAsync(bytes.AsMemory(count));
-                    if (read == 0) break;
-                    count += read;
-                }
-                if (count > 262144) throw new InvalidDataException("Недопустимый размер JSON.");
-                var json = new System.Text.UTF8Encoding(false, true).GetString(bytes, 0, count);
+                var json = await BoundedJsonReader.ReadAsync(stream);
                 status.Text = SpectreComparisonExport.Verify(json, baseline, current, firstHash, secondHash)
                     ? "JSON соответствует обеим сводкам и хешам захватов."
                     : "JSON не соответствует загруженным сводкам или хешам.";
