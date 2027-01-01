@@ -31,7 +31,7 @@ public static class BlackVaultRecoveryReport
         _ = Export(earlier.Results, earlier.CheckedAtUtc);
         if (earlier.Results.Any(r => r.Status == "conflict") || current.Any(r => r.Status == "conflict")) throw new ArgumentException("Сначала разрешите конфликт содержимого копий.");
         if (earlier.Version != 1) throw new ArgumentException("Неизвестная версия отчёта.");
-        _ = Export(current, DateTimeOffset.UtcNow);
+        if (current.Count > 0) _ = Export(current, DateTimeOffset.UtcNow);
         static Dictionary<(Guid, Guid), BlackVaultRecoveryAudit.Result> Index(IReadOnlyList<BlackVaultRecoveryAudit.Result> rows) =>
             rows.Where(r => r.Status == "verified").ToDictionary(r => (r.Operation!.Value, r.Material!.Value));
         var before = Index(earlier.Results);
@@ -40,7 +40,7 @@ public static class BlackVaultRecoveryReport
         {
             var a = before.GetValueOrDefault(key);
             var b = after.GetValueOrDefault(key);
-            var change = a is null ? "new" : b is null ? "missing" :
+            var change = a is null ? "new" : b is null ? (current.Any(r => r.Status == "failed") ? "unresolved" : "missing") :
                 a.Bytes != b.Bytes || !string.Equals(a.Sha256, b.Sha256, StringComparison.OrdinalIgnoreCase) ? "changed" : "same";
             return new Difference(key.Item1, key.Item2, change);
         }).Where(d => d.Change != "same").ToArray();

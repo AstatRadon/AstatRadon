@@ -7152,7 +7152,9 @@ try {
                     var changes = AstatRadon.Infrastructure.Persistence.BlackVaultRecoveryReport.Compare(earlier, results);
                     var differences = changes.Select(c => $"{c.Operation} / {c.Material} · " + (c.Change switch
                     {
-                        "new" => "новая проверенная копия", "missing" => "нет среди текущих проверенных копий", _ => "изменился размер или SHA-256"
+                        "new" => "новая проверенная копия", "missing" => "нет среди текущих проверенных копий",
+                        "unresolved" => "нет среди проверенных копий, но часть архивов не открылась",
+                        _ => "изменился размер или SHA-256"
                     })).ToList();
                     if (differences.Count == 0) differences.Add("Различий среди проверенных копий нет.");
                     differences.Add("Сравниваются только успешно проверенные копии. Авторство отчёта не удостоверено.");
