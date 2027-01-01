@@ -6,9 +6,9 @@ using System.Text.Json.Nodes;
 namespace AstatRadon.Core.Tools;
 
 public sealed record MatrixExportNode(Guid Id, string Label, string Kind, string Classification,
-    string ReviewStatus, string SourceReference);
+    string ReviewStatus, string SourceReference, string ReviewReason = "");
 public sealed record MatrixExportEdge(Guid Id, Guid From, Guid To, string Relation, string Classification,
-    string ReviewStatus, int Confidence);
+    string ReviewStatus, int Confidence, string Explanation = "", string ReviewReason = "");
 
 public static class MatrixPathExport
 {

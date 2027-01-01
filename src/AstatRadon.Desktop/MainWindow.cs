@@ -9812,13 +9812,13 @@ try {
                             exportNodes = pathNodeIds.Select(id =>
                             {
                                 var node = nodeLookup[id];
-                                return new MatrixExportNode(id, EntityText(node, "label"), EntityText(node, "kind"), EntityText(node, "classification"), EntityText(node, "reviewStatus"), EntityText(node, "sourceReference"));
+                                return new MatrixExportNode(id, EntityText(node, "label"), EntityText(node, "kind"), EntityText(node, "classification"), EntityText(node, "reviewStatus"), EntityText(node, "sourceReference"), EntityText(node, "reviewReason"));
                             }).ToArray();
                             exportEdges = path.Select(edge =>
                             {
                                 var link = linkLookup[edge.Id];
                                 var confidence = link.TryGetProperty("confidence", out var value) && value.TryGetInt32(out var score) ? score : 0;
-                                return new MatrixExportEdge(edge.Id, edge.From, edge.To, EntityText(link, "relation"), edge.Classification, edge.ReviewStatus, confidence);
+                                return new MatrixExportEdge(edge.Id, edge.From, edge.To, EntityText(link, "relation"), edge.Classification, edge.ReviewStatus, confidence, EntityText(link, "explanation"), EntityText(link, "reviewReason"));
                             }).ToArray();
                             exportStrict = strict;
                             pathExport = MatrixPathExport.Create(operation.Id, exportNodes, exportEdges, strict, DateTimeOffset.UtcNow);

@@ -2175,7 +2175,7 @@ Check(eligibleMatrixNodes.SetEquals([matrixA, matrixB]) &&
     "Target Matrix excludes rejected nodes in all path modes");
 var rejectedShortcut = new MatrixConnection(Guid.NewGuid(), matrixA, matrixC, "hypothesis", "rejected");
 MatrixExportNode[] exportNodes = [new(matrixA, "A", "domain", "fact", "accepted", "source A"), new(matrixB, "B", "domain", "fact", "accepted", "source B")];
-MatrixExportEdge[] exportEdges = [new(matrixEdges[0].Id, matrixA, matrixB, "related", "fact", "accepted", 4)];
+MatrixExportEdge[] exportEdges = [new(matrixEdges[0].Id, matrixA, matrixB, "related", "fact", "accepted", 4, "Source describes the relation", "Independent review completed")];
 using (var exportedMatrix = JsonDocument.Parse(MatrixPathExport.Create(matrixD, exportNodes, exportEdges, true, DateTimeOffset.UtcNow)))
 {
     Check(exportedMatrix.RootElement.GetProperty("pathSha256").GetString()?.Length == 64 &&
@@ -2184,6 +2184,7 @@ using (var exportedMatrix = JsonDocument.Parse(MatrixPathExport.Create(matrixD, 
 }
 var matrixExport = MatrixPathExport.Create(matrixD, exportNodes, exportEdges, true, DateTimeOffset.UtcNow);
 Check(MatrixPathExport.Verify(matrixExport, matrixD, exportNodes, exportEdges, true) &&
+      !MatrixPathExport.Verify(matrixExport.Replace("Independent review completed", "Changed review"), matrixD, exportNodes, exportEdges, true) &&
       !MatrixPathExport.Verify(matrixExport.Replace("source A", "changed source"), matrixD, exportNodes, exportEdges, true) &&
       !MatrixPathExport.Verify(matrixExport, matrixA, exportNodes, exportEdges, true) &&
       !MatrixPathExport.Verify(matrixExport, matrixD, exportNodes, exportEdges, false),
