@@ -1686,6 +1686,12 @@ Check(responseMetadata is { Kind: "HTTP response", Value: "404" } &&
       PcapApplicationHeaderAnalyzer.AnalyzeTcpPayload(80, 50000, "HTTP/1.1 999 Invalid\r\n"u8) is null &&
       PcapApplicationHeaderAnalyzer.AnalyzeTcpPayload(80, 50000, "HTTP/1.1 200"u8) is null,
     "SPECTRE extracts only valid HTTP response status codes without headers or bodies");
+Check(PcapApplicationHeaderAnalyzer.AnalyzeTcpPayload(50000, 80, "GET / HTTP/1.1\r\nHost: example.com:8080\r\n\r\n"u8) is not null &&
+      PcapApplicationHeaderAnalyzer.AnalyzeTcpPayload(50000, 80, "GET / HTTP/1.1\r\nHost: [2001:db8::1]:80\r\n\r\n"u8) is not null &&
+      PcapApplicationHeaderAnalyzer.AnalyzeTcpPayload(50000, 80, "GET / HTTP/1.1\r\nHost: example.com:99999\r\n\r\n"u8) is null &&
+      PcapApplicationHeaderAnalyzer.AnalyzeTcpPayload(50000, 80, "GET / HTTP/1.1\r\nHost: a..example\r\n\r\n"u8) is null &&
+      PcapApplicationHeaderAnalyzer.AnalyzeTcpPayload(50000, 80, "GET / HTTP/1.1\r\nHost: a:80:90\r\n\r\n"u8) is null,
+    "HTTP host metadata validates DNS labels, ports and bracketed IPv6");
 var httpMetadata = PcapApplicationHeaderAnalyzer.Analyze(httpFrame, 1);
 Check(PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nHost: a.example\r\nHost: b.example\r\n\r\n"), 80), 1) is null &&
       PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nHost: a.example\r\n folded\r\n\r\n"), 80), 1) is null &&

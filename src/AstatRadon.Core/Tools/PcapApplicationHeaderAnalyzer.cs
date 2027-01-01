@@ -204,7 +204,7 @@ public static class PcapApplicationHeaderAnalyzer
             {
                 if (host is not null) return null;
                 host = Encoding.ASCII.GetString(line[5..]).Trim();
-                if (!IsValidHost(host)) return null;
+                if (!IsValidHost(host, allowPort: true)) return null;
             }
             offset += lineEnd + 2;
         }
@@ -255,7 +255,7 @@ public static class PcapApplicationHeaderAnalyzer
                 var hostLength = BinaryPrimitives.ReadUInt16BigEndian(extension.Slice(3, 2));
                 if (hostLength == 0 || hostLength != length - 5) return null;
                 var host = Encoding.ASCII.GetString(extension.Slice(5, hostLength));
-                if (!IsValidHost(host)) return null;
+                if (!IsValidHost(host, allowPort: false)) return null;
                 serverName = host.ToLowerInvariant();
             }
             offset += length;
@@ -275,8 +275,31 @@ public static class PcapApplicationHeaderAnalyzer
         return -1;
     }
 
-    private static bool IsValidHost(string value) => value.Length is > 0 and <= 253 &&
-        value.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or ':') && value[0] != '.' && value[^1] != '.';
+    private static bool IsValidHost(string value, bool allowPort)
+    {
+        if (value.Length is < 1 or > 259) return false;
+        if (allowPort && value[0] == '[')
+        {
+            var end = value.IndexOf(']');
+            if (end < 2 || !System.Net.IPAddress.TryParse(value[1..end], out var address) ||
+                address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6) return false;
+            return end == value.Length - 1 || value[end + 1] == ':' && ValidPort(value[(end + 2)..]);
+        }
+        var colon = value.IndexOf(':');
+        if (colon >= 0)
+        {
+            if (!allowPort || !ValidPort(value[(colon + 1)..])) return false;
+            value = value[..colon];
+        }
+        if (value.Length is < 1 or > 253) return false;
+        foreach (var label in value.Split('.'))
+            if (label.Length is < 1 or > 63 || label[0] == '-' || label[^1] == '-' ||
+                !label.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')) return false;
+        return true;
+    }
+
+    private static bool ValidPort(string port) => port.Length is >= 1 and <= 5 &&
+        port.All(char.IsAsciiDigit) && ushort.TryParse(port, out var number) && number != 0;
     private static bool IsHostHeader(ReadOnlySpan<byte> prefix) => prefix.Length == 5 &&
         (prefix[0] is (byte)'H' or (byte)'h') && (prefix[1] is (byte)'O' or (byte)'o') &&
         (prefix[2] is (byte)'S' or (byte)'s') && (prefix[3] is (byte)'T' or (byte)'t') && prefix[4] == (byte)':';
