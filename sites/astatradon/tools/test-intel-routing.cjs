@@ -45,16 +45,16 @@ assert.match(accountClient, /LookupBlackOperationsScopedRipeIpAsync[\s\S]{0,300}
   'Desktop scoped RIPEstat must keep the IP out of the request URL');
 assert.match(accountClient, /LookupBlackOperationsScopedCertificatesAsync[\s\S]{0,300}HttpMethod\.Post, path, JsonContent\.Create\(new \{ domain \}\)/,
   'Desktop scoped CT must keep the domain out of the request URL');
-assert.match(api, /MapPost\("\/black-ops\/operations\/\{operationId:guid\}\/ioc\/threatfox"[\s\S]{0,1800}Contains\(ioc,StringComparer\.OrdinalIgnoreCase\)/,
+assert.match(api, /MapPost\("\/black-ops\/operations\/\{operationId:guid\}\/ioc\/threatfox"[\s\S]{0,1800}BlackOperationsScope\.Contains\(authorizedScope, ioc(?:, caseSensitive: !isHash)?\)/,
   'operation-scoped ThreatFox must require exact scope membership before querying the provider');
 assert.match(accountClient, /LookupBlackOperationsThreatFoxAsync[\s\S]{0,300}HttpMethod\.Post, path, JsonContent\.Create\(new \{ ioc, confirmedExternalLookup = true \}\)/,
   'Desktop scoped ThreatFox must keep the IOC out of the request URL and carry explicit external-query confirmation');
 assert.ok(api.includes("'scoped_ioc_lookup'"), 'successful scoped IOC lookups must be recorded in operation audit history');
-assert.match(api, /MapPost\("\/black-ops\/operations\/\{operationId:guid\}\/ioc\/urlhaus"[\s\S]{0,2200}Contains\(ioc,StringComparer\.OrdinalIgnoreCase\)/,
+assert.match(api, /MapPost\("\/black-ops\/operations\/\{operationId:guid\}\/ioc\/urlhaus"[\s\S]{0,2200}BlackOperationsScope\.Contains\(authorizedScope, ioc(?:, caseSensitive: !isHash)?\)/,
   'operation-scoped URLhaus must require exact scope membership before querying the provider');
 assert.match(accountClient, /LookupBlackOperationsUrlhausAsync[\s\S]{0,320}HttpMethod\.Post, path, JsonContent\.Create\(new \{ ioc, confirmedExternalLookup = true \}\)/,
   'Desktop scoped URLhaus must keep IOC values out of the request URL and carry consent');
-assert.match(api, /authorizedScope\.Split\(\[',',';','\\n','\\r'\][\s\S]{0,180}Contains\(domain,StringComparer\.OrdinalIgnoreCase\)/,
+assert.match(api, /BlackOperationsScope\.Contains\(authorizedScope, domain\)/,
   'scoped certificate lookup must require an exact declared scope entry');
 assert.ok(api.includes("'scoped_certificate_transparency_lookup'"),
   'successful scoped certificate lookups must be recorded in operation audit history');
