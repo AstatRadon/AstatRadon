@@ -9787,6 +9787,9 @@ try {
                         var factsOnly = new CheckBox { Content = "Только принятые факты", IsChecked = true };
                         var pathOutput = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) };
                         string? pathExport = null;
+                        MatrixExportNode[] exportNodes = [];
+                        MatrixExportEdge[] exportEdges = [];
+                        bool exportStrict = true;
                         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pathStart, "Начальный узел пути");
                         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pathEnd, "Конечный узел пути");
                         Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(pathOutput, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
@@ -9806,16 +9809,19 @@ try {
                             var pathNodeIds = path.Select(e => e.To).Prepend(start).ToArray();
                             var nodeLookup = entities.ToDictionary(EntityId);
                             var linkLookup = links.ToDictionary(EntityId);
-                            pathExport = MatrixPathExport.Create(operation.Id, pathNodeIds.Select(id =>
+                            exportNodes = pathNodeIds.Select(id =>
                             {
                                 var node = nodeLookup[id];
                                 return new MatrixExportNode(id, EntityText(node, "label"), EntityText(node, "kind"), EntityText(node, "classification"), EntityText(node, "reviewStatus"), EntityText(node, "sourceReference"));
-                            }).ToArray(), path.Select(edge =>
+                            }).ToArray();
+                            exportEdges = path.Select(edge =>
                             {
                                 var link = linkLookup[edge.Id];
                                 var confidence = link.TryGetProperty("confidence", out var value) && value.TryGetInt32(out var score) ? score : 0;
                                 return new MatrixExportEdge(edge.Id, edge.From, edge.To, EntityText(link, "relation"), edge.Classification, edge.ReviewStatus, confidence);
-                            }).ToArray(), strict, DateTimeOffset.UtcNow);
+                            }).ToArray();
+                            exportStrict = strict;
+                            pathExport = MatrixPathExport.Create(operation.Id, exportNodes, exportEdges, strict, DateTimeOffset.UtcNow);
                             pathOutput.Text = path.Count == 0 ? labels[start] : string.Join("\n", path.Select(e => $"{labels[e.From]} → {labels[e.To]}"));
                             if (path.Any(e => !nodePositions.ContainsKey(e.From) || !nodePositions.ContainsKey(e.To)))
                                 pathOutput.Text += "\nЧасть пути находится за пределами отображаемых 60 узлов.";
@@ -9837,6 +9843,10 @@ try {
                                 var destination = await picker.PickSaveFileAsync();
                                 if (destination is null) return;
                                 await FileIO.WriteTextAsync(destination, pathExport);
+                                using var stream = await destination.OpenStreamForReadAsync();
+                                var saved = await BoundedJsonReader.ReadAsync(stream, maximumBytes: 16_000_000);
+                                if (!MatrixPathExport.Verify(saved, operation.Id, exportNodes, exportEdges, exportStrict))
+                                { pathOutput.Text += "\nПроверка сохранённого пути не пройдена."; return; }
                                 pathOutput.Text += "\nПуть сохранён локально. SHA-256 относится к данным пути; экспорт содержит источники узлов.";
                             }
                             catch (Exception ex) { pathOutput.Text += "\nОшибка экспорта: " + Explain(ex); }

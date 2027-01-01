@@ -2182,6 +2182,12 @@ using (var exportedMatrix = JsonDocument.Parse(MatrixPathExport.Create(matrixD, 
           exportedMatrix.RootElement.GetProperty("nodes").GetArrayLength() == 2,
         "Target Matrix exports attributed path data with SHA-256");
 }
+var matrixExport = MatrixPathExport.Create(matrixD, exportNodes, exportEdges, true, DateTimeOffset.UtcNow);
+Check(MatrixPathExport.Verify(matrixExport, matrixD, exportNodes, exportEdges, true) &&
+      !MatrixPathExport.Verify(matrixExport.Replace("source A", "changed source"), matrixD, exportNodes, exportEdges, true) &&
+      !MatrixPathExport.Verify(matrixExport, matrixA, exportNodes, exportEdges, true) &&
+      !MatrixPathExport.Verify(matrixExport, matrixD, exportNodes, exportEdges, false),
+    "Target Matrix verifies saved paths against original operation and source data");
 bool invalidMatrixExportRejected = false;
 try { MatrixPathExport.Create(matrixD, exportNodes, [exportEdges[0] with { To = matrixC }], true, DateTimeOffset.UtcNow); }
 catch (ArgumentException) { invalidMatrixExportRejected = true; }

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace AstatRadon.Core.Tools;
 
@@ -11,6 +12,26 @@ public sealed record MatrixExportEdge(Guid Id, Guid From, Guid To, string Relati
 
 public static class MatrixPathExport
 {
+    public static bool Verify(string json, Guid operation, IReadOnlyList<MatrixExportNode> nodes,
+        IReadOnlyList<MatrixExportEdge> edges, bool reviewedFactsOnly)
+    {
+        if (json is null || Encoding.UTF8.GetByteCount(json) > 16_000_000) return false;
+        try
+        {
+            using var document = JsonDocument.Parse(json, new() { MaxDepth = 16 });
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !Diagnostics.UniqueJsonFields.AreUnique(root) ||
+                !root.TryGetProperty("exportedAt", out var time) || time.ValueKind != JsonValueKind.String ||
+                !time.TryGetDateTimeOffset(out var stamp) || stamp == default || stamp.Offset != TimeSpan.Zero)
+                return false;
+            return JsonNode.DeepEquals(JsonNode.Parse(json), JsonNode.Parse(Create(operation, nodes, edges, reviewedFactsOnly, stamp)));
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     public static string Create(Guid operation, IReadOnlyList<MatrixExportNode> nodes,
         IReadOnlyList<MatrixExportEdge> edges, bool reviewedFactsOnly, DateTimeOffset exportedAt)
     {
