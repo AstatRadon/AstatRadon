@@ -29,7 +29,7 @@ public sealed record ImageMetadataReport(int SchemaVersion, string Format, long 
         var hash = Convert.ToHexString(SHA256.HashData(bytes));
         if (bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
         {
-            var png = PngStructureInspector.Inspect(bytes);
+            var png = PngStructureInspector.Inspect(bytes, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             return new(1, "PNG", bytes.Length, hash, png.Width, png.Height, png.CrcErrors,
                 png.MetadataChunks.ToArray(), png.StructureWarnings.ToArray(), "")

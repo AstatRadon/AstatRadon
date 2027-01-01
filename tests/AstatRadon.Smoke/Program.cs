@@ -1746,6 +1746,18 @@ Check(mainWindowSource.Contains("GetBlackOperationsMessagesAsync(operation.Id, r
     "BLACK OPS tactical communications are operation-scoped and use a separately assigned capability");
 var frameJpeg = new byte[] { 0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, 240, 1, 64, 1, 1, 0x11, 0, 0xff, 0xd9 };
 var pngFixture = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=");
+using (var cancelledPng = new CancellationTokenSource())
+{
+    cancelledPng.Cancel();
+    bool cancelled = false;
+    try { PngStructureInspector.Inspect(pngFixture, cancelledPng.Token); }
+    catch (OperationCanceledException) { cancelled = true; }
+    Check(cancelled, "PNG inspection respects cancellation");
+    cancelled = false;
+    try { ImageMetadataReport.Inspect("image.png", pngFixture, cancelledPng.Token); }
+    catch (OperationCanceledException) { cancelled = true; }
+    Check(cancelled, "Image metadata inspection respects cancellation");
+}
 var pngStructure = PngStructureInspector.Inspect(pngFixture);
 Check(pngStructure.Width == 1 && pngStructure.Height == 1 && pngStructure.HasEnd, "PNG structure reads dimensions and end marker");
 Check(pngStructure.StructureWarnings.Count == 0, "Valid PNG has no structural warnings");

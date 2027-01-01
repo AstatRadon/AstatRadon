@@ -23,8 +23,9 @@ public static class PngStructureInspector
         return value;
     }).ToArray();
 
-    public static PngStructure Inspect(ReadOnlySpan<byte> bytes)
+    public static PngStructure Inspect(ReadOnlySpan<byte> bytes, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (bytes.Length < 8 || !bytes[..8].SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
             throw new ArgumentException("Ожидается PNG.");
         int position = 8, count = 0, errors = 0, width = 0, height = 0;
@@ -36,6 +37,7 @@ public static class PngStructureInspector
         var keywords = new List<PngTextKeyword>();
         while (position < bytes.Length)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (++count > 10000 || bytes.Length - position < 12)
                 throw new InvalidDataException("Слишком много или обрезанные блоки PNG.");
             uint length = BinaryPrimitives.ReadUInt32BigEndian(bytes.Slice(position, 4));
@@ -83,8 +85,12 @@ public static class PngStructureInspector
             if ((typeBytes[0] & 32) == 0 && type is not ("IHDR" or "PLTE" or "IDAT" or "IEND"))
                 warnings.Add("Неизвестный критический блок: " + type);
             uint crc = uint.MaxValue;
-            foreach (byte b in bytes.Slice(position + 4, size + 4))
-                crc = CrcTable[(crc ^ b) & 255] ^ (crc >> 8);
+            var crcBytes = bytes.Slice(position + 4, size + 4);
+            for (int i = 0; i < crcBytes.Length; i++)
+            {
+                if ((i & 0x3fff) == 0) cancellationToken.ThrowIfCancellationRequested();
+                crc = CrcTable[(crc ^ crcBytes[i]) & 255] ^ (crc >> 8);
+            }
             bool crcValid = ~crc == BinaryPrimitives.ReadUInt32BigEndian(bytes.Slice(position + 8 + size, 4));
             if (!crcValid) errors++;
             if (type is "tEXt" or "zTXt" or "iTXt" or "eXIf" or "tIME")
