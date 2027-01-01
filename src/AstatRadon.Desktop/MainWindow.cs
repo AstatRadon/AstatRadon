@@ -3492,8 +3492,7 @@ public sealed class MainWindow : Window
             if (latestImageReport is not { } report) { status.Text = "Сначала проанализируйте изображение."; return; }
             var events = ImageExifTimeline.Create(report);
             if (events.Length == 0) { status.Text = "Нет корректных EXIF-дат с явным смещением времени."; return; }
-            var dialog = new ContentDialog
-            {
+            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark,
                 Title = "Экспорт событий EXIF?",
                 Content = new TextBlock { Text = string.Join("\n", events.Select(e => $"{e.EventTime:O} · {e.Summary}")) + "\nДаты требуют проверки. В файл войдёт SHA-256 изображения.", TextWrapping = TextWrapping.Wrap },
                 PrimaryButtonText = "Экспорт", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot
@@ -3772,7 +3771,7 @@ public sealed class MainWindow : Window
                 var panel = new StackPanel { Spacing = 10, MaxWidth = 520 };
                 panel.Children.Add(new TextBlock { Text = "На сервер будут переданы формат, размер, SHA-256, размеры изображения и число предупреждений. EXIF, текстовые ключи, имя и сам файл исключены.", TextWrapping = TextWrapping.Wrap });
                 panel.Children.Add(picker);
-                var dialog = new ContentDialog { Title = "Отправить сводку изображения?", Content = panel, PrimaryButtonText = "Отправить", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
+                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark,  Title = "Отправить сводку изображения?", Content = panel, PrimaryButtonText = "Отправить", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Close, XamlRoot = Content.XamlRoot };
                 if (await dialog.ShowAsync() != ContentDialogResult.Primary || (picker.SelectedItem as ComboBoxItem)?.Tag is not Guid id) return;
                 var summary = $"Local image inspection. Format: {report.Format}; bytes: {report.Bytes}; dimensions: {report.Width} x {report.Height}; SHA-256: {report.Sha256}; structural warnings: {report.Warnings.Length}. Metadata observation only. Original file and private metadata were not uploaded.";
                 await account.SubmitBlackOperationsMaterialAsync(id, new BlackOperationsMaterialCreateRequest(
