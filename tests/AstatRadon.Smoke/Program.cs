@@ -19,6 +19,15 @@ using System.Text.Json.Nodes;
 using System.IO.Compression;
 using System.Xml.Linq;
 
+var professionalTools = ProfessionalToolCatalog.Tools;
+Check(professionalTools.Count == 12 &&
+      professionalTools.Select(t => t.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 12 &&
+      professionalTools.All(t => Uri.TryCreate(t.Source, UriKind.Absolute, out var uri) && uri.Scheme == "https" &&
+          !string.IsNullOrWhiteSpace(t.Integration) && !string.IsNullOrWhiteSpace(t.LicenseReview)),
+    "Professional tool catalog has unique names, HTTPS sources and review information");
+Check(professionalTools.Single(t => t.Name == "TShark").Integration.Contains("Импорт") &&
+      professionalTools.Single(t => t.Name == "YARA").Integration.Contains("4.6.0"),
+    "Professional tool catalog distinguishes import from bundled scanner");
 var chefDecode = CyberChefRecipeInterop.Import("""[{"op":"From Base64","args":["A-Za-z0-9+/=",false,true]}]""");
 Check(chefDecode.Steps.Single() == "base64.decode" &&
       CyberChefRecipeInterop.Import(CyberChefRecipeInterop.Export(chefDecode)).Steps.Single() == "base64.decode",
