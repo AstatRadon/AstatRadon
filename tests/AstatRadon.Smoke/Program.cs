@@ -2999,6 +2999,9 @@ Check(keywordReport.TextKeywords.Single().Keyword == null && !keywordReport.Text
 var validKeywordPng = pngFixture[..^12].Concat(new byte[] { 0,0,0,2,116,69,88,116,65,0,0,0,0,0 }).Concat(pngFixture[^12..]).ToArray();
 var validKeyword = PngStructureInspector.Inspect(validKeywordPng).TextKeywords.Single();
 Check(validKeyword.Valid && validKeyword.Keyword == "A", "PNG reads text keyword without decompressing content");
+var exportedImage = ImageMetadataReport.Inspect("sample.png", pngFixture).ExportJson();
+Check(ImageMetadataReport.VerifyJson(exportedImage, pngFixture), "Image report matches the original image");
+Check(!ImageMetadataReport.VerifyJson(exportedImage.Replace("PNG", "JPEG"), pngFixture), "Image report rejects modified fields");
 var imageReport = ImageMetadataReport.Inspect("sample.png", pngFixture);
 using (var imageJson = JsonDocument.Parse(imageReport.ExportJson()))
 {

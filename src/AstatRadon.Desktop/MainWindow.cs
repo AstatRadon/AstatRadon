@@ -3278,6 +3278,32 @@ public sealed class MainWindow : Window
             if (file is null) return;
             await FileIO.WriteTextAsync(file, output.Text); status.Text = "Результат сохранён локально.";
         }));
+        resultActions.Children.Add(Button("Проверить метаданные…", async () =>
+        {
+            try
+            {
+                var reportPicker = new FileOpenPicker();
+                reportPicker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(reportPicker, WindowNative.GetWindowHandle(this));
+                var reportFile = await reportPicker.PickSingleFileAsync();
+                if (reportFile is null) return;
+                var imagePicker = new FileOpenPicker();
+                foreach (var ext in new[] { ".jpg", ".jpeg", ".png" }) imagePicker.FileTypeFilter.Add(ext);
+                InitializeWithWindow.Initialize(imagePicker, WindowNative.GetWindowHandle(this));
+                var imageFile = await imagePicker.PickSingleFileAsync();
+                if (imageFile is null) return;
+                var reportBytes = await ReadLocalFileBoundedAsync(reportFile.Path, 1_000_000, CancellationToken.None);
+                var imageBytes = await ReadLocalFileBoundedAsync(imageFile.Path, ImageMetadataReport.MaximumBytes, CancellationToken.None);
+                try
+                {
+                    var json = new UTF8Encoding(false, true).GetString(reportBytes).TrimStart('\uFEFF');
+                    bool matches = ImageMetadataReport.VerifyJson(json, imageBytes);
+                    status.Text = matches ? "Отчёт совпадает с повторным анализом изображения." : "Отчёт отличается от повторного анализа.";
+                }
+                finally { CryptographicOperations.ZeroMemory(reportBytes); CryptographicOperations.ZeroMemory(imageBytes); }
+            }
+            catch (Exception ex) { status.Text = "Проверка отчёта не выполнена: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Экспорт метаданных…", async () =>
         {
             if (latestImageReport is not { } report) { status.Text = "Сначала проанализируйте изображение."; return; }
