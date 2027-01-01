@@ -6443,8 +6443,21 @@ try {
                         Text = IncidentResponsePlan.Summarize(plan.Incident, plan.Options, plan.Decision) +
                             "\nЦелостность и соответствие отчёта проверены. Авторство не удостоверено. Текущий план не изменён.",
                         TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
-                    CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
-                await dialog.ShowAsync();
+                    PrimaryButtonText = "Экспортировать план", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+                {
+                    var save = new FileSavePicker { SuggestedFileName = "astat-nemesis-verified-plan" };
+                    save.FileTypeChoices.Add("JSON", [".json"]);
+                    InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                    var destination = await save.PickSaveFileAsync();
+                    if (destination is null) return;
+                    await FileIO.WriteTextAsync(destination, IncidentResponsePlan.Export(plan));
+                    using var savedPlan = await destination.OpenStreamForReadAsync();
+                    var checkedPlan = await IncidentResponsePlan.ImportAsync(savedPlan);
+                    if (IncidentResponsePlan.Export(checkedPlan) != IncidentResponsePlan.Export(plan))
+                        throw new IOException("Сохранённый план отличается от проверенного.");
+                    status.Text = "План экспортирован. При загрузке потребуется новое подтверждение.";
+                }
             }
             catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
             { status.Text = "Пакет не прошёл проверку: " + ex.Message; }

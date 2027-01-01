@@ -4076,3 +4076,7 @@ Canonical plan exports use LF. Legacy report verification uses the original veri
 ## NEMESIS saved package verification
 
 Desktop reopens saved handoff packages, verifies their integrity and compares the recovered plan with the exported plan.
+
+## NEMESIS verified plan export
+
+Desktop can export a verified handoff plan to a local JSON file and reread it for comparison. Loading still clears manual approvals.
