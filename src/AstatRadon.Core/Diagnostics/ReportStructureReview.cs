@@ -14,13 +14,18 @@ public static class ReportStructureReview
         var sections = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         string? active = null;
         char fence = '\0';
+        int fenceLength = 0;
         foreach (var raw in content.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
         {
             var line = raw.Trim();
-            if (line.StartsWith("```", StringComparison.Ordinal) || line.StartsWith("~~~", StringComparison.Ordinal))
+            int markerLength = 0;
+            if (line.Length > 0 && line[0] is '`' or '~')
+                while (markerLength < line.Length && line[markerLength] == line[0]) markerLength++;
+            if (markerLength >= 3)
             {
-                if (fence == '\0') fence = line[0];
-                else if (fence == line[0]) fence = '\0';
+                if (fence == '\0') { fence = line[0]; fenceLength = markerLength; }
+                else if (fence == line[0] && markerLength >= fenceLength && line[markerLength..].Trim().Length == 0)
+                    fence = '\0';
                 continue;
             }
             if (fence != '\0') continue;

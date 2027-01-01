@@ -5443,6 +5443,9 @@ var reviewEvents = new[] {
     new ImportedTimelineEvent(DateTimeOffset.UnixEpoch.AddHours(2), "B", "source 3") };
 var timelineReview = ForensicTimelineReview.Analyze(reviewEvents, TimeSpan.FromHours(1));
 var structureReview = ReportStructureReview.Inspect("## Краткое резюме\nТекст\n## Выводы аналитика\n## Методика и ограничения\n```\n## Материалы и источники\n```");
+Check(!ReportStructureReview.Inspect("## Краткое резюме\n````\n```\nскрытый текст\n````")[0].HasContent &&
+      ReportStructureReview.Inspect("## Краткое резюме\n```\nпример\n```\nТекст")[0].HasContent,
+    "Report structure ignores content inside longer code fences");
 Check(!ReportStructureReview.Inspect("## Краткое резюме\n####Заголовок")[0].HasContent,
     "Nested headings do not count as report section content");
 Check(!ReportStructureReview.Inspect("## Краткое резюме\n###Подзаголовок")[0].HasContent,
