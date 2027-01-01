@@ -2131,6 +2131,14 @@ END
         $originalFinalHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($reportContentTwo)))
         Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$($reportContentTwo.Replace("'","''"))',sha256='$originalFinalHash' WHERE operation='$operationId' AND version=2;"
     }
+    Invoke-Sql "UPDATE astatradon.black_ops_operation_materials SET review_status='rejected' WHERE id='$materialId';"
+    try {
+        $unreviewedFinal=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'closed' 'Verify final material acceptance before closure')
+        Assert-Status $unreviewedFinal 409 'Closure rejects a final report citing rejected material'
+        if(($unreviewedFinal.Content|ConvertFrom-Json).error -ne 'black_ops_final_material_review_required'){throw 'Unexpected final material review denial.'}
+    } finally {
+        Invoke-Sql "UPDATE astatradon.black_ops_operation_materials SET review_status='accepted' WHERE id='$materialId';"
+    }
     $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
     $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'closed' 'Complete the integration transition')
     Assert-Status $closedStatus 200 'BLACK OPS lead can close an active operation'

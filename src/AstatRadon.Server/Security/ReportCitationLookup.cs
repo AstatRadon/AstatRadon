@@ -4,6 +4,27 @@ namespace AstatRadon.Server.Security;
 
 public static class ReportCitationLookup
 {
+    // Final reports may cite materials only after independent acceptance.
+    public static async Task<bool> CitedMaterialsAcceptedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        Guid operationId, IReadOnlyList<string> references, CancellationToken ct)
+    {
+        var ids = references.Where(r => r.StartsWith("MATERIAL|", StringComparison.Ordinal))
+            .Select(r => Guid.Parse(r[9..])).Distinct().ToArray();
+        if (ids.Length == 0) return true;
+        await using var command = new NpgsqlCommand("""
+            SELECT id FROM astatradon.black_ops_operation_materials
+            WHERE operation=$1 AND id=ANY($2) AND review_status='accepted'
+            AND reviewed_by IS NOT NULL AND reviewed_by<>submitted_by
+            FOR SHARE
+            """, connection, transaction);
+        command.Parameters.AddWithValue(operationId);
+        command.Parameters.AddWithValue(ids);
+        int count = 0;
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) count++;
+        return count == ids.Length;
+    }
+
     // Resolve only within the locked operation, using the caller's transaction.
     public static async Task<bool> AllExistAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid operationId, IReadOnlyList<string> references, CancellationToken ct)

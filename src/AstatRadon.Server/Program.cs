@@ -5670,6 +5670,8 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
                 return Results.StatusCode(403);
             if (!await ReportCitationLookup.AllExistAsync(connection, transaction, operationId, finalReferences, ct))
                 return Results.Conflict(new { error = "black_ops_report_reference_check_failed" });
+            if (!await ReportCitationLookup.CitedMaterialsAcceptedAsync(connection, transaction, operationId, finalReferences, ct))
+                return Results.Conflict(new { error = "black_ops_final_material_review_required" });
         }
     }
     if(currentStatus is ("draft" or "paused") && nextStatus=="active"){
