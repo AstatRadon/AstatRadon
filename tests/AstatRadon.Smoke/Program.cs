@@ -330,6 +330,11 @@ Check(identical.Removed.Count == 0 && identical.Added.Count == 0, "Report compar
 var appended = ReportVersionComparison.Compare("a", "a\nb");
 Check(appended.FirstChangedLine == 2 && appended.Removed.Count == 0 && appended.Added.Single() == "b", "Report comparison detects appended lines");
 
+Check(ReportVersionComparison.OnlyLineEndingsChanged("a\r\nb", "a\nb") &&
+      ReportVersionComparison.OnlyLineEndingsChanged("a\u2028b", "a\nb") &&
+      !ReportVersionComparison.OnlyLineEndingsChanged("a\nb", "a\nb") &&
+      !ReportVersionComparison.OnlyLineEndingsChanged("a\r\nb", "a\nc"),
+    "Report comparison distinguishes separator-only changes from content changes");
 var separated = ReportVersionComparison.CompareChanges("a\nb\nc\nd", "A\nb\nc\nD");
 Check(!separated.UsedSingleRangeFallback && separated.Changes.Count == 2 &&
     separated.Changes[1].BeforeLine == 4 && separated.Changes[1].Added.Single() == "D",

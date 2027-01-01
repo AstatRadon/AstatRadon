@@ -8105,7 +8105,7 @@ try {
                                     new[] { $"Строки {change.BeforeLine} → {change.AfterLine}" }
                                     .Concat(change.Removed.Select(l => "− " + l))
                                     .Concat(change.Added.Select(l => "+ " + l))).ToArray();
-                                diffText.Text = lines.Length == 0 ? "Изменений нет." :
+                                diffText.Text = lines.Length == 0 ? (AstatRadon.Core.Diagnostics.ReportVersionComparison.OnlyLineEndingsChanged(before, after) ? "Изменились окончания строк. SHA-256 версий различается." : "Изменений нет.") :
                                     "Серверное сравнение проверено локально.\n" +
                                     (diff.UsedSingleRangeFallback ? "Большой отчёт · показан общий изменённый диапазон.\n" : "") +
                                     string.Join("\n", lines.Take(200)) +

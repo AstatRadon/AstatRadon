@@ -7,6 +7,18 @@ public static class ReportVersionComparison
     public sealed record Change(int BeforeLine, int AfterLine, IReadOnlyList<string> Removed, IReadOnlyList<string> Added);
     public sealed record Comparison(bool UsedSingleRangeFallback, IReadOnlyList<Change> Changes);
 
+    // Line comparison normalizes separators. Preserve visibility of byte-level changes.
+    public static bool OnlyLineEndingsChanged(string before, string after)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        if (before.Length > 250000 || after.Length > 250000)
+            throw new ArgumentException("Отчёт превышает допустимый размер.");
+        static string Normalize(string value) => value.Replace("\r\n", "\n").Replace('\r', '\n')
+            .Replace('\u0085', '\n').Replace('\u2028', '\n').Replace('\u2029', '\n');
+        return !string.Equals(before, after, StringComparison.Ordinal) &&
+            string.Equals(Normalize(before), Normalize(after), StringComparison.Ordinal);
+    }
     // Bound the LCS table to one million cells. Large reports use the linear range comparison.
     public static Comparison CompareChanges(string before, string after)
     {
