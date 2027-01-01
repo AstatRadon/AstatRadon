@@ -272,7 +272,17 @@ public sealed class ShadowMonitorWorker(IServiceProvider services, IHttpClientFa
             FOR SHARE OF s,o,m,a,x,r,f
             """,connection,tx);
         command.Parameters.AddWithValue(id); command.Parameters.AddWithValue(lease);
-        return await command.ExecuteScalarAsync(ct) is Guid;
+        if (await command.ExecuteScalarAsync(ct) is not Guid) return false;
+        // A moderation row may be inserted while the account lock is being acquired.
+        // Recheck after obtaining the locks, using a fresh READ COMMITTED snapshot.
+        await using var eligibility = new NpgsqlCommand("""
+            SELECT NOT EXISTS (
+                SELECT 1 FROM astatradon.moderation_state b
+                JOIN astatradon.black_ops_shadow_schedules s ON s.actor=b.account
+                WHERE s.id=$1 AND (b.blocked OR b.suspended_until>now()))
+            """, connection, tx);
+        eligibility.Parameters.AddWithValue(id);
+        return await eligibility.ExecuteScalarAsync(ct) is true;
     }
 
     private static async Task FinishAsync(NpgsqlDataSource db,Guid id,Guid lease,DateTimeOffset expires,int interval,int failures,bool stop,CancellationToken ct)
