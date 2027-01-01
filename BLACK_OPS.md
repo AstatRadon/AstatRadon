@@ -157,3 +157,5 @@ tshark -n -r capture.pcapng -T fields -E separator=/t -E quote=n -E occurrence=f
 ```
 
 В Desktop откройте Arsenal → File Analysis → Импорт полей TShark. Поддерживаются UTF-8 без заголовка, до 16 МБ и 100 000 строк. Происхождение файла не удостоверяется.
+
+Импорт TShark принимает UTF-8 с BOM и без него, отклоняет некорректную кодировку. Desktop показывает SHA-256 исходного TSV.

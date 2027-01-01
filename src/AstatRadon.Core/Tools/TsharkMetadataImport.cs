@@ -14,6 +14,15 @@ public static class TsharkMetadataImport
     public sealed record Summary(int Rows, int InvalidRows, IReadOnlyDictionary<string, int> Protocols,
         DateTimeOffset? FirstUtc, DateTimeOffset? LastUtc);
 
+    public static Summary AnalyzeUtf8(byte[] bytes, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        if (bytes.Length > MaxBytes) throw new InvalidDataException("Экспорт TShark превышает 16 МБ.");
+        var text = new UTF8Encoding(false, true).GetString(bytes);
+        if (text.StartsWith('\uFEFF')) text = text[1..];
+        return Analyze(text, cancellationToken);
+    }
+
     // Expected columns: frame.time_epoch, ip.src, ip.dst, ipv6.src, ipv6.dst, _ws.col.Protocol.
     // Empty address columns are permitted for non-IP frames. No payload is retained.
     public static Summary Analyze(string text, CancellationToken cancellationToken = default)

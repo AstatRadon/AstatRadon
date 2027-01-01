@@ -4364,8 +4364,9 @@ public sealed class MainWindow : Window
                 try
                 {
                     var bytes = await ReadLocalFileBoundedAsync(file.Path, TsharkMetadataImport.MaxBytes, CancellationToken.None);
-                    var summary = TsharkMetadataImport.Analyze(new System.Text.UTF8Encoding(false, true).GetString(bytes));
-                    output.Text = $"Экспорт TShark · локальная сводка\nСтрок: {summary.Rows}, некорректных: {summary.InvalidRows}\nПервый UTC: {summary.FirstUtc:O}\nПоследний UTC: {summary.LastUtc:O}\n" +
+                    var summary = TsharkMetadataImport.AnalyzeUtf8(bytes);
+                    var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+                    output.Text = $"Экспорт TShark · локальная сводка\nSHA-256 TSV: {hash}\nСтрок: {summary.Rows}, некорректных: {summary.InvalidRows}\nПервый UTC: {summary.FirstUtc:O}\nПоследний UTC: {summary.LastUtc:O}\n" +
                         string.Join("\n", summary.Protocols.OrderByDescending(pair => pair.Value).Select(pair => $"{pair.Key}: {pair.Value}")) +
                         "\nПроисхождение экспорта не подтверждено. Пакеты не перехватывались.";
                     status.Text = "Экспорт TShark прочитан локально.";
