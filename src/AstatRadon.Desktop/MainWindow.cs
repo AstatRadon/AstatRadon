@@ -9887,8 +9887,27 @@ try {
                         {
                             var fromInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "От сущности", MinWidth = 220 };
                             var toInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "К сущности", MinWidth = 220 };
-                            foreach (var entity in entities) { var option = new ComboBoxItem { Content = EntityText(entity, "label"), Tag = EntityId(entity) }; fromInput.Items.Add(option); toInput.Items.Add(new ComboBoxItem { Content = option.Content, Tag = option.Tag }); }
+                            var linkNodeSearch = new TextBox { Header = "Поиск сущностей для связи", PlaceholderText = "Название или тип", MaxLength = 100, RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text) };
+                            void PopulateLinkNodes(string query)
+                            {
+                                var fromId = (fromInput.SelectedItem as ComboBoxItem)?.Tag as Guid?;
+                                var toId = (toInput.SelectedItem as ComboBoxItem)?.Tag as Guid?;
+                                fromInput.Items.Clear(); toInput.Items.Clear();
+                                foreach (var entity in entities.Where(e => string.IsNullOrWhiteSpace(query) || EntityText(e, "label").Contains(query, StringComparison.OrdinalIgnoreCase) || EntityText(e, "kind").Contains(query, StringComparison.OrdinalIgnoreCase)).Take(200).Concat(entities.Where(e => EntityId(e) == fromId || EntityId(e) == toId)).DistinctBy(EntityId))
+                                {
+                                    var id = EntityId(entity);
+                                    var label = $"{EntityText(entity, "label")} · {EntityText(entity, "kind")} · {id.ToString()[..8]}";
+                                    var fromOption = new ComboBoxItem { Content = label, Tag = id };
+                                    var toOption = new ComboBoxItem { Content = label, Tag = id };
+                                    fromInput.Items.Add(fromOption); toInput.Items.Add(toOption);
+                                    if (id == fromId) fromInput.SelectedItem = fromOption;
+                                    if (id == toId) toInput.SelectedItem = toOption;
+                                }
+                            }
+                            PopulateLinkNodes("");
                             fromInput.SelectedIndex = 0; toInput.SelectedIndex = 1;
+                            linkNodeSearch.TextChanged += (_, _) => PopulateLinkNodes(linkNodeSearch.Text.Trim());
+                            row.Children.Add(linkNodeSearch);
                             var relationInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Тип связи", MaxLength = 120 };
                             var explanationInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Обоснование", MaxLength = 1000 };
                             var linkClassInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Классификация связи", MinWidth = 160 };
