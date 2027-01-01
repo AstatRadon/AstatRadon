@@ -1769,6 +1769,11 @@ Check(timelineClassic.TrafficTimeline.Sum(x => x.Packets) == 2 && timelineNg.Tra
       timelineFiltered.TrafficTimeline.Count == 0 && timelineLimit.Truncated && timelineLimit.Snapshot().Count == PcapTrafficTimeline.MaximumBuckets,
       "Capture timelines count filtered packets and bound distinct UTC minutes");
 var pcapNgFixture = BuildPcapNg(ethernetUdpFrame);
+var interfaceFlood = pcapNgFixture[..28].Concat(Enumerable.Repeat(pcapNgFixture[28..48], PcapNgMetadataAnalyzer.MaximumInterfacesPerSection + 1).SelectMany(x => x)).ToArray();
+bool interfaceFloodRejected = false;
+try { _ = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(interfaceFlood)); }
+catch (InvalidDataException ex) when (ex.Message.Contains("интерфейсов", StringComparison.Ordinal)) { interfaceFloodRejected = true; }
+Check(interfaceFloodRejected, "PCAP-NG bounds interface descriptions per section");
 var pcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(pcapNgFixture));
 var dnsPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(dnsFrame)));
 var udpFilteredPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(ethernetUdpFrame)), filter: new PcapPacketFilter("UDP"));

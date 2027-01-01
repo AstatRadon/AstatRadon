@@ -10,6 +10,7 @@ public static class PcapNgMetadataAnalyzer
     private const int MaximumBlockBytes = 2 * 1024 * 1024;
     private const int PrefixBytes = 1024 * 1024;
     private const int MaximumUniqueEndpoints = 20_000;
+    public const int MaximumInterfacesPerSection = 4096;
     private const uint SectionHeader = 0x0A0D0D0A;
 
     private sealed record Interface(uint LinkType, uint SnapLength, ulong TimestampDenominator, long TimestampOffsetSeconds);
@@ -85,6 +86,8 @@ public static class PcapNgMetadataAnalyzer
 
             if (blockType == 1) // Interface Description Block
             {
+                if (interfaces.Count >= MaximumInterfacesPerSection)
+                    throw new InvalidDataException("Число интерфейсов в секции PCAP-NG превышает допустимый предел.");
                 if (bodyData.Length < 8) throw new InvalidDataException("Interface block PCAP-NG обрезан.");
                 var linkType = ReadU16(bodyData[..2], littleEndian);
                 var snapLength = ReadU32(bodyData[4..8], littleEndian);
