@@ -9760,17 +9760,37 @@ try {
                         row.Children.Add(relatedLinks);
                         var pathStart = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Начальный узел", MinWidth = 250 };
                         var pathEnd = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Конечный узел", MinWidth = 250 };
-                        foreach (var node in entities)
+                        var nodeSearch = new TextBox { Header = "Поиск узлов пути", PlaceholderText = "Название или тип", MaxLength = 100,
+                            RequestedTheme = ElementTheme.Dark, Foreground = Brush(UiTokens.Text), Background = Brush(UiTokens.Canvas) };
+                        void PopulatePathChoices(string query)
                         {
-                            pathStart.Items.Add(new ComboBoxItem { Content = EntityText(node, "label"), Tag = EntityId(node) });
-                            pathEnd.Items.Add(new ComboBoxItem { Content = EntityText(node, "label"), Tag = EntityId(node) });
+                            var startId = (pathStart.SelectedItem as ComboBoxItem)?.Tag as Guid?;
+                            var endId = (pathEnd.SelectedItem as ComboBoxItem)?.Tag as Guid?;
+                            pathStart.Items.Clear(); pathEnd.Items.Clear();
+                            foreach (var node in entities.Where(e => string.IsNullOrWhiteSpace(query) ||
+                                EntityText(e, "label").Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                                EntityText(e, "kind").Contains(query, StringComparison.OrdinalIgnoreCase)).Take(200)
+                                .Concat(entities.Where(e => EntityId(e) == startId || EntityId(e) == endId)).DistinctBy(EntityId))
+                            {
+                                var id = EntityId(node);
+                                var label = $"{EntityText(node, "label")} · {EntityText(node, "kind")} · {id.ToString()[..8]}";
+                                pathStart.Items.Add(new ComboBoxItem { Content = label, Tag = id });
+                                pathEnd.Items.Add(new ComboBoxItem { Content = label, Tag = id });
+                            }
+                            foreach (ComboBoxItem item in pathStart.Items)
+                                if (item.Tag is Guid id && id == startId) { pathStart.SelectedItem = item; break; }
+                            foreach (ComboBoxItem item in pathEnd.Items)
+                                if (item.Tag is Guid id && id == endId) { pathEnd.SelectedItem = item; break; }
                         }
+                        PopulatePathChoices("");
+                        nodeSearch.TextChanged += (_, _) => PopulatePathChoices(nodeSearch.Text.Trim());
                         var factsOnly = new CheckBox { Content = "Только принятые факты", IsChecked = true };
                         var pathOutput = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) };
                         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pathStart, "Начальный узел пути");
                         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pathEnd, "Конечный узел пути");
                         Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(pathOutput, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-                        row.Children.Add(pathStart); row.Children.Add(pathEnd); row.Children.Add(factsOnly);
+                        row.Children.Add(nodeSearch); row.Children.Add(pathStart); row.Children.Add(pathEnd); row.Children.Add(factsOnly);
+                        if (entities.Length > 200) row.Children.Add(new TextBlock { Text = "Поиск показывает до 200 совпадений. Уточните название или тип узла.", TextWrapping = TextWrapping.Wrap });
                         row.Children.Add(Button("Найти направленный путь", () =>
                         {
                             if (pathStart.SelectedItem is not ComboBoxItem { Tag: Guid start } || pathEnd.SelectedItem is not ComboBoxItem { Tag: Guid end })
