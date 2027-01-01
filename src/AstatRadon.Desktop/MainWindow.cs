@@ -7804,7 +7804,25 @@ try {
                     {
                         try
                         {
-                            var items = await account.GetBlackOperationsMaterialsAsync(operation.Id);
+                            var items = new List<JsonElement>();
+                            DateTime? beforeTime = null;
+                            Guid? beforeId = null;
+                            var seen = new HashSet<Guid>();
+                            bool complete = false;
+                            while (items.Count < 5000)
+                            {
+                                var page = await account.GetBlackOperationsMaterialPageAsync(operation.Id, beforeTime, beforeId);
+                                if (page.Count > 200 || page.Any(item => !item.TryGetProperty("id", out var id) ||
+                                    !id.TryGetGuid(out var key) || key == Guid.Empty || !seen.Add(key)))
+                                    throw new InvalidDataException("Список материалов изменился. Повторите загрузку.");
+                                items.AddRange(page);
+                                if (page.Count < 200) { complete = true; break; }
+                                var last = page[^1];
+                                if (!last.TryGetProperty("submittedAt", out var time) || !time.TryGetDateTime(out var date))
+                                    throw new InvalidDataException("Сервер не передал время материала.");
+                                beforeTime = date;
+                                beforeId = last.GetProperty("id").GetGuid();
+                            }
                             materialPicker.Items.Clear();
                             foreach (var item in items)
                             {
@@ -7813,7 +7831,8 @@ try {
                                 var title = item.TryGetProperty("title", out var name) ? name.GetString() : null;
                                 materialPicker.Items.Add(new ComboBoxItem { Content = title ?? key.ToString(), Tag = key });
                             }
-                            status.Text = $"Доступных принятых материалов: {materialPicker.Items.Count}.";
+                            status.Text = $"Доступных принятых материалов: {materialPicker.Items.Count}." +
+                                (complete ? "" : " Достигнут предел загрузки 5000 записей.");
                         }
                         catch (Exception ex) { status.Text = "Не удалось загрузить материалы: " + Explain(ex); }
                     });
