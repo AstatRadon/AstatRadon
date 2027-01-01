@@ -1,0 +1,46 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace AstatRadon.Core.Tools;
+
+public sealed record ImageMetadataReport(int SchemaVersion, string Format, long Bytes,
+    string Sha256, int? Width, int? Height, int? CrcErrors,
+    string[] MetadataBlocks, string[] Warnings, string Summary)
+{
+    public byte? BitDepth { get; init; }
+    public byte? ColorType { get; init; }
+    public int? ChunkCount { get; init; }
+    public bool? HasEnd { get; init; }
+    public int? TrailingBytes { get; init; }
+    public PngMetadataChunk[] MetadataLocations { get; init; } = [];
+
+    public const int MaximumBytes = 20 * 1024 * 1024;
+
+    public static ImageMetadataReport Inspect(string name, byte[] bytes, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (bytes.Length == 0 || bytes.Length > MaximumBytes)
+            throw new InvalidDataException("Image exceeds the supported size.");
+        var hash = Convert.ToHexString(SHA256.HashData(bytes));
+        if (bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
+        {
+            var png = PngStructureInspector.Inspect(bytes);
+            cancellationToken.ThrowIfCancellationRequested();
+            return new(1, "PNG", bytes.Length, hash, png.Width, png.Height, png.CrcErrors,
+                png.MetadataChunks.ToArray(), png.StructureWarnings.ToArray(), "")
+            {
+                BitDepth = png.BitDepth, ColorType = png.ColorType, ChunkCount = png.ChunkCount,
+                HasEnd = png.HasEnd, TrailingBytes = png.TrailingBytes,
+                MetadataLocations = png.MetadataLocations.ToArray()
+            };
+        }
+        var dimensions = JpegExifInspector.ReadFrameDimensions(bytes);
+        var summary = JpegExifInspector.InspectJpegExif("изображение", bytes);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new(1, "JPEG", bytes.Length, hash, dimensions?.Width, dimensions?.Height, null,
+            [], [], summary);
+    }
+
+    public string ExportJson() => JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
+}

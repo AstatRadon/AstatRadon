@@ -2993,6 +2993,18 @@ Check(pngStructure.Width == 1 && pngStructure.Height == 1 && pngStructure.HasEnd
 Check(pngStructure.StructureWarnings.Count == 0, "Valid PNG has no structural warnings");
 var pngWithMetadata = pngFixture[..^12].Concat(new byte[] { 0, 0, 0, 1, 116, 69, 88, 116, 65, 0, 0, 0, 0 }).Concat(pngFixture[^12..]).ToArray();
 var metadataLocation = PngStructureInspector.Inspect(pngWithMetadata).MetadataLocations.Single();
+var imageReport = ImageMetadataReport.Inspect("sample.png", pngFixture);
+using (var imageJson = JsonDocument.Parse(imageReport.ExportJson()))
+{
+    Check(imageJson.RootElement.GetProperty("Format").GetString() == "PNG" &&
+          imageReport.Sha256 == Convert.ToHexString(SHA256.HashData(pngFixture)) &&
+          imageReport.Width == pngStructure.Width, "Image metadata JSON binds dimensions and digest");
+}
+bool cancelledImageRejected = false;
+try { ImageMetadataReport.Inspect("sample.png", pngFixture, new CancellationToken(true)); }
+catch (OperationCanceledException) { cancelledImageRejected = true; }
+Check(cancelledImageRejected, "Image metadata inspection observes cancellation");
+
 Check(metadataLocation.Type == "tEXt" && metadataLocation.Offset == pngFixture.Length - 12 &&
       metadataLocation.DataLength == 1 && !metadataLocation.CrcValid, "PNG reports metadata offsets and CRC status");
 var invalidColorPng = (byte[])pngFixture.Clone();

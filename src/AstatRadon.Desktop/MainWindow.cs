@@ -4714,15 +4714,11 @@ public sealed class MainWindow : Window
                         var data = await ReadLocalFileBoundedAsync(file.Path, 20L * 1024 * 1024, runToken);
                         try
                         {
-                            if (data.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
-                            {
-                                var png = PngStructureInspector.Inspect(data);
-                                var locations = string.Join("\n", png.MetadataLocations.Select(chunk =>
-                                    $"{chunk.Type} · смещение 0x{chunk.Offset:X} · {chunk.DataLength} байт · CRC {(chunk.CrcValid ? "OK" : "ошибка")}"));
-                                output.Text = $"SHA-256: {Convert.ToHexString(SHA256.HashData(data))}\nPNG: {png.Width} × {png.Height}\nГлубина: {png.BitDepth} · тип цвета: {png.ColorType}\nБлоков: {png.ChunkCount} · ошибок CRC: {png.CrcErrors}\nМетаданные: {string.Join(", ", png.MetadataChunks)}\n{locations}\nIEND: {png.HasEnd} · байт после IEND: {png.TrailingBytes}\nСтруктурные предупреждения: {string.Join("; ", png.StructureWarnings)}\nСодержимое метаданных не извлекается.";
-                            }
-                            else
-                                output.Text = $"SHA-256: {Convert.ToHexString(SHA256.HashData(data))}\n{JpegExifInspector.InspectJpegExif(file.Name, data)}";
+                            var report = ImageMetadataReport.Inspect(file.Name, data, runToken);
+                            output.Text = report.Format == "PNG"
+                                ? $"SHA-256: {report.Sha256}\nPNG: {report.Width} × {report.Height}\nОшибок CRC: {report.CrcErrors} · глубина {report.BitDepth} · цвет {report.ColorType}\nБлоков: {report.ChunkCount} · IEND: {report.HasEnd} · дополнительных байт: {report.TrailingBytes}\nМетаданные: {string.Join(", ", report.MetadataBlocks)}\n{string.Join("\n", report.MetadataLocations.Select(chunk => $"{chunk.Type} · 0x{chunk.Offset:X} · {chunk.DataLength} B · CRC {chunk.CrcValid}"))}\nПредупреждения: {string.Join("; ", report.Warnings)}"
+                                : $"SHA-256: {report.Sha256}\n{report.Summary}";
+                            latestStructuredResult = ToolExecutionResult.FromResult(entry.Item2, data.Length, report.ExportJson(), runStartedAt);
                         }
                         finally { CryptographicOperations.ZeroMemory(data); }
                     }

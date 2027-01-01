@@ -4130,3 +4130,7 @@ Workflow creation also retries an HTTP client timeout once with the same request
 Workflow creation retries gateway 502/503/504 responses once using the same request ID. Added a simulated gateway regression. Infrastructure release build passed.
 
 NEMESIS package stream verification now rejects invalid UTF-8 consistently and checks cancellation before verification. Added regression cases. Core release build passed.
+
+## ASTAT BLACK OPS — экспорт метаданных изображений
+
+Arsenal формирует структурированный JSON для локального анализа JPEG и PNG. Отчёт содержит SHA-256, размеры и сведения о структуре PNG. Исходный файл и его имя не включаются в JSON. Выбранные поля EXIF могут содержать личные сведения. Внешний ExifTool не интегрирован.
