@@ -5535,7 +5535,7 @@ finally
     try { _ = usage.AssessBackupSet([usageExport.RootElement, usageExport.RootElement]); }
     catch (InvalidDataException) { duplicateBackupRejected = true; }
     Check(duplicateBackupRejected, "Black Vault rejects duplicate backup inventory exports");
-    var duplicateFieldJson = usage.Export(DateTimeOffset.UnixEpoch).Replace('"format":', '"format":"astatradon-black-vault-key-usage-v1","format":');
+    var duplicateFieldJson = usage.Export(DateTimeOffset.UnixEpoch).Replace("\"format\":", "\"format\":\"astatradon-black-vault-key-usage-v1\",\"format\":");
     using var duplicateFieldInventory = JsonDocument.Parse(duplicateFieldJson);
     bool duplicateFieldRejected = false;
     try { _ = usage.AssessBackupSet([duplicateFieldInventory.RootElement]); }
