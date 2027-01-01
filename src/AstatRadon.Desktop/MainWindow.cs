@@ -1584,15 +1584,20 @@ public sealed class MainWindow : Window
                 if (gapText is null) return;
                 if (!int.TryParse(gapText, out var gapMinutes) || gapMinutes is < 1 or > 10080)
                 { status.Text = "Введите целое число минут от 1 до 10080."; return; }
-                var report = ForensicTimelineReviewExport.Create(events.Select(x => new ImportedTimelineEvent(
-                    x.Time, x.Note.Title.Split(" · ", 3, StringSplitOptions.TrimEntries)[2], x.Note.Content, x.Note.UpdatedAt)),
-                    TimeSpan.FromMinutes(gapMinutes), DateTimeOffset.UtcNow);
+                var reviewEvents = events.Select(x => new ImportedTimelineEvent(
+                    x.Time, x.Note.Title.Split(" · ", 3, StringSplitOptions.TrimEntries)[2], x.Note.Content, x.Note.UpdatedAt)).ToArray();
+                var gap = TimeSpan.FromMinutes(gapMinutes);
+                var report = ForensicTimelineReviewExport.Create(reviewEvents, gap, DateTimeOffset.UtcNow);
                 var picker = new FileSavePicker { SuggestedFileName = "astat-timeline-review" };
                 picker.FileTypeChoices.Add("JSON файл", [".json"]);
                 InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                 var destination = await picker.PickSaveFileAsync();
                 if (destination is null) return;
                 await FileIO.WriteTextAsync(destination, report);
+                using var source = await destination.OpenStreamForReadAsync();
+                var saved = await BoundedJsonReader.ReadAsync(source, maximumBytes: 4_000_000);
+                if (!ForensicTimelineReviewExport.Verify(saved, reviewEvents, gap))
+                { status.Text = "Проверка сохранённой сводки не пройдена."; return; }
                 status.Text = "Проверка сохранена без текста заметок. Хеш относится к сериализованной шкале.";
             }
             catch (Exception ex) { status.Text = "Не удалось экспортировать проверку: " + Explain(ex); }

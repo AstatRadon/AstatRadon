@@ -1103,6 +1103,11 @@ Check(timelineReview.DuplicateCount == 1 && timelineReview.Conflicts.Count == 1 
       timelineReview.Conflicts[0].Variants == 2 && timelineReview.Gaps.Single().Duration == TimeSpan.FromHours(2),
     "Forensic timeline identifies duplicate entries, conflicting sources and gaps");
 var reviewExport = ForensicTimelineReviewExport.Create(reviewEvents, TimeSpan.FromHours(1), DateTimeOffset.UnixEpoch);
+Check(ForensicTimelineReviewExport.Verify(reviewExport, reviewEvents, TimeSpan.FromHours(1)) &&
+      !ForensicTimelineReviewExport.Verify(reviewExport, reviewEvents, TimeSpan.FromHours(3)) &&
+      !ForensicTimelineReviewExport.Verify(reviewExport.Replace("astatradon-timeline-review-v1", "modified"), reviewEvents, TimeSpan.FromHours(1)),
+    "Timeline review verifies exported findings against source events and gap");
+
 using (var reviewJson = JsonDocument.Parse(reviewExport))
     Check(reviewJson.RootElement.GetProperty("DuplicateCount").GetInt32() == 1 &&
           reviewJson.RootElement.GetProperty("conflicts").GetArrayLength() == 1 &&

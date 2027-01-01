@@ -6,6 +6,25 @@ namespace AstatRadon.Core.Tools;
 
 public static class ForensicTimelineReviewExport
 {
+    public static bool Verify(string json, IEnumerable<ImportedTimelineEvent> events, TimeSpan minimumGap)
+    {
+        if (json is null || Encoding.UTF8.GetByteCount(json) > 4_000_000) return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(json, new() { MaxDepth = 16 });
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(root) ||
+                !root.TryGetProperty("exportedAtUtc", out var time) || time.ValueKind != JsonValueKind.String ||
+                !time.TryGetDateTimeOffset(out var stamp) || stamp == default || stamp.Offset != TimeSpan.Zero)
+                return false;
+            var expected = System.Text.Json.Nodes.JsonNode.Parse(Create(events, minimumGap, stamp));
+            return System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(json), expected);
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
     /// <summary>Exports aggregate review findings bound to a serialized timeline, without note contents.</summary>
     public static string Create(IEnumerable<ImportedTimelineEvent> events, TimeSpan minimumGap, DateTimeOffset exportedAt)
     {
