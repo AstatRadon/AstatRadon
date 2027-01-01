@@ -4174,27 +4174,36 @@ public sealed class MainWindow : Window
         reviewButton.Click += async (_, _) =>
         {
             var entries = new StackPanel { Spacing = 12 };
-            foreach (var tool in ProfessionalToolCatalog.Tools)
+            var search = new TextBox { PlaceholderText = "Поиск инструмента или лицензии" };
+            var count = new TextBlock();
+            var content = new StackPanel { Spacing = 10 };
+            void RenderCatalog()
             {
-                var entry = new StackPanel { Spacing = 3 };
-                entry.Children.Add(new TextBlock { Text = tool.Name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-                entry.Children.Add(new TextBlock
+                entries.Children.Clear();
+                var query = search.Text.Trim();
+                var matches = ProfessionalToolCatalog.Tools.Where(tool =>
+                    query.Length == 0 || $"{tool.Name} {tool.Integration} {tool.LicenseReview}"
+                        .Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+                count.Text = $"Инструментов: {matches.Length} из {ProfessionalToolCatalog.Tools.Count}";
+                foreach (var tool in matches)
                 {
-                    Text = $"{tool.Integration}\n{tool.LicenseReview}",
-                    TextWrapping = TextWrapping.Wrap
-                });
-                entry.Children.Add(new HyperlinkButton
-                {
-                    Content = "Официальный источник",
-                    NavigateUri = new Uri(tool.Source)
-                });
-                entries.Children.Add(entry);
+                    var entry = new StackPanel { Spacing = 3 };
+                    entry.Children.Add(new TextBlock { Text = tool.Name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+                    entry.Children.Add(new TextBlock { Text = $"{tool.Integration}\n{tool.LicenseReview}", TextWrapping = TextWrapping.Wrap });
+                    entry.Children.Add(new HyperlinkButton { Content = "Официальный источник", NavigateUri = new Uri(tool.Source) });
+                    entries.Children.Add(entry);
+                }
             }
+            search.TextChanged += (_, _) => RenderCatalog();
+            RenderCatalog();
+            content.Children.Add(search);
+            content.Children.Add(count);
+            content.Children.Add(new ScrollViewer { Content = entries, MaxHeight = 420 });
             await new ContentDialog
             {
                 RequestedTheme = ElementTheme.Dark,
                 Title = "Каталог интеграций",
-                Content = new ScrollViewer { Content = entries, MaxHeight = 480 },
+                Content = content,
                 CloseButtonText = "Закрыть",
                 XamlRoot = Content.XamlRoot
             }.ShowAsync();
