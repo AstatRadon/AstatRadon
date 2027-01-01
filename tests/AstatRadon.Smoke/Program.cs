@@ -618,6 +618,16 @@ using (var bounded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{}")))
     Check(await BoundedJsonReader.ReadAsync(bounded) == "{}", "Bounded JSON reads UTF-8");
 using (var bom = new MemoryStream(new byte[] { 0xef, 0xbb, 0xbf, 0x7b, 0x7d }))
     Check(await BoundedJsonReader.ReadAsync(bom) == "{}", "Bounded JSON accepts UTF-8 BOM");
+using (var customLimit = new MemoryStream(new byte[2]))
+{
+    try { _ = await BoundedJsonReader.ReadAsync(customLimit, maximumBytes: 1); throw new Exception("Custom limit ignored"); }
+    catch (InvalidDataException) { }
+}
+using (var larger = new MemoryStream(new byte[BoundedJsonReader.MaximumExportBytes + 1]))
+    Check((await BoundedJsonReader.ReadAsync(larger, maximumBytes: 300000)).Length == BoundedJsonReader.MaximumExportBytes + 1,
+        "Bounded JSON respects a larger explicitly selected limit");
+try { _ = await BoundedJsonReader.ReadAsync(Stream.Null, maximumBytes: 4_000_001); throw new Exception("Unbounded read accepted"); }
+catch (ArgumentOutOfRangeException) { }
 using (var oversized = new MemoryStream(new byte[BoundedJsonReader.MaximumExportBytes + 1]))
 {
     try { _ = await BoundedJsonReader.ReadAsync(oversized); throw new Exception("Oversized JSON accepted"); }

@@ -8999,7 +8999,8 @@ try {
                             if (file is null) return;
                             if ((await file.GetBasicPropertiesAsync()).Size > 4_000_000)
                             { status.Text = "Отчёт слишком большой."; return; }
-                            var json = await FileIO.ReadTextAsync(file);
+                            using var source = await file.OpenStreamForReadAsync();
+                            var json = await BoundedJsonReader.ReadAsync(source, maximumBytes: 4_000_000);
                             status.Text = TacticalReviewReport.Verify(json)
                                 ? "Структура отчёта согласована. Подлинность источника не подтверждена."
                                 : "Отчёт повреждён, изменён или имеет неподдерживаемый формат.";

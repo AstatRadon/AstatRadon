@@ -6,18 +6,20 @@ public static class BoundedJsonReader
 {
     public const int MaximumExportBytes = 262144;
 
-    public static async Task<string> ReadAsync(Stream source, CancellationToken cancellation = default)
+    public static async Task<string> ReadAsync(Stream source, CancellationToken cancellation = default, int maximumBytes = MaximumExportBytes)
     {
         ArgumentNullException.ThrowIfNull(source);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumBytes);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumBytes, 4_000_000);
         using var buffer = new MemoryStream();
         var chunk = new byte[8192];
         while (true)
         {
             cancellation.ThrowIfCancellationRequested();
-            var allowed = (int)Math.Min(chunk.Length, MaximumExportBytes + 1L - buffer.Length);
+            var allowed = (int)Math.Min(chunk.Length, maximumBytes + 1L - buffer.Length);
             var count = await source.ReadAsync(chunk.AsMemory(0, allowed), cancellation);
             if (count == 0) break;
-            if (buffer.Length + count > MaximumExportBytes)
+            if (buffer.Length + count > maximumBytes)
                 throw new InvalidDataException("Недопустимый размер JSON.");
             await buffer.WriteAsync(chunk.AsMemory(0, count), cancellation);
         }
