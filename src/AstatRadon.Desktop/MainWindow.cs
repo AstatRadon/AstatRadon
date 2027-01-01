@@ -3369,6 +3369,30 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Проверка отчёта не выполнена: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("Хронология EXIF…", async () =>
+        {
+            if (latestImageReport is not { } report) { status.Text = "Сначала проанализируйте изображение."; return; }
+            var events = ImageExifTimeline.Create(report);
+            if (events.Length == 0) { status.Text = "Нет корректных EXIF-дат с явным смещением времени."; return; }
+            var dialog = new ContentDialog
+            {
+                Title = "Экспорт событий EXIF?",
+                Content = new TextBlock { Text = string.Join("\n", events.Select(e => $"{e.EventTime:O} · {e.Summary}")) + "\nДаты требуют проверки. В файл войдёт SHA-256 изображения.", TextWrapping = TextWrapping.Wrap },
+                PrimaryButtonText = "Экспорт", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot
+            };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            try
+            {
+                var picker = new FileSavePicker { SuggestedFileName = "astatradon-exif-timeline" };
+                picker.FileTypeChoices.Add("JSON", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return;
+                await FileIO.WriteTextAsync(file, ForensicTimelineImport.Export(events, DateTimeOffset.UtcNow));
+                status.Text = "Хронология сохранена. Её можно импортировать в локальную ленту событий.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось экспортировать хронологию: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Экспорт метаданных…", async () =>
         {
             if (latestImageReport is not { } report) { status.Text = "Сначала проанализируйте изображение."; return; }

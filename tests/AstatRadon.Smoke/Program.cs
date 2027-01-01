@@ -3092,6 +3092,13 @@ Check(exifTimes.Single(t => t.Tag == "9003").InstantUtc == new DateTimeOffset(20
 Check(exifTimes.Single(t => t.Tag == "0132").InstantUtc is null &&
       exifTimes.Single(t => t.Tag == "9004").Warning is not null,
     "EXIF timestamps never assume a timezone and flag invalid offsets");
+var timelineReport = new ImageMetadataReport(1, "JPEG", 10, new string('A', 64), null, null, null, [], [], "")
+{ ExifTimestamps = exifTimes };
+var imageEvents = ImageExifTimeline.Create(timelineReport);
+Check(imageEvents.Length == 1 && imageEvents[0].EventTime == exifTimes.Single(t => t.Tag == "9003").InstantUtc &&
+      imageEvents[0].Details.Contains(timelineReport.Sha256) &&
+      ForensicTimelineImport.Parse(System.Text.Encoding.UTF8.GetBytes(ForensicTimelineImport.Export(imageEvents, DateTimeOffset.UtcNow))).Count == 1,
+    "EXIF timeline exports only verified-offset timestamps with image provenance");
 var structuredExif = ImageMetadataReport.Inspect("private-name.jpg", exifJpeg);
 Check(structuredExif.ExifFields["A002"] == "1920" &&
       structuredExif.ExifFields["GPSPresent"] == "false" &&
