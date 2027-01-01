@@ -502,6 +502,8 @@ using (var reviewTimeline = System.Text.Json.JsonDocument.Parse("""[{"id":"00000
           ReportTransferMetadata.Parse(new string('x', 16385)) is null,
         "Report transfer metadata rejects malformed and oversized records");
 }
+Check(!ReportContentIntegrity.Verify(new string((char)0xD800, 1), reportHash) &&
+    !await ReportContentIntegrity.VerifyExportAsync(null!, reportHash), "Report integrity rejects invalid UTF-16 and missing streams");
 Check(ReportContentIntegrity.Verify(reportText, reportHash.ToLowerInvariant()) &&
     !ReportContentIntegrity.Verify(reportText + "!", reportHash) &&
     !ReportContentIntegrity.Verify(reportText, reportHash[..62]) &&

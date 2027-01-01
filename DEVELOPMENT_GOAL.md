@@ -4951,3 +4951,7 @@ Restore receipt matching rejects missing hashes, invalid sizes and nonnumeric by
 ## Operation report local export
 
 Desktop rereads locally exported operation reports and verifies their SHA-256 against the generated text.
+
+## Report integrity input validation
+
+Report hash verification rejects invalid Unicode and missing streams and observes cancellation before reads.
