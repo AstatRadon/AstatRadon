@@ -10991,14 +10991,8 @@ try {
                             var created = await account.CreateBlackOperationsTaskTemplateAsync(operation.Id, "division_handoff_v1");
                             var count = created.TryGetProperty("tasks", out var tasks) && tasks.ValueKind == JsonValueKind.Array ? tasks.GetArrayLength() : 0;
                             if (count != 7) throw new InvalidDataException("Сервер вернул неполную последовательность подразделений.");
-                            var returnedSteps = tasks.EnumerateArray().ToArray();
-                            for (var index = 0; index < returnedSteps.Length; index++)
-                            {
-                                if (!returnedSteps[index].TryGetProperty("requiresIndependentReview", out var review) ||
-                                    review.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
-                                    review.GetBoolean() != (index is 2 or 5 or 6))
-                                    throw new InvalidDataException("Сервер не подтвердил обязательные согласования REVIEW, RESPONSE и REPORT. Обновите список задач перед повторной попыткой.");
-                            }
+                            if (!WorkflowCreationReceipt.MatchesLinearTemplate(created, "division_handoff_v1", 7))
+                                throw new InvalidDataException("Сервер не подтвердил зависимости и согласования. Обновите список задач перед повторной попыткой.");
                             status.Text = "Созданы семь зависимых задач от разведки до отчёта. Решения и проверки выполняют ответственные участники.";
                             await LoadOperations();
                         }

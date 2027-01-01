@@ -46,6 +46,25 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        var firstStep = Guid.NewGuid();
+        var secondStep = Guid.NewGuid();
+        var receipt = JsonSerializer.SerializeToElement(new
+        {
+            templateId = "evidence_intake_v1",
+            tasks = new[]
+            {
+                new { id = firstStep, requiresIndependentReview = false, dependsOn = Array.Empty<Guid>() },
+                new { id = secondStep, requiresIndependentReview = true, dependsOn = new[] { firstStep } }
+            }
+        });
+        if (!AstatRadon.Core.Tools.WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "evidence_intake_v1", 2) ||
+            AstatRadon.Core.Tools.WorkflowCreationReceipt.MatchesLinearTemplate(receipt, "division_handoff_v1", 2))
+            throw new InvalidOperationException("Workflow receipt must bind template, dependencies and review flags.");
+        var brokenReceipt = System.Text.Json.Nodes.JsonNode.Parse(receipt.GetRawText())!;
+        brokenReceipt["tasks"]![1]!["dependsOn"]![0] = Guid.NewGuid().ToString();
+        using (var modifiedReceipt = JsonDocument.Parse(brokenReceipt.ToJsonString()))
+            if (AstatRadon.Core.Tools.WorkflowCreationReceipt.MatchesLinearTemplate(modifiedReceipt.RootElement, "evidence_intake_v1", 2))
+                throw new InvalidOperationException("A modified workflow dependency must be rejected.");
         var handoffReviews = Enumerable.Range(0, 7)
             .Where(i => AstatRadon.Core.Tools.WorkflowTemplateReview.Required("division_handoff_v1", i, 7)).ToArray();
         if (!handoffReviews.SequenceEqual(new[] { 2, 5, 6 }) ||
