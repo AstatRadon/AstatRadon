@@ -99,6 +99,17 @@ function Read-Sql([string]$Sql) {
         return [string]$result
     } finally { Remove-Item -LiteralPath $sqlFile -Force -ErrorAction SilentlyContinue }
 }
+function Add-FixtureTaskVersion([string]$Uri,[string]$Json) {
+    $match=[regex]::Match($Uri,'/tasks/([0-9a-fA-F-]{36})/(?:status|dependencies)')
+    if(!$match.Success){throw 'Task version fixture requires a task URI.'}
+    $task=$match.Groups[1].Value
+    $version=Read-Sql "SELECT replace(to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS.US'),' ','T') || 'Z' FROM astatradon.black_ops_operation_tasks WHERE id='$task'"
+    if(!$version){$version='2026-01-01T00:00:00Z'}
+    $body=ConvertFrom-Json -InputObject $Json -AsHashtable
+    $body['expectedUpdatedAt']=$version
+    return ConvertTo-Json -InputObject $body -Depth 20 -Compress
+}
+
 function New-OperationStatusBody([string]$Status,[string]$Reason,[string]$Version = '') {
     if (!$Version) {
         $Version=Read-Sql "SELECT replace(to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS.US'),' ','T') || 'Z' FROM astatradon.black_ops_operations WHERE id='$operationId'"
@@ -1485,7 +1496,7 @@ END $$;
     $crossOperationTaskDeadline=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$secondTaskId/due-date") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dueAt='2026-12-24T12:00:00Z';reason='Cross-operation task due date binding probe'}|ConvertTo-Json -Compress)
     Assert-Status $crossOperationTaskDeadline 403 'A task from another operation cannot have its deadline changed through an operation-member URL'
     if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE operation='$secondOperationId' AND id='$secondTaskId' AND assigned_to='$fixtureId' AND due_at IS NULL") -ne '1'){throw 'Cross-operation task assignee or due date probe changed the foreign task.'}
-    $crossOperationDependency=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dependsOn=$secondTaskId;reason='Cross-operation dependency binding probe'}|ConvertTo-Json -Compress)
+    $crossOperationDependency=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") ((@{dependsOn=$secondTaskId;reason='Cross-operation dependency binding probe'}|ConvertTo-Json -Compress)))
     Assert-Status $crossOperationDependency 400 'A task cannot depend on a task from another operation'
     if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND task='$taskId' AND depends_on='$secondTaskId'") -ne '0'){throw 'Cross-operation dependency probe created a dependency.'}
     Write-Output 'PASS cross-operation task identifiers cannot create prerequisite edges'
@@ -1576,29 +1587,29 @@ END
     $restoreFixture=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Restore fixture';description='Isolated task restoration test';priority=2;assignedTo=$outsiderFixtureId}|ConvertTo-Json -Compress)
     Assert-Status $restoreFixture 201 'Create restoration fixture'
     $restoreId=[string]($restoreFixture.Content|ConvertFrom-Json).id
-    $cancelFixture=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"cancelled","reason":"Cancel isolated fixture"}'
+    $cancelFixture=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") ('{"status":"cancelled","reason":"Cancel isolated fixture"}'))
     Assert-Status $cancelFixture 200 'Assigned member cancels ordinary task'
-    $restoreDenied=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"open","reason":"Attempt member restoration"}'
+    $restoreDenied=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") ('{"status":"open","reason":"Attempt member restoration"}'))
     Assert-Status $restoreDenied 403 'Only lead restores cancelled tasks'
-    $restored=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"open","reason":"Restore isolated fixture"}'
+    $restored=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") ('{"status":"open","reason":"Restore isolated fixture"}'))
     Assert-Status $restored 200 'Lead restores cancelled task'
     if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_status_changed' AND detail LIKE 'Task ${restoreId}: cancelled -> open:%'") -ne '1'){throw 'Task restoration audit missing.'}
-    $cleanupRestore=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"cancelled","reason":"Finish isolated restoration fixture"}'
+    $cleanupRestore=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$restoreId/status") ('{"status":"cancelled","reason":"Finish isolated restoration fixture"}'))
     Assert-Status $cleanupRestore 200 'Return restoration fixture to cancelled state'
-    $nonLeadDependency=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{dependsOn=$prerequisiteTaskId;reason='Member cannot change task sequencing'}|ConvertTo-Json -Compress)
+    $nonLeadDependency=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") ((@{dependsOn=$prerequisiteTaskId;reason='Member cannot change task sequencing'}|ConvertTo-Json -Compress)))
     Assert-Status $nonLeadDependency 403 'BLACK OPS task sequencing is lead-only'
-    $dependencyCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dependsOn=$prerequisiteTaskId;reason='Finish prerequisite review before verification'}|ConvertTo-Json -Compress)
+    $dependencyCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") ((@{dependsOn=$prerequisiteTaskId;reason='Finish prerequisite review before verification'}|ConvertTo-Json -Compress)))
     Assert-Status $dependencyCreated 201 'BLACK OPS lead can define a task prerequisite'
-    $duplicateDependency=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dependsOn=$prerequisiteTaskId;reason='Duplicate prerequisite probe'}|ConvertTo-Json -Compress)
+    $duplicateDependency=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") ((@{dependsOn=$prerequisiteTaskId;reason='Duplicate prerequisite probe'}|ConvertTo-Json -Compress)))
     Assert-Status $duplicateDependency 409 'BLACK OPS task sequencing rejects duplicate dependencies'
-    $cycleDependency=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$prerequisiteTaskId/dependencies") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dependsOn=$taskId;reason='This reverse edge would form a cycle'}|ConvertTo-Json -Compress)
+    $cycleDependency=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$prerequisiteTaskId/dependencies") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$prerequisiteTaskId/dependencies") ((@{dependsOn=$taskId;reason='This reverse edge would form a cycle'}|ConvertTo-Json -Compress)))
     Assert-Status $cycleDependency 409 'BLACK OPS task sequencing rejects dependency cycles'
-    $blockedTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status='in_progress';reason='Attempt before prerequisite completion'}|ConvertTo-Json -Compress)
+    $blockedTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$taskId/status") ((@{status='in_progress';reason='Attempt before prerequisite completion'}|ConvertTo-Json -Compress)))
     Assert-Status $blockedTaskStatus 409 'BLACK OPS task cannot start before its prerequisites are done'
     if(($blockedTaskStatus.Content|ConvertFrom-Json).error -ne 'black_ops_task_prerequisites_unresolved'){throw 'Task prerequisite denial returned the wrong conflict reason.'}
-    $prerequisiteCompleted=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$prerequisiteTaskId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='in_progress';reason='Begin the prerequisite review'}|ConvertTo-Json -Compress)
+    $prerequisiteCompleted=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$prerequisiteTaskId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$prerequisiteTaskId/status") ((@{status='in_progress';reason='Begin the prerequisite review'}|ConvertTo-Json -Compress)))
     Assert-Status $prerequisiteCompleted 200 'BLACK OPS lead can start the prerequisite task'
-    $prerequisiteCompleted=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$prerequisiteTaskId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='done';reason='Prerequisite review is complete'}|ConvertTo-Json -Compress)
+    $prerequisiteCompleted=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$prerequisiteTaskId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$prerequisiteTaskId/status") ((@{status='done';reason='Prerequisite review is complete'}|ConvertTo-Json -Compress)))
     Assert-Status $prerequisiteCompleted 200 'BLACK OPS lead can complete the prerequisite task'
     $listedTasks=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/tasks") -SkipCertificateCheck -Headers $outsiderHeaders)
     if(@($listedTasks|Where-Object{$_.id -eq $taskId -and @($_.dependsOn) -contains $prerequisiteTaskId}).Count -ne 1){throw 'Task listing did not include its prerequisite.'}
@@ -1629,23 +1640,23 @@ END
     if($customEdges -ne 3 -or $customReviews -ne 1 -or $customAudit -ne 6){throw 'Custom workflow did not persist protected edges, review and audit.'}
     foreach($customTask in $customTasks){
         if($customTask.id -eq $customTasks[1].id){continue}
-        $cleanup=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($customTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"cancelled","reason":"Resolve isolated custom workflow fixture"}'
+        $cleanup=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($customTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($customTask.id)/status") ('{"status":"cancelled","reason":"Resolve isolated custom workflow fixture"}'))
         Assert-Status $cleanup 200 'Resolve custom workflow fixture task'
     }
     $customReviewId=$customTasks[1].id
     $customAssignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$customReviewId/assignee") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$outsiderFixtureId;expectedUpdatedAt=(Get-FixtureTaskVersion $customReviewId);reason='Assign isolated custom independent review'}|ConvertTo-Json -Compress)
     Assert-Status $customAssignment 200 'Assign custom independent review'
-    $customCancel=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$customReviewId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"cancelled","reason":"Verify mandatory review restriction"}'
+    $customCancel=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$customReviewId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$customReviewId/status") ('{"status":"cancelled","reason":"Verify mandatory review restriction"}'))
     Assert-Status $customCancel 409 'Mandatory custom review cannot be cancelled'
     foreach($state in @('in_progress','done')){
         # The prerequisite was cancelled above. Reopen and complete it before starting review.
         if($state -eq 'in_progress'){
             foreach($sourceState in @('open','in_progress','done')){
-                $source=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($customTasks[0].id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status=$sourceState;reason='Complete custom workflow prerequisite fixture'}|ConvertTo-Json -Compress)
+                $source=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($customTasks[0].id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($customTasks[0].id)/status") ((@{status=$sourceState;reason='Complete custom workflow prerequisite fixture'}|ConvertTo-Json -Compress)))
                 Assert-Status $source 200 'Complete custom workflow prerequisite'
             }
         }
-        $review=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$customReviewId/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status=$state;reason='Complete custom independent review fixture';reviewDecision=$(if($state -eq 'done'){'approved'}else{$null})}|ConvertTo-Json -Compress)
+        $review=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$customReviewId/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$customReviewId/status") ((@{status=$state;reason='Complete custom independent review fixture';reviewDecision=$(if($state -eq 'done'){'approved'}else{$null})}|ConvertTo-Json -Compress)))
         Assert-Status $review 200 'Complete custom independent review'
     }
     $templateNonLead=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"templateId":"evidence_intake_v1"}'
@@ -1667,7 +1678,7 @@ END
             foreach ($state in @('in_progress','done')) {
                 $body = @{status=$state;reason='Complete isolated template fixture'}
                 if ($task.id -eq $review.id -and $state -eq 'done') { $body.reviewDecision='approved' }
-                $result = Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($task.id)/status") -Method Post -SkipCertificateCheck -Headers $headersForTask -ContentType 'application/json' -Body ($body|ConvertTo-Json -Compress)
+                $result = Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($task.id)/status") -Method Post -SkipCertificateCheck -Headers $headersForTask -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($task.id)/status") (($body|ConvertTo-Json -Compress)))
                 Assert-Status $result 200 'Complete template task with independent approval'
             }
         }
@@ -1774,15 +1785,15 @@ END
     if($leadReview.Count -ne 1 -or $leadReview[0].canUpdateStatus -or !$leadReview[0].canAssign){throw 'Lead capabilities must exclude independent review execution.'}
     $nemesisReviewFlag=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE id='$($nemesisTasks[3].id)' AND requires_independent_review")
     if($nemesisReviewFlag -ne 1){throw 'NEMESIS approval must require independent review.'}
-    $nemesisLeadStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Reject lead self approval fixture"}'
+    $nemesisLeadStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/status") ('{"status":"in_progress","reason":"Reject lead self approval fixture"}'))
     Assert-Status $nemesisLeadStart 403 'NEMESIS lead cannot start independent approval'
     foreach($nemesisTask in $nemesisTasks[0..2]){
         foreach($state in @('in_progress','done')){
-            $step=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status=$state;reason='Resolve isolated NEMESIS prerequisite fixture'}|ConvertTo-Json -Compress)
+            $step=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($nemesisTask.id)/status") ((@{status=$state;reason='Resolve isolated NEMESIS prerequisite fixture'}|ConvertTo-Json -Compress)))
             Assert-Status $step 200 'Resolve NEMESIS prerequisite'
         }
     }
-    $cancel=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"cancelled","reason":"Reject NEMESIS approval cancellation"}'
+    $cancel=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/status") ('{"status":"cancelled","reason":"Reject NEMESIS approval cancellation"}'))
     Assert-Status $cancel 409 'NEMESIS independent approval cannot be cancelled'
     $assignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/assignee") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$outsiderFixtureId;expectedUpdatedAt=(Get-FixtureTaskVersion $($nemesisTasks[3].id));reason='Assign independent NEMESIS fixture review'}|ConvertTo-Json -Compress)
     Assert-Status $assignment 200 'Assign NEMESIS independent reviewer'
@@ -1790,11 +1801,11 @@ END
     $reviewerTask=@($reviewerTasks|Where-Object {$_.id -eq $nemesisTasks[3].id})
     if($reviewerTask.Count -ne 1 -or !$reviewerTask[0].canUpdateStatus -or $reviewerTask[0].canAssign){throw 'Assigned reviewer capabilities are incorrect.'}
     foreach($state in @('in_progress','done')){
-        $review=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status=$state;reason='Independent NEMESIS fixture review';reviewDecision=$(if($state -eq 'done'){'approved'}else{$null})}|ConvertTo-Json -Compress)
+        $review=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[3].id)/status") ((@{status=$state;reason='Independent NEMESIS fixture review';reviewDecision=$(if($state -eq 'done'){'approved'}else{$null})}|ConvertTo-Json -Compress)))
         Assert-Status $review 200 'Independent NEMESIS reviewer approves'
     }
     foreach($state in @('in_progress','done')){
-        $final=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[4].id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status=$state;reason='Resolve isolated NEMESIS final fixture'}|ConvertTo-Json -Compress)
+        $final=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[4].id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($nemesisTasks[4].id)/status") ((@{status=$state;reason='Resolve isolated NEMESIS final fixture'}|ConvertTo-Json -Compress)))
         Assert-Status $final 200 'NEMESIS final task follows independent approval'
     }
     Write-Output 'PASS NEMESIS response template creates five scoped sequential tasks, four dependency edges, nine audit events, and requires human decisions'
@@ -1858,47 +1869,47 @@ END
     if($divisionEdgeCount -ne 6 -or $divisionAuditCount -ne 13){throw 'Division workflow must persist six dependencies and thirteen audit events.'}
     foreach($divisionTask in $divisionTasks[0..1]){
         foreach($state in @('in_progress','done')){
-            $stepResult=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status=$state;reason='Verify isolated division workflow prerequisites'}|ConvertTo-Json -Compress)
+            $stepResult=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/status") ((@{status=$state;reason='Verify isolated division workflow prerequisites'}|ConvertTo-Json -Compress)))
             Assert-Status $stepResult 200 'Lead can resolve initial division workflow steps'
         }
     }
-    $reviewDependencyRemoval=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[3].id)/dependencies/$($divisionTasks[2].id)/remove") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dependsOn=$divisionTasks[2].id;reason='Reject bypass of independent review fixture'}|ConvertTo-Json -Compress)
+    $reviewDependencyRemoval=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[3].id)/dependencies/$($divisionTasks[2].id)/remove") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[3].id)/dependencies/$($divisionTasks[2].id)/remove") ((@{dependsOn=$divisionTasks[2].id;reason='Reject bypass of independent review fixture'}|ConvertTo-Json -Compress)))
     Assert-Status $reviewDependencyRemoval 409 'Independent review prerequisite cannot be removed'
-    $intermediateRemoval=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[3].id)/dependencies/$($divisionTasks[2].id)/remove") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dependsOn=$divisionTasks[2].id;reason='Reject removal of protected template edge'}|ConvertTo-Json -Compress)
+    $intermediateRemoval=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[3].id)/dependencies/$($divisionTasks[2].id)/remove") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[3].id)/dependencies/$($divisionTasks[2].id)/remove") ((@{dependsOn=$divisionTasks[2].id;reason='Reject removal of protected template edge'}|ConvertTo-Json -Compress)))
     Assert-Status $intermediateRemoval 409 'Template dependency cannot be removed'
-    $laterRemoval=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[4].id)/dependencies/$($divisionTasks[3].id)/remove") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dependsOn=$divisionTasks[3].id;reason='Reject bypass through intermediate task'}|ConvertTo-Json -Compress)
+    $laterRemoval=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[4].id)/dependencies/$($divisionTasks[3].id)/remove") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[4].id)/dependencies/$($divisionTasks[3].id)/remove") ((@{dependsOn=$divisionTasks[3].id;reason='Reject bypass through intermediate task'}|ConvertTo-Json -Compress)))
     Assert-Status $laterRemoval 409 'Later template dependency cannot bypass review'
-    $reviewCancel=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"cancelled","reason":"Reject cancellation of mandatory review"}'
+    $reviewCancel=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") ('{"status":"cancelled","reason":"Reject cancellation of mandatory review"}'))
     Assert-Status $reviewCancel 409 'Mandatory independent review cannot be cancelled'
     $reviewLeadAssignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$otherFixtureId;expectedUpdatedAt=(Get-FixtureTaskVersion $($divisionTasks[2].id));reason='Reject lead assignment to independent review'}|ConvertTo-Json -Compress)
     Assert-Status $reviewLeadAssignment 400 'Independent review cannot be assigned to operation lead'
-    $leadReviewStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Reject lead starting independent review"}'
+    $leadReviewStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") ('{"status":"in_progress","reason":"Reject lead starting independent review"}'))
     Assert-Status $leadReviewStart 403 'Lead cannot start independent review'
     $reviewAssignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/assignee") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$outsiderFixtureId;expectedUpdatedAt=(Get-FixtureTaskVersion $($divisionTasks[2].id));reason='Assign independent review to analyst fixture'}|ConvertTo-Json -Compress)
     Assert-Status $reviewAssignment 200 'Independent review can be assigned to a nonlead member'
-    $reviewStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Start isolated independent review fixture"}'
+    $reviewStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") ('{"status":"in_progress","reason":"Start isolated independent review fixture"}'))
     Assert-Status $reviewStart 200 'Independent review can start after prerequisites'
     $inProgressReassign=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$null;expectedUpdatedAt=(Get-FixtureTaskVersion $($divisionTasks[2].id));reason='Reject changing reviewer during review'}|ConvertTo-Json -Compress)
     Assert-Status $inProgressReassign 409 'An in-progress independent review cannot be reassigned'
-    $selfReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"done","reason":"Reject lead self review in fixture","reviewDecision":"approved"}'
+    $selfReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") ('{"status":"done","reason":"Reject lead self review in fixture","reviewDecision":"approved"}'))
     Assert-Status $selfReview 403 'Lead cannot complete the independent division review'
     $independentFlag=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE id='$($divisionTasks[2].id)' AND requires_independent_review")
     if($independentFlag -ne 1){throw 'Independent review flag must be persisted.'}
-    $missingDecision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"done","reason":"Missing decision fixture"}'
+    $missingDecision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") ('{"status":"done","reason":"Missing decision fixture"}'))
     Assert-Status $missingDecision 400 'Review completion requires an explicit decision'
-    $rejectedReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"done","reason":"Independent review found missing evidence","reviewDecision":"rejected"}'
+    $rejectedReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") ('{"status":"done","reason":"Independent review found missing evidence","reviewDecision":"rejected"}'))
     Assert-Status $rejectedReview 200 'Independent analyst can reject review'
-    $blockedAnalysis=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[3].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Reject downstream bypass fixture"}'
+    $blockedAnalysis=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[3].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[3].id)/status") ('{"status":"in_progress","reason":"Reject downstream bypass fixture"}'))
     Assert-Status $blockedAnalysis 409 'Rejected review blocks downstream work'
-    $reopenedReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"open","reason":"Request another independent review"}'
+    $reopenedReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") ('{"status":"open","reason":"Request another independent review"}'))
     Assert-Status $reopenedReview 200 'Independent analyst can reopen rejected review'
-    $restartedReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Recheck independent review fixture"}'
+    $restartedReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") ('{"status":"in_progress","reason":"Recheck independent review fixture"}'))
     Assert-Status $restartedReview 200 'Independent analyst can restart review'
-    $reviewComplete=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"done","reason":"Independent analyst completes review fixture","reviewDecision":"approved"}'
+    $reviewComplete=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") ('{"status":"done","reason":"Independent analyst completes review fixture","reviewDecision":"approved"}'))
     Assert-Status $reviewComplete 200 'Assigned nonlead can complete independent review'
-    $analysisStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[3].id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"in_progress","reason":"Start dependent analysis fixture"}'
+    $analysisStart=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[3].id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[3].id)/status") ('{"status":"in_progress","reason":"Start dependent analysis fixture"}'))
     Assert-Status $analysisStart 200 'Approved review allows dependent analysis'
-    $reviewReopen=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"status":"open","reason":"Reject reopening after dependent start"}'
+    $reviewReopen=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/status") ('{"status":"open","reason":"Reject reopening after dependent start"}'))
     Assert-Status $reviewReopen 409 'Review cannot reopen after dependent work starts'
     $reviewReassign=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTasks[2].id)/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$null;expectedUpdatedAt=(Get-FixtureTaskVersion $($divisionTasks[2].id));reason='Reject reassignment of completed review'}|ConvertTo-Json -Compress)
     Assert-Status $reviewReassign 409 'Completed independent review cannot be reassigned'
@@ -1908,7 +1919,7 @@ END
         if ($isReview) {
             $assignment = Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/assignee") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$outsiderFixtureId;expectedUpdatedAt=(Get-FixtureTaskVersion $divisionTask.id);reason='Assign independent handoff review'}|ConvertTo-Json -Compress)
             Assert-Status $assignment 200 'Assign independent handoff review'
-            $cancel = Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"status":"cancelled","reason":"Reject review bypass"}'
+            $cancel = Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/status") ('{"status":"cancelled","reason":"Reject review bypass"}'))
             Assert-Status $cancel 409 'Mandatory handoff review cannot be cancelled'
         }
         $headersForStep = if ($isReview) { $outsiderHeaders } else { $otherHeaders }
@@ -1916,7 +1927,7 @@ END
         foreach ($state in $states) {
             $body = @{status=$state;reason='Complete isolated division workflow fixture'}
             if ($isReview -and $state -eq 'done') { $body.reviewDecision='approved' }
-            $stepResult = Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/status") -Method Post -SkipCertificateCheck -Headers $headersForStep -ContentType 'application/json' -Body ($body|ConvertTo-Json -Compress)
+            $stepResult = Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/status") -Method Post -SkipCertificateCheck -Headers $headersForStep -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$($divisionTask.id)/status") (($body|ConvertTo-Json -Compress)))
             Assert-Status $stepResult 200 'Complete division workflow step with required reviewer'
         }
     }
@@ -2086,7 +2097,7 @@ END
             Start-Sleep -Milliseconds 100
         }
         if(!$permissionRevokeReady){throw 'Could not confirm the BLACK OPS permission revocation transaction.'}
-        $raceBody=@{status='in_progress';reason='Concurrent permission revocation regression probe'}|ConvertTo-Json -Compress
+        $raceBody=Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$raceTaskId/status") (@{status='in_progress';reason='Concurrent permission revocation regression probe'}|ConvertTo-Json -Compress)
         $raceRequestJob=Start-Job -ScriptBlock {param($uri,$requestHeaders,$requestBody);$response=Invoke-WebRequest $uri -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $requestHeaders -ContentType 'application/json' -Body $requestBody;[int]$response.StatusCode} -ArgumentList ($base+"black-ops/operations/$operationId/tasks/$raceTaskId/status"),$outsiderHeaders,$raceBody
         $requestAtAuthorizationLock=$false
         for($attempt=0;$attempt -lt 80;$attempt++){
@@ -2110,7 +2121,7 @@ END
         Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=$blackOpsPermissionsSql,changed_at=now(),reason='restored after isolated race probe' WHERE account='$outsiderFixtureId'"
         Remove-Item -LiteralPath $operationLockSqlPath,$permissionRevokeSqlPath -Force -ErrorAction SilentlyContinue
     }
-    $raceTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$raceTaskId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Resolve isolated authorization race fixture'}|ConvertTo-Json -Compress)
+    $raceTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$raceTaskId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$raceTaskId/status") ((@{status='cancelled';reason='Resolve isolated authorization race fixture'}|ConvertTo-Json -Compress)))
     Assert-Status $raceTaskCancelled 200 'BLACK OPS lead can resolve the isolated access-revocation race task'
     Write-Output 'PASS BLACK OPS capability revocation serializes with an in-flight task mutation and denies after commit'
     & (Join-Path $PSScriptRoot 'Test-BlackOpsLeaseOrdering.ps1') `
@@ -2123,11 +2134,11 @@ END
         -LeadHeaders $otherHeaders -MemberHeaders $outsiderHeaders -Psql $psql -PgPort $PgPort `
         -TempDirectory $tempDirectory -Revocation Session -OriginalPermissions @('ViewOperations','ManageOperations','ManageMembers','ReadMaterials','SubmitMaterials','ReviewMaterials','ReadMatrix','EditMatrix','ReviewMatrix','ReadSurface','EditSurface','ReadTasks','ManageTasks','UpdateAssignedTasks','ManageApprovals','UseTools','Communicate')
     Write-Output 'PASS session revocation waits for an authorized mutation and prevents subsequent requests'
-    $nonmemberTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers -ContentType 'application/json' -Body (@{status='in_progress';reason='Nonmember status probe'}|ConvertTo-Json -Compress)
+    $nonmemberTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$taskId/status") ((@{status='in_progress';reason='Nonmember status probe'}|ConvertTo-Json -Compress)))
     Assert-Status $nonmemberTaskStatus 403 'A nonmember cannot change operation task status'
-    $assigneeTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status='in_progress';reason='Begin the assigned verification'}|ConvertTo-Json -Compress)
+    $assigneeTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$taskId/status") ((@{status='in_progress';reason='Begin the assigned verification'}|ConvertTo-Json -Compress)))
     Assert-Status $assigneeTaskStatus 200 'Assigned operation member can start their task'
-    $completedTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status='done';reason='Verification completed successfully'}|ConvertTo-Json -Compress)
+    $completedTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$taskId/status") ((@{status='done';reason='Verification completed successfully'}|ConvertTo-Json -Compress)))
     Assert-Status $completedTaskStatus 200 'Assigned operation member can complete their task'
     $nonLeadTask=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{title='Unauthorized task';description='Member cannot create task';priority=2}|ConvertTo-Json -Compress)
     Assert-Status $nonLeadTask 403 'Assigned analyst cannot create operation tasks'
@@ -2144,7 +2155,7 @@ END
     $closeWithUnfinished=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'closed' 'Attempt closure while task is unresolved')
     Assert-Status $closeWithUnfinished 409 'BLACK OPS cannot close an operation with unresolved tasks'
     if(([string]($closeWithUnfinished.Content|ConvertFrom-Json).error) -ne 'black_ops_tasks_not_resolved'){throw 'Unresolved-task closure denial returned an unexpected reason.'}
-    $cancelUnfinished=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$unfinishedTaskId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Cancel task after confirming scope change'}|ConvertTo-Json -Compress)
+    $cancelUnfinished=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$unfinishedTaskId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$unfinishedTaskId/status") ((@{status='cancelled';reason='Cancel task after confirming scope change'}|ConvertTo-Json -Compress)))
     Assert-Status $cancelUnfinished 200 'BLACK OPS lead can cancel an unresolved task before closure'
     Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='tampered' WHERE operation='$operationId' AND version=(SELECT max(version) FROM astatradon.black_ops_operation_report_versions WHERE operation='$operationId');"
     try {
