@@ -486,6 +486,18 @@ $probe$;
     if(@($operationList|Where-Object{$_.id -eq $operationId}).Count -ne 1){throw 'Authorized BLACK OPS lead did not receive the operation they created.'}
     Invoke-Sql "INSERT INTO astatradon.account_mfa(account,secret,enabled_at) VALUES('$outsiderFixtureId',decode('00','hex'),now()) ON CONFLICT(account) DO UPDATE SET enabled_at=now(); INSERT INTO astatradon.black_ops_access(account,enabled,granted_by,reason,permissions) VALUES('$outsiderFixtureId',true,'$otherFixtureId','Isolated integration fixture',$blackOpsPermissionsSql) ON CONFLICT(account) DO UPDATE SET enabled=true,reason=EXCLUDED.reason,permissions=EXCLUDED.permissions"
     Invoke-Sql "INSERT INTO astatradon.account_mfa(account,secret,enabled_at) VALUES('$fixtureId',decode('00','hex'),now()) ON CONFLICT(account) DO UPDATE SET enabled_at=now(); INSERT INTO astatradon.black_ops_access(account,enabled,granted_by,reason,permissions) VALUES('$fixtureId',true,'$otherFixtureId','Isolated integration fixture',$blackOpsPermissionsSql) ON CONFLICT(account) DO UPDATE SET enabled=true,reason=EXCLUDED.reason,permissions=EXCLUDED.permissions"
+    # Invalid review reasons must be rejected before any database mutation.
+    foreach($reviewPath in @(
+        "black-ops/operations/$operationId/materials/$fixtureId/review",
+        "black-ops/operations/$operationId/matrix/entities/$fixtureId/review",
+        "black-ops/operations/$operationId/matrix/links/$fixtureId/review"
+    )){
+        foreach($badReason in @("short","Review`nsecond line","Review$([char]0x202E)hidden")){
+            $body=@{decision='accepted';reason=$badReason}|ConvertTo-Json -Compress
+            $response=Invoke-WebRequest ($base+$reviewPath) -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $body
+            Assert-Status $response 400 'Invalid independent review reason is rejected'
+        }
+    }
     $nonmemberRoster=Invoke-WebRequest ($base+"black-ops/operations/$operationId/members") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $nonmemberRoster 403 'A BLACK OPS specialist not assigned to an operation cannot read its roster'
     $nonmemberReports=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
