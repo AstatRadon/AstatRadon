@@ -14,7 +14,8 @@ public static class CyberChefRecipeInterop
     public static TransformationRecipe Import(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
-        if (json.Length is < 1 or > 8192) throw new ArgumentException("Недопустимый размер рецепта.");
+        if (json.Length is < 1 or > 8192 || System.Text.Encoding.UTF8.GetByteCount(json) > 8192 ||
+            AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(json)) throw new ArgumentException("Недопустимый размер рецепта.");
         try
         {
             using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 5 });

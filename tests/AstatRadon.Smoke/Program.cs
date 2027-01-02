@@ -4336,6 +4336,12 @@ foreach (var invalidTarget in new[] { "https://example.org\n443", "127.1\n80", "
     try { NetworkTargetInput.Parse(invalidTarget, 16); } catch (ArgumentException) { rejected = true; }
     Check(rejected, "Network target rejects malformed input");
 }
+try
+{
+    CyberChefRecipeInterop.Import(new string(' ', 4097) + new string('я', 2048));
+    throw new InvalidOperationException("Oversized UTF-8 recipe accepted.");
+}
+catch (ArgumentException) {}
 var chefDecode = CyberChefRecipeInterop.Import("""[{"op":"From Base64","args":["A-Za-z0-9+/=",false,true]}]""");
 Check(chefDecode.Steps.Single() == "base64.decode" &&
       CyberChefRecipeInterop.Import(CyberChefRecipeInterop.Export(chefDecode)).Steps.Single() == "base64.decode",
