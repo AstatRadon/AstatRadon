@@ -7,10 +7,12 @@ public static class VaultDownload
 {
     public const int MaximumBytes = 1_572_864;
 
-    public static byte[] Decode(JsonElement response, Guid materialId, string? listedSha256)
+    public static byte[] Decode(JsonElement response, Guid operationId, Guid materialId, string? listedSha256)
     {
-        if (materialId == Guid.Empty || response.ValueKind != JsonValueKind.Object ||
+        if (operationId == Guid.Empty || materialId == Guid.Empty || response.ValueKind != JsonValueKind.Object ||
             !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(response) ||
+            !response.TryGetProperty("operationId", out var operation) || operation.ValueKind != JsonValueKind.String ||
+            !operation.TryGetGuid(out var receivedOperation) || receivedOperation != operationId ||
             !response.TryGetProperty("materialId", out var id) || id.ValueKind != JsonValueKind.String ||
             !id.TryGetGuid(out var receivedId) || receivedId != materialId ||
             !response.TryGetProperty("bytes", out var size) || size.ValueKind != JsonValueKind.Number ||

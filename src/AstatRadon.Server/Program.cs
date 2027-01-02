@@ -3709,7 +3709,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
             Add(audit,operationId,actor.Value,$"{materialId:D} · SHA-256 {actualHash} · {plainContent.Length} bytes");await audit.ExecuteNonQueryAsync(ct);
             await auditTransaction.CommitAsync(ct);
         }
-        ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{materialId,fileName=Encoding.UTF8.GetString(plainName),contentBase64=Convert.ToBase64String(plainContent),sha256=actualHash,bytes=plainContent.Length});
+        ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{operationId,materialId,fileName=Encoding.UTF8.GetString(plainName),contentBase64=Convert.ToBase64String(plainContent),sha256=actualHash,bytes=plainContent.Length});
     }catch(CryptographicException){return Results.StatusCode(503);}
     finally{CryptographicOperations.ZeroMemory(plainName);CryptographicOperations.ZeroMemory(plainContent);}
 });

@@ -9209,7 +9209,7 @@ try {
                                     {
                                         var downloaded = await account.DownloadBlackOperationsMaterialFileAsync(operation.Id, materialId);
                                         var suggestedName = downloaded.TryGetProperty("fileName", out var fileNameValue) ? fileNameValue.GetString() ?? "evidence.bin" : "evidence.bin";
-                                        var bytes = AstatRadon.Core.Tools.VaultDownload.Decode(downloaded, materialId, sha256);
+                                        var bytes = AstatRadon.Core.Tools.VaultDownload.Decode(downloaded, operation.Id, materialId, sha256);
                                         try
                                         {
                                             var actualDigest = Convert.ToHexString(SHA256.HashData(bytes));
@@ -9299,7 +9299,7 @@ try {
                                         try
                                         {
                                             var downloaded = await account.DownloadBlackOperationsMaterialFileAsync(operation.Id, materialId);
-                                            content = AstatRadon.Core.Tools.VaultDownload.Decode(downloaded, materialId, sha256);
+                                            content = AstatRadon.Core.Tools.VaultDownload.Decode(downloaded, operation.Id, materialId, sha256);
                                             var backup = AstatRadon.Infrastructure.Persistence.BlackVaultBackup.Create(operation.Id, materialId, downloaded.GetProperty("fileName").GetString() ?? "evidence.bin", content, downloaded.GetProperty("sha256").GetString() ?? "", password.Password);
                                             var picker = new FileSavePicker { SuggestedFileName = $"black-vault-{materialId:N}" };
                                             picker.FileTypeChoices.Add("Защищённая копия", [".arvb"]);
