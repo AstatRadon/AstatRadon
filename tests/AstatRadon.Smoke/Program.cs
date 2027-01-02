@@ -4975,6 +4975,9 @@ var spectreLead = SpectreMaterialSummary.Create(spectreFixture, new string('a', 
 Check(spectreLead.Classification == "lead" && spectreLead.Sha256 == new string('a', 64) &&
     !spectreLead.Summary.Contains("192.0.2.1") && spectreLead.Summary.Contains("TCP"),
     "SPECTRE operation summary preserves capture hash without endpoint addresses");
+var limitedLead = SpectreMaterialSummary.Create(spectreFixture with { UnclassifiedPacketCount = 4, SummaryTimestampsIncomplete = true }, new string('a',64));
+Check(limitedLead.Summary.Contains("Неклассифицировано пакетов: 4") && limitedLead.Summary.Contains("неполные"),
+    "SPECTRE material includes capture quality limitations");
 try { _ = SpectreMaterialSummary.Create(spectreFixture, "invalid"); throw new Exception("Invalid capture hash accepted"); }
 catch (ArgumentException) { }
 
