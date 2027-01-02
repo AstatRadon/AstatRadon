@@ -3568,6 +3568,54 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось экспортировать хронологию: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("Пакетная сводка изображений…", async () =>
+        {
+            if (activeRun is not null) { status.Text = "Дождитесь завершения операции."; return; }
+            try
+            {
+                var picker = new FileOpenPicker();
+                foreach (var ext in new[] { ".jpg", ".jpeg", ".png" }) picker.FileTypeFilter.Add(ext);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var files = await picker.PickMultipleFilesAsync();
+                if (files.Count == 0) return;
+                if (files.Count > ImageMetadataBatch.MaximumImages) { status.Text = "Выберите до 20 изображений."; return; }
+                using var cancellation = new CancellationTokenSource();
+                activeRun = cancellation;
+                cancelRun.Visibility = Visibility.Visible;
+                runProgress.Visibility = Visibility.Visible;
+                runIndicator.Visibility = Visibility.Visible;
+                var summaries = new List<ImageMetadataSummary>();
+                try
+                {
+                    foreach (var file in files)
+                    {
+                        cancellation.Token.ThrowIfCancellationRequested();
+                        status.Text = $"Анализ изображений: {summaries.Count}/{files.Count}";
+                        var bytes = await ReadLocalFileBoundedAsync(file.Path, ImageMetadataReport.MaximumBytes, cancellation.Token);
+                        try { summaries.Add(await Task.Run(() => ImageMetadataSummary.FromReport(ImageMetadataReport.Inspect("", bytes, cancellation.Token)), cancellation.Token)); }
+                        finally { CryptographicOperations.ZeroMemory(bytes); }
+                    }
+                    var json = ImageMetadataBatch.Export(summaries);
+                    if (!ImageMetadataBatch.Verify(json, summaries)) throw new InvalidDataException("Сводка не прошла сверку.");
+                    output.Text = string.Join("\n", summaries.Select((s, i) => $"{i + 1} · {s.Format} · {s.Width}×{s.Height} · {s.Sha256}"));
+                    var save = new FileSavePicker { SuggestedFileName = "astatradon-image-batch" };
+                    save.FileTypeChoices.Add("JSON", [".json"]);
+                    InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                    var destination = await save.PickSaveFileAsync();
+                    if (destination is not null) await FileIO.WriteTextAsync(destination, json);
+                    status.Text = destination is null ? "Сводка подготовлена." : "Пакетная сводка сохранена без имён и текстовых метаданных.";
+                }
+                finally
+                {
+                    activeRun = null;
+                    cancelRun.Visibility = Visibility.Collapsed;
+                    runProgress.Visibility = Visibility.Collapsed;
+                    runIndicator.Visibility = Visibility.Collapsed;
+                }
+            }
+            catch (OperationCanceledException) { status.Text = "Анализ отменён."; }
+            catch (Exception ex) { status.Text = "Пакетный анализ не выполнен: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Экспорт краткой сводки изображения…", async () =>
         {
             if (latestImageReport is not { } report) { status.Text = "Сначала проанализируйте изображение."; return; }

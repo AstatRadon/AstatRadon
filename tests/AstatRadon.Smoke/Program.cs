@@ -1863,6 +1863,15 @@ Check(validKeyword.Valid && validKeyword.Keyword == "A", "PNG reads text keyword
           ImageMetadataSummary.FromReport(privateReport).TextBlockCount == 1,
           "Shared image summary excludes free text and EXIF");
 }
+var batchSummaries = new[] { ImageMetadataSummary.FromReport(ImageMetadataReport.Inspect("private.png", pngFixture)) };
+var batchJson = ImageMetadataBatch.Export(batchSummaries);
+Check(ImageMetadataBatch.Verify(batchJson, batchSummaries) && !batchJson.Contains("private.png") &&
+      !ImageMetadataBatch.Verify(batchJson.Replace("astatradon-image-batch-v1", "modified"), batchSummaries),
+    "Image batch verifies structural summaries without filenames");
+bool oversizedBatchRejected = false;
+try { ImageMetadataBatch.Export(Enumerable.Repeat(batchSummaries[0], ImageMetadataBatch.MaximumImages + 1)); }
+catch (ArgumentException) { oversizedBatchRejected = true; }
+Check(oversizedBatchRejected, "Image batch enforces maximum count");
 var exportedImage = ImageMetadataReport.Inspect("sample.png", pngFixture).ExportJson();
 Check(ImageMetadataReport.VerifyJson(exportedImage, pngFixture), "Image report matches the original image");
 Check(!ImageMetadataReport.VerifyJson(exportedImage.Replace("PNG", "JPEG"), pngFixture), "Image report rejects modified fields");

@@ -1,0 +1,42 @@
+using System.Text.Json;
+
+namespace AstatRadon.Core.Tools;
+
+/// <summary>Ordered, privacy-limited inventory of locally inspected images.</summary>
+public static class ImageMetadataBatch
+{
+    public const int MaximumImages = 20;
+
+    public static string Export(IEnumerable<ImageMetadataSummary> summaries)
+    {
+        ArgumentNullException.ThrowIfNull(summaries);
+        var items = summaries.Take(MaximumImages + 1).ToArray();
+        if (items.Length is < 1 or > MaximumImages || items.Any(s => s is null ||
+            s.SchemaVersion != 1 || s.Format is not ("PNG" or "JPEG" or "unknown") ||
+            s.Bytes is < 1 or > ImageMetadataReport.MaximumBytes ||
+            s.Sha256 is not { Length: 64 } || !s.Sha256.All(Uri.IsHexDigit) ||
+            s.Width is <= 0 || s.Height is <= 0 || s.CrcErrors is < 0 ||
+            s.WarningCount < 0 || s.TextBlockCount < 0 || s.ExifFieldCount < 0))
+            throw new ArgumentException("Некорректная сводка изображений.");
+        return JsonSerializer.Serialize(new
+        {
+            format = "astatradon-image-batch-v1",
+            images = items.Select((summary, index) => new { index = index + 1, summary }),
+            limitation = "Unsigned local inventory. Metadata is unverified. Filenames and free text are excluded."
+        }, new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    public static bool Verify(string json, IEnumerable<ImageMetadataSummary> summaries)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        if (json.Length is 0 or > 100_000) return false;
+        try
+        {
+            using var supplied = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 12 });
+            if (!AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(supplied.RootElement)) return false;
+            using var expected = JsonDocument.Parse(Export(summaries));
+            return JsonElement.DeepEquals(supplied.RootElement, expected.RootElement);
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException) { return false; }
+    }
+}
