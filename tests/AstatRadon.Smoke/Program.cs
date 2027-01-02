@@ -907,6 +907,16 @@ var startupGatewaySource = await File.ReadAllTextAsync(Path.Combine(repositoryRo
 Check(startupGatewaySource.Contains("BoundedDiagnosticFile.Append", StringComparison.Ordinal) &&
       startupGatewaySource.Contains("maximumBytes: 128_000", StringComparison.Ordinal),
     "Startup Gateway failure logging uses the shared bounded writer");
+var portableRoot = Path.Combine(Path.GetTempPath(), "astat-portable-manifest");
+Check(PortableManifestPath.Resolve(portableRoot, "Assets/Tools/file.dll").StartsWith(Path.GetFullPath(portableRoot), StringComparison.OrdinalIgnoreCase),
+    "Portable manifest resolves nested component paths");
+foreach (var unsafePath in new[] { "../outside", "a/../outside", @"C:\outside", "/absolute", "a\0b", "a//b" })
+{
+    bool rejectedPath = false;
+    try { PortableManifestPath.Resolve(portableRoot, unsafePath); }
+    catch (InvalidDataException) { rejectedPath = true; }
+    Check(rejectedPath, "Portable manifest rejects unsafe path");
+}
 var startupSource = await File.ReadAllTextAsync(Path.Combine(repositoryRoot, "src", "AstatRadon.Startup", "Startup.cs"));
 Check(startupSource.Contains("BoundedDiagnosticFile.Append", StringComparison.Ordinal) &&
       !startupSource.Contains("AppendAllText", StringComparison.Ordinal),

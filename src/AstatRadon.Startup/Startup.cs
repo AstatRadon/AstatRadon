@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Diagnostics;
 using System.IO;
@@ -305,7 +305,7 @@ internal sealed partial class Startup : Form
             foreach(var group in lines.Where(line=>line[0]==part).GroupBy(line=>line[1]).OrderBy(g=>g.Key)) {
                 bool ok=true;
                 foreach(var line in group) {
-                    var path=Path.Combine(root,@"artifacts\owner-profile",part,line[2]);
+                    var path=AstatRadon.Core.Tools.PortableManifestPath.Resolve(Path.Combine(root,@"artifacts\owner-profile",part),line[2]);
                     if(!File.Exists(path)) {Row(line[2],"Не установлено",Red);ok=false;continue;}
                     using(var sha=SHA256.Create()) using(var file=File.OpenRead(path)) {
                         if(BitConverter.ToString(sha.ComputeHash(file)).Replace("-","")!=line[3]) {Row(line[2],"Файл изменён",Red);ok=false;}
