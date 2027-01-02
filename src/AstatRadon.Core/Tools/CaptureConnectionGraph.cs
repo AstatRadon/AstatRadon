@@ -41,7 +41,10 @@ public static class CaptureConnectionGraph
         static string Cell(string value)
         {
             // Prevent spreadsheet formula evaluation in externally supplied fields.
-            if (value.Length > 0 && "=+-@\t\r\n".Contains(value[0])) value = "'" + value;
+            var first = 0;
+            while (first < value.Length && (char.IsWhiteSpace(value[first]) || char.IsControl(value[first]) || value[first] == '\uFEFF')) first++;
+            if ((value.Length > 0 && "\t\r\n".Contains(value[0])) ||
+                (first < value.Length && "=+-@".Contains(value[first]))) value = "'" + value;
             return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
         var result = new System.Text.StringBuilder("protocol,source,destination,packets\n");

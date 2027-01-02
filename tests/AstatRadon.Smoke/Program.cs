@@ -2300,6 +2300,11 @@ Check(arrowForward is not null && arrowReverse is not null && arrowForward.X2 < 
 var connectionCsv = CaptureConnectionGraph.ExportConnectionsCsv([new("TCP", "=formula", "a,b", 2)]);
 Check(connectionCsv.Contains("\"'=formula\",\"a,b\",2\n"), "Connection CSV escapes fields and spreadsheet formulas");
 
+var paddedCsv = CaptureConnectionGraph.ExportConnectionsCsv([new("TCP", "  =1+1", "\uFEFF@SUM", 1)]);
+Check(paddedCsv.Contains("'  =1+1", StringComparison.Ordinal) &&
+      paddedCsv.Contains("'\uFEFF@SUM", StringComparison.Ordinal),
+      "Connection CSV neutralizes formulas after whitespace and byte order marks");
+
 var captureGraph = CaptureConnectionGraph.Build([
     new("TCP", "a:1", "b:2", 4), new("UDP", "b:2", "a:1", 2), new("TCP", "ignored", "x", 0)
 ]);
