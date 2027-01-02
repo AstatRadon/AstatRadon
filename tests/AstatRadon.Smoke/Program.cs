@@ -5882,7 +5882,7 @@ Check(ReportStructureReview.HasFinalReportStructure(completeReport) &&
       !ReportStructureReview.HasFinalReportStructure(completeReport + "\n## Краткое резюме\nПовтор"),
     "Final reports require complete unique sections and cited findings.");
 Check(ReportStructureReview.InspectFindingReferences("## Выводы аналитика\n`[EVENT 42]`").WithoutReference == 1 &&
-      ReportStructureReview.InspectFindingReferences("## Выводы аналитика\n`пример` [EVENT 42]").WithoutReference == 0,
+      ReportStructureReview.InspectFindingReferences("## Выводы аналитика\nОшибка входа `пример` [EVENT 42]").WithoutReference == 0,
     "Inline code cannot supply a finding citation");
 Check(ReportStructureReview.InspectFindingReferences("## Выводы аналитика\n- [EVENT 42]").WithoutReference == 1 &&
       ReportStructureReview.InspectFindingReferences("## Выводы аналитика\nОшибка входа [EVENT 42]").WithoutReference == 0,
