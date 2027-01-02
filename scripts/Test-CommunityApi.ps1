@@ -302,8 +302,8 @@ $probe$;
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/members';body=(@{accountIdentifier=$probeMemberId;role='analyst';reason='Authorization boundary probe'}|ConvertTo-Json -Compress)},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/task-templates';body='{"templateId":"evidence_intake_v1"}'},
-        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/dependencies/00000000-0000-0000-0000-000000000003/remove';body='{"dependsOn":"00000000-0000-0000-0000-000000000003","reason":"Authorization boundary probe"}'},
-        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/dependencies';body='{"dependsOn":"00000000-0000-0000-0000-000000000003","reason":"Authorization boundary probe"}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/dependencies/00000000-0000-0000-0000-000000000003/remove';body='{"dependsOn":"00000000-0000-0000-0000-000000000003","reason":"Authorization boundary probe","expectedUpdatedAt":"2026-01-01T00:00:00Z"}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/dependencies';body='{"dependsOn":"00000000-0000-0000-0000-000000000003","reason":"Authorization boundary probe","expectedUpdatedAt":"2026-01-01T00:00:00Z"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals';body='{"reason":"Authorization boundary probe"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals/00000000-0000-0000-0000-000000000002/decision';body='{"decision":"approved","reason":"Authorization boundary probe"}'},
@@ -457,7 +457,7 @@ $probe$;
         $request=@{Uri=($base+$route.route);Method=$route.method;SkipCertificateCheck=$true;SkipHttpErrorCheck=$true;Headers=$headers}
         if($route.ContainsKey('body')){$request.ContentType='application/json';$request.Body=$route.body}
         $response=Invoke-WebRequest @request
-        Assert-Status $response 403 "Unassigned account cannot use Operation Center: $($route.method)"
+        Assert-Status $response 403 "Unassigned account cannot use Operation Center: $($route.method) $($route.route)"
     }
     Write-Output 'PASS Operation Center denies valid sessions without BLACK OPS membership'
     $blackOpsPermissionsSql="ARRAY['ViewOperations','ManageOperations','ManageMembers','ReadMaterials','SubmitMaterials','ReviewMaterials','ReadMatrix','EditMatrix','ReviewMatrix','ReadSurface','EditSurface','ReadTasks','ManageTasks','UpdateAssignedTasks','ManageApprovals','UseTools','Communicate']"
