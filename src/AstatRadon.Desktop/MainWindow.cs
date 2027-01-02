@@ -6928,8 +6928,7 @@ try {
                     if (destination is null) return;
                     await FileIO.WriteTextAsync(destination, report);
                     using var saved = await destination.OpenStreamForReadAsync();
-                    using var reader = new StreamReader(saved, new System.Text.UTF8Encoding(false, true));
-                    if (!IncidentResponseComparison.VerifyExport(await reader.ReadToEndAsync(), first, second))
+                    if (!await IncidentResponseComparison.VerifyExportAsync(saved, first, second))
                         throw new IOException("Сохранённое сравнение не соответствует исходным планам.");
                 }
                 status.Text = "Сравнение завершено. Локальный план не изменён.";

@@ -12,6 +12,29 @@ public static class IncidentResponseComparison
         catch (ArgumentException) { return false; }
     }
 
+    // Bound the file read before decoding an externally supplied comparison.
+    public static async Task<bool> VerifyExportAsync(Stream stream, IncidentResponseDocument before,
+        IncidentResponseDocument after, CancellationToken cancellation = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        const int maximumBytes = 1_000_000;
+        using var buffer = new MemoryStream();
+        var chunk = new byte[8192];
+        int read;
+        cancellation.ThrowIfCancellationRequested();
+        while ((read = await stream.ReadAsync(chunk.AsMemory(), cancellation)) > 0)
+        {
+            if (buffer.Length + read > maximumBytes) return false;
+            buffer.Write(chunk, 0, read);
+        }
+        cancellation.ThrowIfCancellationRequested();
+        try
+        {
+            var text = new System.Text.UTF8Encoding(false, true).GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+            return VerifyExport(text, before, after);
+        }
+        catch (System.Text.DecoderFallbackException) { return false; }
+    }
     /// <summary>Exports a local comparison without changing either source plan.</summary>
     public static string Export(IncidentResponseDocument before, IncidentResponseDocument after)
     {

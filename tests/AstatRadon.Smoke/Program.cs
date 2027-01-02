@@ -2619,6 +2619,12 @@ var responseChanges = IncidentResponseComparison.Compare(responseDocument,
     responseDocument with { Options = [responseOption with { Urgency = 3 }] });
 Check(responseChanges.Count == 1 && responseChanges[0].After == "3", "NEMESIS compares changed option fields");
 Check(IncidentResponseComparison.Compare(responseDocument, responseDocument).Count == 0, "NEMESIS identifies identical plans");
+using (var oversizedComparison = new MemoryStream(new byte[1_000_001]))
+    Check(!await IncidentResponseComparison.VerifyExportAsync(oversizedComparison, responseDocument, responseDocument),
+        "Response comparison rejects oversized streams");
+using (var malformedComparison = new MemoryStream(new byte[] { 0xff }))
+    Check(!await IncidentResponseComparison.VerifyExportAsync(malformedComparison, responseDocument, responseDocument),
+        "Response comparison rejects invalid UTF-8");
 var comparisonReport = IncidentResponseComparison.Export(responseDocument, responseDocument with { Options = [responseOption with { Urgency = 3 }] });
 var changedResponse = responseDocument with { Options = [responseOption with { Urgency = 3 }] };
 Check(IncidentResponseComparison.VerifyExport(comparisonReport, responseDocument, changedResponse) &&
