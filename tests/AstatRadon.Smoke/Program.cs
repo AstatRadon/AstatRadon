@@ -4778,6 +4778,10 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
         OperationWorkflowAnalysis.FindCycle([new(a, "open", [a], false, null)]).SequenceEqual(new[] { a, a }) &&
         OperationWorkflowAnalysis.FindCycle([new(a, "open", [b], false, null)]).Count == 0,
         "Workflow distinguishes self cycles, missing tasks and acyclic dependencies");
+    using var fields = JsonDocument.Parse("""[{"status":"open","requiresIndependentReview":false,"reviewDecision":null,"dependsOn":[],"dueAt":null},{"status":"open","requiresIndependentReview":false,"reviewDecision":null,"dependsOn":[],"dueAt":"2026-01-01T12:00:00"},{"status":"open","requiresIndependentReview":false,"reviewDecision":null,"dependsOn":["bad"],"dueAt":null}]""");
+    var fieldRows = fields.RootElement.EnumerateArray().ToArray();
+    Check(WorkflowTaskFields.IsValid(fieldRows[0]) && !WorkflowTaskFields.IsValid(fieldRows[1]) &&
+          !WorkflowTaskFields.IsValid(fieldRows[2]), "Workflow analysis rejects ambiguous deadlines and invalid dependencies");
     var pages = new WorkflowTaskPageAccumulator<Guid>(id => id, 4);
     pages.AddPage(new[] { a, b }, 2);
     pages.AddPage(new[] { b, c }, 2);
