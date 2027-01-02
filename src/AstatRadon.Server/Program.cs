@@ -3716,7 +3716,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
 
 app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/file/rekey",async(Guid operationId,Guid materialId,HttpContext ctx,BlackOperationsMaterialFileRekeyRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
-    var reason=request.Reason?.Trim();if(reason is null||reason.Length is <8 or >800)return Results.BadRequest(new{error="invalid_black_vault_rekey_reason"});
+    var reason=request.Reason?.Trim();if(!AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason,800))return Results.BadRequest(new{error="invalid_black_vault_rekey_reason"});
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
     if(!await BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,"ReviewMaterials",ct))return Results.StatusCode(403);
     if(!BlackVaultKeyRing.TryLoad(cfg,out var loadedKeyRing)||loadedKeyRing is null)return Results.StatusCode(503);

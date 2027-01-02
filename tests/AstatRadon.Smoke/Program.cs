@@ -4600,6 +4600,11 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
         !ReportPreflight.IsValidReason("Проверка\nподмена") &&
         !ReportPreflight.IsValidReason("Проверка\u202Eподмена"),
         "Task status reasons reject multiline and hidden formatting");
+    Check(ReportPreflight.IsValidReason(new string('x', 800), 800) &&
+        !ReportPreflight.IsValidReason(new string('x', 801), 800) &&
+        !ReportPreflight.IsValidReason("Rekey\nreason", 800) &&
+        !ReportPreflight.IsValidReason("Rekey\u202Ereason", 800),
+        "Vault rekey reasons enforce length and safe single-line text");
     var operationReceiptId = Guid.NewGuid();
     var workflowRequestId = Guid.NewGuid();
     var boundReceipt = JsonSerializer.SerializeToElement(new { operationId = operationReceiptId, requestId = workflowRequestId });

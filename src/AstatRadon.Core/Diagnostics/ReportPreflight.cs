@@ -35,11 +35,11 @@ public static class ReportPreflight
         return result;
     }
 
-    public static bool IsValidReason(string? reason)
+    public static bool IsValidReason(string? reason, int maximumLength = 500)
     {
         if (string.IsNullOrWhiteSpace(reason)) return false;
         var trimmed = reason.Trim();
-        return trimmed.Length is >= 8 and <= 500 && !HasUnsafeText(trimmed) &&
+        return trimmed.Length >= 8 && trimmed.Length <= maximumLength && !HasUnsafeText(trimmed) &&
             !trimmed.Contains('\r') && !trimmed.Contains('\n') && !trimmed.Contains('\t') &&
             !trimmed.Contains('\u2028') && !trimmed.Contains('\u2029');
     }
