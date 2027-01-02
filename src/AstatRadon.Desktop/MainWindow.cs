@@ -8932,6 +8932,18 @@ try {
                         var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Редактирование черновика",
                             Content = new ScrollViewer { Content = panel, MaxHeight = 500 }, PrimaryButtonText = "Сохранить",
                             CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+                        var validationMessage = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
+                        panel.Children.Add(validationMessage);
+                        dialog.PrimaryButtonClick += (_, args) =>
+                        {
+                            if (editPriority.SelectedItem is not ComboBoxItem { Tag: int value } ||
+                                !BlackOperationsDraftValidation.IsValid(editTitle.Text.Trim(), editObjective.Text.Trim(), editScope.Text.Trim(), editBasis.Text.Trim(), value) ||
+                                !BlackOperationsDraftValidation.IsValidReason(editReason.Text.Trim()))
+                            {
+                                args.Cancel = true;
+                                validationMessage.Text = "Проверьте длину полей. Название и причина должны быть однострочными, скрытые символы запрещены.";
+                            }
+                        };
                         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
                         if (editPriority.SelectedItem is not ComboBoxItem { Tag: int priorityValue }) return;
                         try {
@@ -12160,6 +12172,11 @@ try {
             if (priority.SelectedItem is not ComboBoxItem selected || selected.Tag is not int level) { status.Text = "Выберите приоритет."; return; }
             try
             {
+                if (!BlackOperationsDraftValidation.IsValid(title.Text.Trim(), objective.Text.Trim(), scope.Text.Trim(), basis.Text.Trim(), level))
+                {
+                    status.Text = "Проверьте длину полей и отсутствие скрытых символов. Название должно быть однострочным.";
+                    return;
+                }
                 var created = await account.CreateBlackOperationsAsync(new BlackOperationsCreateRequest(title.Text.Trim(), objective.Text.Trim(), scope.Text.Trim(), basis.Text.Trim(), level));
                 if (!created.TryGetProperty("id", out var id)) throw new InvalidDataException("Сервер не вернул идентификатор операции.");
                 title.Text = objective.Text = scope.Text = basis.Text = "";
