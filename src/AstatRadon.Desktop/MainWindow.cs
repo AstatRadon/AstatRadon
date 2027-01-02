@@ -10403,6 +10403,8 @@ try {
                                             var details = new StringBuilder($"Сравнение с файлом от {imported.CapturedAt:O}. Изменений: {differences.Length}.\nПроисхождение файла не удостоверено.\n");
                                             foreach (var change in differences)
                                                 details.AppendLine($"{change.Id} · {change.Kind} · {string.Join(", ", change.Fields)}");
+                                            foreach (var detail in VulnerabilitySnapshotComparison.DescribeChanges(imported.Results, snapshotRows))
+                                                details.AppendLine($"{detail.Id} · {detail.Field}: {detail.Before} → {detail.After}");
                                             status.Text = $"Сравнение снимков CVE: {differences.Length} изменений.";
                                             snapshotActions.Children.Add(new TextBlock { Text = details.ToString(), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) });
                                         }
@@ -10416,6 +10418,9 @@ try {
                                         foreach (var change in changes)
                                             report.AppendLine($"{change.Id} · {change.Kind switch { "new_in_sample" => "новый в выборке", "absent_from_sample" => "отсутствует в выборке", "now_available" => "появились данные " + string.Join(", ", change.Fields), "no_longer_available" => "недоступны данные " + string.Join(", ", change.Fields), _ => "изменены " + string.Join(", ", change.Fields) }}");
                                     }
+                                    if (previousSnapshot.ValueKind == JsonValueKind.Array)
+                                        foreach (var detail in VulnerabilitySnapshotComparison.DescribeChanges(previousSnapshot, snapshotRows))
+                                            report.AppendLine($"{detail.Id} · {detail.Field}: {detail.Before} → {detail.After}");
                                     report.AppendLine($"NIST NVD · точный CPE: {cpe}");
                                     report.AppendLine($"Совпадений в NVD: {total}; показано: {rows.Length}.");
                                     var epssStatus = lookup.TryGetProperty("epssStatus", out var epssStatusValue) ? epssStatusValue.GetString() : "unavailable";

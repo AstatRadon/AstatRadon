@@ -5552,6 +5552,15 @@ using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
         "Custody comparison receipt rejects changed counts");
 }
 
+using (var oldValues = JsonDocument.Parse("""[{"id":"CVE-2025-1234","score":4.2,"epss":null,"cvssSource":"old"}]"""))
+using (var newValues = JsonDocument.Parse("""[{"id":"CVE-2025-1234","score":8.1,"epss":0.4,"cvssSource":null}]"""))
+{
+    var details = VulnerabilitySnapshotComparison.DescribeChanges(oldValues.RootElement, newValues.RootElement);
+    Check(details.Length == 3 && details.Any(d => d.Field == "score" && d.Before == "4.2" && d.After == "8.1") &&
+        details.Any(d => d.Field == "epss" && d.Before == "—" && d.After == "0.4") &&
+        details.Any(d => d.Field == "cvssSource" && d.Before == "old" && d.After == "—"),
+        "Vulnerability comparison displays old and new values including unavailable data");
+}
 var snapshotOperation = Guid.NewGuid();
 var snapshotAsset = Guid.NewGuid();
 var scopeA = VulnerabilitySnapshotFile.CreateScope(snapshotOperation, snapshotAsset, "cpe:test");

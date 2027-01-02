@@ -7019,3 +7019,7 @@ GitHub Quality checks и Portable x64 прошли. Архив E:\AstatRadon-Por
 ## Portable 0.5.0 — 044ae4c
 
 Quality checks и Portable x64 прошли. Архив E:\AstatRadon-Portable-044ae4c\AstatRadon-0.5.0-win-x64.zip проверен по SHA-256 46C6D293BE231AD7A76F863338AD8EFA83630D29594EF83AE4768BFBDB2B7E74. В ZIP присутствует Desktop executable.
+
+## Vulnerability Hunter — значения изменений
+
+Сравнение снимков показывает прежнее и новое значение CVSS, EPSS и других полей, включая отсутствие данных. Значения ограничены по длине. Добавлена регрессионная проверка.
