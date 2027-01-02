@@ -3568,6 +3568,57 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось экспортировать хронологию: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("Проверить пакетную сводку…", async () =>
+        {
+            if (activeRun is not null) { status.Text = "Дождитесь завершения операции."; return; }
+            try
+            {
+                var reportPicker = new FileOpenPicker();
+                reportPicker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(reportPicker, WindowNative.GetWindowHandle(this));
+                var reportFile = await reportPicker.PickSingleFileAsync();
+                if (reportFile is null) return;
+                var picker = new FileOpenPicker();
+                foreach (var ext in new[] { ".jpg", ".jpeg", ".png" }) picker.FileTypeFilter.Add(ext);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var files = await picker.PickMultipleFilesAsync();
+                if (files.Count == 0) return;
+                if (files.Count > ImageMetadataBatch.MaximumImages) { status.Text = "Выберите до 20 изображений в порядке сводки."; return; }
+                using var cancellation = new CancellationTokenSource();
+                activeRun = cancellation;
+                cancelRun.Visibility = Visibility.Visible;
+                runProgress.Visibility = Visibility.Visible;
+                runIndicator.Visibility = Visibility.Visible;
+                try
+                {
+                    var reportBytes = await ReadLocalFileBoundedAsync(reportFile.Path, 100000, cancellation.Token);
+                    string json;
+                    try { json = new UTF8Encoding(false, true).GetString(reportBytes).TrimStart('\uFEFF'); }
+                    finally { CryptographicOperations.ZeroMemory(reportBytes); }
+                    var summaries = new List<ImageMetadataSummary>();
+                    foreach (var file in files)
+                    {
+                        cancellation.Token.ThrowIfCancellationRequested();
+                        status.Text = $"Повторный анализ: {summaries.Count}/{files.Count}";
+                        var bytes = await ReadLocalFileBoundedAsync(file.Path, ImageMetadataReport.MaximumBytes, cancellation.Token);
+                        try { summaries.Add(await Task.Run(() => ImageMetadataSummary.FromReport(ImageMetadataReport.Inspect("", bytes, cancellation.Token)), cancellation.Token)); }
+                        finally { CryptographicOperations.ZeroMemory(bytes); }
+                    }
+                    var matches = ImageMetadataBatch.Verify(json, summaries);
+                    status.Text = matches ? "Сводка совпадает с повторным анализом в выбранном порядке." :
+                        "Сводка отличается. Проверьте порядок файлов и содержимое.";
+                }
+                finally
+                {
+                    activeRun = null;
+                    cancelRun.Visibility = Visibility.Collapsed;
+                    runProgress.Visibility = Visibility.Collapsed;
+                    runIndicator.Visibility = Visibility.Collapsed;
+                }
+            }
+            catch (OperationCanceledException) { status.Text = "Проверка отменена."; }
+            catch (Exception ex) { status.Text = "Проверка сводки не выполнена: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Пакетная сводка изображений…", async () =>
         {
             if (activeRun is not null) { status.Text = "Дождитесь завершения операции."; return; }

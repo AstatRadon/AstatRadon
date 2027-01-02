@@ -1872,6 +1872,12 @@ bool oversizedBatchRejected = false;
 try { ImageMetadataBatch.Export(Enumerable.Repeat(batchSummaries[0], ImageMetadataBatch.MaximumImages + 1)); }
 catch (ArgumentException) { oversizedBatchRejected = true; }
 Check(oversizedBatchRejected, "Image batch enforces maximum count");
+var orderedBatch = new[] { batchSummaries[0], batchSummaries[0] with { Sha256 = new string('B', 64) } };
+var orderedJson = ImageMetadataBatch.Export(orderedBatch);
+Check(!ImageMetadataBatch.Verify(orderedJson, orderedBatch.Reverse()) &&
+      !ImageMetadataBatch.Verify(orderedJson, orderedBatch.Take(1)),
+    "Image batch verification rejects reordered or missing images");
+
 var exportedImage = ImageMetadataReport.Inspect("sample.png", pngFixture).ExportJson();
 Check(ImageMetadataReport.VerifyJson(exportedImage, pngFixture), "Image report matches the original image");
 Check(!ImageMetadataReport.VerifyJson(exportedImage.Replace("PNG", "JPEG"), pngFixture), "Image report rejects modified fields");
