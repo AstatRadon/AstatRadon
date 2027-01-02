@@ -9209,20 +9209,19 @@ try {
                                     {
                                         var downloaded = await account.DownloadBlackOperationsMaterialFileAsync(operation.Id, materialId);
                                         var suggestedName = downloaded.TryGetProperty("fileName", out var fileNameValue) ? fileNameValue.GetString() ?? "evidence.bin" : "evidence.bin";
-                                        var encodedContent = downloaded.TryGetProperty("contentBase64", out var contentValue) ? contentValue.GetString() : null;
-                                        var expectedDigest = downloaded.TryGetProperty("sha256", out var digestValue) ? digestValue.GetString() : null;
-                                        if (string.IsNullOrWhiteSpace(encodedContent) || string.IsNullOrWhiteSpace(expectedDigest)) { status.Text = "Сервер вернул неполные данные вложения."; return; }
-                                        var bytes = Convert.FromBase64String(encodedContent);
-                                        var actualDigest = Convert.ToHexString(SHA256.HashData(bytes));
-                                        if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(actualDigest), Encoding.ASCII.GetBytes(expectedDigest))) { CryptographicOperations.ZeroMemory(bytes); status.Text = "SHA-256 вложения не совпал; файл не сохранён."; return; }
-                                        var picker = new FileSavePicker { SuggestedFileName = Path.GetFileName(suggestedName) };
-                                        picker.FileTypeChoices.Add("Файл доказательства", new List<string> { Path.GetExtension(suggestedName) is { Length: > 1 } extension ? extension : ".bin" });
-                                        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
-                                        var destination = await picker.PickSaveFileAsync();
-                                        if (destination is null) { CryptographicOperations.ZeroMemory(bytes); return; }
-                                        try { await FileIO.WriteBytesAsync(destination, bytes); }
+                                        var bytes = AstatRadon.Core.Tools.VaultDownload.Decode(downloaded, materialId, sha256);
+                                        try
+                                        {
+                                            var actualDigest = Convert.ToHexString(SHA256.HashData(bytes));
+                                            var picker = new FileSavePicker { SuggestedFileName = Path.GetFileName(suggestedName) };
+                                            picker.FileTypeChoices.Add("Файл доказательства", new List<string> { Path.GetExtension(suggestedName) is { Length: > 1 } extension ? extension : ".bin" });
+                                            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                            var destination = await picker.PickSaveFileAsync();
+                                            if (destination is null) return;
+                                            await FileIO.WriteBytesAsync(destination, bytes);
+                                            status.Text = $"Вложение сохранено. SHA-256: {actualDigest}";
+                                        }
                                         finally { CryptographicOperations.ZeroMemory(bytes); }
-                                        status.Text = $"Вложение сохранено. SHA-256: {actualDigest}";
                                     }
                                     catch (Exception ex) { status.Text = "Не удалось скачать вложение: " + Explain(ex); }
                                 }));
@@ -9298,7 +9297,7 @@ try {
                                         try
                                         {
                                             var downloaded = await account.DownloadBlackOperationsMaterialFileAsync(operation.Id, materialId);
-                                            content = Convert.FromBase64String(downloaded.GetProperty("contentBase64").GetString() ?? "");
+                                            content = AstatRadon.Core.Tools.VaultDownload.Decode(downloaded, materialId, sha256);
                                             var backup = AstatRadon.Infrastructure.Persistence.BlackVaultBackup.Create(operation.Id, materialId, downloaded.GetProperty("fileName").GetString() ?? "evidence.bin", content, downloaded.GetProperty("sha256").GetString() ?? "", password.Password);
                                             var picker = new FileSavePicker { SuggestedFileName = $"black-vault-{materialId:N}" };
                                             picker.FileTypeChoices.Add("Защищённая копия", [".arvb"]);

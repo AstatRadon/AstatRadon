@@ -2297,6 +2297,19 @@ Check(arrowForward is not null && arrowReverse is not null && arrowForward.X2 < 
       arrowReverse.X2 > 200 && arrowForward.Wing1Y != arrowForward.Wing2Y &&
       CaptureConnectionGraph.DirectedArrow(new("a", 0, 0), new("a", 0, 0)) is null,
     "Capture graph arrows indicate direction and avoid degenerate edges");
+{
+    var vaultId = Guid.NewGuid();
+    var payload = Encoding.UTF8.GetBytes("synthetic evidence");
+    var digest = Convert.ToHexString(SHA256.HashData(payload));
+    using var valid = JsonDocument.Parse(JsonSerializer.Serialize(new { materialId = vaultId, bytes = payload.Length, sha256 = digest, contentBase64 = Convert.ToBase64String(payload) }));
+    Check(VaultDownload.Decode(valid.RootElement, vaultId, digest).SequenceEqual(payload), "Vault download verifies selected material and digest");
+    bool rejected = false;
+    try { VaultDownload.Decode(valid.RootElement, Guid.NewGuid(), digest); } catch (InvalidDataException) { rejected = true; }
+    Check(rejected, "Vault download rejects another material");
+    rejected = false;
+    try { VaultDownload.Decode(valid.RootElement, vaultId, new string('0', 64)); } catch (InvalidDataException) { rejected = true; }
+    Check(rejected, "Vault download rejects a digest differing from the material listing");
+}
 var connectionCsv = CaptureConnectionGraph.ExportConnectionsCsv([new("TCP", "=formula", "a,b", 2)]);
 Check(connectionCsv.Contains("\"'=formula\",\"a,b\",2\n"), "Connection CSV escapes fields and spreadsheet formulas");
 
