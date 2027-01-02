@@ -4697,6 +4697,14 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
         "Workflow deadline report binds operation and completeness");
     Check(!WorkflowDeadlineReport.Verify(report.Replace("astatradon.workflow.deadlines.v1", "modified"),
         operationId, conflictingTasks, deadlines, true), "Workflow deadline report rejects altered schema");
+    var reordered = conflictingTasks.Reverse().Select(t => t with { Prerequisites = t.Prerequisites.Reverse().ToArray() }).ToArray();
+    Check(WorkflowDeadlineReport.Verify(report, operationId, reordered, deadlines, true),
+        "Workflow deadline report is independent of task and prerequisite order");
+    WorkflowTask[] branching = [new(a, "open", [], false, null), new(b, "open", [], false, null), new(c, "open", [a, b], false, null)];
+    var branchReport = WorkflowDeadlineReport.Export(operationId, branching, deadlines, false);
+    var branchReordered = branching.Reverse().Select(t => t with { Prerequisites = t.Prerequisites.Reverse().ToArray() }).ToArray();
+    Check(WorkflowDeadlineReport.Verify(branchReport, operationId, branchReordered, deadlines, false),
+        "Workflow deadline report is stable across branching prerequisite permutations");
     var columns = OperationWorkflowAnalysis.GraphColumns(tasks.Reverse().ToArray());
     Check(columns[a] == 0 && columns[b] == 1 && columns[c] == 2, "Workflow graph columns follow dependencies regardless of input order");
     var cycleColumns = OperationWorkflowAnalysis.GraphColumns([new(a, "open", [b], false, null), new(b, "open", [a], false, null), new(c, "open", [], false, null)]);

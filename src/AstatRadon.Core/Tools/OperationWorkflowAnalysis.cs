@@ -140,7 +140,7 @@ public static class OperationWorkflowAnalysis
                     conflicts.Add(new(task.Id, parentId, due.Value.ToUniversalTime(), parentDue.Value.ToUniversalTime()));
             }
         }
-        return conflicts;
+        return conflicts.OrderBy(c => c.Task).ThenBy(c => c.Prerequisite).ToArray();
     }
     // Missing references indicate an incomplete snapshot or a broken dependency.
     public static IReadOnlyList<Guid> MissingPrerequisites(IReadOnlyList<WorkflowTask> tasks)
