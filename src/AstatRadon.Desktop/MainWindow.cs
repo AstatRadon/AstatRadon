@@ -3744,6 +3744,20 @@ public sealed class MainWindow : Window
                 }
                 catch (Exception ex) { error.Text = "Экспорт не выполнен: " + Explain(ex); }
             }));
+            editor.Children.Add(Button("Проверить цепочку на текущем вводе", async () =>
+            {
+                try
+                {
+                    var recipe = new TransformationRecipe(1, steps.ToArray());
+                    var source = input.Text;
+                    error.Text = "Проверка цепочки…";
+                    var preview = await Task.Run(() => LocalTransformationRecipe.Execute(recipe, source));
+                    error.Text = "Предварительная проверка завершена.\n" +
+                        string.Join("\n", preview.Steps.Select((step, index) =>
+                            $"{index + 1}. {step.OperationId} · {step.InputCharacters} → {step.OutputCharacters} символов"));
+                }
+                catch (Exception ex) { error.Text = "Проверка не выполнена: " + Explain(ex); }
+            }));
             editor.Children.Add(error); RenderSteps();
             var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Редактор цепочки",
                 Content = new ScrollViewer { Content = editor, MaxHeight = 440 }, PrimaryButtonText = "Выполнить",
