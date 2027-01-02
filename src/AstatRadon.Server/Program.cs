@@ -3286,9 +3286,8 @@ app.MapPost("/black-ops/operations/{operationId:guid}/messages/{room?}",async(Gu
     await using(var allowed=new NpgsqlCommand("SELECT o.id FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$1 AND o.status<>'closed' FOR UPDATE OF o",connection,transaction)){Add(allowed,operationId,actor.Value);if(await allowed.ExecuteScalarAsync(ct) is not Guid)return Results.StatusCode(403);}
     if(request.MaterialId is Guid materialId){
         if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"ReadMaterials",ct))return Results.StatusCode(403);
-        await using var materialCheck=new NpgsqlCommand("SELECT id FROM astatradon.black_ops_operation_materials WHERE id=$1 AND operation=$2 AND review_status='accepted' AND reviewed_by IS NOT NULL AND reviewed_by<>submitted_by FOR SHARE",connection,transaction);
-        Add(materialCheck,materialId,operationId);
-        if(await materialCheck.ExecuteScalarAsync(ct) is not Guid)return Results.BadRequest(new{error="invalid_black_ops_material_reference"});
+        if(!await BlackVaultCustody.VerifyExistingAsync(connection,transaction,materialId,operationId,ct))
+            return Results.BadRequest(new{error="invalid_black_ops_material_reference"});
     }
     long id;DateTime createdAt;await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_messages(operation,author,room,body,material_id) VALUES($1,$2,$3,$4,$5) RETURNING id,created_at",connection,transaction)){Add(insert,operationId,actor.Value,room,body);insert.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Uuid, Value=(object?)request.MaterialId??DBNull.Value });await using var reader=await insert.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct))return Results.StatusCode(500);id=reader.GetInt64(0);createdAt=reader.GetDateTime(1);}
     await using(var notify=new NpgsqlCommand("""

@@ -1155,6 +1155,11 @@ internal static class ServerChecks
             !programSource.Contains("'blackops:'||operation.id::text||':'||$2||':'||$3::text", StringComparison.Ordinal) ||
             !programSource.Contains("o.status<>'closed' FOR UPDATE OF o", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS messages and their notifications must be operation-scoped, permission-checked, private, audited, and locked against writes after closure.");
+        var messageStart = programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/messages/", StringComparison.Ordinal);
+        var messageEnd = messageStart < 0 ? -1 : programSource.IndexOf("app.MapGet(\"/black-ops/operations/{operationId:guid}/members\"", messageStart, StringComparison.Ordinal);
+        if (messageStart < 0 || messageEnd < 0 ||
+            !programSource[messageStart..messageEnd].Contains("BlackVaultCustody.VerifyExistingAsync(connection,transaction,materialId,operationId,ct)", StringComparison.Ordinal))
+            throw new InvalidOperationException("Message material references must verify independently accepted custody history.");
         Console.WriteLine("PASS BLACK OPS communications notify only eligible members with metadata-only operation-linked alerts");
         Console.WriteLine("PASS PostgreSQL migrations reject destructive table/column/schema drops and truncation");
         var vectorSecret = System.Text.Encoding.ASCII.GetBytes("12345678901234567890");
