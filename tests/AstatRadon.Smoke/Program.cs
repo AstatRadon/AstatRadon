@@ -4897,6 +4897,13 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     Check(CustomWorkflowDefinition.TryMove(movable, 0, 1, out var moved) &&
           moved[2].DependsOn!.SequenceEqual(new[] { 1 }) && moved[1].Title == movable[0].Title,
         "Custom workflow reorders steps and preserves dependencies");
+    var unfinished = new[] { movable[0] with { Title = "", Description = "" }, movable[1] };
+    Check(CustomWorkflowDefinition.TryMove(unfinished, 0, 1, out var unfinishedMoved) &&
+          unfinishedMoved[1].Title == "",
+        "Custom workflow can reorder incomplete drafts");
+    Check(!CustomWorkflowDefinition.IsValid(unfinishedMoved) &&
+          !CustomWorkflowDefinition.TryMove([movable[0], movable[1] with { DependsOn = [1] }], 0, 1, out _),
+        "Incomplete drafts still require validation and invalid dependency graphs cannot move");
     Check(!CustomWorkflowDefinition.TryMove(movable, 0, 2, out _) &&
           !CustomWorkflowDefinition.TryMove(movable, 0, -1, out _),
         "Custom workflow rejects moves across dependencies and boundaries");

@@ -40,7 +40,11 @@ public static class CustomWorkflowDefinition
     {
         result = steps.ToArray();
         if (from < 0 || from >= steps.Count || to < 0 || to >= steps.Count ||
-            !IsValid(steps)) return false;
+            steps.Count is < 2 or > 20) return false;
+        for (int i = 0; i < steps.Count; i++)
+            if (steps[i]?.DependsOn is not { } parents ||
+                parents.Any(parent => parent < 0 || parent >= i) ||
+                parents.Distinct().Count() != parents.Length) return false;
         var order = Enumerable.Range(0, steps.Count).ToList();
         order.RemoveAt(from);
         order.Insert(to, from);
@@ -50,7 +54,8 @@ public static class CustomWorkflowDefinition
         {
             DependsOn = steps[old].DependsOn!.Select(parent => positions[parent]).Order().ToArray()
         }).ToArray();
-        if (!IsValid(moved)) return false;
+        if (moved.Where((step, index) => step.DependsOn!.Any(parent => parent >= index)).Any())
+            return false;
         result = moved;
         return true;
     }
