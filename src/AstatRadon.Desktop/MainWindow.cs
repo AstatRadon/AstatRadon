@@ -7331,6 +7331,32 @@ try {
             }
         }));
 
+
+        body.Children.Add(Button("Проверить сохранённую структурную оценку…", async () =>
+        {
+            if (trainingHashConsent.IsChecked != true)
+            { status.Text = "Подтвердите право на проверку метаданных."; return; }
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".json");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSingleFileAsync();
+                if (file is null) return;
+                using var source = await file.OpenStreamForReadAsync();
+                var json = await BoundedJsonReader.ReadAsync(source, maximumBytes: 16384);
+                bool valid = CredentialMetadataReport.Verify(json, trainingHashMetadata.Text, comparisonMetadata.Text);
+                status.Text = valid ? "Оценка совпадает с предоставленными метаданными. Безопасность KDF не подтверждена."
+                    : "Оценка отличается или имеет неподдерживаемый формат.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось проверить оценку: " + Explain(ex); }
+            finally
+            {
+                trainingHashMetadata.Text = string.Empty;
+                comparisonMetadata.Text = string.Empty;
+                trainingHashConsent.IsChecked = false;
+            }
+        }));
         Card("Упражнение · один встроенный синтетический PBKDF2-SHA256 образец", "Выберите только один из встроенных учебных вариантов. Сравнение выполняется локально с одним фиксированным примером; произвольные хеши, файлы и пароли не принимаются. Это демонстрация проверки кандидата, а не инструмент аудита реальных учётных записей.");
         body.Children.Add(new TextBlock { Text = "Выберите один синтетический вариант. Проверка локально сверит его со скрытым образцом · соль 16 байт · PBKDF2-SHA256 · 120 000 итераций.", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
         var trainingHashCandidate = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Вариант учебной фразы", PlaceholderText = "Выберите вариант", MinWidth = 280 };

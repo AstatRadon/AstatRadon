@@ -4423,6 +4423,13 @@ await VerifyLocalStoreFixturesAsync();
 
 await VerifyShadowAndVaultReceiptsAsync();
 
+var metadataFixture = """[{"id":"private-id","scheme":"bcrypt","saltHex":"0011223344556677","workFactor":12}]""";
+var verifiedMetadataExport = CredentialMetadataReport.Export(metadataFixture, null, DateTimeOffset.UnixEpoch);
+Check(CredentialMetadataReport.Verify(verifiedMetadataExport, metadataFixture, null) &&
+      !CredentialMetadataReport.Verify(verifiedMetadataExport, metadataFixture, "[]") &&
+      !CredentialMetadataReport.Verify(verifiedMetadataExport.Replace("astatradon-credential-metadata-review-v1", "unknown"), metadataFixture, null) &&
+      !CredentialMetadataReport.Verify(verifiedMetadataExport, metadataFixture.Replace("12", "0"), null),
+    "Redacted credential metadata reports verify against supplied inputs");
 var metadataExport = CredentialMetadataReport.Export("""[{"id":"private-id","scheme":"bcrypt","saltHex":"0011223344556677","workFactor":12}]""", null, DateTimeOffset.UtcNow);
 Check(metadataExport.Contains("astatradon-credential-metadata-review-v1", StringComparison.Ordinal) &&
       !metadataExport.Contains("private-id", StringComparison.Ordinal) &&
