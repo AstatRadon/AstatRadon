@@ -7,7 +7,11 @@ public static class CustomWorkflowDefinition
 {
     public const int MaximumJsonBytes = 100_000;
 
-    public static CustomWorkflowStep[] Import(ReadOnlySpan<byte> json)
+    public static CustomWorkflowStep[] Import(ReadOnlySpan<byte> json) => Read(json, false);
+
+    public static CustomWorkflowStep[] ImportDraft(ReadOnlySpan<byte> json) => Read(json, true);
+
+    private static CustomWorkflowStep[] Read(ReadOnlySpan<byte> json, bool draft)
     {
         if (json.Length is < 1 or > MaximumJsonBytes)
             throw new InvalidDataException("Размер JSON процесса должен быть от 1 до 100 000 байт.");
@@ -21,6 +25,11 @@ public static class CustomWorkflowDefinition
                 MaxDepth = 8,
                 UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
             });
+        if (draft)
+        {
+            ValidateDraft(steps);
+            return steps!;
+        }
         var errors = Validate(steps);
         if (errors.Count != 0) throw new InvalidDataException(string.Join("\n", errors));
         return steps!;
@@ -35,6 +44,31 @@ public static class CustomWorkflowDefinition
         if (json.Length > MaximumJsonBytes) throw new InvalidDataException("JSON процесса превышает допустимый размер.");
         return json;
     }
+    private static void ValidateDraft(IReadOnlyList<CustomWorkflowStep>? steps)
+    {
+        if (steps is null || steps.Count is < 2 or > 20)
+            throw new InvalidDataException("Нужно от 2 до 20 шагов.");
+        for (int i = 0; i < steps.Count; i++)
+        {
+            var step = steps[i];
+            if (step is null || step.Title?.Length > 160 || step.Description?.Length > 2000 ||
+                step.Title is { } title && (title.Any(char.IsControl) || AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(title)) ||
+                step.Description is { } description && AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(description) ||
+                step.Priority is < 1 or > 3 || step.DependsOn is not { } parents ||
+                parents.Any(parent => parent < 0 || parent >= i) || parents.Distinct().Count() != parents.Length)
+                throw new InvalidDataException($"Некорректный черновик шага {i + 1}.");
+        }
+    }
+
+    public static byte[] ExportDraft(IReadOnlyList<CustomWorkflowStep> steps)
+    {
+        ValidateDraft(steps);
+        var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(steps,
+            new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+        if (json.Length > MaximumJsonBytes) throw new InvalidDataException("JSON процесса превышает допустимый размер.");
+        return json;
+    }
+
     public static bool TryMove(IReadOnlyList<CustomWorkflowStep> steps, int from, int to,
         out CustomWorkflowStep[] result)
     {

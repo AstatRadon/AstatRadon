@@ -4893,6 +4893,17 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
         "Custom workflow rejects cyclic dependencies");
     Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { DependsOn = [0, 0] }]),
         "Custom workflow rejects duplicate dependencies");
+    var draft = new[] { valid[0] with { Title = "", Description = "" }, valid[1] };
+    var draftBytes = CustomWorkflowDefinition.ExportDraft(draft);
+    Check(CustomWorkflowDefinition.ImportDraft(draftBytes)[0].Title == "" &&
+          !CustomWorkflowDefinition.IsValid(CustomWorkflowDefinition.ImportDraft(draftBytes)),
+        "Incomplete workflow drafts round trip without becoming valid submissions");
+    try { CustomWorkflowDefinition.Import(draftBytes); throw new Exception("Incomplete submission accepted"); }
+    catch (InvalidDataException) { }
+    try { CustomWorkflowDefinition.ExportDraft([draft[0] with { DependsOn = [0] }, draft[1]]); throw new Exception("Invalid draft graph accepted"); }
+    catch (InvalidDataException) { }
+    try { CustomWorkflowDefinition.ExportDraft([draft[0] with { Title = "Bad\u202Etitle" }, draft[1]]); throw new Exception("Unsafe draft accepted"); }
+    catch (InvalidDataException) { }
     var movable = new CustomWorkflowStep[] { valid[0], valid[1] with { DependsOn = [] }, valid[1] with { DependsOn = [0] } };
     Check(CustomWorkflowDefinition.TryMove(movable, 0, 1, out var moved) &&
           moved[2].DependsOn!.SequenceEqual(new[] { 1 }) && moved[1].Title == movable[0].Title,

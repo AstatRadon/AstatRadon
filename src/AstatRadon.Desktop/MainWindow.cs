@@ -12079,14 +12079,12 @@ try {
                                 try
                                 {
                                     SaveStep();
-                                    if (!AstatRadon.Core.Tools.CustomWorkflowDefinition.IsValid(draft))
-                                    { message.Text = "Перед сохранением заполните все шаги."; return; }
                                     var picker = new FileSavePicker { SuggestedFileName = "astat-operation-workflow" };
                                     picker.FileTypeChoices.Add("JSON", [".json"]);
                                     InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                                     var file = await picker.PickSaveFileAsync();
                                     if (file is null) return;
-                                    await FileIO.WriteBytesAsync(file, AstatRadon.Core.Tools.CustomWorkflowDefinition.Export(draft));
+                                    await FileIO.WriteBytesAsync(file, AstatRadon.Core.Tools.CustomWorkflowDefinition.ExportDraft(draft));
                                     message.Text = "Черновик сохранён локально.";
                                 }
                                 catch (Exception ex) { message.Text = "Не удалось сохранить: " + Explain(ex); }
@@ -12109,7 +12107,7 @@ try {
                                         if (buffer.Length + count > 100000) throw new InvalidDataException("Файл слишком большой.");
                                         buffer.Write(chunk, 0, count);
                                     }
-                                    var loaded = AstatRadon.Core.Tools.CustomWorkflowDefinition.Import(buffer.ToArray());
+                                    var loaded = AstatRadon.Core.Tools.CustomWorkflowDefinition.ImportDraft(buffer.ToArray());
                                     draft.Clear();
                                     draft.AddRange(loaded!);
                                     selected = 0;
