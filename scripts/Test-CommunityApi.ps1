@@ -2157,6 +2157,24 @@ END
     if(([string]($closeWithUnfinished.Content|ConvertFrom-Json).error) -ne 'black_ops_tasks_not_resolved'){throw 'Unresolved-task closure denial returned an unexpected reason.'}
     $cancelUnfinished=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$unfinishedTaskId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (Add-FixtureTaskVersion ($base+"black-ops/operations/$operationId/tasks/$unfinishedTaskId/status") ((@{status='cancelled';reason='Cancel task after confirming scope change'}|ConvertTo-Json -Compress)))
     Assert-Status $cancelUnfinished 200 'BLACK OPS lead can cancel an unresolved task before closure'
+    # Closure checks require all sections and a cited finding.
+    $reportContentTwo = @"
+## Краткое резюме
+Изолированная проверка операции.
+## Выводы аналитика
+[MATERIAL $materialId] Материал проверен.
+## Методика и ограничения
+Проверка предоставленного материала.
+## Цель и разрешённая область
+Изолированная тестовая операция.
+## Материалы и источники
+[MATERIAL $materialId] Исходный материал.
+## Сводная временная линия
+[MESSAGE $($liveMessage.id)] Сообщение операции.
+"@
+    $closureHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($reportContentTwo)))
+    $escapedClosure=$reportContentTwo.Replace("'","''")
+    Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$escapedClosure',sha256='$closureHash' WHERE operation='$operationId' AND version=2;"
     Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='tampered' WHERE operation='$operationId' AND version=(SELECT max(version) FROM astatradon.black_ops_operation_report_versions WHERE operation='$operationId');"
     try {
         $closeWithCorruptReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (New-OperationStatusBody 'closed' 'Verify final report integrity before closure')
