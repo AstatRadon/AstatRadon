@@ -9438,12 +9438,27 @@ try {
                                     var due = originalDue?.ToLocalTime().ToString("yyyy-MM-dd") ?? DateTimeOffset.Now.AddDays(90).ToString("yyyy-MM-dd");
                                     var hold = new CheckBox { Content = "Удержание для юридической проверки", IsChecked = configured && policy.GetProperty("legalHold").GetBoolean() };
                                     var date = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Дата пересмотра (ГГГГ-ММ-ДД, местное время)", Text = due };
-                                    var reason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина изменения", MaxLength = 800, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true };
+                                    var reason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина изменения", MaxLength = 800, TextWrapping = TextWrapping.Wrap, AcceptsReturn = false };
                                     var panel = new StackPanel { Spacing = 8 };
                                     panel.Children.Add(new TextBlock { Text = configured ? $"Текущая причина: {policy.GetProperty("reason").GetString()}" : "Срок ещё не задан. Дата предлагается для редактирования.", TextWrapping = TextWrapping.Wrap });
                                     panel.Children.Add(date); panel.Children.Add(hold);
                                     if (operation.MemberRole == "lead") panel.Children.Add(reason);
                                     var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "План пересмотра материала", Content = panel, CloseButtonText = "Закрыть", PrimaryButtonText = operation.MemberRole == "lead" ? "Сохранить" : "", XamlRoot = Content.XamlRoot };
+                                    var validation = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) };
+                                    panel.Children.Add(validation);
+                                    dialog.PrimaryButtonClick += (_, args) =>
+                                    {
+                                        if (!AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason.Text, 800))
+                                        {
+                                            args.Cancel = true;
+                                            validation.Text = "Укажите однострочную причину от 8 до 800 символов без скрытых знаков.";
+                                        }
+                                        else
+                                        {
+                                            try { AstatRadon.Core.Tools.VaultReviewDate.Resolve(date.Text, originalDue, TimeZoneInfo.Local); }
+                                            catch (ArgumentException ex) { args.Cancel = true; validation.Text = ex.Message; }
+                                        }
+                                    };
                                     if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
                                     if (!DateTime.TryParseExact(date.Text.Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsed) || reason.Text.Trim().Length < 8)
                                     { status.Text = "Проверьте дату и укажите причину от 8 символов."; return; }
