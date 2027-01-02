@@ -11369,6 +11369,21 @@ try {
                                 $"Готовы к работе · {readyCount} из {analysis.Tasks.Count}. Самая длинная цепочка · {analysis.LongestChain.Count} задач.",
                             Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap
                         });
+                        graphPanel.Children.Add(Button("Экспорт проверки сроков JSON", async () =>
+                        {
+                            try
+                            {
+                                var json = WorkflowDeadlineReport.Export(operation.Id, analysisTasks, taskDeadlines, tasksMayBeIncomplete);
+                                var picker = new FileSavePicker { SuggestedFileName = "astat-workflow-deadlines" };
+                                picker.FileTypeChoices.Add("JSON", [".json"]);
+                                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                var file = await picker.PickSaveFileAsync();
+                                if (file is null) return;
+                                await FileIO.WriteTextAsync(file, json);
+                                status.Text = "Отчёт о сроках сохранён. Полнота выборки указана в файле.";
+                            }
+                            catch (Exception ex) { status.Text = "Экспорт проверки сроков не выполнен: " + Explain(ex); }
+                        }));
                         foreach (var conflict in deadlineConflicts.Take(20))
                             graphPanel.Children.Add(new TextBlock
                             {

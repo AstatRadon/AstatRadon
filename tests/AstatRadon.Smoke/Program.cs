@@ -4671,6 +4671,14 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     Check(transitive.Any(conflict => conflict.Task == c && conflict.Prerequisite == a) &&
         !transitive.Any(conflict => conflict.Task == c && conflict.Prerequisite == b),
         "Workflow detects late indirect prerequisites without flagging earlier deadlines");
+    var operationId = Guid.NewGuid();
+    var report = WorkflowDeadlineReport.Export(operationId, conflictingTasks, deadlines, true);
+    Check(WorkflowDeadlineReport.Verify(report, operationId, conflictingTasks, deadlines, true) &&
+        !WorkflowDeadlineReport.Verify(report, operationId, conflictingTasks, deadlines, false) &&
+        !WorkflowDeadlineReport.Verify(report, Guid.NewGuid(), conflictingTasks, deadlines, true),
+        "Workflow deadline report binds operation and completeness");
+    Check(!WorkflowDeadlineReport.Verify(report.Replace("astatradon.workflow.deadlines.v1", "modified"),
+        operationId, conflictingTasks, deadlines, true), "Workflow deadline report rejects altered schema");
     var columns = OperationWorkflowAnalysis.GraphColumns(tasks.Reverse().ToArray());
     Check(columns[a] == 0 && columns[b] == 1 && columns[c] == 2, "Workflow graph columns follow dependencies regardless of input order");
     var cycleColumns = OperationWorkflowAnalysis.GraphColumns([new(a, "open", [b], false, null), new(b, "open", [a], false, null), new(c, "open", [], false, null)]);
