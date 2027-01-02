@@ -897,6 +897,20 @@ internal static class ServerChecks
             !removal.Contains("'task_dependency_removed'", StringComparison.Ordinal))
             throw new InvalidOperationException("Dependency removal must be authorized, restricted to open tasks and audited.");
         Console.WriteLine("PASS BLACK OPS dependency removal is scoped and audited");
+        foreach (var route in new[]
+        {
+            "/materials/{materialId:guid}/review",
+            "/matrix/entities/{entityId:guid}/review",
+            "/matrix/links/{linkId:guid}/review"
+        })
+        {
+            var start = programSource.IndexOf(route, StringComparison.Ordinal);
+            var end = start < 0 ? -1 : programSource.IndexOf("app.Map", start + route.Length, StringComparison.Ordinal);
+            var handler = end > start && start >= 0 ? programSource[start..end] : "";
+            if (!handler.Contains("ReportPreflight.IsValidReason(reason,1000)", StringComparison.Ordinal))
+                throw new InvalidOperationException("Independent review must validate the reason: " + route);
+        }
+        Console.WriteLine("PASS independent review handlers validate reasons");
         var transferStart = programSource.IndexOf("/materials/{materialId:guid}/transfer", StringComparison.Ordinal);
         var transferEnd = transferStart < 0 ? -1 : programSource.IndexOf("/materials/{materialId:guid}/review", transferStart, StringComparison.Ordinal);
         var transferRoute = transferEnd > transferStart ? programSource[transferStart..transferEnd] : "";
