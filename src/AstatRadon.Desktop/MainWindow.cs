@@ -11252,22 +11252,9 @@ try {
                         var graphIds = graphTasks.Select(task => TaskGraphId(task)!.Value).ToHashSet();
                         var dependencies = graphTasks.ToDictionary(task => TaskGraphId(task)!.Value, task => task.TryGetProperty("dependsOn", out var deps) && deps.ValueKind == JsonValueKind.Array
                             ? deps.EnumerateArray().Where(value => value.TryGetGuid(out _)).Select(value => value.GetGuid()).ToArray() : Array.Empty<Guid>());
-                        var levels = new Dictionary<Guid, int>();
-                        for (var pass = 0; pass < graphTasks.Length; pass++)
-                        {
-                            var progressed = false;
-                            foreach (var id in graphIds)
-                            {
-                                if (levels.ContainsKey(id)) continue;
-                                var prerequisites = dependencies[id].Where(graphIds.Contains).ToArray();
-                                if (prerequisites.Any(parent => !levels.ContainsKey(parent))) continue;
-                                levels[id] = prerequisites.Length == 0 ? 0 : prerequisites.Max(parent => levels[parent]) + 1;
-                                progressed = true;
-                            }
-                            if (!progressed) break;
-                        }
-                        var unresolved = graphIds.Where(id => !levels.ContainsKey(id)).ToArray();
-                        foreach (var id in unresolved) levels[id] = levels.Count == 0 ? 0 : levels.Values.Max() + 1;
+                        var visibleTasks = analysisTasks.Where(task => graphIds.Contains(task.Id))
+                            .Select(task => task with { Prerequisites = task.Prerequisites.Where(graphIds.Contains).ToArray() }).ToArray();
+                        var levels = OperationWorkflowAnalysis.GraphColumns(visibleTasks);
                         const double graphNodeWidth = 176, graphNodeHeight = 58, graphColumn = 206, graphRow = 76;
                         var positions = new Dictionary<Guid, (double X, double Y)>();
                         foreach (var group in graphTasks.GroupBy(task => levels[TaskGraphId(task)!.Value]))
@@ -11307,7 +11294,7 @@ try {
                         graphPanel.Children.Add(new TextBlock { Text = "Operation Workflow · зависимости задач", Foreground = Brush(UiTokens.Accent) });
                         graphPanel.Children.Add(new ScrollViewer { Content = workflowGraph, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 420 });
                         graphPanel.Children.Add(graphDetail);
-                        if (tasks.Count > 60 || unresolved.Length > 0) graphPanel.Children.Add(new TextBlock { Text = "Граф ограничен 60 задачами. Выберите центр для просмотра ближайших зависимостей.", Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap });
+                        if (tasks.Count > 60 || tasksMayBeIncomplete) graphPanel.Children.Add(new TextBlock { Text = "Граф ограничен 60 задачами. Выберите центр для просмотра ближайших зависимостей.", Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap });
                         }
                         graphFocus.SelectionChanged += (_, _) => RenderWorkflowGraph((graphFocus.SelectedItem as ComboBoxItem)?.Tag is Guid id ? id : null);
                         RenderWorkflowGraph(null);

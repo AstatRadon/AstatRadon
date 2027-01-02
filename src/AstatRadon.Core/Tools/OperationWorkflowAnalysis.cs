@@ -6,6 +6,34 @@ public sealed record WorkflowAnalysis(IReadOnlyList<WorkflowTaskState> Tasks, IR
 
 public static class OperationWorkflowAnalysis
 {
+    /// <summary>Assigns stable graph columns. Unresolved dependencies share a final column.</summary>
+    public static IReadOnlyDictionary<Guid, int> GraphColumns(IReadOnlyList<WorkflowTask> tasks)
+    {
+        ArgumentNullException.ThrowIfNull(tasks);
+        var byId = tasks.ToDictionary(t => t.Id);
+        var incoming = tasks.ToDictionary(t => t.Id, t => t.Prerequisites.Distinct().Count());
+        var children = byId.Keys.ToDictionary(id => id, _ => new List<Guid>());
+        foreach (var task in tasks)
+            foreach (var parent in task.Prerequisites.Distinct())
+                if (children.TryGetValue(parent, out var list)) list.Add(task.Id);
+        var columns = new Dictionary<Guid, int>();
+        var levels = byId.Keys.ToDictionary(id => id, _ => 0);
+        var queue = new PriorityQueue<Guid, Guid>();
+        foreach (var (id, count) in incoming) if (count == 0) queue.Enqueue(id, id);
+        while (queue.TryDequeue(out var id, out _))
+        {
+            columns[id] = levels[id];
+            foreach (var child in children[id])
+            {
+                levels[child] = Math.Max(levels[child], levels[id] + 1);
+                if (--incoming[child] == 0) queue.Enqueue(child, child);
+            }
+        }
+        int unresolvedColumn = columns.Count == 0 ? 0 : columns.Values.Max() + 1;
+        foreach (var id in byId.Keys) columns.TryAdd(id, unresolvedColumn);
+        return columns;
+    }
+
     // Return a closed dependency path when a cycle exists, including self-dependencies.
     public static IReadOnlyList<Guid> FindCycle(IReadOnlyList<WorkflowTask> tasks)
     {
