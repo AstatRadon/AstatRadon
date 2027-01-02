@@ -479,6 +479,11 @@ internal static class ServerChecks
         if (!ReportCitationPermissions.HasOnlyKnownKinds(["EVENT|1", "MESSAGE|2"]) ||
             ReportCitationPermissions.HasOnlyKnownKinds(["FUTURE|1"]) ||
             ReportCitationPermissions.HasOnlyKnownKinds(["MATERIAL"]) ||
+            ReportCitationPermissions.HasOnlyKnownKinds(["TASK|"]))
+            throw new InvalidOperationException("Unknown report citation kinds must fail closed.");
+        if (!ReportCitationPermissions.HasOnlyKnownKinds(["EVENT|1", "MESSAGE|2"]) ||
+            ReportCitationPermissions.HasOnlyKnownKinds(["FUTURE|1"]) ||
+            ReportCitationPermissions.HasOnlyKnownKinds(["MATERIAL"]) ||
             ReportCitationPermissions.HasOnlyKnownKinds(["TASK|"]) ||
             ReportCitationPermissions.HasOnlyKnownKinds(["TASK| ", "EVENT|1|2"]))
             throw new InvalidOperationException("Unknown report citation kinds must fail closed.");
