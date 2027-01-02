@@ -152,6 +152,28 @@ public static class ForensicTimelineImport
         };
         parser.SetDelimiters(",");
         var header = parser.ReadFields();
+        // Interchange format for researcher-prepared CSV. Source references remain unverified.
+        if (header is not null && header.SequenceEqual(new[] { "timestamp", "summary", "source" }))
+        {
+            var imported = new List<ImportedTimelineEvent>();
+            try
+            {
+                while (!parser.EndOfData)
+                {
+                    if (imported.Count >= MaximumEvents) throw new ArgumentException("CSV содержит более 500 событий.");
+                    var fields = parser.ReadFields();
+                    if (fields is null || fields.Length != 3 || !TryParseManualTime(fields[0], out var timestamp) ||
+                        fields[2].Length is < 1 or > 4000 || string.IsNullOrWhiteSpace(fields[2]))
+                        throw new ArgumentException("Укажите время с часовым поясом, название и источник.");
+                    imported.Add(CreateManual(timestamp, fields[1], fields[2]));
+                }
+            }
+            catch (Microsoft.VisualBasic.FileIO.MalformedLineException ex)
+            { throw new ArgumentException("Некорректные кавычки в CSV.", ex); }
+            if (imported.Count == 0) throw new ArgumentException("CSV не содержит событий.");
+            return imported.OrderBy(item => item.EventTime).ToArray();
+        }
+
         bool escaped = header is not null && header.SequenceEqual(new[] { "event_time_utc", "summary_escaped", "details_and_source_escaped", "note_saved_at_utc" });
         if (!escaped && (header is null || !header.SequenceEqual(new[] { "event_time_utc", "summary", "details_and_source", "note_saved_at_utc" })))
             throw new ArgumentException("Заголовок CSV не соответствует формату ASTAT.");

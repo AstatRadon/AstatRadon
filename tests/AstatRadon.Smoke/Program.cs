@@ -6003,6 +6003,16 @@ foreach (var hidden in new[] { "\u202E", "\u0000", "\u200B" })
     try { ForensicTimelineImport.Parse(jsonUnsafe); } catch (ArgumentException) { jsonRejected = true; }
     Check(csvRejected && jsonRejected, "Timeline imports reject hidden control characters");
 }
+var preparedCsv = "timestamp,summary,source\n2025-01-01T12:00:00+02:00,Login,log.txt\n";
+var preparedEvents = ForensicTimelineImport.ParseCsv(System.Text.Encoding.UTF8.GetBytes(preparedCsv));
+Check(preparedEvents.Count == 1 && preparedEvents[0].EventTime.Offset == TimeSpan.FromHours(2) &&
+    preparedEvents[0].Details == "log.txt", "Prepared timeline CSV preserves offset and source");
+foreach (var invalid in new[] { preparedCsv.Replace("+02:00", ""), preparedCsv.Replace("log.txt", ""), preparedCsv.Replace("Login", "Log\u202Ein") })
+{
+    bool rejected = false;
+    try { ForensicTimelineImport.ParseCsv(System.Text.Encoding.UTF8.GetBytes(invalid)); } catch (ArgumentException) { rejected = true; }
+    Check(rejected, "Prepared timeline CSV rejects invalid time, source or hidden formatting");
+}
 var timelineReview = ForensicTimelineReview.Analyze(reviewEvents, TimeSpan.FromHours(1));
 var completeReport = "## Краткое резюме\nТекст\n## Выводы аналитика\nФакт [EVENT 42]\n## Методика и ограничения\nТекст\n## Цель и разрешённая область\nТекст\n## Материалы и источники\nТекст\n## Сводная временная линия\nТекст";
 Check(ReportStructureReview.HasFinalReportStructure(completeReport) &&
