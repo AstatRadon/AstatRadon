@@ -1481,7 +1481,7 @@ public sealed class MainWindow : Window
         {
             var rawDate = await Prompt("Дата и время события (ISO 8601)", DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:sszzz"));
             if (rawDate is null) return;
-            if (!DateTimeOffset.TryParse(rawDate, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeLocal, out var eventTime))
+            if (!ForensicTimelineImport.TryParseManualTime(rawDate, out var eventTime))
             { status.Text = "Не удалось распознать дату. Укажите ISO 8601, например 2026-11-29T14:30:00+01:00."; return; }
             var summary = await Prompt("Название события");
             if (string.IsNullOrWhiteSpace(summary)) return;

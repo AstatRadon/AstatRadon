@@ -10,6 +10,18 @@ public static class ForensicTimelineImport
     public const int MaximumBytes = 1_048_576;
     public const int MaximumEvents = 500;
 
+    public static bool TryParseManualTime(string? text, out DateTimeOffset time)
+    {
+        time = default;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        text = text.Trim();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(text,
+            @"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,7})?(?:Z|[+-]\d{2}:\d{2})$",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant)) return false;
+        return DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out time)
+            && time != default;
+    }
+
     public static ImportedTimelineEvent CreateManual(DateTimeOffset time, string? summary, string? details)
     {
         if (time == default || summary is null || summary.Any(char.IsControl) ||

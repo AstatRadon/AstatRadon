@@ -5952,6 +5952,12 @@ try { ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes("<!DOCTYP
 catch (ArgumentException) { xmlDtdRejected = true; }
 Check(xmlDtdRejected, "Windows event XML rejects DTDs");
 var csvEvents = new[] { new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "Event", "line 1, \"quoted\"\nline 2", DateTimeOffset.UnixEpoch) };
+Check(ForensicTimelineImport.TryParseManualTime("2026-01-01T04:30:00+01:00", out var manualTime) &&
+      manualTime.UtcDateTime.Hour == 3 && ForensicTimelineImport.TryParseManualTime("2026-01-01T03:30:00Z", out _) &&
+      !ForensicTimelineImport.TryParseManualTime("2026-01-01T04:30:00", out _) &&
+      !ForensicTimelineImport.TryParseManualTime("01/02/2026", out _) &&
+      !ForensicTimelineImport.TryParseManualTime("2026-02-30T04:30:00Z", out _),
+    "Manual timeline requires an explicit timezone and valid ISO timestamp");
 var manualEvent = ForensicTimelineImport.CreateManual(DateTimeOffset.UnixEpoch, " Event ", "source");
 Check(manualEvent.Summary == "Event" && manualEvent.Details == "source", "Manual timeline normalizes title");
 try { ForensicTimelineImport.CreateManual(DateTimeOffset.UnixEpoch, "Bad\nTitle", ""); throw new Exception("Unsafe title accepted"); }
