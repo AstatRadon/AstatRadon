@@ -6,7 +6,7 @@ public static class ReportHistoryPage
 {
     public static bool TryAccept(long? before, IReadOnlyList<JsonElement> page)
     {
-        if (page.Count > 200) return false;
+        if (before is <= 0 || page.Count > 200) return false;
         long? previous = before;
         foreach (var item in page)
         {

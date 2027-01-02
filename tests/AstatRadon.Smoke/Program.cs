@@ -5399,6 +5399,11 @@ using (var custodyBinding = JsonDocument.Parse("""[{"materialId":"11111111-1111-
 using (var historyPage = JsonDocument.Parse("""[{"id":12},{"id":9},{"id":3},{"id":null}]"""))
 {
     var rows = historyPage.RootElement.EnumerateArray().ToArray();
+    using var duplicate = JsonDocument.Parse("""{"id":12,"ID":11}""");
+    Check(!ReportHistoryPage.TryAccept(null, [duplicate.RootElement]) &&
+          !ReportHistoryPage.TryAccept(0, []) &&
+          !ReportHistoryPage.TryAccept(null, Enumerable.Repeat(rows[0], 201).ToArray()),
+          "Report history rejects ambiguous fields and invalid page bounds");
     Check(ReportHistoryPage.TryAccept(null, [rows[0], rows[1]]) &&
           ReportHistoryPage.TryAccept(9, [rows[2]]) &&
           !ReportHistoryPage.TryAccept(12, [rows[0]]) &&
