@@ -11,6 +11,10 @@ import sys
 
 
 def verify(archive: Path, identity: Path) -> None:
+    if identity.is_symlink() or not identity.is_file():
+        raise ValueError("Identity must be a regular file, not a symbolic link")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*\.age", archive.name):
+        raise ValueError("Invalid archive filename")
     checksum = archive.with_name(archive.name + ".sha256")
     if archive.is_symlink() or checksum.is_symlink() or not archive.is_file() or not checksum.is_file():
         raise ValueError("Archive and checksum must be regular files, not symbolic links")

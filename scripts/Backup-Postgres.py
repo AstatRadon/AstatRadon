@@ -43,6 +43,8 @@ def main():
     output = args.output.resolve()
     if output.exists() or output.with_name(output.name + ".sha256").exists():
         parser.error("Output or checksum already exists")
+    if Path(args.identity).is_symlink():
+        parser.error("Identity must not be a symbolic link")
     if not output.parent.is_dir() or not Path(args.identity).is_file():
         parser.error("Output directory and identity file must exist")
     fd, temporary = tempfile.mkstemp(prefix=".astat-backup-", dir=output.parent)
