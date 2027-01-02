@@ -4920,3 +4920,7 @@ Quality checks и Portable x64 прошли. Архив E:\AstatRadon-Portable-b
 ## Operation Workflow — конфликты сроков
 
 Граф показывает предварительные задачи со сроком позже зависимой задачи. Завершённые и проверенные предпосылки исключены. Предупреждение основано на загруженной выборке. Добавлены тесты и выполнена сборка Core и Desktop.
+
+## Portable 0.5.0 — c8af2e2
+
+Quality checks и Portable x64 прошли. Архив E:\AstatRadon-Portable-c8af2e2\AstatRadon-0.5.0-win-x64.zip проверен по SHA-256 D14B560D627E6628DE697117B24E212C72E56446C25A8041E06B954EAF92103B. Desktop executable присутствует.
