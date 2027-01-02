@@ -12056,6 +12056,20 @@ try {
                                     message.Text = "Порядок обновлён, зависимости сохранены.";
                                 }));
                             }
+                            panel.Children.Add(Button("Дублировать выбранный шаг", () =>
+                            {
+                                SaveStep();
+                                if (!AstatRadon.Core.Tools.CustomWorkflowDefinition.TryDuplicate(draft, selected, out var duplicated))
+                                {
+                                    message.Text = "Не удалось дублировать шаг. Проверьте зависимости и предел 20 шагов.";
+                                    return;
+                                }
+                                draft.Clear();
+                                draft.AddRange(duplicated);
+                                selected++;
+                                RefreshPicker();
+                                message.Text = "Копия добавлена после выбранного шага.";
+                            }));
                             panel.Children.Add(Button("Удалить выбранный шаг", () =>
                             {
                                 if (draft.Count <= 2) { message.Text = "Нужно минимум два шага."; return; }

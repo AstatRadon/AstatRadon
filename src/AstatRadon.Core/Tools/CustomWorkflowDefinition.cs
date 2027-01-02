@@ -69,6 +69,26 @@ public static class CustomWorkflowDefinition
         return json;
     }
 
+    public static bool TryDuplicate(IReadOnlyList<CustomWorkflowStep> steps, int index,
+        out CustomWorkflowStep[] result)
+    {
+        result = steps.ToArray();
+        if (steps.Count >= 20 || index < 0 || index >= steps.Count) return false;
+        try { ValidateDraft(steps); }
+        catch (InvalidDataException) { return false; }
+        int inserted = index + 1;
+        var copy = new List<CustomWorkflowStep>(steps.Count + 1);
+        for (int i = 0; i < steps.Count; i++)
+        {
+            var step = steps[i];
+            copy.Add(step with { DependsOn = step.DependsOn!.Select(p => p >= inserted ? p + 1 : p).ToArray() });
+            if (i == index)
+                copy.Add(step with { DependsOn = step.DependsOn!.ToArray() });
+        }
+        result = copy.ToArray();
+        return true;
+    }
+
     public static bool TryMove(IReadOnlyList<CustomWorkflowStep> steps, int from, int to,
         out CustomWorkflowStep[] result)
     {

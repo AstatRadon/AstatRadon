@@ -4904,6 +4904,18 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     catch (InvalidDataException) { }
     try { CustomWorkflowDefinition.ExportDraft([draft[0] with { Title = "Bad\u202Etitle" }, draft[1]]); throw new Exception("Unsafe draft accepted"); }
     catch (InvalidDataException) { }
+    var graph = new[] { valid[0], valid[1], valid[1] with { DependsOn = [0, 1] } };
+    Check(CustomWorkflowDefinition.TryDuplicate(graph, 0, out var duplicated) &&
+          duplicated.Length == 4 && duplicated[3].DependsOn!.SequenceEqual(new[] { 0, 2 }) &&
+          duplicated[1].DependsOn!.Length == 0,
+        "Duplicating workflow steps preserves original references");
+    Check(CustomWorkflowDefinition.TryDuplicate(graph, 1, out var linkedCopy) &&
+          linkedCopy[2].DependsOn!.SequenceEqual(new[] { 0 }) &&
+          !ReferenceEquals(linkedCopy[1].DependsOn, linkedCopy[2].DependsOn),
+        "Duplicated dependency arrays are independent");
+    Check(!CustomWorkflowDefinition.TryDuplicate(graph, -1, out _) &&
+          !CustomWorkflowDefinition.TryDuplicate(Enumerable.Repeat(valid[0], 20).ToArray(), 0, out _),
+        "Workflow duplication respects bounds");
     var movable = new CustomWorkflowStep[] { valid[0], valid[1] with { DependsOn = [] }, valid[1] with { DependsOn = [0] } };
     Check(CustomWorkflowDefinition.TryMove(movable, 0, 1, out var moved) &&
           moved[2].DependsOn!.SequenceEqual(new[] { 1 }) && moved[1].Title == movable[0].Title,
