@@ -35,9 +35,16 @@ public static class ReportPreflight
         return result;
     }
 
-    public static bool IsValidReason(string? reason, int maximumLength = 500)
+    // Validate the original text before trimming whitespace.
+    public static string? NormalizeReason(string? reason) => reason is null || HasUnsafeText(reason) ||
+        reason.Contains('\r') || reason.Contains('\n') || reason.Contains('\t') ||
+        reason.Contains('\u0085') || reason.Contains('\u2028') || reason.Contains('\u2029') ? null : reason.Trim();
+
+    public static bool IsValidReason([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? reason, int maximumLength = 500)
     {
-        if (string.IsNullOrWhiteSpace(reason)) return false;
+        if (string.IsNullOrWhiteSpace(reason) || HasUnsafeText(reason) ||
+            reason.Contains('\r') || reason.Contains('\n') || reason.Contains('\t') ||
+            reason.Contains('\u0085') || reason.Contains('\u2028') || reason.Contains('\u2029')) return false;
         var trimmed = reason.Trim();
         return trimmed.Length >= 8 && trimmed.Length <= maximumLength && !HasUnsafeText(trimmed) &&
             !trimmed.Contains('\r') && !trimmed.Contains('\n') && !trimmed.Contains('\t') &&

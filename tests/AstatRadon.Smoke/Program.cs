@@ -4698,6 +4698,8 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
 
 }
 {
+    Check(!ReportPreflight.IsValidReason("Причина\n") && !ReportPreflight.IsValidReason("Причина\u0085") &&
+        !ReportPreflight.IsValidReason("\tПричина"), "Reasons reject surrounding line separators and tabs");
     Check(ReportPreflight.IsValidReason("Проверены источники") &&
         !ReportPreflight.IsValidReason("Проверка\nподмена") &&
         !ReportPreflight.IsValidReason("Проверка\u202Eподмена"),

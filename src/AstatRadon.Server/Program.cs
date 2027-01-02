@@ -2973,7 +2973,7 @@ app.MapGet("/account/black-ops/access", async (HttpContext ctx, CancellationToke
 
 app.MapPost("/account/admin/black-ops/access", async (HttpContext ctx, BlackOperationsAccessRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
-    var reason = request.Reason?.Trim();
+    var reason = AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);
     if (request.AccountId == Guid.Empty || reason is null || !AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason))
         return Results.BadRequest(new { error = "invalid_black_ops_access_request" });
 
@@ -3098,7 +3098,7 @@ app.MapGet("/account/admin/black-ops/access", async (HttpContext ctx, Cancellati
 
 app.MapPost("/account/admin/black-ops/permissions", async (HttpContext ctx, BlackOperationsPermissionsRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
-    var reason=request.Reason?.Trim();
+    var reason=AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);
     if(request.AccountId==Guid.Empty || reason is null || !AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason) || request.Permissions is null || request.Permissions.Length>32)
         return Results.BadRequest(new { error="invalid_black_ops_permissions_request" });
     if(!BlackOperationsPermissions.IsValidSet(request.Permissions)) return Results.BadRequest(new { error="unknown_black_ops_permission" });
@@ -3356,7 +3356,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/members", async (Guid oper
     if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50)
         return Results.Unauthorized();
     var role = request.Role?.Trim().ToLowerInvariant();
-    var reason = request.Reason?.Trim();
+    var reason = AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);
     var accountIdentifier = request.AccountIdentifier?.Trim();
     if (string.IsNullOrWhiteSpace(accountIdentifier) || accountIdentifier.Length > 80 || role is not ("analyst" or "specialist") || reason is null || reason.Length is < 8 or > 500)
         return Results.BadRequest(new { error = "invalid_black_ops_member_assignment" });
@@ -3588,7 +3588,7 @@ app.MapPut("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
     if(db is null)return Results.StatusCode(503);
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
     if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"ReviewMaterials",ct))return Results.StatusCode(403);
-    var reason=request.Reason?.Trim();
+    var reason=AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);
     if(!AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason,800)||request.ReviewDueAt==default)
         return Results.BadRequest(new{error="invalid_retention_review"});
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
@@ -3716,7 +3716,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
 
 app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/file/rekey",async(Guid operationId,Guid materialId,HttpContext ctx,BlackOperationsMaterialFileRekeyRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
-    var reason=request.Reason?.Trim();if(!AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason,800))return Results.BadRequest(new{error="invalid_black_vault_rekey_reason"});
+    var reason=AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);if(!AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason,800))return Results.BadRequest(new{error="invalid_black_vault_rekey_reason"});
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
     if(!await BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,"ReviewMaterials",ct))return Results.StatusCode(403);
     if(!BlackVaultKeyRing.TryLoad(cfg,out var loadedKeyRing)||loadedKeyRing is null)return Results.StatusCode(503);
@@ -3838,7 +3838,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
     Guid operationId, Guid materialId, HttpContext ctx, BlackOperationsTransferRequest request, CancellationToken ct) =>
 {
     if (db is null) return Results.StatusCode(503);
-    var reason = request.Reason?.Trim();
+    var reason = AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);
     if (request.DestinationOperation == Guid.Empty || request.DestinationOperation == operationId ||
         reason is null || !AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason)) return Results.BadRequest(new { error = "invalid_transfer" });
     var actor = await SignedInAccountId(db, ctx, ct);
@@ -3948,7 +3948,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
 });
 
 app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/review",async(Guid operationId,Guid materialId,HttpContext ctx,BlackOperationsMaterialReviewRequest request,CancellationToken ct)=>{
-    if(db is null)return Results.StatusCode(503);var auth=ctx.Request.Headers.Authorization.ToString();if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();var decision=request.Decision?.Trim().ToLowerInvariant();var reason=request.Reason?.Trim();if(decision is not("accepted" or "rejected")||!AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason,1000))return Results.BadRequest(new{error="invalid_material_review"});
+    if(db is null)return Results.StatusCode(503);var auth=ctx.Request.Headers.Authorization.ToString();if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();var decision=request.Decision?.Trim().ToLowerInvariant();var reason=AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);if(decision is not("accepted" or "rejected")||!AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason,1000))return Results.BadRequest(new{error="invalid_material_review"});
     Guid? actorId=null;await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid id)actorId=id;}
     if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db, ctx,actorId.Value,"ReviewMaterials",ct))return Results.StatusCode(403);
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);Guid submitter;
@@ -3980,7 +3980,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/matrix/entities",async(Gui
 });
 
 app.MapPost("/black-ops/operations/{operationId:guid}/matrix/entities/{entityId:guid}/review",async(Guid operationId,Guid entityId,HttpContext ctx,BlackOperationsEntityReviewRequest request,CancellationToken ct)=>{
-    if(db is null)return Results.StatusCode(503);var decision=request.Decision?.Trim().ToLowerInvariant();var reason=request.Reason?.Trim();if(decision is not("accepted" or "rejected")||!AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason,1000))return Results.BadRequest(new{error="invalid_matrix_entity_review"});
+    if(db is null)return Results.StatusCode(503);var decision=request.Decision?.Trim().ToLowerInvariant();var reason=AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);if(decision is not("accepted" or "rejected")||!AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason,1000))return Results.BadRequest(new{error="invalid_matrix_entity_review"});
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"ReviewMatrix",ct))return Results.StatusCode(403);
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);Guid submitter;
     await using(var check=new NpgsqlCommand("SELECT e.created_by FROM astatradon.black_ops_operation_entities e JOIN astatradon.black_ops_operations o ON o.id=e.operation AND o.status<>'closed' JOIN astatradon.black_ops_operation_members m ON m.operation=e.operation AND m.account=$3 WHERE e.id=$1 AND e.operation=$2 AND e.review_status='pending' AND e.created_by<>$3 AND ($4<>'accepted' OR e.classification<>'fact' OR length(trim(e.source_reference))>=3) FOR UPDATE OF e,o",connection,transaction)){Add(check,entityId,operationId,actor.Value,decision);var value=await check.ExecuteScalarAsync(ct);if(value is not Guid id)return Results.StatusCode(403);submitter=id;}
@@ -3996,7 +3996,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/matrix/links",async(Guid o
 });
 
 app.MapPost("/black-ops/operations/{operationId:guid}/matrix/links/{linkId:guid}/review",async(Guid operationId,Guid linkId,HttpContext ctx,BlackOperationsEntityReviewRequest request,CancellationToken ct)=>{
-    if(db is null)return Results.StatusCode(503);var decision=request.Decision?.Trim().ToLowerInvariant();var reason=request.Reason?.Trim();if(decision is not("accepted" or "rejected")||!AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason,1000))return Results.BadRequest(new{error="invalid_matrix_link_review"});
+    if(db is null)return Results.StatusCode(503);var decision=request.Decision?.Trim().ToLowerInvariant();var reason=AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);if(decision is not("accepted" or "rejected")||!AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason,1000))return Results.BadRequest(new{error="invalid_matrix_link_review"});
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"ReviewMatrix",ct))return Results.StatusCode(403);
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);Guid submitter;
     await using(var check=new NpgsqlCommand("SELECT l.created_by FROM astatradon.black_ops_operation_entity_links l JOIN astatradon.black_ops_operations o ON o.id=l.operation AND o.status<>'closed' JOIN astatradon.black_ops_operation_members m ON m.operation=l.operation AND m.account=$3 WHERE l.id=$1 AND l.operation=$2 AND l.review_status='pending' AND l.created_by<>$3 AND ($4<>'accepted' OR l.classification<>'fact' OR (EXISTS(SELECT 1 FROM astatradon.black_ops_operation_entities e WHERE e.operation=l.operation AND e.id=l.from_entity AND e.classification='fact' AND e.review_status='accepted' AND length(trim(e.source_reference))>=3) AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_entities e WHERE e.operation=l.operation AND e.id=l.to_entity AND e.classification='fact' AND e.review_status='accepted' AND length(trim(e.source_reference))>=3))) FOR UPDATE OF l,o",connection,transaction)){Add(check,linkId,operationId,actor.Value,decision);var value=await check.ExecuteScalarAsync(ct);if(value is not Guid id)return Results.StatusCode(403);submitter=id;}
@@ -4716,7 +4716,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
 app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/dependencies", async (Guid operationId, Guid taskId, HttpContext ctx, BlackOperationsTaskDependencyRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var auth=ctx.Request.Headers.Authorization.ToString(); if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
-    var reason=request.Reason?.Trim(); if(request.DependsOn==Guid.Empty||reason is null||reason.Length is <8 or >500)return Results.BadRequest(new{error="invalid_black_ops_task_dependency"});
+    var reason=AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason); if(request.DependsOn==Guid.Empty||reason is null||reason.Length is <8 or >500)return Results.BadRequest(new{error="invalid_black_ops_task_dependency"});
     var actor=await SignedInAccountId(db,ctx,ct); if(actor is null)return Results.Unauthorized(); if(!await BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,"ManageTasks",ct))return Results.StatusCode(403);
     await using var connection=await db.OpenConnectionAsync(ct); await using var transaction=await connection.BeginTransactionAsync(ct);
     string? operationStatus;
@@ -4734,7 +4734,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/depend
     Guid operationId, Guid taskId, Guid dependsOn, HttpContext ctx, BlackOperationsTaskDependencyRequest request, CancellationToken ct) =>
 {
     if (db is null) return Results.StatusCode(503);
-    var reason = request.Reason?.Trim();
+    var reason = AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);
     if (dependsOn == Guid.Empty || dependsOn != request.DependsOn || reason is null || reason.Length is < 8 or > 500)
         return Results.BadRequest(new { error = "invalid_dependency_removal" });
     var actor = await SignedInAccountId(db, ctx, ct);
@@ -4799,7 +4799,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status
     var authorization = ctx.Request.Headers.Authorization.ToString();
     if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50) return Results.Unauthorized();
     var nextStatus = request.Status?.Trim().ToLowerInvariant();
-    var reason = request.Reason?.Trim();
+    var reason = AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);
     if (nextStatus is not ("open" or "in_progress" or "done" or "cancelled") ||
         !AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason))
         return Results.BadRequest(new { error = "invalid_black_ops_task_status" });
@@ -4904,7 +4904,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/assign
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var authorization = ctx.Request.Headers.Authorization.ToString();
     if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50) return Results.Unauthorized();
-    var reason = request.Reason?.Trim();
+    var reason = AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);
     if (reason is null || reason.Length is < 8 or > 500) return Results.BadRequest(new { error = "invalid_black_ops_task_assignee" });
     Guid? accountId = null;
     await using (var actor = db.CreateCommand("""
@@ -4991,7 +4991,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/due-da
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var authorization = ctx.Request.Headers.Authorization.ToString();
     if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50) return Results.Unauthorized();
-    var reason = request.Reason?.Trim();
+    var reason = AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);
     if (reason is null || reason.Length is < 8 or > 500) return Results.BadRequest(new { error = "invalid_black_ops_task_due_date" });
     Guid? accountId = null;
     await using (var actor = db.CreateCommand("""
@@ -5047,7 +5047,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/priori
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var authorization = ctx.Request.Headers.Authorization.ToString();
     if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50) return Results.Unauthorized();
-    var reason = request.Reason?.Trim();
+    var reason = AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);
     if (reason is null || reason.Length is < 8 or > 500) return Results.BadRequest(new { error = "invalid_black_ops_task_priority" });
     Guid? accountId = null;
     await using (var actor = db.CreateCommand("""
@@ -5205,7 +5205,7 @@ app.MapPut("/black-ops/operations/{operationId:guid}", async (Guid operationId, 
     if (!auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || auth.Length != 50) return Results.Unauthorized();
     var title = request.Title?.Trim(); var objective = request.Objective?.Trim();
     var scope = request.AuthorizedScope?.Trim(); var basis = request.AuthorizationBasis?.Trim();
-    var reason = request.Reason?.Trim();
+    var reason = AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);
     if (title is null || title.Length is < 3 or > 160 || objective is null || objective.Length is < 10 or > 4000 ||
         scope is null || scope.Length is < 10 or > 4000 || basis is null || basis.Length is < 8 or > 2000 ||
         reason is null || reason.Length is < 8 or > 500 || request.Priority is < 1 or > 3)
@@ -5422,7 +5422,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/report-versions/compare", a
 app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (Guid operationId, HttpContext ctx, BlackOperationsReportVersionRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var content = request.Content;
-    var reason = request.Reason?.Trim();
+    var reason = AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);
     if (content is null || !AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason))
         return Results.BadRequest(new { error = "invalid_black_ops_report_version" });
     if (string.IsNullOrWhiteSpace(content) || content.Length > AstatRadon.Core.Diagnostics.ReportPreflight.MaximumCharacters || content.Contains('\0'))
@@ -5504,7 +5504,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/approvals", async (Guid ope
 
 app.MapPost("/black-ops/operations/{operationId:guid}/approvals", async (Guid operationId,HttpContext ctx,BlackOperationsApprovalRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503); var auth=ctx.Request.Headers.Authorization.ToString(); if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
-    var reason=request.Reason?.Trim(); if(!AstatRadon.Core.Models.BlackOperationsDraftValidation.IsValidApprovalReason(reason))return Results.BadRequest(new{error="invalid_approval_reason"});
+    var reason=AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason); if(!AstatRadon.Core.Models.BlackOperationsDraftValidation.IsValidApprovalReason(reason))return Results.BadRequest(new{error="invalid_approval_reason"});
     Guid? actorId=null; await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid id)actorId=id;}
     if(actorId is null)return Results.Unauthorized(); if(!await BlackOperationsPermissions.HasAsync(db, ctx,actorId.Value,"ManageApprovals",ct))return Results.StatusCode(403);
     var approvalId=Guid.NewGuid(); await using var connection=await db.OpenConnectionAsync(ct); await using var transaction=await connection.BeginTransactionAsync(ct);
@@ -5522,7 +5522,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/approvals", async (Guid op
 
 app.MapPost("/black-ops/operations/{operationId:guid}/approvals/{approvalId:guid}/decision",async(Guid operationId,Guid approvalId,HttpContext ctx,BlackOperationsApprovalDecisionRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);var auth=ctx.Request.Headers.Authorization.ToString();if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
-    var decision=request.Decision?.Trim().ToLowerInvariant();var reason=request.Reason?.Trim();if(decision is not("approved" or "rejected")||!AstatRadon.Core.Models.BlackOperationsDraftValidation.IsValidApprovalReason(reason))return Results.BadRequest(new{error="invalid_approval_decision"});
+    var decision=request.Decision?.Trim().ToLowerInvariant();var reason=AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);if(decision is not("approved" or "rejected")||!AstatRadon.Core.Models.BlackOperationsDraftValidation.IsValidApprovalReason(reason))return Results.BadRequest(new{error="invalid_approval_decision"});
     Guid? actorId=null;await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid id)actorId=id;}
     if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db, ctx,actorId.Value,"ManageApprovals",ct))return Results.StatusCode(403);
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);Guid requester;
@@ -5553,7 +5553,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
     if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50)
         return Results.Unauthorized();
     var nextStatus = request.Status?.Trim().ToLowerInvariant();
-    var reason = request.Reason?.Trim();
+    var reason = AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason);
     if (nextStatus is not ("active" or "paused" or "closed") || !AstatRadon.Core.Models.BlackOperationsDraftValidation.IsValidReason(reason))
         return Results.BadRequest(new { error = "invalid_black_ops_status_change" });
     Guid? accountId = null;
