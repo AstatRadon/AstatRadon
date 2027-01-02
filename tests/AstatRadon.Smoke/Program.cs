@@ -2302,16 +2302,16 @@ Check(arrowForward is not null && arrowReverse is not null && arrowForward.X2 < 
     var vaultId = Guid.NewGuid();
     var payload = Encoding.UTF8.GetBytes("synthetic evidence");
     var digest = Convert.ToHexString(SHA256.HashData(payload));
-    using var valid = JsonDocument.Parse(JsonSerializer.Serialize(new { operationId = vaultOperation, materialId = vaultId, bytes = payload.Length, sha256 = digest, contentBase64 = Convert.ToBase64String(payload) }));
-    Check(VaultDownload.Decode(valid.RootElement, vaultOperation, vaultId, digest).SequenceEqual(payload), "Vault download verifies selected material and digest");
+    using var valid = JsonDocument.Parse(JsonSerializer.Serialize(new { operationId = vaultBackupOperation, materialId = vaultId, bytes = payload.Length, sha256 = digest, contentBase64 = Convert.ToBase64String(payload) }));
+    Check(VaultDownload.Decode(valid.RootElement, vaultBackupOperation, vaultId, digest).SequenceEqual(payload), "Vault download verifies selected material and digest");
     bool rejected = false;
     try { VaultDownload.Decode(valid.RootElement, Guid.NewGuid(), vaultId, digest); } catch (InvalidDataException) { rejected = true; }
     Check(rejected, "Vault download rejects another operation");
     rejected = false;
-    try { VaultDownload.Decode(valid.RootElement, vaultOperation, Guid.NewGuid(), digest); } catch (InvalidDataException) { rejected = true; }
+    try { VaultDownload.Decode(valid.RootElement, vaultBackupOperation, Guid.NewGuid(), digest); } catch (InvalidDataException) { rejected = true; }
     Check(rejected, "Vault download rejects another material");
     rejected = false;
-    try { VaultDownload.Decode(valid.RootElement, vaultOperation, vaultId, new string('0', 64)); } catch (InvalidDataException) { rejected = true; }
+    try { VaultDownload.Decode(valid.RootElement, vaultBackupOperation, vaultId, new string('0', 64)); } catch (InvalidDataException) { rejected = true; }
     Check(rejected, "Vault download rejects a digest differing from the material listing");
 }
 var connectionCsv = CaptureConnectionGraph.ExportConnectionsCsv([new("TCP", "=formula", "a,b", 2)]);
@@ -5673,22 +5673,22 @@ Check(timelineRejected, "Timeline import rejects invalid timestamps");
 
 var vaultFixture = Encoding.UTF8.GetBytes("Black Vault backup test");
 var vaultDigest = Convert.ToHexString(SHA256.HashData(vaultFixture));
-var vaultOperation = Guid.NewGuid();
+var vaultBackupOperation = Guid.NewGuid();
 var vaultMaterial = Guid.NewGuid();
-var vaultBackup = BlackVaultBackup.Create(vaultOperation, vaultMaterial, "fixture.txt", vaultFixture, vaultDigest, "long test password");
+var vaultBackup = BlackVaultBackup.Create(vaultBackupOperation, vaultMaterial, "fixture.txt", vaultFixture, vaultDigest, "long test password");
 try { BlackVaultBackup.Open(vaultBackup, "short"); throw new InvalidOperationException("Short backup password accepted."); }
 catch (ArgumentException) { }
 foreach (var unsafeName in new[] { "../fixture.txt", "folder\\fixture.txt", "C:fixture.txt", "bad?.txt", "..", "trailing.", "CON.txt", "lpt1.log", "COM¹.dat", "NUL", "CONOUT$" })
 {
     bool rejectedName = false;
-    try { BlackVaultBackup.Create(vaultOperation, vaultMaterial, unsafeName, vaultFixture, vaultDigest, "long test password"); }
+    try { BlackVaultBackup.Create(vaultBackupOperation, vaultMaterial, unsafeName, vaultFixture, vaultDigest, "long test password"); }
     catch (ArgumentException) { rejectedName = true; }
     Check(rejectedName, "Black Vault rejects unsafe backup filename");
 }
 using (var backupStream = new MemoryStream(vaultBackup))
 {
     var streamed = await BlackVaultBackup.OpenAsync(backupStream, "long test password");
-    Check(streamed.Operation == vaultOperation && streamed.Material == vaultMaterial && streamed.Content.SequenceEqual(vaultFixture),
+    Check(streamed.Operation == vaultBackupOperation && streamed.Material == vaultMaterial && streamed.Content.SequenceEqual(vaultFixture),
         "Black Vault bounded stream restores verified content");
     CryptographicOperations.ZeroMemory(streamed.Content);
 }
@@ -5724,8 +5724,8 @@ try
     throw new InvalidOperationException("Unexpected backup fields accepted.");
 }
 catch (InvalidDataException) { }
-var vaultOperation = Guid.NewGuid();
-using (var receipt = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new { operationId = vaultOperation, materialId = vaultMaterial, sha256 = vaultDigest, bytes = vaultFixture.Length, encryptedAtRest = true, encryptionKeyId = "legacy-v1" })))
+var vaultBackupOperation = Guid.NewGuid();
+using (var receipt = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new { operationId = vaultBackupOperation, materialId = vaultMaterial, sha256 = vaultDigest, bytes = vaultFixture.Length, encryptedAtRest = true, encryptionKeyId = "legacy-v1" })))
 {
     using var malformedReceipt = System.Text.Json.JsonDocument.Parse("""{"materialId":"00000000-0000-0000-0000-000000000001","sha256":"abc","bytes":"invalid"}""");
     Check(VaultRestoreReceipt.MatchesListedDigest(vaultDigest.ToLowerInvariant(), vaultDigest) &&
@@ -5733,13 +5733,13 @@ using (var receipt = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSe
           !VaultRestoreReceipt.MatchesListedDigest(new string('0', 64), vaultDigest) &&
           !VaultRestoreReceipt.MatchesListedDigest("invalid", vaultDigest),
           "Vault restoration compares backup digest with the material listing");
-    Check(!VaultRestoreReceipt.Matches(malformedReceipt.RootElement, vaultOperation, vaultMaterial, null!, vaultFixture.Length) &&
-          !VaultRestoreReceipt.Matches(malformedReceipt.RootElement, vaultOperation, vaultMaterial, vaultDigest, vaultFixture.Length),
+    Check(!VaultRestoreReceipt.Matches(malformedReceipt.RootElement, vaultBackupOperation, vaultMaterial, null!, vaultFixture.Length) &&
+          !VaultRestoreReceipt.Matches(malformedReceipt.RootElement, vaultBackupOperation, vaultMaterial, vaultDigest, vaultFixture.Length),
         "Vault restore rejects malformed receipt values");
     Check(!VaultRestoreReceipt.Matches(receipt.RootElement, Guid.NewGuid(), vaultMaterial, vaultDigest, vaultFixture.Length), "Vault rejects another operation receipt");
-    Check(AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultOperation, vaultMaterial, vaultDigest, vaultFixture.Length), "Vault restore receipt matches content");
-    Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultOperation, Guid.NewGuid(), vaultDigest, vaultFixture.Length), "Vault restore rejects wrong material receipt");
-    Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultOperation, vaultMaterial, vaultDigest, vaultFixture.Length + 1), "Vault restore rejects wrong size receipt");
+    Check(AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultBackupOperation, vaultMaterial, vaultDigest, vaultFixture.Length), "Vault restore receipt matches content");
+    Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultBackupOperation, Guid.NewGuid(), vaultDigest, vaultFixture.Length), "Vault restore rejects wrong material receipt");
+    Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultBackupOperation, vaultMaterial, vaultDigest, vaultFixture.Length + 1), "Vault restore rejects wrong size receipt");
 }
 using (var firstAudit = new MemoryStream(vaultBackup))
 using (var duplicateAudit = new MemoryStream(vaultBackup))
@@ -5780,7 +5780,7 @@ using (var invalidAudit = new MemoryStream(Encoding.UTF8.GetBytes("{}")))
         "Vault recovery audit verifies backups, detects duplicate identities and isolates invalid archives");
 }
 var conflictingContent = Encoding.UTF8.GetBytes("different evidence");
-var conflictingBackup = BlackVaultBackup.Create(vaultOperation, vaultMaterial, "evidence.txt", conflictingContent,
+var conflictingBackup = BlackVaultBackup.Create(vaultBackupOperation, vaultMaterial, "evidence.txt", conflictingContent,
     Convert.ToHexString(SHA256.HashData(conflictingContent)), "long test password");
 using (var originalCopy = new MemoryStream(vaultBackup))
 using (var conflictingCopy = new MemoryStream(conflictingBackup))
@@ -5793,7 +5793,7 @@ using (var conflictingCopy = new MemoryStream(conflictingBackup))
     catch (ArgumentException) { }
 }
 var vaultOpened = BlackVaultBackup.Open(vaultBackup, "long test password");
-Check(vaultOpened.Operation == vaultOperation && vaultOpened.Material == vaultMaterial && vaultOpened.Content.SequenceEqual(vaultFixture) && vaultOpened.Sha256 == vaultDigest, "Black Vault backup round-trips identity and verified content");
+Check(vaultOpened.Operation == vaultBackupOperation && vaultOpened.Material == vaultMaterial && vaultOpened.Content.SequenceEqual(vaultFixture) && vaultOpened.Sha256 == vaultDigest, "Black Vault backup round-trips identity and verified content");
 CryptographicOperations.ZeroMemory(vaultOpened.Content);
 bool vaultRejected = false;
 try { BlackVaultBackup.Open(vaultBackup, "incorrect password"); } catch (CryptographicException) { vaultRejected = true; }
