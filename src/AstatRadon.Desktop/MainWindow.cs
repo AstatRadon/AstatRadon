@@ -11311,6 +11311,7 @@ try {
                             TaskGraphText(task, "reviewDecision"))).ToArray();
                         var analysis = OperationWorkflowAnalysis.Analyze(analysisTasks);
                         var cyclePath = analysis.HasCycle ? OperationWorkflowAnalysis.FindCycle(analysisTasks) : Array.Empty<Guid>();
+                        var missingPrerequisites = OperationWorkflowAnalysis.MissingPrerequisites(analysisTasks);
                         var stateById = analysis.Tasks.ToDictionary(t => t.Id);
                         var chainIds = analysis.LongestChain.ToHashSet();
                         var readyCount = analysis.Tasks.Count(t => t.Ready);
@@ -11324,6 +11325,14 @@ try {
                                 $"Готовы к работе · {readyCount} из {analysis.Tasks.Count}. Самая длинная цепочка · {analysis.LongestChain.Count} задач.",
                             Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap
                         });
+                        if (missingPrerequisites.Count > 0)
+                            graphPanel.Children.Add(new TextBlock
+                            {
+                                Text = "Отсутствуют предварительные задачи · " + string.Join(", ", missingPrerequisites.Take(20)) +
+                                    (missingPrerequisites.Count > 20 ? $" и ещё {missingPrerequisites.Count - 20}" : "") +
+                                    ". Проверьте полноту загрузки и зависимости.",
+                                Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap
+                            });
                         if (cyclePath.Count > 0)
                             graphPanel.Children.Add(new TextBlock
                             {

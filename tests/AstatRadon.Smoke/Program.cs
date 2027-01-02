@@ -4599,6 +4599,7 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     Check(columns[a] == 0 && columns[b] == 1 && columns[c] == 2, "Workflow graph columns follow dependencies regardless of input order");
     var cycleColumns = OperationWorkflowAnalysis.GraphColumns([new(a, "open", [b], false, null), new(b, "open", [a], false, null), new(c, "open", [], false, null)]);
     Check(cycleColumns[c] == 0 && cycleColumns[a] == 1 && cycleColumns[b] == 1, "Workflow graph groups unresolved cycles");
+    Check(OperationWorkflowAnalysis.MissingPrerequisites([new(a, "open", [b], false, null)]).SequenceEqual(new[] { b }), "Workflow identifies missing prerequisite IDs");
     var result = OperationWorkflowAnalysis.Analyze(tasks);
     Check(!result.HasCycle && result.LongestChain.SequenceEqual(new[] { a, b, c }) &&
         result.Tasks.Single(t => t.Id == b).Ready && result.Tasks.Single(t => t.Id == c).Blocking.Contains(b),

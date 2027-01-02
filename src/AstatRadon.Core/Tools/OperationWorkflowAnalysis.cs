@@ -116,6 +116,14 @@ public static class OperationWorkflowAnalysis
         return ordered.Where(id => id != root && byId[id].Status is "open" or "in_progress").ToArray();
     }
 
+    // Missing references indicate an incomplete snapshot or a broken dependency.
+    public static IReadOnlyList<Guid> MissingPrerequisites(IReadOnlyList<WorkflowTask> tasks)
+    {
+        ArgumentNullException.ThrowIfNull(tasks);
+        var known = tasks.Select(task => task.Id).ToHashSet();
+        return tasks.SelectMany(task => task.Prerequisites).Where(id => !known.Contains(id))
+            .Distinct().Order().ToArray();
+    }
     public static int CountDownstream(IReadOnlyList<WorkflowTask> tasks, Guid root) => DownstreamTasks(tasks, root).Count;
     // Collect unresolved prerequisites in dependency order. Missing IDs remain explicit.
     public static IReadOnlyList<Guid> UnresolvedPrerequisites(IReadOnlyList<WorkflowTask> tasks, Guid root)
