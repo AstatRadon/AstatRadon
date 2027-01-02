@@ -5019,7 +5019,7 @@ public sealed class MainWindow : Window
                     var report = await CerberusObservationReport.ReadAsync(stream, runToken);
                     latestCerberusReport = report;
                     status.Text = CerberusObservationReport.ObservationState(report);
-                    output.Text = $"CERBERUS · импорт наблюдений\nЗаписей: {report.Events}\nUTC: {report.FirstUtc:O} — {report.LastUtc:O}\nЗавершение отмечено: {(report.EndObserved ? "да" : "нет")}\n" +
+                    output.Text = $"CERBERUS · импорт наблюдений\nСостояние: {CerberusObservationReport.ObservationState(report)}\nЗаписей: {report.Events}\nUTC: {report.FirstUtc:O} — {report.LastUtc:O}\nЗавершение отмечено: {(report.EndObserved ? "да" : "нет")}\n" +
                         string.Join("\n", report.Counts.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}: {pair.Value}")) +
                         "\n\nВременная шкала (UTC):\n" +
                         string.Join("\n", report.Timeline.Select(item => $"{item.AtUtc:O} · {item.Kind}")) +
