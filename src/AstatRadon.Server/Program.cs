@@ -3589,7 +3589,7 @@ app.MapPut("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
     if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"ReviewMaterials",ct))return Results.StatusCode(403);
     var reason=request.Reason?.Trim();
-    if(reason is null||reason.Length is <8 or >800||request.ReviewDueAt==default)
+    if(!AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason,800)||request.ReviewDueAt==default)
         return Results.BadRequest(new{error="invalid_retention_review"});
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
     await using(var check=new NpgsqlCommand("""
