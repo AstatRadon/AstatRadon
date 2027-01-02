@@ -295,6 +295,7 @@ if (args.Contains("--migrate"))
         ALTER TABLE astatradon.sessions ADD COLUMN IF NOT EXISTS last_ip inet;
         ALTER TABLE astatradon.sessions ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
         ALTER TABLE astatradon.sessions ADD COLUMN IF NOT EXISTS last_seen_at timestamptz NOT NULL DEFAULT now();
+        ALTER TABLE astatradon.sessions ADD COLUMN IF NOT EXISTS mfa_verified_at timestamptz;
         CREATE UNIQUE INDEX IF NOT EXISTS sessions_family ON astatradon.sessions(family);
         CREATE INDEX IF NOT EXISTS sessions_account_created ON astatradon.sessions(account,created_at DESC);
         CREATE INDEX IF NOT EXISTS sessions_refresh_until ON astatradon.sessions(refresh_until);
@@ -1987,8 +1988,8 @@ app.MapPost("/auth/login", async (HttpContext ctx,LoginRequest r,CancellationTok
         finally{CryptographicOperations.ZeroMemory(totpSecret);}
     }
     var session=new SessionResponse(Token(),Token(),DateTimeOffset.UtcNow.AddMinutes(15));
-    await using var save=new NpgsqlCommand("INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,device_hash,device_name,last_ip) VALUES($1,$2,$3,$4,now()+interval '30 days',$5,$6,$7::inet) RETURNING family",connection,transaction);
-    Add(save,Digest(session.AccessToken),Digest(session.RefreshToken),id,session.ExpiresAt,(object?)deviceHash??DBNull.Value,deviceName,(object?)ctx.Connection.RemoteIpAddress??DBNull.Value);
+    await using var save=new NpgsqlCommand("INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,device_hash,device_name,last_ip,mfa_verified_at) VALUES($1,$2,$3,$4,now()+interval '30 days',$5,$6,$7::inet,CASE WHEN $8 THEN now() END) RETURNING family",connection,transaction);
+    Add(save,Digest(session.AccessToken),Digest(session.RefreshToken),id,session.ExpiresAt,(object?)deviceHash??DBNull.Value,deviceName,(object?)ctx.Connection.RemoteIpAddress??DBNull.Value,protectedTotp is not null);
     var family=(Guid)(await save.ExecuteScalarAsync(ct))!;
     await using(var history=new NpgsqlCommand("INSERT INTO astatradon.session_refresh_history(token_hash,family) VALUES($1,$2)",connection,transaction)){Add(history,Digest(session.RefreshToken),family);await history.ExecuteNonQueryAsync(ct);}
     await using(var loginEvent=new NpgsqlCommand("INSERT INTO astatradon.account_login_history(account,session_family,login_type,device_name,operating_system,app_version,ip_address) VALUES($1,$2,'password',$3,$4,$5,$6::inet)",connection,transaction)){Add(loginEvent,id,family,deviceName,operatingSystem,appVersion,(object?)ctx.Connection.RemoteIpAddress??DBNull.Value);await loginEvent.ExecuteNonQueryAsync(ct);}
@@ -2329,7 +2330,7 @@ app.MapPost("/auth/device/login",async(HttpContext ctx,DeviceTrustLoginRequest r
     await using(var consumeChallenge=new NpgsqlCommand("UPDATE astatradon.device_trust_challenges SET consumed_at=now() WHERE id=$1 AND consumed_at IS NULL",connection,transaction)){Add(consumeChallenge,request.ChallengeId);if(await consumeChallenge.ExecuteNonQueryAsync(ct)!=1){await transaction.RollbackAsync(ct);return Results.Unauthorized();}}
     await using(var history=new NpgsqlCommand("INSERT INTO astatradon.device_trust_token_history(token_hash,device) VALUES($1,$2)",connection,transaction)){Add(history,currentHash!,request.DeviceId);await history.ExecuteNonQueryAsync(ct);}
     await using(var rotate=new NpgsqlCommand("UPDATE astatradon.trusted_devices SET trust_token_hash=$1,last_used_at=now(),last_ip=$2::inet,expires_at=now()+interval '90 days' WHERE id=$3 AND trust_token_hash=$4",connection,transaction)){Add(rotate,Digest(rotatedTrustToken),(object?)ctx.Connection.RemoteIpAddress??DBNull.Value,request.DeviceId,currentHash!);if(await rotate.ExecuteNonQueryAsync(ct)!=1){await transaction.RollbackAsync(ct);return Results.Unauthorized();}}
-    await using(var save=new NpgsqlCommand("INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_hash,device_name,last_ip) VALUES($1,$2,$3,$4,now()+interval '30 days',$5,$6,$7,$8::inet)",connection,transaction)){Add(save,Digest(session.AccessToken),Digest(session.RefreshToken),account.Value,session.ExpiresAt,family,Digest(request.DeviceId.ToString("N")),"Trusted device",(object?)ctx.Connection.RemoteIpAddress??DBNull.Value);await save.ExecuteNonQueryAsync(ct);}
+    await using(var save=new NpgsqlCommand("INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_hash,device_name,last_ip,mfa_verified_at) VALUES($1,$2,$3,$4,now()+interval '30 days',$5,$6,$7,$8::inet,CASE WHEN $9 THEN now() END)",connection,transaction)){Add(save,Digest(session.AccessToken),Digest(session.RefreshToken),account.Value,session.ExpiresAt,family,Digest(request.DeviceId.ToString("N")),"Trusted device",(object?)ctx.Connection.RemoteIpAddress??DBNull.Value,protectedTotp is not null);await save.ExecuteNonQueryAsync(ct);}
     await using(var refreshHistory=new NpgsqlCommand("INSERT INTO astatradon.session_refresh_history(token_hash,family) VALUES($1,$2)",connection,transaction)){Add(refreshHistory,Digest(session.RefreshToken),family);await refreshHistory.ExecuteNonQueryAsync(ct);}
     await using(var loginEvent=new NpgsqlCommand("INSERT INTO astatradon.account_login_history(account,session_family,login_type,device_name,operating_system,app_version,ip_address) VALUES($1,$2,'trusted_device',$3,$4,$5,$6::inet)",connection,transaction)){Add(loginEvent,account.Value,family,deviceName,operatingSystem,appVersion,(object?)ctx.Connection.RemoteIpAddress??DBNull.Value);await loginEvent.ExecuteNonQueryAsync(ct);}
     await transaction.CommitAsync(ct);return Results.Ok(new{session.AccessToken,session.RefreshToken,session.ExpiresAt,trustToken=rotatedTrustToken,account=new{email,role},deviceId=request.DeviceId});
@@ -2948,7 +2949,7 @@ app.MapGet("/account/black-ops/access", async (HttpContext ctx, CancellationToke
     await using var command = db.CreateCommand("""
         SELECT COALESCE(x.enabled AND x.role_key='BlackOperationsSpecialist' AND r.is_system AND NOT r.assignable
                    AND r.permissions @> ARRAY['AccessBlackOperations'],false)
-                   AND COALESCE(m.enabled_at IS NOT NULL,false),
+                   AND COALESCE(m.enabled_at IS NOT NULL AND s.mfa_verified_at IS NOT NULL,false),
                COALESCE(m.enabled_at IS NOT NULL,false),x.role_key,r.title,r.title_en,r.abbreviation,r.color,r.icon,r.permissions
         FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id
         LEFT JOIN astatradon.black_ops_access x ON x.account=a.id

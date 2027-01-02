@@ -64,7 +64,7 @@ public static class BlackOperationsPermissions
                   AND role.permissions @> ARRAY['AccessBlackOperations']::text[]
                 JOIN astatradon.account_mfa mfa ON mfa.account=account.id AND mfa.enabled_at IS NOT NULL
                 JOIN astatradon.black_ops_operation_members member ON member.account=account.id AND member.operation=$2
-                WHERE session.access=$1 AND session.expires>now() AND account.confirmed AND account.deleted_at IS NULL
+                WHERE session.access=$1 AND session.expires>now() AND session.mfa_verified_at IS NOT NULL AND account.confirmed AND account.deleted_at IS NULL
                   AND access.enabled AND access.role_key='BlackOperationsSpecialist' AND access.permissions @> ARRAY[$3]::text[]
                   AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state state
                       WHERE state.account=account.id AND (state.blocked OR state.suspended_until>now()))
@@ -101,7 +101,7 @@ public static class BlackOperationsPermissions
             // Serialize session revocation with the authorized request.
             await using (var session = new NpgsqlCommand("""
                 SELECT account FROM astatradon.sessions
-                WHERE access=$1 AND account=$2 AND expires>now() FOR SHARE
+                WHERE access=$1 AND account=$2 AND expires>now() AND mfa_verified_at IS NOT NULL FOR SHARE
                 """, connection, transaction))
             {
                 session.Parameters.AddWithValue(System.Security.Cryptography.SHA256.HashData(
