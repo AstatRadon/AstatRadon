@@ -19,8 +19,7 @@ public sealed record ReportTransferMetadata(Guid OperationId, Guid MaterialId, s
                 !root.TryGetProperty("reason", out var reason) || reason.ValueKind != JsonValueKind.String)
                 return null;
             var explanation = reason.GetString();
-            if (explanation is null || explanation.Length is < 8 or > 500 ||
-                explanation != explanation.Trim() || explanation.Any(char.IsControl)) return null;
+            if (!ReportPreflight.IsValidReason(explanation) || explanation != explanation!.Trim()) return null;
             return new(operationId, materialId, explanation);
         }
         catch (JsonException) { return null; }

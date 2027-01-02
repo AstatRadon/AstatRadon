@@ -4821,7 +4821,7 @@ using (var reviewTimeline = System.Text.Json.JsonDocument.Parse("""[{"id":"00000
     var valid = System.Text.Json.JsonSerializer.Serialize(new { operationId = operation, materialId = material, reason = "Review source" });
     Check(ReportTransferMetadata.Parse(valid) is { } transfer && transfer.OperationId == operation &&
           transfer.MaterialId == material && transfer.Reason == "Review source", "Report transfer metadata preserves source identifiers");
-    foreach (var reason in new[] { "short", " invalid reason", "invalid\nreason", new string('x', 501) })
+    foreach (var reason in new[] { "short", " invalid reason", "invalid\nreason", "hidden\u202Ereason", new string('x', 501) })
     {
         var invalid = System.Text.Json.JsonSerializer.Serialize(new { operationId = operation, materialId = material, reason });
         Check(ReportTransferMetadata.Parse(invalid) is null, "Report rejects invalid transfer reasons");
