@@ -5237,6 +5237,11 @@ using (var reviewPage = JsonDocument.Parse("""[{"destinationOperation":"11111111
     var seen = new HashSet<Guid>();
     Check(ReportTransferPage.TryAcceptReviewPage(seen, rows) && !ReportTransferPage.TryAcceptReviewPage(seen, rows),
         "Transfer review validates pending state and rejects duplicates");
+    var invalidTime = JsonNode.Parse(rows[0].GetRawText())!;
+    invalidTime["createdAt"] = "2026-01-01T00:00:00";
+    using var unzoned = JsonDocument.Parse(invalidTime.ToJsonString());
+    Check(!ReportTransferPage.TryAcceptReviewPage(new HashSet<Guid>(), [unzoned.RootElement]),
+        "Transfer review rejects timestamps without UTC offset");
     var altered = JsonNode.Parse(rows[0].GetRawText())!;
     altered["reviewStatus"] = "accepted";
     using var invalid = JsonDocument.Parse(altered.ToJsonString());
