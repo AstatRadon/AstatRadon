@@ -10,8 +10,16 @@ public static class EvidenceVerificationBatch
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        var results = new List<EvidenceVerificationResult>();
-        foreach (var id in recordIds)
+        ArgumentNullException.ThrowIfNull(recordIds);
+        ArgumentNullException.ThrowIfNull(verify);
+        cancellationToken.ThrowIfCancellationRequested();
+        // Validate the entire selection before opening any evidence files.
+        var ids = recordIds.Take(10001).ToArray();
+        if (ids.Length > 10000 || ids.Any(id => string.IsNullOrWhiteSpace(id) || id.Length > 200) ||
+            ids.Distinct(StringComparer.Ordinal).Count() != ids.Length)
+            throw new ArgumentException("Список записей превышает предел или содержит некорректные и повторные ID.", nameof(recordIds));
+        var results = new List<EvidenceVerificationResult>(ids.Length);
+        foreach (var id in ids)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var checkedAt = DateTimeOffset.UtcNow;

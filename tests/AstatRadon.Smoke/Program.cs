@@ -4539,6 +4539,18 @@ Check(EvidenceVerificationReport.DescribeChanges(
     EvidenceVerificationReport.DescribeChanges(
     new Dictionary<string, EvidenceVerificationResult> { ["one"] = new("one", DateTimeOffset.UnixEpoch, true, "fixture") }, []).Count == 1,
     "Evidence comparison identifies changed, added and missing records");
+bool invalidBatchOpened = false;
+try
+{
+    await EvidenceVerificationBatch.RunAsync(["same", "same"], (_, _) =>
+    {
+        invalidBatchOpened = true;
+        return Task.FromResult((true, "fixture"));
+    });
+    throw new InvalidOperationException("Duplicate selection accepted");
+}
+catch (ArgumentException) { }
+Check(!invalidBatchOpened, "Evidence batch rejects duplicate IDs before opening files");
 var batchResults = await EvidenceVerificationBatch.RunAsync(["match", "missing", "mismatch"], (id, _) =>
 {
     if (id == "missing") throw new IOException("fixture");
