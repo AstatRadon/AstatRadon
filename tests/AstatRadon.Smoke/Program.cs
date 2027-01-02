@@ -5375,6 +5375,8 @@ using (var reviewPage = JsonDocument.Parse("""[{"destinationOperation":"11111111
 {
     var rows = reviewPage.RootElement.EnumerateArray().ToArray();
     var seen = new HashSet<Guid>();
+    Check(mainWindowSource.Contains("ReportTransferPage.TryAcceptReviewPage(transferIds, page)", StringComparison.Ordinal),
+        "Report export validates transfer review evidence");
     Check(ReportTransferPage.TryAcceptReviewPage(seen, rows) && !ReportTransferPage.TryAcceptReviewPage(seen, rows),
         "Transfer review validates pending state and rejects duplicates");
     var invalidTime = JsonNode.Parse(rows[0].GetRawText())!;

@@ -8390,7 +8390,7 @@ try {
                                     while (more && offset < 1000)
                                     {
                                         var page = await account.GetBlackOperationsMaterialTransferCursorAsync(operation.Id, transferMaterial, transferCursor);
-                                        if (!AstatRadon.Core.Diagnostics.ReportTransferPage.TryAccept(transferIds, page))
+                                        if (!AstatRadon.Core.Diagnostics.ReportTransferPage.TryAcceptReviewPage(transferIds, page))
                                         {
                                             report.AppendLine("  - История передач неполна: некорректные или повторяющиеся ID.");
                                             more = false;
