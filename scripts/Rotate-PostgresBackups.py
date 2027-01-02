@@ -71,6 +71,9 @@ def main():
             print("No encrypted backups found", file=sys.stderr)
             return 1
         return 0
+    if newest.stat().st_mtime > time.time():
+        print("Newest backup timestamp is in the future", file=sys.stderr)
+        return 1
     newest_snapshot = pair_snapshot(newest)
     verifier.verify(newest, args.identity)
     if pair_snapshot(newest) != newest_snapshot:

@@ -138,10 +138,29 @@ class RotationTests(unittest.TestCase):
                     with patch("sys.argv", args), patch.object(rotation.time, "time", return_value=now):
                         self.assertEqual(rotation.main(), expected)
                     self.assertTrue(archive.exists())
-                self.assertEqual(verify.call_count, 3)
+                self.assertEqual(verify.call_count, 2)
             with patch("sys.argv", args + ["--apply"]):
                 with self.assertRaises(SystemExit):
                     rotation.main()
+
+    def test_future_backup_prevents_apply(self):
+        import os
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            now = time.time()
+            identity = root / "identity"
+            identity.write_text("fixture")
+            for name, stamp in (("old.age", now - 40 * 86400), ("future.age", now + 60)):
+                archive = root / name
+                archive.write_bytes(b"fixture")
+                archive.with_name(name + ".sha256").write_text("fixture")
+                os.utime(archive, (stamp, stamp))
+            with patch("sys.argv", ["rotate", "--directory", temp, "--identity", str(identity), "--apply"]), \
+                    patch.object(rotation.verifier, "verify") as verify:
+                self.assertEqual(rotation.main(), 1)
+                verify.assert_not_called()
+            self.assertTrue((root / "old.age").exists())
+            self.assertTrue((root / "old.age.sha256").exists())
 
     def test_retention_preserves_recent_and_newest(self):
         with tempfile.TemporaryDirectory() as temp:
