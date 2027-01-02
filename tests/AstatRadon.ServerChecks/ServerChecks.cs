@@ -912,6 +912,8 @@ internal static class ServerChecks
             !statusRoute.Contains("status='approved' AND invalidated_at IS NULL", StringComparison.Ordinal))
             throw new InvalidOperationException("Activation must consume approval before changing status in the same transaction.");
         Console.WriteLine("PASS BLACK OPS activation consumes approval");
+        if (!programSource.Contains("ORDER BY a.requested_at DESC,a.id DESC LIMIT $3 OFFSET $4", StringComparison.Ordinal))
+            throw new InvalidOperationException("Approval history must use the same tie-break ordering as activation.");
         var approvalRequestStart = programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/approvals\"", StringComparison.Ordinal);
         var approvalRequestEnd = approvalRequestStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/approvals/{approvalId:guid}/decision\"", approvalRequestStart, StringComparison.Ordinal);
         var approvalRequestRoute = approvalRequestEnd > approvalRequestStart ? programSource[approvalRequestStart..approvalRequestEnd] : "";

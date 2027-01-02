@@ -5494,7 +5494,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/approvals", async (Guid ope
           EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members m WHERE m.operation=a.operation AND m.account=$2 AND m.member_role<>'lead' AND m.account<>a.requested_by AND a.invalidated_at IS NULL)
         FROM astatradon.black_ops_operation_approvals a JOIN astatradon.black_ops_operation_members mine ON mine.operation=a.operation AND mine.account=$2
         LEFT JOIN astatradon.accounts requester ON requester.id=a.requested_by LEFT JOIN astatradon.accounts decider ON decider.id=a.decided_by
-        WHERE a.operation=$1 ORDER BY a.requested_at DESC,a.id LIMIT $3 OFFSET $4
+        WHERE a.operation=$1 ORDER BY a.requested_at DESC,a.id DESC LIMIT $3 OFFSET $4
         """); Add(command,operationId,actorId.Value);
     command.Parameters.Add(new Npgsql.NpgsqlParameter{NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Integer,Value=pageOffset.HasValue?(object)200:DBNull.Value});
     Add(command,pageOffset??0); await using var reader=await command.ExecuteReaderAsync(ct); var rows=new List<object>();
