@@ -5388,7 +5388,7 @@ using (var reviewPage = JsonDocument.Parse("""[{"destinationOperation":"11111111
     Check(!ReportTransferPage.TryAcceptReviewPage(new HashSet<Guid>(), [invalid.RootElement]),
         "Transfer review rejects decisions without review evidence");
 }
-using (var custodyBinding = JsonDocument.Parse("""[{"materialId":"11111111-1111-4111-8111-111111111111","verified":true,"events":[]},{"materialId":"11111111-1111-4111-8111-111111111111","verified":true,"events":[],"events":[]}]"""))
+using (var custodyBinding = JsonDocument.Parse("""[{"title":"Test material","reason":"Review scheduled","materialId":"11111111-1111-4111-8111-111111111111","verified":true,"events":[]},{"title":"Test material","reason":"Review scheduled","materialId":"11111111-1111-4111-8111-111111111111","verified":true,"events":[],"events":[]}]"""))
 {
     var rows = custodyBinding.RootElement.EnumerateArray().ToArray();
     var material = Guid.Parse("11111111-1111-4111-8111-111111111111");
@@ -5410,11 +5410,13 @@ using (var historyPage = JsonDocument.Parse("""[{"id":12},{"id":9},{"id":3},{"id
           !ReportHistoryPage.TryAccept(null, [rows[1], rows[0]]) &&
           !ReportHistoryPage.TryAccept(null, [rows[3]]), "Report history requires descending valid IDs");
 }
-using (var reviewPage = JsonDocument.Parse("""[{"materialId":"11111111-1111-4111-8111-111111111111","reviewDueAt":"2026-01-01T00:00:00Z"},{"materialId":"22222222-2222-4222-8222-222222222222","reviewDueAt":"2026-01-01T00:00:00Z"},{"materialId":"33333333-3333-4333-8333-333333333333","reviewDueAt":"2025-01-01T00:00:00Z"}]"""))
+using (var reviewPage = JsonDocument.Parse("""[{"title":"Test material","reason":"Review scheduled","materialId":"11111111-1111-4111-8111-111111111111","reviewDueAt":"2026-01-01T00:00:00Z"},{"title":"Test material","reason":"Review scheduled","materialId":"22222222-2222-4222-8222-222222222222","reviewDueAt":"2026-01-01T00:00:00Z"},{"title":"Test material","reason":"Review scheduled","materialId":"33333333-3333-4333-8333-333333333333","reviewDueAt":"2025-01-01T00:00:00Z"}]"""))
 {
     var rows = reviewPage.RootElement.EnumerateArray().ToArray();
     var time = rows[0].GetProperty("reviewDueAt").GetDateTimeOffset();
     var id = rows[0].GetProperty("materialId").GetGuid();
+    using var incomplete = JsonDocument.Parse("""{"materialId":"11111111-1111-4111-8111-111111111111","reviewDueAt":"2026-01-01T00:00:00Z"}""");
+    Check(!RetentionReviewPage.TryAccept(null, null, [incomplete.RootElement]), "Retention pages require display fields");
     Check(RetentionReviewPage.TryAccept(null, null, [rows[0], rows[1]]) &&
           RetentionReviewPage.TryAccept(time, id, [rows[1]]) &&
           !RetentionReviewPage.TryAccept(time, id, [rows[0]]) &&

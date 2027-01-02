@@ -14,6 +14,10 @@ public static class RetentionReviewPage
             if (item.ValueKind != JsonValueKind.Object || !UniqueJsonFields.AreUnique(item) ||
                 !item.TryGetProperty("materialId", out var idValue) || idValue.ValueKind != JsonValueKind.String ||
                 !idValue.TryGetGuid(out var id) || id == Guid.Empty || !seen.Add(id) ||
+                !item.TryGetProperty("title", out var title) || title.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(title.GetString()) || ReportPreflight.HasUnsafeText(title.GetString()!) ||
+                !item.TryGetProperty("reason", out var reason) || reason.ValueKind != JsonValueKind.String ||
+                !ReportPreflight.IsValidReason(reason.GetString(), 800) ||
                 !item.TryGetProperty("reviewDueAt", out var timeValue) || timeValue.ValueKind != JsonValueKind.String ||
                 !timeValue.TryGetDateTimeOffset(out var time)) return false;
             if (afterTime.HasValue && (time < afterTime.Value ||
