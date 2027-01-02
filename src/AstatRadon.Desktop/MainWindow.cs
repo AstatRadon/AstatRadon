@@ -3606,6 +3606,32 @@ public sealed class MainWindow : Window
                 output.Text = $"Первый набор: {previous.Count} · второй: {current.Count}\n" +
                     (changes.Count == 0 ? "Изменений количества файлов по SHA-256 нет." :
                     string.Join("\n", changes.Select(c => $"{c.Sha256} · {c.PreviousCount} → {c.CurrentCount}")));
+                var report = ImageMetadataBatch.ExportComparison(previous, current);
+                var choice = await new ContentDialog { RequestedTheme = ElementTheme.Dark,
+                    Title = "Сохранить сравнение?",
+                    Content = "JSON содержит хеши и изменения количества файлов. Отчёт не подписан.",
+                    PrimaryButtonText = "Экспорт JSON", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot
+                }.ShowAsync();
+                if (choice == ContentDialogResult.Primary)
+                {
+                    var save = new FileSavePicker { SuggestedFileName = "astatradon-image-inventory-comparison" };
+                    save.FileTypeChoices.Add("JSON", [".json"]);
+                    InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                    var file = await save.PickSaveFileAsync();
+                    if (file is not null)
+                    {
+                        await FileIO.WriteTextAsync(file, report);
+                        var bytes = await ReadLocalFileBoundedAsync(file.Path, 100000, cancellation.Token);
+                        try
+                        {
+                            var saved = new UTF8Encoding(false, true).GetString(bytes).TrimStart('\uFEFF');
+                            status.Text = ImageMetadataBatch.VerifyComparison(saved, previous, current)
+                                ? "Сравнение сохранено и сверено." : "Сохранённый отчёт не прошёл сверку.";
+                        }
+                        finally { CryptographicOperations.ZeroMemory(bytes); }
+                        return;
+                    }
+                }
                 status.Text = "Сравнение завершено. Порядок файлов не учитывается.";
             }
             catch (OperationCanceledException) { status.Text = "Сравнение отменено."; }

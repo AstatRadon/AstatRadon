@@ -1874,6 +1874,12 @@ catch (ArgumentException) { oversizedBatchRejected = true; }
 Check(oversizedBatchRejected, "Image batch enforces maximum count");
 var orderedBatch = new[] { batchSummaries[0], batchSummaries[0] with { Sha256 = new string('B', 64) } };
 var orderedJson = ImageMetadataBatch.Export(orderedBatch);
+var inventoryComparison = ImageMetadataBatch.ExportComparison(orderedBatch, orderedBatch.Reverse());
+Check(ImageMetadataBatch.VerifyComparison(inventoryComparison, orderedBatch, orderedBatch.Reverse()) &&
+      !ImageMetadataBatch.VerifyComparison(inventoryComparison, orderedBatch, orderedBatch) &&
+      !ImageMetadataBatch.VerifyComparison(inventoryComparison.Replace("astatradon-image-comparison-v1", "modified"), orderedBatch, orderedBatch.Reverse()),
+    "Image inventory comparison verifies both ordered source fingerprints");
+
 var batchChanges = ImageMetadataBatch.Compare(orderedBatch, new[] { orderedBatch[0], orderedBatch[0] });
 Check(batchChanges.Count == 2 && batchChanges.Any(c => c.PreviousCount == 1 && c.CurrentCount == 2) &&
       ImageMetadataBatch.Compare(orderedBatch, orderedBatch.Reverse()).Count == 0,

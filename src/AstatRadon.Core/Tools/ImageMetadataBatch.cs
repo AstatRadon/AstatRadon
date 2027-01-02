@@ -45,6 +45,44 @@ public static class ImageMetadataBatch
             .Where(change => change.PreviousCount != change.CurrentCount).ToArray();
     }
 
+    public static string ExportComparison(IEnumerable<ImageMetadataSummary> previous,
+        IEnumerable<ImageMetadataSummary> current)
+    {
+        ArgumentNullException.ThrowIfNull(previous);
+        ArgumentNullException.ThrowIfNull(current);
+        var a = previous.Take(MaximumImages + 1).ToArray();
+        var b = current.Take(MaximumImages + 1).ToArray();
+        var changes = Compare(a, b);
+        static string HashInventory(ImageMetadataSummary[] items) =>
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(Export(items))));
+        return JsonSerializer.Serialize(new
+        {
+            format = "astatradon-image-comparison-v1",
+            previousInventorySha256 = HashInventory(a),
+            currentInventorySha256 = HashInventory(b),
+            previousCount = a.Length,
+            currentCount = b.Length,
+            changes,
+            limitation = "Unsigned local comparison. Changes count identical file hashes; inventory fingerprints include selection order."
+        }, new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    public static bool VerifyComparison(string json, IEnumerable<ImageMetadataSummary> previous,
+        IEnumerable<ImageMetadataSummary> current)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        if (json.Length is 0 or > 100_000) return false;
+        try
+        {
+            using var supplied = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 12 });
+            if (!AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(supplied.RootElement)) return false;
+            using var expected = JsonDocument.Parse(ExportComparison(previous, current));
+            return JsonElement.DeepEquals(supplied.RootElement, expected.RootElement);
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException) { return false; }
+    }
+
     public static bool Verify(string json, IEnumerable<ImageMetadataSummary> summaries)
     {
         ArgumentNullException.ThrowIfNull(json);
