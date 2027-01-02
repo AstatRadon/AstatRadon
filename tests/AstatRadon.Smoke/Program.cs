@@ -1759,6 +1759,13 @@ using (var cancelledPng = new CancellationTokenSource())
     Check(cancelled, "Image metadata inspection respects cancellation");
 }
 {
+    var oversizedCompressed = new byte[PngTextReader.MaximumCompressedBytes + 4];
+    oversizedCompressed[0] = 75;
+    Check(PngTextReader.Read("zTXt", 0, oversizedCompressed).Warning is not null, "PNG compressed input is bounded");
+    var longLanguage = new byte[PngTextReader.MaximumHeaderFieldBytes + 8];
+    longLanguage[0] = 75;
+    Array.Fill(longLanguage, (byte)65, 4, longLanguage.Length - 4);
+    Check(PngTextReader.Read("iTXt", 0, longLanguage).Warning is not null, "PNG international header is bounded");
     var plain = PngTextReader.Read("tEXt", 4, new byte[] { 75, 0, 65, 66 });
     Check(plain.Text == "AB" && plain.Warning is null, "PNG Latin1 text");
     using var compressed = new MemoryStream();

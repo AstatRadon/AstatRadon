@@ -8,6 +8,8 @@ public sealed record PngTextValue(string Type, int Offset, string? Text, string?
 public static class PngTextReader
 {
     public const int MaximumTextBytes = 65536;
+    public const int MaximumCompressedBytes = 131072;
+    public const int MaximumHeaderFieldBytes = 1024;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     // Input is the data portion of an already bounds-checked PNG text chunk.
@@ -33,7 +35,7 @@ public static class PngTextReader
             compressed = flag == 1;
             for (int i = 0; i < 2; i++)
             {
-                int end = data[pos..].IndexOf((byte)0);
+                int end = data.Slice(pos, Math.Min(data.Length - pos, MaximumHeaderFieldBytes + 1)).IndexOf((byte)0);
                 if (end < 0) return Invalid("Обрезан заголовок iTXt.");
                 if (i == 1)
                 {
@@ -45,6 +47,7 @@ public static class PngTextReader
         }
         else if (type != "tEXt") return Invalid("Неизвестный тип текста.");
         var content = data[pos..];
+        if (compressed && content.Length > MaximumCompressedBytes) return Invalid("Превышен лимит сжатого текста.");
         byte[]? expanded = null;
         if (compressed)
         {
