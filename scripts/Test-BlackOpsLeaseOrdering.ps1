@@ -19,6 +19,12 @@ function Read-LeaseCount([string]$Query) {
     if ($LASTEXITCODE -ne 0) { throw 'Fixture query failed.' }
     return [int]$result
 }
+function Get-LeaseTaskVersion([string]$TaskId) {
+    $query="SELECT replace(to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS.US'),' ','T') || 'Z' FROM astatradon.black_ops_operation_tasks WHERE id='$TaskId' AND operation='$OperationId'"
+    $value=& $Psql -X -w -h 127.0.0.1 -p $PgPort -U astat_dev -d postgres -v ON_ERROR_STOP=1 -At -c $query
+    if($LASTEXITCODE -ne 0 -or !$value){throw 'Task version unavailable.'}
+    return [string]$value
+}
 function Start-LeaseSql([string]$Path) {
     $parameters = @{FilePath=$Psql; ArgumentList=$argsPsql+@($Path); PassThru=$true}
     if ($IsWindows) { $parameters.WindowStyle='Hidden' }
@@ -44,7 +50,7 @@ try {
         Start-Sleep -Milliseconds 100
     }
     if(!$ready){throw 'Operation lock was not verified.'}
-    $body = @{status='in_progress';reason='Lease ordering fixture'}|ConvertTo-Json -Compress
+    $body = @{status='in_progress';reason='Lease ordering fixture';expectedUpdatedAt=(Get-LeaseTaskVersion )}|ConvertTo-Json -Compress
     $requestJob=Start-Job -ScriptBlock {param($uri,$headers,$body); $r=Invoke-WebRequest $uri -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers -ContentType 'application/json' -Body $body; [int]$r.StatusCode} -ArgumentList ($Base+"black-ops/operations/$OperationId/tasks/$($created.id)/status"),$MemberHeaders,$body
     $ready=$false
     for($i=0;$i -lt 60;$i++) {
@@ -75,7 +81,7 @@ try {
         & $Psql -X -w -h 127.0.0.1 -p $PgPort -U astat_dev -d postgres -v ON_ERROR_STOP=1 -c "UPDATE astatradon.sessions SET expires=now()+interval '1 hour' WHERE access=decode('$sessionHash','hex')" | Out-Null
         if($LASTEXITCODE -ne 0){throw 'Session fixture restoration failed.'}
     }
-    $resolved=Invoke-WebRequest ($Base+"black-ops/operations/$OperationId/tasks/$($created.id)/status") -Method Post -SkipCertificateCheck -Headers $LeadHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Resolve lease ordering fixture'}|ConvertTo-Json -Compress)
+    $resolved=Invoke-WebRequest ($Base+"black-ops/operations/$OperationId/tasks/$($created.id)/status") -Method Post -SkipCertificateCheck -Headers $LeadHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Resolve lease ordering fixture';expectedUpdatedAt=(Get-LeaseTaskVersion )}|ConvertTo-Json -Compress)
     if([int]$resolved.StatusCode -ne 200){throw 'Could not resolve the lease ordering fixture.'}
 }
 finally {
