@@ -479,8 +479,22 @@ internal static class ServerChecks
         if (!ReportCitationPermissions.HasOnlyKnownKinds(["EVENT|1", "MESSAGE|2"]) ||
             ReportCitationPermissions.HasOnlyKnownKinds(["FUTURE|1"]) ||
             ReportCitationPermissions.HasOnlyKnownKinds(["MATERIAL"]) ||
-            ReportCitationPermissions.HasOnlyKnownKinds(["TASK|"]))
+            ReportCitationPermissions.HasOnlyKnownKinds(["TASK|"]) ||
+            ReportCitationPermissions.HasOnlyKnownKinds(["TASK| ", "EVENT|1|2"]))
             throw new InvalidOperationException("Unknown report citation kinds must fail closed.");
+        foreach (var (kind, expected) in new (string Kind, string? Permission)[]
+        {
+            ("MATERIAL", "ReadMaterials"), ("TASK", "ReadTasks"), ("ENTITY", "ReadMatrix"),
+            ("LINK", "ReadMatrix"), ("ASSET", "ReadSurface"), ("MESSAGE", "Communicate"),
+            ("APPROVAL", "ManageApprovals"), ("EVENT", null)
+        })
+        {
+            var citation = kind + "|1";
+            var actual = ReportCitationPermissions.Required([citation]).ToArray();
+            if (!ReportCitationPermissions.HasOnlyKnownKinds([citation]) ||
+                !actual.SequenceEqual(expected is null ? Array.Empty<string>() : new[] { expected }))
+                throw new InvalidOperationException($"Unexpected report permission for {kind}.");
+        }
         const string virusTotalHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         using (var malformedStats=JsonDocument.Parse("""{"data":{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","attributes":{"reputation":"bad","last_analysis_stats":{"malicious":"bad","suspicious":2}}}}"""))
         {

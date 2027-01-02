@@ -20,8 +20,9 @@ public static class ReportCitationPermissions
     {
         return references.All(reference =>
         {
+            if (string.IsNullOrWhiteSpace(reference)) return false;
             var fields = reference.Split('|', 2);
-            return fields.Length == 2 && fields[1].Length > 0 &&
+            return fields.Length == 2 && !string.IsNullOrWhiteSpace(fields[1]) && !fields[1].Contains('|') &&
                 fields[0] is "MATERIAL" or "TASK" or "ENTITY" or "LINK" or "ASSET" or "MESSAGE" or "APPROVAL" or "EVENT";
         });
     }
