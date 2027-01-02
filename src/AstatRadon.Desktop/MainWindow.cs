@@ -6471,11 +6471,13 @@ try {
                 var first = await picker.PickSingleFileAsync();
                 if (first is null) return;
                 using var firstStream = await first.OpenStreamForReadAsync();
-                var before = await HydraAssessmentPackage.VerifyAsync(firstStream);
+                var firstJson = await HydraAssessmentPackage.ReadVerifiedJsonAsync(firstStream);
+                var before = HydraAssessmentPackage.Verify(firstJson);
                 var second = await picker.PickSingleFileAsync();
                 if (second is null) return;
                 using var secondStream = await second.OpenStreamForReadAsync();
-                var after = await HydraAssessmentPackage.VerifyAsync(secondStream);
+                var secondJson = await HydraAssessmentPackage.ReadVerifiedJsonAsync(secondStream);
+                var after = HydraAssessmentPackage.Verify(secondJson);
                 var changes = HydraAssessmentPackage.CompareVerified(before, after);
                 var comparisonDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Изменения оценок HYDRA",
                     Content = new ScrollViewer { MaxHeight = 450, Content = new TextBlock {
@@ -6490,9 +6492,6 @@ try {
                     InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
                     var destination = await save.PickSaveFileAsync();
                     if (destination is null) return;
-                    // Recreate validated packages in canonical form for a reproducible report.
-                    var firstJson = HydraAssessmentPackage.Create(before.Scenario, before.Findings);
-                    var secondJson = HydraAssessmentPackage.Create(after.Scenario, after.Findings);
                     await FileIO.WriteTextAsync(destination, HydraAssessmentPackage.ExportComparison(firstJson, secondJson));
                     using var saved = await destination.OpenStreamForReadAsync();
                     using var reader = new StreamReader(saved);

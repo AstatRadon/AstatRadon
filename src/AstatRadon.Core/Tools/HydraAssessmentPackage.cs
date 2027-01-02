@@ -93,6 +93,10 @@ public static class HydraAssessmentPackage
     }
     public static async Task<(HydraScenarioDefinition Scenario, IReadOnlyList<RedTeamTabletopFinding> Findings)> VerifyAsync(
         Stream stream, CancellationToken cancellation = default)
+        => Verify(await ReadVerifiedJsonAsync(stream, cancellation));
+
+    public static async Task<string> ReadVerifiedJsonAsync(
+        Stream stream, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
         cancellation.ThrowIfCancellationRequested();
@@ -107,7 +111,7 @@ public static class HydraAssessmentPackage
         cancellation.ThrowIfCancellationRequested();
         var bytes = buffer.ToArray();
         int offset = bytes.AsSpan().StartsWith(new byte[] { 0xef, 0xbb, 0xbf }) ? 3 : 0;
-        try { return Verify(new UTF8Encoding(false, true).GetString(bytes, offset, bytes.Length - offset)); }
+        try { var json = new UTF8Encoding(false, true).GetString(bytes, offset, bytes.Length - offset); _ = Verify(json); return json; }
         catch (DecoderFallbackException ex) { throw new ArgumentException("Пакет должен быть в UTF-8.", nameof(stream), ex); }
     }
 }

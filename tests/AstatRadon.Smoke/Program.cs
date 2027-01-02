@@ -2479,6 +2479,14 @@ var compareHydraAfter = HydraAssessmentPackage.Create(compareHydraDefinition,
 Check(HydraAssessmentPackage.Compare(compareHydraBefore, compareHydraAfter).Count == compareHydraDefinition.Steps.Count &&
     HydraAssessmentPackage.Compare(compareHydraBefore, compareHydraBefore).Count == 0,
     "HYDRA package comparison reports only changed findings.");
+using (var packageBytes = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(compareHydraBefore + " ")))
+{
+    var originalPackage = await HydraAssessmentPackage.ReadVerifiedJsonAsync(packageBytes);
+    Check(originalPackage == compareHydraBefore + " " &&
+        HydraAssessmentPackage.ExportComparison(originalPackage, compareHydraAfter) !=
+        HydraAssessmentPackage.ExportComparison(compareHydraBefore, compareHydraAfter),
+        "HYDRA comparison preserves original package bytes in fingerprints.");
+}
 var packageComparison = HydraAssessmentPackage.ExportComparison(compareHydraBefore, compareHydraAfter);
 Check(HydraAssessmentPackage.VerifyComparison(packageComparison, compareHydraBefore, compareHydraAfter) &&
     !HydraAssessmentPackage.VerifyComparison(packageComparison + "!", compareHydraBefore, compareHydraAfter) &&
