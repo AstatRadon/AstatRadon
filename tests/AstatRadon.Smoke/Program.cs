@@ -5034,6 +5034,12 @@ Check(ReportCitationValidator.ExtractReferences("[MESSAGE 00042] [MESSAGE 42]").
       ReportCitationValidator.Validate(["[MESSAGE 43]"], ["MESSAGE|42"]).Unknown.Count == 1 &&
       ReportCitationValidator.FindMalformedReportReferences("[MESSAGE 0] [MESSAGE invalid]").Count == 2,
     "Report message citations normalize numeric IDs and reject invalid references");
+using (var messageFields = JsonDocument.Parse("""[{"id":1,"body":"Example","author":"Analyst","createdAt":"2026-01-01T00:00:00Z","materialId":null},{"id":2,"body":"Example","author":"Analyst","createdAt":"2026-01-01T00:00:00","materialId":null},{"id":3}]"""))
+{
+    var rows = messageFields.RootElement.EnumerateArray().ToArray();
+    Check(ReportMessagePage.HasReportFields(rows[0]) && !ReportMessagePage.HasReportFields(rows[1]) &&
+          !ReportMessagePage.HasReportFields(rows[2]), "Room report requires complete fields and UTC timestamps");
+}
 using (var pages = System.Text.Json.JsonDocument.Parse("""[{"id":7},{"id":9},{"id":9},{"id":0}]"""))
 {
     var rows = pages.RootElement.EnumerateArray().ToArray();

@@ -8289,7 +8289,8 @@ try {
                                 while (more && messages.Count < 5000)
                                 {
                                     var page = await account.GetBlackOperationsMessagesAsync(operation.Id, room, before);
-                                    if (!AstatRadon.Core.Diagnostics.ReportMessagePage.TryGetNextCursor(page, before, out var next))
+                                    if (!AstatRadon.Core.Diagnostics.ReportMessagePage.TryGetNextCursor(page, before, out var next) ||
+                                        !page.All(AstatRadon.Core.Diagnostics.ReportMessagePage.HasReportFields))
                                     {
                                         unavailable = true;
                                         break;
