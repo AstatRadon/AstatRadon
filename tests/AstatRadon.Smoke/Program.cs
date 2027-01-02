@@ -1874,6 +1874,11 @@ catch (ArgumentException) { oversizedBatchRejected = true; }
 Check(oversizedBatchRejected, "Image batch enforces maximum count");
 var orderedBatch = new[] { batchSummaries[0], batchSummaries[0] with { Sha256 = new string('B', 64) } };
 var orderedJson = ImageMetadataBatch.Export(orderedBatch);
+var batchChanges = ImageMetadataBatch.Compare(orderedBatch, new[] { orderedBatch[0], orderedBatch[0] });
+Check(batchChanges.Count == 2 && batchChanges.Any(c => c.PreviousCount == 1 && c.CurrentCount == 2) &&
+      ImageMetadataBatch.Compare(orderedBatch, orderedBatch.Reverse()).Count == 0,
+    "Image inventories compare hashes and duplicate counts independently of order");
+
 Check(!ImageMetadataBatch.Verify(orderedJson, orderedBatch.Reverse()) &&
       !ImageMetadataBatch.Verify(orderedJson, orderedBatch.Take(1)),
     "Image batch verification rejects reordered or missing images");

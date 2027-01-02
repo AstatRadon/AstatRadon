@@ -3568,6 +3568,56 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось экспортировать хронологию: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("Сравнить наборы изображений…", async () =>
+        {
+            if (activeRun is not null) { status.Text = "Дождитесь завершения операции."; return; }
+            using var cancellation = new CancellationTokenSource();
+            activeRun = cancellation;
+            cancelRun.Visibility = Visibility.Visible;
+            runProgress.Visibility = Visibility.Visible;
+            runIndicator.Visibility = Visibility.Visible;
+            try
+            {
+                async Task<List<ImageMetadataSummary>?> SelectSet(string label)
+                {
+                    status.Text = label;
+                    var picker = new FileOpenPicker();
+                    foreach (var ext in new[] { ".jpg", ".jpeg", ".png" }) picker.FileTypeFilter.Add(ext);
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var files = await picker.PickMultipleFilesAsync();
+                    if (files.Count == 0) return null;
+                    if (files.Count > ImageMetadataBatch.MaximumImages) throw new ArgumentException("Выберите до 20 изображений.");
+                    var result = new List<ImageMetadataSummary>();
+                    foreach (var file in files)
+                    {
+                        cancellation.Token.ThrowIfCancellationRequested();
+                        status.Text = $"{label} · {result.Count}/{files.Count}";
+                        var bytes = await ReadLocalFileBoundedAsync(file.Path, ImageMetadataReport.MaximumBytes, cancellation.Token);
+                        try { result.Add(await Task.Run(() => ImageMetadataSummary.FromReport(ImageMetadataReport.Inspect("", bytes, cancellation.Token)), cancellation.Token)); }
+                        finally { CryptographicOperations.ZeroMemory(bytes); }
+                    }
+                    return result;
+                }
+                var previous = await SelectSet("Первый набор");
+                if (previous is null) return;
+                var current = await SelectSet("Второй набор");
+                if (current is null) return;
+                var changes = ImageMetadataBatch.Compare(previous, current);
+                output.Text = $"Первый набор: {previous.Count} · второй: {current.Count}\n" +
+                    (changes.Count == 0 ? "Изменений количества файлов по SHA-256 нет." :
+                    string.Join("\n", changes.Select(c => $"{c.Sha256} · {c.PreviousCount} → {c.CurrentCount}")));
+                status.Text = "Сравнение завершено. Порядок файлов не учитывается.";
+            }
+            catch (OperationCanceledException) { status.Text = "Сравнение отменено."; }
+            catch (Exception ex) { status.Text = "Сравнение не выполнено: " + Explain(ex); }
+            finally
+            {
+                activeRun = null;
+                cancelRun.Visibility = Visibility.Collapsed;
+                runProgress.Visibility = Visibility.Collapsed;
+                runIndicator.Visibility = Visibility.Collapsed;
+            }
+        }));
         resultActions.Children.Add(Button("Проверить пакетную сводку…", async () =>
         {
             if (activeRun is not null) { status.Text = "Дождитесь завершения операции."; return; }

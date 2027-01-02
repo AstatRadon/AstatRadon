@@ -26,6 +26,25 @@ public static class ImageMetadataBatch
         }, new JsonSerializerOptions { WriteIndented = true });
     }
 
+    public sealed record Change(string Sha256, int PreviousCount, int CurrentCount);
+
+    // Compare content inventories as multisets, retaining duplicate counts.
+    public static IReadOnlyList<Change> Compare(IEnumerable<ImageMetadataSummary> previous,
+        IEnumerable<ImageMetadataSummary> current)
+    {
+        ArgumentNullException.ThrowIfNull(previous);
+        ArgumentNullException.ThrowIfNull(current);
+        var a = previous.Take(MaximumImages + 1).ToArray();
+        var b = current.Take(MaximumImages + 1).ToArray();
+        _ = Export(a);
+        _ = Export(b);
+        var first = a.GroupBy(s => s.Sha256.ToUpperInvariant()).ToDictionary(g => g.Key, g => g.Count());
+        var second = b.GroupBy(s => s.Sha256.ToUpperInvariant()).ToDictionary(g => g.Key, g => g.Count());
+        return first.Keys.Union(second.Keys).Order(StringComparer.Ordinal)
+            .Select(hash => new Change(hash, first.GetValueOrDefault(hash), second.GetValueOrDefault(hash)))
+            .Where(change => change.PreviousCount != change.CurrentCount).ToArray();
+    }
+
     public static bool Verify(string json, IEnumerable<ImageMetadataSummary> summaries)
     {
         ArgumentNullException.ThrowIfNull(json);
