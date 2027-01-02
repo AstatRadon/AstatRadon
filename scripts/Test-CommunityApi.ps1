@@ -489,6 +489,7 @@ $probe$;
     if(@($operationList|Where-Object{$_.id -eq $operationId}).Count -ne 1){throw 'Authorized BLACK OPS lead did not receive the operation they created.'}
     Invoke-Sql "INSERT INTO astatradon.account_mfa(account,secret,enabled_at) VALUES('$outsiderFixtureId',decode('00','hex'),now()) ON CONFLICT(account) DO UPDATE SET enabled_at=now(); INSERT INTO astatradon.black_ops_access(account,enabled,granted_by,reason,permissions) VALUES('$outsiderFixtureId',true,'$otherFixtureId','Isolated integration fixture',$blackOpsPermissionsSql) ON CONFLICT(account) DO UPDATE SET enabled=true,reason=EXCLUDED.reason,permissions=EXCLUDED.permissions"
     Invoke-Sql "INSERT INTO astatradon.account_mfa(account,secret,enabled_at) VALUES('$fixtureId',decode('00','hex'),now()) ON CONFLICT(account) DO UPDATE SET enabled_at=now(); INSERT INTO astatradon.black_ops_access(account,enabled,granted_by,reason,permissions) VALUES('$fixtureId',true,'$otherFixtureId','Isolated integration fixture',$blackOpsPermissionsSql) ON CONFLICT(account) DO UPDATE SET enabled=true,reason=EXCLUDED.reason,permissions=EXCLUDED.permissions"
+    Invoke-Sql "UPDATE astatradon.sessions SET mfa_verified_at=now() WHERE account IN ('$outsiderFixtureId','$fixtureId')"
     # Invalid review reasons must be rejected before any database mutation.
     foreach($reviewPath in @(
         "black-ops/operations/$operationId/materials/$fixtureId/review",
