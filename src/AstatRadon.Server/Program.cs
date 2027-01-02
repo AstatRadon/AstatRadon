@@ -5610,6 +5610,8 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
                 return Results.Conflict(new { error = "black_ops_report_integrity_check_failed" });
             if (!AstatRadon.Core.Diagnostics.ReportPreflight.Inspect(reportContent).CanSave)
                 return Results.Conflict(new { error = "black_ops_report_reference_check_failed" });
+            if (!AstatRadon.Core.Diagnostics.ReportStructureReview.HasFinalReportStructure(reportContent))
+                return Results.Conflict(new { error = "black_ops_final_report_structure_required" });
             var finalReferences = AstatRadon.Core.Diagnostics.ReportCitationValidator.ExtractReferences(reportContent);
             await reportReader.DisposeAsync();
             if (!await ReportCitationPermissions.AllowedAsync(db, ctx, accountId.Value, finalReferences, ct))

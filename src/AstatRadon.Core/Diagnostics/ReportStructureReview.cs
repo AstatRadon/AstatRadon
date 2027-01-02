@@ -50,6 +50,16 @@ public static class ReportStructureReview
         return new(lines, missing, false);
     }
 
+    // Closing an operation requires the report's expected sections and cited findings.
+    // These checks establish structure and citation presence only.
+    public static bool HasFinalReportStructure(string content)
+    {
+        var sections = Inspect(content);
+        if (sections.Any(section => !section.HasContent || section.Repeated)) return false;
+        var findings = InspectFindingReferences(content);
+        return findings.Lines > 0 && findings.WithoutReference == 0 && !findings.Limited;
+    }
+
     // Advisory checks for the headings produced by the Desktop report editor.
     public static IReadOnlyList<ReportSectionReview> Inspect(string content)
     {

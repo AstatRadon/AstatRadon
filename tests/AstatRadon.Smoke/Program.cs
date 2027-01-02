@@ -5625,6 +5625,11 @@ var reviewEvents = new[] {
     new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "A", "source 2"),
     new ImportedTimelineEvent(DateTimeOffset.UnixEpoch.AddHours(2), "B", "source 3") };
 var timelineReview = ForensicTimelineReview.Analyze(reviewEvents, TimeSpan.FromHours(1));
+var completeReport = "## Краткое резюме\nТекст\n## Выводы аналитика\nФакт [EVENT 42]\n## Методика и ограничения\nТекст\n## Цель и разрешённая область\nТекст\n## Материалы и источники\nТекст\n## Сводная временная линия\nТекст";
+Check(ReportStructureReview.HasFinalReportStructure(completeReport) &&
+      !ReportStructureReview.HasFinalReportStructure(completeReport.Replace("[EVENT 42]", "")) &&
+      !ReportStructureReview.HasFinalReportStructure(completeReport + "\n## Краткое резюме\nПовтор"),
+    "Final reports require complete unique sections and cited findings.");
 var findingReviewTest = ReportStructureReview.InspectFindingReferences(
     "## Выводы аналитика\nФакт [EVENT 42]\nБез ссылки\n\u2028~~~\nпример\n~~~\n## Другое\nТекст");
 Check(findingReviewTest.Lines == 2 && findingReviewTest.WithoutReference == 1 && !findingReviewTest.Limited,
