@@ -77,11 +77,20 @@ public sealed class RestrictedLabTerminal
     {
         var directory = Resolve(relativePath.Length == 0 ? "." : relativePath);
         if (!Directory.Exists(directory)) throw new DirectoryNotFoundException("Папка в выбранной области не найдена.");
-        var entries = Directory.EnumerateFileSystemEntries(directory)
-            .Where(path => (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0)
-            .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
-            .Take(MaxEntries + 1)
-            .ToArray();
+        // Keep only the first page in sorted order, even for very large directories.
+        var comparer = Comparer<string>.Create((left, right) =>
+        {
+            var order = StringComparer.OrdinalIgnoreCase.Compare(Path.GetFileName(left), Path.GetFileName(right));
+            return order != 0 ? order : StringComparer.Ordinal.Compare(left, right);
+        });
+        var page = new SortedSet<string>(comparer);
+        foreach (var path in Directory.EnumerateFileSystemEntries(directory))
+        {
+            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) continue;
+            page.Add(path);
+            if (page.Count > MaxEntries + 1) page.Remove(page.Max!);
+        }
+        var entries = page.ToArray();
         var lines = entries.Take(MaxEntries).Select(path =>
             $"{(Directory.Exists(path) ? "DIR " : "FILE")}  {Path.GetFileName(path)}");
         var result = string.Join(Environment.NewLine, lines);

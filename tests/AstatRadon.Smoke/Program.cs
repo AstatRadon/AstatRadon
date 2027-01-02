@@ -6012,6 +6012,16 @@ try
           mainWindowSource.Contains("Сервер не авторизовал команду; локальное выполнение не запускалось", StringComparison.Ordinal) &&
           mainWindowSource.Contains("terminalScopeToken?.Split(':', 2)", StringComparison.Ordinal),
         "ASTAT Terminal stays within the selected lab folder, requires its exact SHA-256 token in the approved operation scope, and records a bounded local session journal");
+    var listingRoot = Path.Combine(terminalRoot, "listing");
+    Directory.CreateDirectory(listingRoot);
+    for (var index = 149; index >= 0; index--)
+        await File.WriteAllTextAsync(Path.Combine(listingRoot, $"entry-{index:D3}.txt"), "");
+    var listing = terminal.Execute("ls listing");
+    Check(listing.Contains("entry-000.txt", StringComparison.Ordinal) &&
+          listing.Contains("entry-099.txt", StringComparison.Ordinal) &&
+          !listing.Contains("entry-100.txt", StringComparison.Ordinal) &&
+          listing.Contains("список ограничен", StringComparison.Ordinal),
+        "ASTAT Terminal returns the first sorted page of large directories");
     var detachedTerminalRoot = Path.Combine(yaraSmokeRoot, "detached-terminal-lab");
     Directory.CreateDirectory(detachedTerminalRoot);
     var detachedTerminal = new RestrictedLabTerminal(detachedTerminalRoot);
