@@ -116,6 +116,28 @@ public static class OperationWorkflowAnalysis
         return ordered.Where(id => id != root && byId[id].Status is "open" or "in_progress").ToArray();
     }
 
+    public sealed record DeadlineConflict(Guid Task, Guid Prerequisite, DateTimeOffset TaskDue, DateTimeOffset PrerequisiteDue);
+
+    /// <summary>Finds unfinished prerequisites scheduled after the task that depends on them.</summary>
+    public static IReadOnlyList<DeadlineConflict> DeadlineConflicts(IReadOnlyList<WorkflowTask> tasks,
+        IReadOnlyDictionary<Guid, DateTimeOffset?> deadlines)
+    {
+        ArgumentNullException.ThrowIfNull(tasks);
+        ArgumentNullException.ThrowIfNull(deadlines);
+        var byId = tasks.ToDictionary(t => t.Id);
+        var conflicts = new List<DeadlineConflict>();
+        foreach (var task in tasks.OrderBy(t => t.Id))
+        {
+            if (task.Status is "done" or "cancelled" || !deadlines.TryGetValue(task.Id, out var due) || due is null) continue;
+            foreach (var parentId in task.Prerequisites.Distinct().Order())
+            {
+                if (!byId.TryGetValue(parentId, out var parent) || parent.Status == "done" && (!parent.ReviewRequired || parent.ReviewDecision == "approved")) continue;
+                if (deadlines.TryGetValue(parentId, out var parentDue) && parentDue is not null && parentDue > due)
+                    conflicts.Add(new(task.Id, parentId, due.Value.ToUniversalTime(), parentDue.Value.ToUniversalTime()));
+            }
+        }
+        return conflicts;
+    }
     // Missing references indicate an incomplete snapshot or a broken dependency.
     public static IReadOnlyList<Guid> MissingPrerequisites(IReadOnlyList<WorkflowTask> tasks)
     {

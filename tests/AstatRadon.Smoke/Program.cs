@@ -4658,6 +4658,15 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
 {
     var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid();
     WorkflowTask[] tasks = [new(a, "done", [], true, "approved"), new(b, "open", [a], false, null), new(c, "open", [b], false, null)];
+    var due = DateTimeOffset.UnixEpoch;
+    var deadlines = new Dictionary<Guid, DateTimeOffset?> { [a] = due.AddHours(2), [b] = due, [c] = due.AddHours(1) };
+    var conflictingTasks = new WorkflowTask[] { new(a, "open", [], false, null), tasks[1], tasks[2] };
+    var conflicts = OperationWorkflowAnalysis.DeadlineConflicts(conflictingTasks, deadlines);
+    Check(conflicts.Count == 1 && conflicts[0].Task == b && conflicts[0].Prerequisite == a &&
+        conflicts[0].PrerequisiteDue > conflicts[0].TaskDue, "Workflow flags prerequisites scheduled after dependent tasks");
+    Check(OperationWorkflowAnalysis.DeadlineConflicts(tasks, deadlines).Count == 0 &&
+        OperationWorkflowAnalysis.DeadlineConflicts(conflictingTasks, new Dictionary<Guid, DateTimeOffset?>()).Count == 0,
+        "Workflow ignores completed prerequisites and missing deadlines");
     var columns = OperationWorkflowAnalysis.GraphColumns(tasks.Reverse().ToArray());
     Check(columns[a] == 0 && columns[b] == 1 && columns[c] == 2, "Workflow graph columns follow dependencies regardless of input order");
     var cycleColumns = OperationWorkflowAnalysis.GraphColumns([new(a, "open", [b], false, null), new(b, "open", [a], false, null), new(c, "open", [], false, null)]);

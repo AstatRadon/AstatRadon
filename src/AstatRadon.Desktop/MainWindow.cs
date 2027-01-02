@@ -11349,6 +11349,10 @@ try {
                                 ? parents.EnumerateArray().Where(v => v.TryGetGuid(out _)).Select(v => v.GetGuid()).ToArray() : [],
                             task.TryGetProperty("requiresIndependentReview", out var review) && review.ValueKind == JsonValueKind.True,
                             TaskGraphText(task, "reviewDecision"))).ToArray();
+                        var taskDeadlines = candidates.ToDictionary(task => TaskGraphId(task)!.Value,
+                            task => task.TryGetProperty("dueAt", out var due) && due.ValueKind == JsonValueKind.String &&
+                                due.TryGetDateTimeOffset(out var value) ? (DateTimeOffset?)value : null);
+                        var deadlineConflicts = OperationWorkflowAnalysis.DeadlineConflicts(analysisTasks, taskDeadlines);
                         var analysis = OperationWorkflowAnalysis.Analyze(analysisTasks);
                         var cyclePath = analysis.HasCycle ? OperationWorkflowAnalysis.FindCycle(analysisTasks) : Array.Empty<Guid>();
                         var missingPrerequisites = OperationWorkflowAnalysis.MissingPrerequisites(analysisTasks);
@@ -11365,6 +11369,15 @@ try {
                                 $"Готовы к работе · {readyCount} из {analysis.Tasks.Count}. Самая длинная цепочка · {analysis.LongestChain.Count} задач.",
                             Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap
                         });
+                        foreach (var conflict in deadlineConflicts.Take(20))
+                            graphPanel.Children.Add(new TextBlock
+                            {
+                                Text = $"Конфликт сроков · {TaskGraphText(byId[conflict.Task], "title")} ({conflict.TaskDue:O}) зависит от " +
+                                    $"{TaskGraphText(byId[conflict.Prerequisite], "title")} ({conflict.PrerequisiteDue:O}).",
+                                Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap
+                            });
+                        if (deadlineConflicts.Count > 20)
+                            graphPanel.Children.Add(new TextBlock { Text = $"Ещё конфликтов сроков · {deadlineConflicts.Count - 20}" });
                         if (missingPrerequisites.Count > 0)
                             graphPanel.Children.Add(new TextBlock
                             {

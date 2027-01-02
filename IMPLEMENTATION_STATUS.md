@@ -4916,3 +4916,7 @@ Quality checks и Portable x64 прошли. Архив E:\AstatRadon-Portable-0
 ## Portable 0.5.0 — b57f24c
 
 Quality checks и Portable x64 прошли. Архив E:\AstatRadon-Portable-b57f24c\AstatRadon-0.5.0-win-x64.zip проверен по SHA-256 6ACB5C4A73D2EB3AEB3BC6FCDF75127D165A901AADB986CFE847292290B5BC9E. Desktop executable присутствует.
+
+## Operation Workflow — конфликты сроков
+
+Граф показывает предварительные задачи со сроком позже зависимой задачи. Завершённые и проверенные предпосылки исключены. Предупреждение основано на загруженной выборке. Добавлены тесты и выполнена сборка Core и Desktop.
