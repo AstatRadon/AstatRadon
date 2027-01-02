@@ -5184,6 +5184,7 @@ using (var captureCancellation = new CancellationTokenSource())
 
 Check(ReportMarkdown.Inline("hello\r\n# forged [link](url)<tag>") == @"hello  \# forged \[link\]\(url\)\<tag\>", "Report record fields cannot introduce Markdown blocks or links");
 Check(ReportMarkdown.Inline("a\u2028b\u2029c\u202Etxt\u2069") == "a b ctxt", "Report fields remove Unicode direction controls and line separators");
+Check(ReportMarkdown.Inline("a\u0085b") == "a b", "Report fields preserve separation across Unicode next-line");
 Check(ReportMarkdown.Inline(null) == "—" && ReportMarkdown.Inline("a\0b") == "ab", "Report record fields handle missing and control characters");
 
 var linkCitation = Guid.NewGuid().ToString("D");
