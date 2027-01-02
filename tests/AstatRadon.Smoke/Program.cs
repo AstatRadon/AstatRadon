@@ -907,6 +907,22 @@ var startupGatewaySource = await File.ReadAllTextAsync(Path.Combine(repositoryRo
 Check(startupGatewaySource.Contains("BoundedDiagnosticFile.Append", StringComparison.Ordinal) &&
       startupGatewaySource.Contains("maximumBytes: 128_000", StringComparison.Ordinal),
     "Startup Gateway failure logging uses the shared bounded writer");
+var manifestHash = new string('A', 64);
+var validManifestRow = $"desktop\tDesktop\tapp.dll\t{manifestHash}";
+Check(PortableManifest.Parse(new[] { validManifestRow }).Count == 1, "Portable manifest accepts valid row");
+foreach (var invalidRows in new[] {
+    new[] { "desktop" },
+    new[] { validManifestRow, validManifestRow },
+    new[] { $"server\tServer\tapp.dll\t{manifestHash}" },
+    new[] { "desktop\tDesktop\tapp.dll\tbad" },
+    new[] { $"desktop\tDesktop\t../app.dll\t{manifestHash}" }
+})
+{
+    bool rejected = false;
+    try { PortableManifest.Parse(invalidRows); }
+    catch (InvalidDataException) { rejected = true; }
+    Check(rejected, "Portable manifest rejects invalid rows");
+}
 var portableRoot = Path.Combine(Path.GetTempPath(), "astat-portable-manifest");
 Check(PortableManifestPath.Resolve(portableRoot, "Assets/Tools/file.dll").StartsWith(Path.GetFullPath(portableRoot), StringComparison.OrdinalIgnoreCase),
     "Portable manifest resolves nested component paths");

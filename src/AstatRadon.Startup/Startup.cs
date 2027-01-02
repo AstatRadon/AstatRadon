@@ -298,17 +298,17 @@ internal sealed partial class Startup : Form
         string servicesRoot=Path.Combine(root,@".tools\services");
         bool localBackendAvailable=File.Exists(Path.Combine(servicesRoot,@"pgsql\bin\pg_ctl.exe"))
             && File.Exists(Path.Combine(servicesRoot,"local-pg.xml"));
-        var lines=File.ReadAllLines(Path.Combine(root,@"artifacts\startup\files.tsv")).Select(line=>line.Split('\t')).ToArray();
-        if(!lines.Any(row=>row.Length==4 && row[0]=="desktop") || (localBackendAvailable && !lines.Any(row=>row.Length==4 && row[0]=="server"))) throw new InvalidDataException("Манифест поставки неполон");
+        var lines=AstatRadon.Core.Tools.PortableManifest.Parse(File.ReadAllLines(Path.Combine(root,@"artifacts\startup\files.tsv")));
+        if(localBackendAvailable && !lines.Any(row=>row.Part=="server")) throw new InvalidDataException("Манифест поставки неполон");
         foreach(var part in localBackendAvailable ? new[]{"desktop","server"} : new[]{"desktop"}) {
             Row(part=="desktop"?"КЛИЕНТ":"СЕРВЕР","Зависимости",Orange);
-            foreach(var group in lines.Where(line=>line[0]==part).GroupBy(line=>line[1]).OrderBy(g=>g.Key)) {
+            foreach(var group in lines.Where(line=>line.Part==part).GroupBy(line=>line.Group).OrderBy(g=>g.Key)) {
                 bool ok=true;
                 foreach(var line in group) {
-                    var path=AstatRadon.Core.Tools.PortableManifestPath.Resolve(Path.Combine(root,@"artifacts\owner-profile",part),line[2]);
-                    if(!File.Exists(path)) {Row(line[2],"Не установлено",Red);ok=false;continue;}
+                    var path=AstatRadon.Core.Tools.PortableManifestPath.Resolve(Path.Combine(root,@"artifacts\owner-profile",part),line.RelativePath);
+                    if(!File.Exists(path)) {Row(line.RelativePath,"Не установлено",Red);ok=false;continue;}
                     using(var sha=SHA256.Create()) using(var file=File.OpenRead(path)) {
-                        if(BitConverter.ToString(sha.ComputeHash(file)).Replace("-","")!=line[3]) {Row(line[2],"Файл изменён",Red);ok=false;}
+                        if(BitConverter.ToString(sha.ComputeHash(file)).Replace("-","")!=line.Sha256) {Row(line.RelativePath,"Файл изменён",Red);ok=false;}
                     }
                 }
                 Report(group.Key,ok,"Установлено","Ошибка проверки");
