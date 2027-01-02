@@ -1775,6 +1775,9 @@ var desktopAppSource = await File.ReadAllTextAsync(Path.Combine(
 var forensicTimelineSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "ForensicTimelineImport.cs"));
 var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+Check(mainWindowSource.Contains("unavailableSections.Add(\"tasks\");", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("task.TryGetProperty(\"id\", out var id)", StringComparison.Ordinal),
+      "Report marks malformed task pages unavailable");
 Check(mainWindowSource.Contains("ReportTransferPage.TryAcceptReviewPage(transferIds, page)", StringComparison.Ordinal),
         "Report export validates transfer review evidence");
 var communityApiClientSource = await File.ReadAllTextAsync(Path.Combine(

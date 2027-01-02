@@ -8155,14 +8155,19 @@ try {
                         while (taskPages.MayHaveMore && !taskPages.HasDuplicates && taskPages.Items.Count < 5000)
                         {
                             var page = await ReadSection("tasks", () => account.GetBlackOperationsTaskCursorPageAsync(operation.Id, taskCursor), emptyPage);
-                            if (!page.All(WorkflowTaskFields.IsValid)) throw new InvalidDataException("Invalid task analysis fields.");
+                            if (!page.All(task => WorkflowTaskFields.IsValid(task) && task.TryGetProperty("id", out var id) &&
+                                id.ValueKind == JsonValueKind.String && id.TryGetGuid(out var key) && key != Guid.Empty))
+                            {
+                                unavailableSections.Add("tasks");
+                                break;
+                            }
                             taskPages.AddPage(page);
                             if (page.Count > 0) taskCursor = page[^1].GetProperty("id").GetGuid();
                         }
                         if (taskPages.HasDuplicates) unavailableSections.Add("tasks");
                         if (taskPages.LimitReached) unavailableSections.Add("tasks");
                         var tasks = taskPages.Items;
-                        bool tasksTruncated = taskPages.MayHaveMore;
+                        bool tasksTruncated = taskPages.MayHaveMore && !unavailableSections.Contains("tasks");
                         var history = new List<JsonElement>();
                         bool historyTruncated = true;
                         while (historyTruncated && history.Count < 5000)
