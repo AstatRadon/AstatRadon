@@ -5661,6 +5661,11 @@ catch (InvalidDataException) { }
 using (var receipt = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new { materialId = vaultMaterial, sha256 = vaultDigest, bytes = vaultFixture.Length })))
 {
     using var malformedReceipt = System.Text.Json.JsonDocument.Parse("""{"materialId":"00000000-0000-0000-0000-000000000001","sha256":"abc","bytes":"invalid"}""");
+    Check(VaultRestoreReceipt.MatchesListedDigest(vaultDigest.ToLowerInvariant(), vaultDigest) &&
+          VaultRestoreReceipt.MatchesListedDigest(null, vaultDigest) &&
+          !VaultRestoreReceipt.MatchesListedDigest(new string('0', 64), vaultDigest) &&
+          !VaultRestoreReceipt.MatchesListedDigest("invalid", vaultDigest),
+          "Vault restoration compares backup digest with the material listing");
     Check(!VaultRestoreReceipt.Matches(malformedReceipt.RootElement, vaultMaterial, null!, vaultFixture.Length) &&
           !VaultRestoreReceipt.Matches(malformedReceipt.RootElement, vaultMaterial, vaultDigest, vaultFixture.Length),
         "Vault restore rejects malformed receipt values");

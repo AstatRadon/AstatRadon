@@ -4,6 +4,14 @@ namespace AstatRadon.Core.Tools;
 
 public static class VaultRestoreReceipt
 {
+    // A material may have been created before a digest was recorded.
+    public static bool MatchesListedDigest(string? listed, string? backup)
+    {
+        if (backup is null || backup.Length != 64 || !backup.All(Uri.IsHexDigit)) return false;
+        return string.IsNullOrEmpty(listed) ||
+            (listed.Length == 64 && listed.All(Uri.IsHexDigit) && string.Equals(listed, backup, StringComparison.OrdinalIgnoreCase));
+    }
+
     public static bool Matches(JsonElement response, Guid material, string sha256, int bytes)
     {
         if (string.IsNullOrEmpty(sha256) || bytes is <= 0 or > 1_572_864 || material == Guid.Empty) return false;

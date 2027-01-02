@@ -9250,6 +9250,8 @@ try {
                                                 var restoreChoice = await restore.ShowAsync();
                                                 if (restoreChoice == ContentDialogResult.Secondary)
                                                 {
+                                                    if (!AstatRadon.Core.Tools.VaultRestoreReceipt.MatchesListedDigest(sha256, opened.Sha256))
+                                                    { status.Text = "Хеш копии отличается от хеша выбранного материала. Восстановление на сервере отменено."; return; }
                                                     var approval = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Восстановить вложение?",
                                                         Content = "Проверенная копия будет отправлена в текущую операцию. Сервер отклонит запрос, если вложение уже существует.",
                                                         PrimaryButtonText = "Восстановить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
