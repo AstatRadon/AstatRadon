@@ -5113,6 +5113,9 @@ app.MapPost("/black-ops/operations", async (HttpContext ctx, BlackOperationsCrea
         request.Priority is < 1 or > 3)
         return Results.BadRequest(new { error = "invalid_black_ops_operation" });
 
+    if (!AstatRadon.Core.Models.BlackOperationsDraftValidation.IsValid(title, objective, scope, basis, request.Priority))
+        return Results.BadRequest(new { error = "invalid_black_ops_operation_text" });
+
     Guid? accountId = null;
     await using (var actor = db.CreateCommand("""
         SELECT a.id FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id
@@ -5207,6 +5210,9 @@ app.MapPut("/black-ops/operations/{operationId:guid}", async (Guid operationId, 
         scope is null || scope.Length is < 10 or > 4000 || basis is null || basis.Length is < 8 or > 2000 ||
         reason is null || reason.Length is < 8 or > 500 || request.Priority is < 1 or > 3)
         return Results.BadRequest(new { error = "invalid_black_ops_operation_edit" });
+    if (!AstatRadon.Core.Models.BlackOperationsDraftValidation.IsValid(title, objective, scope, basis, request.Priority) ||
+        !AstatRadon.Core.Models.BlackOperationsDraftValidation.IsValidReason(reason))
+        return Results.BadRequest(new { error = "invalid_black_ops_operation_text" });
     Guid? actorId = null;
     await using (var actor = db.CreateCommand("""
         SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account

@@ -2913,6 +2913,12 @@ foreach (var invalidSet in new[] {
 }
 Console.WriteLine("PASS Tactical Review rejects empty and oversized accepted-material sets");
 var tacticalReviewAllowedId = Guid.Parse("83cc8e54-4505-4957-b4b2-166e2742ee11");
+Check(BlackOperationsDraftValidation.IsValid("Incident", "Review incident", "Owned lab scope", "Written approval", 1) &&
+      !BlackOperationsDraftValidation.IsValid("Incident\u202E", "Review incident", "Owned lab scope", "Written approval", 1) &&
+      !BlackOperationsDraftValidation.IsValid("Incident", "Review incident", "Owned\0lab scope", "Written approval", 1) &&
+      !BlackOperationsDraftValidation.IsValidReason("Reason\ncontinued") &&
+      BlackOperationsDraftValidation.IsValid("Incident", "Review\nincident", "Owned lab scope", "Written approval", 1),
+    "Black operations draft text rejects hidden controls and preserves multiline descriptions");
 Check(BlackOperationsLifecycle.CanTransition("draft", "active") &&
       BlackOperationsLifecycle.RequiresActivationApproval("paused", "active") &&
       BlackOperationsLifecycle.RequiresFinalReport("active", "closed") &&
