@@ -11252,9 +11252,10 @@ try {
                         var graphIds = graphTasks.Select(task => TaskGraphId(task)!.Value).ToHashSet();
                         var dependencies = graphTasks.ToDictionary(task => TaskGraphId(task)!.Value, task => task.TryGetProperty("dependsOn", out var deps) && deps.ValueKind == JsonValueKind.Array
                             ? deps.EnumerateArray().Where(value => value.TryGetGuid(out _)).Select(value => value.GetGuid()).ToArray() : Array.Empty<Guid>());
-                        var visibleTasks = analysisTasks.Where(task => graphIds.Contains(task.Id))
-                            .Select(task => task with { Prerequisites = task.Prerequisites.Where(graphIds.Contains).ToArray() }).ToArray();
-                        var levels = OperationWorkflowAnalysis.GraphColumns(visibleTasks);
+                        var fullLevels = OperationWorkflowAnalysis.GraphColumns(analysisTasks);
+                        var visibleColumns = graphIds.Select(id => fullLevels[id]).Distinct().Order()
+                            .Select((level, index) => (level, index)).ToDictionary(x => x.level, x => x.index);
+                        var levels = graphIds.ToDictionary(id => id, id => visibleColumns[fullLevels[id]]);
                         const double graphNodeWidth = 176, graphNodeHeight = 58, graphColumn = 206, graphRow = 76;
                         var positions = new Dictionary<Guid, (double X, double Y)>();
                         foreach (var group in graphTasks.GroupBy(task => levels[TaskGraphId(task)!.Value]))
