@@ -960,7 +960,10 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 			{
 				using var response = await AuthorizedAsync(HttpMethod.Post,
 					$"black-ops/operations/{operationId:D}/task-templates", JsonContent.Create(request), ct);
-				return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+                var receipt = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+                if (!AstatRadon.Core.Tools.WorkflowCreationReceipt.MatchesRequest(receipt, operationId, requestId))
+                    throw new InvalidDataException("Квитанция процесса не соответствует операции или запросу. Проверьте список задач.");
+                return receipt;
 			}
 			catch (AccountApiException ex) when (attempt == 0 && !ct.IsCancellationRequested &&
                 ex.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout)

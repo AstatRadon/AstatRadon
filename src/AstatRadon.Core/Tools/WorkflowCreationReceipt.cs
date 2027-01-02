@@ -4,6 +4,16 @@ namespace AstatRadon.Core.Tools;
 
 public static class WorkflowCreationReceipt
 {
+    public static bool MatchesRequest(JsonElement response, Guid operationId, Guid requestId)
+    {
+        if (operationId == Guid.Empty || requestId == Guid.Empty || response.ValueKind != JsonValueKind.Object ||
+            !AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(response)) return false;
+        return response.TryGetProperty("operationId", out var operation) && operation.ValueKind == JsonValueKind.String &&
+            operation.TryGetGuid(out var actualOperation) && actualOperation == operationId &&
+            response.TryGetProperty("requestId", out var request) && request.ValueKind == JsonValueKind.String &&
+            request.TryGetGuid(out var actualRequest) && actualRequest == requestId;
+    }
+
     public static bool MatchesCustom(JsonElement response, IReadOnlyList<CustomWorkflowStep> steps)
     {
         if (!CustomWorkflowDefinition.IsValid(steps) || response.ValueKind != JsonValueKind.Object ||

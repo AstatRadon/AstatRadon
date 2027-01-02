@@ -4691,6 +4691,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
         }
     }
     var receipt = new {
+        operationId, requestId = request.RequestId,
         templateId = request.TemplateId,
         tasks = steps.Select((step, index) => new { id = taskIds[index], title = step.Title, description = step.Description, priority = step.Priority,
             requiresIndependentReview = custom ? request.Steps![index].RequiresIndependentReview :

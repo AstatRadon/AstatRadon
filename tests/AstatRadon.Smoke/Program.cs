@@ -4592,6 +4592,14 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
 
 }
 {
+    var operationReceiptId = Guid.NewGuid();
+    var workflowRequestId = Guid.NewGuid();
+    var boundReceipt = JsonSerializer.SerializeToElement(new { operationId = operationReceiptId, requestId = workflowRequestId });
+    Check(WorkflowCreationReceipt.MatchesRequest(boundReceipt, operationReceiptId, workflowRequestId) &&
+        !WorkflowCreationReceipt.MatchesRequest(boundReceipt, Guid.NewGuid(), workflowRequestId) &&
+        !WorkflowCreationReceipt.MatchesRequest(boundReceipt, operationReceiptId, Guid.NewGuid()) &&
+        !WorkflowCreationReceipt.MatchesRequest(boundReceipt, Guid.Empty, workflowRequestId),
+        "Workflow receipt binds operation and request identifiers");
     var receiptIds = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
     var receipt = JsonSerializer.SerializeToElement(new
     {
