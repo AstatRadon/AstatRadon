@@ -57,7 +57,7 @@ public static class BlackVaultCustody
     public static async Task<bool> VerifyExistingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid materialId, Guid operationId, CancellationToken cancellationToken)
     {
         await using var materialLock = new NpgsqlCommand(
-            "SELECT id FROM astatradon.black_ops_operation_materials WHERE id=$1 AND operation=$2 AND review_status='accepted' FOR UPDATE", connection, transaction);
+            "SELECT id FROM astatradon.black_ops_operation_materials WHERE id=$1 AND operation=$2 AND review_status='accepted' AND reviewed_by IS NOT NULL AND reviewed_by<>submitted_by FOR UPDATE", connection, transaction);
         materialLock.Parameters.AddWithValue(materialId);
         materialLock.Parameters.AddWithValue(operationId);
         if (await materialLock.ExecuteScalarAsync(cancellationToken) is not Guid) return false;
