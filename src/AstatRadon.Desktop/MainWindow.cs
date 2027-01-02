@@ -9537,7 +9537,7 @@ try {
                                 var decision = choice.Item1;
                                 materialRows.Children.Add(Button(choice.Item2, async () =>
                                 {
-                                    if (reviewReasonInput.Text.Trim().Length < 8) { status.Text = "Укажите причину проверки, минимум 8 символов."; return; }
+                                    if (!AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reviewReasonInput.Text, 1000)) { status.Text = "Укажите причину проверки, минимум 8 символов."; return; }
                                     try { await account.ReviewBlackOperationsMaterialAsync(operation.Id, materialId, decision, reviewReasonInput.Text.Trim()); status.Text = decision == "accepted" ? "Запись принята с обоснованием." : "Запись отклонена с обоснованием."; await LoadOperations(); }
                                     catch (Exception ex) { status.Text = "Не удалось сохранить проверку: " + Explain(ex); }
                                 }));
