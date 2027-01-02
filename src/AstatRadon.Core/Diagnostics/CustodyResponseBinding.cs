@@ -25,4 +25,32 @@ public static class CustodyResponseBinding
         });
         return CustodyExportVerifier.VerifyForMaterial(export, material, null, out message);
     }
-}
+
+    public static bool VerifyAcceptedChain(JsonElement response, Guid material, out string message)
+    {
+        if (!VerifyChain(response, material, out message)) return false;
+        try
+        {
+            var events = response.GetProperty("events");
+            var first = events[0];
+            var submitter = first.GetProperty("actorId").GetGuid();
+            if (first.GetProperty("action").GetString() != "submitted")
+            { message = "Первое событие должно быть подачей материала."; return false; }
+            var decisions = 0;
+            foreach (var item in events.EnumerateArray().Skip(1))
+            {
+                var action = item.GetProperty("action").GetString();
+                if (action == "submitted") { message = "Повторная подача в цепочке."; return false; }
+                if (action is "accepted" or "rejected")
+                {
+                    decisions++;
+                    if (action != "accepted" || item.GetProperty("actorId").GetGuid() == submitter)
+                    { message = "Независимое принятие материала не подтверждено."; return false; }
+                }
+            }
+            if (decisions != 1) { message = "Требуется одно независимое решение о принятии."; return false; }
+            return true;
+        }
+        catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or FormatException or IndexOutOfRangeException)
+        { message = "Некорректные события проверки."; return false; }
+    }}

@@ -5522,6 +5522,21 @@ using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
           !CustodyResponseBinding.VerifyChain(boundResponse, Guid.NewGuid(), out _) &&
           !CustodyResponseBinding.VerifyChain(alteredResponse, custodyMaterial, out _),
         "Desktop recomputes custody hashes for the selected material despite server verification flag");
+    JsonElement MakeDecisionResponse(Guid reviewer, string decision)
+    {
+        var canonical = string.Join('\n', custodyHash, custodyMaterial.ToString("N"), "2", decision,
+            reviewer.ToString("N"), custodyAt.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture), "reason");
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
+        return JsonSerializer.SerializeToElement(new { materialId = custodyMaterial, verified = true, events = new object[] {
+            custodyDoc.RootElement.GetProperty("events")[0],
+            new { sequence = 2, action = decision, actorId = reviewer, detail = "reason", occurredAt = custodyAt, previousHash = custodyHash, eventHash = hash }
+        } });
+    }
+    Check(CustodyResponseBinding.VerifyAcceptedChain(MakeDecisionResponse(Guid.NewGuid(), "accepted"), custodyMaterial, out _) &&
+          !CustodyResponseBinding.VerifyAcceptedChain(MakeDecisionResponse(custodyActor, "accepted"), custodyMaterial, out _) &&
+          !CustodyResponseBinding.VerifyAcceptedChain(MakeDecisionResponse(Guid.NewGuid(), "rejected"), custodyMaterial, out _) &&
+          !CustodyResponseBinding.VerifyAcceptedChain(boundResponse, custodyMaterial, out _),
+        "Custody acceptance requires an independent reviewer and exactly one accepted decision");
     Check(CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, custodyMaterial, custodyHash, out _) &&
           !CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, Guid.NewGuid(), custodyHash, out _) &&
           !CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, Guid.Empty, null, out _),

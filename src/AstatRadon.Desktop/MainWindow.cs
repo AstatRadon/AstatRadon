@@ -9524,11 +9524,12 @@ try {
                                 {
                                     var custody = await account.GetBlackOperationsMaterialCustodyAsync(operation.Id, materialId);
                                     var localVerified = AstatRadon.Core.Diagnostics.CustodyResponseBinding.VerifyChain(custody, materialId, out var verificationMessage);
+                                    var accepted = AstatRadon.Core.Diagnostics.CustodyResponseBinding.VerifyAcceptedChain(custody, materialId, out var acceptanceMessage);
                                     var serverVerified = AstatRadon.Core.Diagnostics.CustodyResponseBinding.Matches(custody, materialId) &&
                                         custody.GetProperty("verified").ValueKind == JsonValueKind.True;
-                                    status.Text = localVerified && serverVerified
+                                    status.Text = localVerified && serverVerified && accepted
                                         ? $"Цепочка хранения «{materialTitle}» проверена сервером и локально. {verificationMessage}"
-                                        : $"Проверка цепочки хранения «{materialTitle}» не пройдена. {verificationMessage}";
+                                        : $"Проверка цепочки хранения «{materialTitle}» не пройдена. {verificationMessage} {acceptanceMessage}";
                                 }
                                 catch (Exception ex) { status.Text = "Не удалось проверить цепочку хранения: " + Explain(ex); }
                             }));
