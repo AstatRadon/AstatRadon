@@ -9,6 +9,40 @@ public static class ReportStructureReview
 {
     public sealed record FindingReferenceReview(int Lines, int WithoutReference, bool Limited);
 
+    // Inline code is illustrative text and cannot supply a finding citation.
+    private static string WithoutInlineCode(string line)
+    {
+        var runs = new List<(int Start, int Length)>();
+        for (int i = 0; i < line.Length;)
+        {
+            if (line[i] != '`') { i++; continue; }
+            int start = i;
+            while (i < line.Length && line[i] == '`') i++;
+            runs.Add((start, i - start));
+        }
+        var next = new int[runs.Count];
+        var last = new Dictionary<int, int>();
+        for (int i = runs.Count - 1; i >= 0; i--)
+        {
+            next[i] = last.GetValueOrDefault(runs[i].Length, -1);
+            last[runs[i].Length] = i;
+        }
+        var result = new System.Text.StringBuilder(line.Length);
+        int copied = 0;
+        for (int i = 0; i < runs.Count; i++)
+        {
+            if (next[i] < 0) continue;
+            var (start, _) = runs[i];
+            var (close, length) = runs[next[i]];
+            result.Append(line, copied, start - copied);
+            result.Append(' ', close + length - start);
+            copied = close + length;
+            i = next[i];
+        }
+        result.Append(line, copied, line.Length - copied);
+        return result.ToString();
+    }
+
     // Check citation syntax in the findings section. This does not establish evidence support.
     public static FindingReferenceReview InspectFindingReferences(string content)
     {
@@ -44,7 +78,7 @@ public static class ReportStructureReview
             if (!active || line.Length == 0 || !line.Any(char.IsLetterOrDigit) ||
                 line.StartsWith("Не заполнено.", StringComparison.OrdinalIgnoreCase)) continue;
             if (++lines > 2000) return new(lines - 1, missing, true);
-            var refs = ReportCitationValidator.ExtractReferences(line);
+            var refs = ReportCitationValidator.ExtractReferences(WithoutInlineCode(line));
             if (refs.Count == 0) missing++;
         }
         return new(lines, missing, false);
