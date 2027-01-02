@@ -9,7 +9,22 @@ archive=$1
 identity=$2
 database=$3
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-python3 -B "$script_dir/Verify-PostgresBackup.py" --archive "$archive" --identity "$identity"
+
+# Verify and restore the same private snapshot, even if the source changes.
+umask 077
+snapshot=$(mktemp -d)
+trap 'rm -rf -- "$snapshot"' EXIT
+[[ -f "$archive" && ! -L "$archive" && -f "$archive.sha256" && ! -L "$archive.sha256" && -f "$identity" && ! -L "$identity" ]] || {
+  echo "Archive, checksum and identity must be regular files" >&2
+  exit 1
+}
+name=$(basename -- "$archive")
+cp -- "$archive" "$snapshot/$name"
+cp -- "$archive.sha256" "$snapshot/$name.sha256"
+cp -- "$identity" "$snapshot/identity"
+identity="$snapshot/identity"
+python3 -B "$script_dir/Verify-PostgresBackup.py" --archive "$snapshot/$name" --identity "$identity"
+archive="$snapshot/$name"
 # createdb fails if the name exists. Never drop or replace an existing database.
 createdb -- "$database"
 echo "Restoring into newly created database: $database"

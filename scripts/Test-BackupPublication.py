@@ -15,6 +15,20 @@ verify_spec.loader.exec_module(verifier)
 
 
 class BackupPublicationTests(unittest.TestCase):
+    def test_restore_verifies_and_reads_private_snapshot(self):
+        script = Path(__file__).with_name("Restore-PostgresVerification.sh").read_text()
+        snapshot = script.index('snapshot=$(mktemp -d)')
+        copy = script.index('cp -- "$archive" "$snapshot/$name"')
+        verify = script.index('Verify-PostgresBackup.py')
+        use_snapshot = script.index('archive="$snapshot/$name"')
+        restore = script.index('age --decrypt --identity "$identity" "$archive"')
+        self.assertLess(snapshot, copy)
+        self.assertLess(copy, verify)
+        self.assertLess(verify, use_snapshot)
+        self.assertLess(use_snapshot, restore)
+        self.assertIn("umask 077", script)
+        self.assertIn('trap \'rm -rf -- "$snapshot"\' EXIT', script)
+
     def test_backup_rejects_identity_symlink_before_pipeline(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
