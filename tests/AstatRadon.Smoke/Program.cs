@@ -5041,6 +5041,9 @@ using (var pages = System.Text.Json.JsonDocument.Parse("""[{"id":7},{"id":9},{"i
         !ReportMessagePage.TryGetNextCursor(rows[..1], 0, out _) &&
         !ReportMessagePage.TryGetNextCursor(Enumerable.Repeat(rows[0], 101).ToArray(), null, out _),
         "Room report rejects invalid cursors and oversized pages");
+    using var duplicateMessage = JsonDocument.Parse("""{"id":7,"id":8}""");
+    Check(!ReportMessagePage.TryGetNextCursor([rows[0], duplicateMessage.RootElement], 10, out var rejectedCursor) &&
+          rejectedCursor == 10, "Rejected message pages leave the cursor unchanged");
     Check(!ReportMessagePage.TryGetNextCursor(rows[..3], 10, out _) &&
         !ReportMessagePage.TryGetNextCursor(rows[..2], 9, out _) &&
         !ReportMessagePage.TryGetNextCursor(rows[3..], null, out _),
