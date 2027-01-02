@@ -3567,6 +3567,20 @@ public sealed class MainWindow : Window
         resultActions.Children.Add(Button("Экспорт метаданных…", async () =>
         {
             if (latestImageReport is not { } report) { status.Text = "Сначала проанализируйте изображение."; return; }
+            if (report.TextValues.Length > 0 || report.ExifFields.Count > 0)
+            {
+                var privacy = new ContentDialog
+                {
+                    RequestedTheme = ElementTheme.Dark,
+                    Title = "Экспорт метаданных изображения",
+                    Content = "Отчёт может содержать личные сведения из EXIF и текстовых блоков PNG. Проверьте содержимое перед передачей файла.",
+                    PrimaryButtonText = "Продолжить экспорт",
+                    CloseButtonText = "Отмена",
+                    DefaultButton = ContentDialogButton.Close,
+                    XamlRoot = Content.XamlRoot
+                };
+                if (await privacy.ShowAsync() != ContentDialogResult.Primary) return;
+            }
             var picker = new FileSavePicker { SuggestedFileName = "astatradon-image-metadata" };
             picker.FileTypeChoices.Add("JSON", [".json"]);
             InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
