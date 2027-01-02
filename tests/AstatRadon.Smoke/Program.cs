@@ -5884,6 +5884,9 @@ Check(ReportStructureReview.HasFinalReportStructure(completeReport) &&
 Check(ReportStructureReview.InspectFindingReferences("## Выводы аналитика\n`[EVENT 42]`").WithoutReference == 1 &&
       ReportStructureReview.InspectFindingReferences("## Выводы аналитика\n`пример` [EVENT 42]").WithoutReference == 0,
     "Inline code cannot supply a finding citation");
+Check(ReportStructureReview.InspectFindingReferences("## Выводы аналитика\n- [EVENT 42]").WithoutReference == 1 &&
+      ReportStructureReview.InspectFindingReferences("## Выводы аналитика\nОшибка входа [EVENT 42]").WithoutReference == 0,
+    "A citation without finding text cannot complete a report");
 var findingReviewTest = ReportStructureReview.InspectFindingReferences(
     "## Выводы аналитика\nФакт [EVENT 42]\nБез ссылки\n\u2028~~~\nпример\n~~~\n## Другое\nТекст");
 Check(findingReviewTest.Lines == 2 && findingReviewTest.WithoutReference == 1 && !findingReviewTest.Limited,

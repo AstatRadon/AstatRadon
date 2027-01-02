@@ -62,6 +62,15 @@ public static class ReportCitationValidator
         return missing;
     }
 
+    // A citation alone does not describe a finding.
+    public static bool HasFindingText(string line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        if (line.Length > 250000) throw new ArgumentException("Строка превышает лимит.", nameof(line));
+        var prose = Citation.Replace(line, match => IsEscaped(line, match.Index) ? match.Value : " ");
+        return prose.Any(char.IsLetter);
+    }
+
     public static IReadOnlyList<string> ExtractReferences(string content)
     {
         ArgumentNullException.ThrowIfNull(content);

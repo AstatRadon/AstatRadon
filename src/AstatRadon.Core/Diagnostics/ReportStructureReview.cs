@@ -78,8 +78,9 @@ public static class ReportStructureReview
             if (!active || line.Length == 0 || !line.Any(char.IsLetterOrDigit) ||
                 line.StartsWith("Не заполнено.", StringComparison.OrdinalIgnoreCase)) continue;
             if (++lines > 2000) return new(lines - 1, missing, true);
-            var refs = ReportCitationValidator.ExtractReferences(WithoutInlineCode(line));
-            if (refs.Count == 0) missing++;
+            var prose = WithoutInlineCode(line);
+            var refs = ReportCitationValidator.ExtractReferences(prose);
+            if (refs.Count == 0 || !ReportCitationValidator.HasFindingText(prose)) missing++;
         }
         return new(lines, missing, false);
     }
