@@ -34,6 +34,15 @@ public static class CustodyExportVerifier
         return true;
     }
 
+    // Bind both exports to the operation currently displayed in Desktop.
+    public static bool CompareForOperation(JsonElement earlier, JsonElement later, Guid material, Guid operation, out string message)
+    {
+        message = "Экспорты не привязаны к выбранной операции.";
+        if (operation == Guid.Empty || earlier.ValueKind != JsonValueKind.Object || later.ValueKind != JsonValueKind.Object ||
+            !TryOperation(earlier, out var first) || !TryOperation(later, out var second) ||
+            first != operation || second != operation) return false;
+        return CompareHistory(earlier, later, material, out message);
+    }
     private static bool TryOperation(JsonElement export, out Guid? operation)
     {
         operation = null;

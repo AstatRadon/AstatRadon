@@ -5439,6 +5439,10 @@ using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
     using var differentOperationDoc = JsonDocument.Parse(laterWithOperation.ToJsonString());
     Check(!CustodyExportVerifier.CompareHistory(earlierOperationDoc.RootElement, differentOperationDoc.RootElement, custodyMaterial, out _),
         "Custody history comparison rejects different operations");
+    Check(CustodyExportVerifier.CompareForOperation(earlierOperationDoc.RootElement, laterOperationDoc.RootElement, custodyMaterial, custodyOperation, out _) &&
+          !CustodyExportVerifier.CompareForOperation(earlierOperationDoc.RootElement, laterOperationDoc.RootElement, custodyMaterial, Guid.NewGuid(), out _) &&
+          !CustodyExportVerifier.CompareForOperation(custodyDoc.RootElement, extended.RootElement, custodyMaterial, custodyOperation, out _),
+        "Custody comparison requires the selected operation in both exports");
     var receiptJson = CustodyHistoryReceipt.Create(custodyDoc.RootElement, extended.RootElement, custodyMaterial, DateTimeOffset.UtcNow);
     using var receiptDoc = JsonDocument.Parse(receiptJson);
     Check(CustodyHistoryReceipt.Verify(receiptDoc.RootElement, custodyDoc.RootElement, extended.RootElement, custodyMaterial) &&

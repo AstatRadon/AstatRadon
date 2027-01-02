@@ -8989,8 +8989,8 @@ try {
                         if (earlier is null) return;
                         using var later = await PickChain("Выберите поздний экспорт.");
                         if (later is null) return;
-                        var consistent = AstatRadon.Core.Diagnostics.CustodyExportVerifier.CompareHistory(
-                            earlier.RootElement, later.RootElement, material, out var message);
+                        var consistent = AstatRadon.Core.Diagnostics.CustodyExportVerifier.CompareForOperation(
+                            earlier.RootElement, later.RootElement, material, operation.Id, out var message);
                         status.Text = (consistent ? "История согласована. " : "Проверка не пройдена. ") + message;
                         if (!consistent) return;
                         var receipt = AstatRadon.Core.Diagnostics.CustodyHistoryReceipt.Create(
