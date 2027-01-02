@@ -181,9 +181,12 @@ public static class ForensicTimelineImport
                         stamp.Offset != TimeSpan.Zero) throw new ArgumentException("Некорректное время сохранения CSV.");
                     saved = stamp;
                 }
-                var title = (escaped ? DecodeCell(fields[1]) : fields[1]).Trim();
+                var rawTitle = escaped ? DecodeCell(fields[1]) : fields[1];
+                var title = rawTitle.Trim();
                 var details = escaped ? DecodeCell(fields[2]) : fields[2];
-                if (title.Length is < 1 or > 160 || title.Any(char.IsControl) || details.Length > 4000)
+                if (title.Length is < 1 or > 160 || title.Any(char.IsControl) || details.Length > 4000 ||
+                    AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(rawTitle) ||
+                    AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(details) || time == default)
                     throw new ArgumentException("Некорректное название или описание CSV.");
                 result.Add(new(time, title, details, saved));
             }
@@ -243,9 +246,12 @@ public static class ForensicTimelineImport
                 !item.TryGetProperty("summary", out var summary) || summary.ValueKind != JsonValueKind.String ||
                 !item.TryGetProperty("detailsAndSourceReference", out var details) || details.ValueKind != JsonValueKind.String)
                 throw new ArgumentException("Событие содержит неверную дату или поля.");
-            var title = summary.GetString()?.Trim() ?? "";
+            var rawTitle = summary.GetString() ?? "";
+            var title = rawTitle.Trim();
             var content = details.GetString() ?? "";
-            if (title.Length is < 1 or > 160 || title.Any(char.IsControl) || content.Length > 4000)
+            if (title.Length is < 1 or > 160 || title.Any(char.IsControl) || content.Length > 4000 ||
+                AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(rawTitle) ||
+                AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(content) || timestamp == default)
                 throw new ArgumentException("Название или описание события превышает лимит либо содержит недопустимые символы.");
             DateTimeOffset? savedAt = null;
             if (item.TryGetProperty("noteSavedAtUtc", out var saved) && saved.ValueKind != JsonValueKind.Null)

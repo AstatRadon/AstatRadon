@@ -5990,6 +5990,19 @@ var reviewEvents = new[] {
     new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "A", "source 1"),
     new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "A", "source 2"),
     new ImportedTimelineEvent(DateTimeOffset.UnixEpoch.AddHours(2), "B", "source 3") };
+foreach (var hidden in new[] { "\u202E", "\u0000", "\u200B" })
+{
+    var csvUnsafe = "event_time_utc,summary,details_and_source,note_saved_at_utc\n" +
+        $"2000-01-01T00:00:00.0000000+00:00,Title,source{hidden},\n";
+    var jsonUnsafe = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new {
+        format = "astatradon-local-forensic-timeline-v1",
+        events = new[] { new { eventTimeAsEntered = "2000-01-01T00:00:00Z", summary = "Title", detailsAndSourceReference = "source" + hidden } }
+    });
+    bool csvRejected = false, jsonRejected = false;
+    try { ForensicTimelineImport.ParseCsv(System.Text.Encoding.UTF8.GetBytes(csvUnsafe)); } catch (ArgumentException) { csvRejected = true; }
+    try { ForensicTimelineImport.Parse(jsonUnsafe); } catch (ArgumentException) { jsonRejected = true; }
+    Check(csvRejected && jsonRejected, "Timeline imports reject hidden control characters");
+}
 var timelineReview = ForensicTimelineReview.Analyze(reviewEvents, TimeSpan.FromHours(1));
 var completeReport = "## Краткое резюме\nТекст\n## Выводы аналитика\nФакт [EVENT 42]\n## Методика и ограничения\nТекст\n## Цель и разрешённая область\nТекст\n## Материалы и источники\nТекст\n## Сводная временная линия\nТекст";
 Check(ReportStructureReview.HasFinalReportStructure(completeReport) &&
