@@ -64,7 +64,7 @@ public static class BlackOperationsPermissions
                   AND role.permissions @> ARRAY['AccessBlackOperations']::text[]
                 JOIN astatradon.account_mfa mfa ON mfa.account=account.id AND mfa.enabled_at IS NOT NULL
                 JOIN astatradon.black_ops_operation_members member ON member.account=account.id AND member.operation=$2
-                WHERE session.access=$1 AND session.expires>now() AND session.mfa_verified_at IS NOT NULL AND account.confirmed AND account.deleted_at IS NULL
+                WHERE session.access=$1 AND session.expires>now() AND session.mfa_verified_at IS NOT NULL AND session.mfa_verified_at >= mfa.enabled_at AND account.confirmed AND account.deleted_at IS NULL
                   AND access.enabled AND access.role_key='BlackOperationsSpecialist' AND access.permissions @> ARRAY[$3]::text[]
                   AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state state
                       WHERE state.account=account.id AND (state.blocked OR state.suspended_until>now()))
@@ -132,6 +132,7 @@ public static class BlackOperationsPermissions
                 WHERE access.account=$1 AND access.enabled
                   AND access.role_key='BlackOperationsSpecialist'
                   AND access.permissions @> ARRAY[$2]::text[]
+                  AND EXISTS (SELECT 1 FROM astatradon.sessions verified WHERE verified.account=account.id AND verified.access=$3 AND verified.mfa_verified_at >= mfa.enabled_at)
                   AND account.confirmed AND account.deleted_at IS NULL
                   AND NOT EXISTS (
                       SELECT 1 FROM astatradon.moderation_state state
@@ -141,6 +142,7 @@ public static class BlackOperationsPermissions
                 """, connection, transaction);
             command.Parameters.AddWithValue(accountId);
             command.Parameters.AddWithValue(permission);
+            command.Parameters.AddWithValue(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(authorization[7..])));
             var allowed = await command.ExecuteScalarAsync(ct) is Guid;
             // A moderation row can be inserted while the account lock is being
             // acquired. Recheck in a new READ COMMITTED statement after locking.

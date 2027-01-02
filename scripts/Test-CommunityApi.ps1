@@ -2901,6 +2901,11 @@ END
     Invoke-Sql "UPDATE astatradon.sessions SET mfa_verified_at=NULL WHERE account='$fixtureId' AND access=decode('$accessHash','hex')"
     $preMfaAccess=Invoke-RestMethod ($base+'account/black-ops/access') -SkipCertificateCheck -Headers $headers
     if($preMfaAccess.enabled){throw 'A session created before MFA enrollment gained BLACK OPS access.'}
+    Invoke-Sql "UPDATE astatradon.account_mfa SET enabled_at=now()+interval '1 minute' WHERE account='$fixtureId'"
+    try {
+        $staleProof=Invoke-RestMethod ($base+'account/black-ops/access') -SkipCertificateCheck -Headers @{Authorization='Bearer '+$totpLogin.accessToken}
+        if($staleProof.enabled){throw 'An older MFA proof survived a new enrollment.'}
+    } finally { Invoke-Sql "UPDATE astatradon.account_mfa SET enabled_at=now()-interval '1 minute' WHERE account='$fixtureId'" }
     Write-Output 'PASS MFA login records session proof and enrollment does not upgrade older sessions'
     $passwordHistory=Invoke-RestMethod ($base+'account/security/login-history') -SkipCertificateCheck -Headers @{Authorization='Bearer '+$totpLogin.accessToken}
     if(@($passwordHistory.items|Where-Object {$_.loginType -eq 'password' -and $_.deviceName -eq 'Password MFA device' -and $_.operatingSystem -eq 'Test Linux' -and $_.appVersion -eq 'api-fixture'}).Count -ne 1){throw 'Password/TOTP login history did not retain supplied device metadata.'}

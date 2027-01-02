@@ -1076,6 +1076,7 @@ internal static class ServerChecks
             !blackOpsPermissionsSource.Contains("FOR SHARE OF access, account, mfa, role", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("WHERE access=$1 AND account=$2 AND expires>now() AND mfa_verified_at IS NOT NULL FOR SHARE", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("session.mfa_verified_at IS NOT NULL", StringComparison.Ordinal) ||
+            !blackOpsPermissionsSource.Contains("verified.mfa_verified_at >= mfa.enabled_at", StringComparison.Ordinal) ||
             !programSource.Contains("ADD COLUMN IF NOT EXISTS mfa_verified_at", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("context.Response.OnCompleted", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("permissions @> ARRAY[$2]::text[]", StringComparison.Ordinal) ||

@@ -2949,7 +2949,7 @@ app.MapGet("/account/black-ops/access", async (HttpContext ctx, CancellationToke
     await using var command = db.CreateCommand("""
         SELECT COALESCE(x.enabled AND x.role_key='BlackOperationsSpecialist' AND r.is_system AND NOT r.assignable
                    AND r.permissions @> ARRAY['AccessBlackOperations'],false)
-                   AND COALESCE(m.enabled_at IS NOT NULL AND s.mfa_verified_at IS NOT NULL,false),
+                   AND COALESCE(s.mfa_verified_at >= m.enabled_at,false),
                COALESCE(m.enabled_at IS NOT NULL,false),x.role_key,r.title,r.title_en,r.abbreviation,r.color,r.icon,r.permissions
         FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id
         LEFT JOIN astatradon.black_ops_access x ON x.account=a.id
