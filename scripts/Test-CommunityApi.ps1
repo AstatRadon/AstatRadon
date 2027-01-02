@@ -634,7 +634,7 @@ $probe$;
         @{Path="tasks/$secondTaskId/status";Body=@{status='cancelled';reason='Cross-operation task status binding probe'};Expected=403;Label='status'},
         @{Path="tasks/$secondTaskId/assignee";Body=@{assignedTo=$null;reason='Cross-operation task assignee binding probe'};Expected=403;Label='assignee'},
         @{Path="tasks/$secondTaskId/due-date";Body=@{dueAt='2027-01-15T12:00:00Z';reason='Cross-operation task deadline binding probe'};Expected=403;Label='deadline'},
-        @{Path="tasks/$secondTaskId/dependencies";Body=@{dependsOn=$secondTaskDependencyId;reason='Cross-operation task dependency binding probe'};Expected=409;Label='dependency'}
+        @{Path="tasks/$secondTaskId/dependencies";Body=@{dependsOn=$secondTaskDependencyId;reason='Cross-operation task dependency binding probe';expectedUpdatedAt='2026-01-01T00:00:00Z'};Expected=409;Label='dependency'}
     )){
         $crossTaskResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/$($crossTaskMutation.Path)") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body ($crossTaskMutation.Body|ConvertTo-Json -Compress)
         Assert-Status $crossTaskResponse $crossTaskMutation.Expected "A task identifier from another operation cannot be rebound through the $($crossTaskMutation.Label) route, even for a lead in both operations"
