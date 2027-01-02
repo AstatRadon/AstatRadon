@@ -57,3 +57,14 @@ for (const [label, html, required] of [
   for (const phrase of required) if (!html.includes(phrase)) throw new Error(label + ' HYDRA disclosure missing: ' + phrase);
 }
 console.log('PASS HYDRA comparison export disclosure in RU/EN');
+
+for (const [label, html, checks] of [
+  ['RU', ru, [[16, '\u0446\u0435\u043f\u043e\u0447\u043a\u0443 \u043d\u0435\u0437\u0430\u0432\u0435\u0440\u0448'], [18, '\u043d\u0435\u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0435 \u043f\u0440\u0438\u043d\u044f\u0442\u0438\u0435'], [19, '\u043f\u043e\u0440\u044f\u0434\u043a\u0430 \u043a\u043b\u044e\u0447\u0435\u0439']]],
+  ['EN', en, [[16, 'longest remaining prerequisite chain'], [18, 'verifies custody integrity and independent acceptance'], [19, 'duplicate backup summaries regardless of key order']]],
+]) {
+  for (const [number, phrase] of checks) {
+    const article = html.match(new RegExp('<article[^>]*><header><small>' + number + '</small>[^]*?</article>'));
+    if (!article || !article[0].includes(phrase)) throw new Error(label + ' module disclosure missing: ' + number);
+  }
+}
+console.log('PASS workflow, communications and vault disclosures in RU/EN');
