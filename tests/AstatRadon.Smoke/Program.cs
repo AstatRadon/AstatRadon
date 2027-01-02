@@ -1792,6 +1792,14 @@ Check(keywordReport.TextKeywords.Single().Keyword == null && !keywordReport.Text
 var validKeywordPng = pngFixture[..^12].Concat(new byte[] { 0,0,0,2,116,69,88,116,65,0,0,0,0,0 }).Concat(pngFixture[^12..]).ToArray();
 var validKeyword = PngStructureInspector.Inspect(validKeywordPng).TextKeywords.Single();
 Check(validKeyword.Valid && validKeyword.Keyword == "A", "PNG reads text keyword without decompressing content");
+{
+    var privateReport = keywordReport with { TextValues = [new("tEXt", 0, "private-secret", null)],
+        ExifFields = new Dictionary<string, string> { ["Author"] = "private-author" }, Summary = "private-summary" };
+    var shared = ImageMetadataSummary.FromReport(privateReport).ExportJson();
+    Check(!shared.Contains("private-", StringComparison.Ordinal) &&
+          ImageMetadataSummary.FromReport(privateReport).TextBlockCount == 1,
+          "Shared image summary excludes free text and EXIF");
+}
 var exportedImage = ImageMetadataReport.Inspect("sample.png", pngFixture).ExportJson();
 Check(ImageMetadataReport.VerifyJson(exportedImage, pngFixture), "Image report matches the original image");
 Check(!ImageMetadataReport.VerifyJson(exportedImage.Replace("PNG", "JPEG"), pngFixture), "Image report rejects modified fields");

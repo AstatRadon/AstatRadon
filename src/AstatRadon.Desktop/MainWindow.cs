@@ -3564,6 +3564,22 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось экспортировать хронологию: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("Экспорт краткой сводки изображения…", async () =>
+        {
+            if (latestImageReport is not { } report) { status.Text = "Сначала проанализируйте изображение."; return; }
+            try
+            {
+                var summary = ImageMetadataSummary.FromReport(report);
+                var picker = new FileSavePicker { SuggestedFileName = "astatradon-image-summary" };
+                picker.FileTypeChoices.Add("JSON", [".json"]);
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSaveFileAsync();
+                if (file is null) return;
+                await FileIO.WriteTextAsync(file, summary.ExportJson());
+                status.Text = "Краткая сводка сохранена без текста PNG и полей EXIF.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось экспортировать сводку: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Экспорт метаданных…", async () =>
         {
             if (latestImageReport is not { } report) { status.Text = "Сначала проанализируйте изображение."; return; }
