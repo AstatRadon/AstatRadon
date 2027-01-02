@@ -5347,6 +5347,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/report-versions", async (Gu
         }
         versions.Add(new {
             version = reader.GetInt32(0), content, sha256 = recordedHash, integrityVerified = true,
+            structure = AstatRadon.Core.Diagnostics.ReportStructureReview.Inspect(content),
             reason = reader.GetString(3), createdAt = reader.GetDateTime(4), createdBy = reader.GetString(5)
         });
     }
@@ -5466,7 +5467,8 @@ app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (G
     }
     await transaction.CommitAsync(ct);
     ctx.Response.Headers.CacheControl = "no-store";
-    return Results.Created($"/black-ops/operations/{operationId:D}/report-versions", new { version, sha256 = hash });
+    var structure = AstatRadon.Core.Diagnostics.ReportStructureReview.Inspect(content);
+    return Results.Created($"/black-ops/operations/{operationId:D}/report-versions", new { version, sha256 = hash, structure });
 });
 
 app.MapGet("/black-ops/operations/{operationId:guid}/approvals", async (Guid operationId, HttpContext ctx, CancellationToken ct) => {

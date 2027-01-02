@@ -8705,6 +8705,15 @@ try {
                                 versionsPanel.Children.Add(new TextBlock { Text = $"Версия {versionNumber} не прошла локальную проверку SHA-256. Просмотр и экспорт отключены.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
                                 continue;
                             }
+                            var review = AstatRadon.Core.Diagnostics.ReportStructureReview.Inspect(content);
+                            var missingSections = review.Where(x => !x.HasContent).Select(x => x.Title).ToArray();
+                            var repeatedSections = review.Where(x => x.Repeated).Select(x => x.Title).ToArray();
+                            if (missingSections.Length > 0 || repeatedSections.Length > 0)
+                                versionsPanel.Children.Add(new TextBlock {
+                                    Text = "Проверка структуры · " +
+                                        (missingSections.Length > 0 ? "Без текста: " + string.Join(", ", missingSections) + ". " : "") +
+                                        (repeatedSections.Length > 0 ? "Повторы: " + string.Join(", ", repeatedSections) : ""),
+                                    TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.WarningBright) });
                             var createdAt = version.GetProperty("createdAt").GetDateTimeOffset().ToString("O");
                             versionsPanel.Children.Add(new TextBlock { Text = $"Версия {versionNumber} · {createdAt} · {version.GetProperty("createdBy").GetString()}\nSHA-256: {hash}\nПричина: {version.GetProperty("reason").GetString()}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) });
                             var preview = new ScrollViewer

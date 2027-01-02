@@ -957,7 +957,8 @@ internal static class ServerChecks
         var reportReadStart = programSource.IndexOf("app.MapGet(\"/black-ops/operations/{operationId:guid}/report-versions\"", StringComparison.Ordinal);
         var reportReadEnd = reportReadStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/report-versions\"", reportReadStart, StringComparison.Ordinal);
         var reportReadRoute = reportReadEnd > reportReadStart ? programSource[reportReadStart..reportReadEnd] : "";
-        if (!reportReadRoute.Contains("ViewOperations", StringComparison.Ordinal) ||
+        if (!reportReadRoute.Contains("ReportStructureReview.Inspect(content)", StringComparison.Ordinal) ||
+            !reportReadRoute.Contains("ViewOperations", StringComparison.Ordinal) ||
             !reportReadRoute.Contains("black_ops_operation_members WHERE operation=$1 AND account=$2", StringComparison.Ordinal) ||
             !reportReadRoute.Contains("JOIN astatradon.black_ops_operation_members", StringComparison.Ordinal) ||
             !reportReadRoute.Contains("ReportContentIntegrity.Verify", StringComparison.Ordinal) ||
