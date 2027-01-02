@@ -151,3 +151,13 @@ if (!ru.includes('Desktop проверяет согласованность эк
     !blackOpsRuDoc.includes('без удостоверения происхождения') ||
     !blackOpsEnDoc.includes('without authenticating provenance'))
   throw new Error('Tactical AI export verification must disclose its provenance limits');
+
+for (const [label, text, phrase] of [
+  ["RU page", ru, "Проверка графа и отчёта отклоняет некорректные статусы"],
+  ["EN page", en, "Graph and report analysis rejects invalid statuses"],
+  ["RU documentation", blackOpsRuDoc, "Проверка графа и отчёта отклоняет некорректные статусы"],
+  ["EN documentation", blackOpsEnDoc, "Graph and report analysis rejects invalid statuses"]
+]) {
+  if (!text.includes(phrase)) throw new Error(label + ": workflow validation disclosure missing");
+}
+console.log("PASS workflow input validation disclosure in both languages");
