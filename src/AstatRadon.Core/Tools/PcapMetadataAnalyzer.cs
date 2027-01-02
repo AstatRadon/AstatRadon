@@ -30,6 +30,7 @@ public sealed record PcapMetadataReport(
     public bool DistinctSummaryLimitReached { get; init; }
     public IReadOnlyList<PcapTrafficMinute> TrafficTimeline { get; init; } = [];
     public bool TrafficTimelineTruncated { get; init; }
+    public bool TcpReassemblyLimited { get; init; }
 }
 
 /// <summary>Reads classic PCAP record headers and bounded packet prefixes. Packet payloads are never retained.</summary>
@@ -161,7 +162,7 @@ public static class PcapMetadataAnalyzer
                 .ThenBy(x => x.Key.Value, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapApplicationMetadata(x.Key.Kind, $"{x.Key.Value} · {x.Value:N0} пак.") { PacketOccurrences = x.Value }).ToArray(),
             "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов; извлекаются только DNS question/response code, HTTP method/Host и response status, TLS ClientHello SNI. Для TCP собираются префиксы до 16 КиБ в пределах до 256 потоков и 8 ожидающих сегментов на поток; конфликтующие перекрытия отклоняются. IPv6 extension headers и фильтры ограничены. Payload и другие HTTP-заголовки не сохраняются в отчёте. Метаданные не доказывают атрибуцию или событие.")
-        { AppliedProtocolFilter = filter?.Protocol, AppliedAddressFilter = filter?.Address, AppliedPortFilter = filter?.Port, SummaryPacketCount = summaryPackets, FirstSummaryPacketUtc = firstSummary, LastSummaryPacketUtc = lastSummary, DistinctSummaryLimitReached = limits.Reached, TrafficTimeline = timeline.Snapshot(), TrafficTimelineTruncated = timeline.Truncated };
+        { AppliedProtocolFilter = filter?.Protocol, AppliedAddressFilter = filter?.Address, AppliedPortFilter = filter?.Port, SummaryPacketCount = summaryPackets, FirstSummaryPacketUtc = firstSummary, LastSummaryPacketUtc = lastSummary, DistinctSummaryLimitReached = limits.Reached, TrafficTimeline = timeline.Snapshot(), TrafficTimelineTruncated = timeline.Truncated, TcpReassemblyLimited = tcpStreams.Limited };
     }
 
     internal static (string Protocol, string[] Endpoints)? ClassifyPacket(ReadOnlySpan<byte> frame, uint linkType)

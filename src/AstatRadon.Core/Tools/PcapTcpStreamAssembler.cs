@@ -14,6 +14,7 @@ internal sealed class PcapTcpStreamAssembler
     private readonly HashSet<Flow> _blocked = [];
     private readonly Dictionary<Flow, uint?> _completed = [];
     private bool _saturated;
+    public bool Limited { get; private set; }
 
     public bool TryAnalyze(ReadOnlySpan<byte> frame, uint linkType, out PcapApplicationMetadata? metadata)
     {
@@ -41,7 +42,7 @@ internal sealed class PcapTcpStreamAssembler
         {
             if (_saturated) return true;
             if (payload.IsEmpty && !syn) return true;
-            if (_streams.Count >= MaximumStreams) return true;
+            if (_streams.Count >= MaximumStreams) { Limited = true; return true; }
             state = new StreamState { NextSequence = unchecked(sequence + (syn ? 1u : 0u)), SynSequence = syn ? sequence : null };
             _streams.Add(flow, state);
         }
@@ -132,6 +133,7 @@ internal sealed class PcapTcpStreamAssembler
 
     private void Block(Flow flow)
     {
+        Limited = true;
         _streams.Remove(flow);
         if (_blocked.Count < MaximumBlockedStreams) _blocked.Add(flow);
         else _saturated = true;

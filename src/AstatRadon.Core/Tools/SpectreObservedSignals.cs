@@ -20,7 +20,7 @@ public static class SpectreObservedSignals
                 limitation = g.First().Limitation }).ToArray();
         return System.Text.Json.JsonSerializer.Serialize(new
         {
-            schema = "astatradon.spectre.assessment.v2",
+            schema = "astatradon.spectre.assessment.v3",
             assessedAtUtc = assessedAt.ToUniversalTime(),
             captureSha256 = captureHash.ToUpperInvariant(),
             report.PacketCount,
@@ -30,6 +30,7 @@ public static class SpectreObservedSignals
             report.SummaryTimestampsIncomplete,
             report.DistinctSummaryLimitReached,
             report.TrafficTimelineTruncated,
+            report.TcpReassemblyLimited,
             categories,
             limitation = "Ограниченная выборка метаданных. Признаки не доказывают инцидент. Происхождение захвата не проверено."
         }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
@@ -48,6 +49,14 @@ public static class SpectreObservedSignals
                 !time.TryGetDateTimeOffset(out var stamp) || stamp == default || stamp.Offset != TimeSpan.Zero)
                 return false;
             var expected = System.Text.Json.Nodes.JsonNode.Parse(ExportAssessment(report, captureHash, stamp));
+            // Older v2 assessments did not record TCP limitations.
+            if (root.TryGetProperty("schema", out var schema) && schema.ValueKind == System.Text.Json.JsonValueKind.String &&
+                schema.GetString() == "astatradon.spectre.assessment.v2" && !report.TcpReassemblyLimited)
+            {
+                var old = expected!.AsObject();
+                old["schema"] = "astatradon.spectre.assessment.v2";
+                old.Remove("TcpReassemblyLimited");
+            }
             return System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(json), expected);
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or ArgumentException or InvalidOperationException)

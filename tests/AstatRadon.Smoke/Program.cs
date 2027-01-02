@@ -5049,9 +5049,22 @@ Check(SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { Traff
       SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { TrafficTimelineTruncated = true }).Limited &&
       SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { TrafficTimelineTruncated = true }).BeforePackets == 3,
     "SPECTRE marks comparisons with truncated timelines as limited");
+Check(SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { TcpReassemblyLimited = true }).Limitations.Count == 1 &&
+      SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { TcpReassemblyLimited = true }).Limited,
+    "SPECTRE propagates TCP reassembly limitations into comparisons.");
 Check(comparison.BeforePacketsPerSecond == 3.0 / 120 && comparison.AfterPacketsPerSecond == 2.0 / 120,
     "SPECTRE normalizes observed packet rates by each capture span");
 var spectreAssessmentJson = SpectreObservedSignals.ExportAssessment(spectreFixture, new string('a',64), DateTimeOffset.UnixEpoch);
+var tcpAssessment = SpectreObservedSignals.ExportAssessment(spectreFixture with { TcpReassemblyLimited = true }, new string('a',64), DateTimeOffset.UnixEpoch);
+Check(SpectreObservedSignals.VerifyAssessment(tcpAssessment, spectreFixture with { TcpReassemblyLimited = true }, new string('a',64)) &&
+      !SpectreObservedSignals.VerifyAssessment(tcpAssessment, spectreFixture, new string('a',64)),
+    "SPECTRE assessment binds TCP limitations.");
+var legacyNode = System.Text.Json.Nodes.JsonNode.Parse(SpectreObservedSignals.ExportAssessment(spectreFixture, new string('a',64), DateTimeOffset.UnixEpoch))!.AsObject();
+legacyNode["schema"] = "astatradon.spectre.assessment.v2";
+legacyNode.Remove("TcpReassemblyLimited");
+Check(SpectreObservedSignals.VerifyAssessment(legacyNode.ToJsonString(), spectreFixture, new string('a',64)) &&
+      !SpectreObservedSignals.VerifyAssessment(legacyNode.ToJsonString(), spectreFixture with { TcpReassemblyLimited = true }, new string('a',64)),
+    "Legacy SPECTRE assessments cannot hide TCP limitations.");
 var limitedAssessment = SpectreObservedSignals.ExportAssessment(spectreFixture with { TruncatedPacketCount = 2, UnclassifiedPacketCount = 3, SummaryTimestampsIncomplete = true }, new string('a',64), DateTimeOffset.UnixEpoch);
 Check(limitedAssessment.Contains("\"TruncatedPacketCount\": 2") && limitedAssessment.Contains("\"UnclassifiedPacketCount\": 3") &&
       limitedAssessment.Contains("\"SummaryTimestampsIncomplete\": true") &&

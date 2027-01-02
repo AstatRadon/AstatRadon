@@ -31,11 +31,12 @@ public static class PcapNgMetadataAnalyzer
         var limits = new PcapSummaryLimits();
         var timeline = new PcapTrafficTimeline();
         var interfaceStreams = new Dictionary<uint, PcapTcpStreamAssembler>();
+        bool tcpReassemblyLimited = false;
         PcapTcpStreamAssembler? StreamsFor(uint id)
         {
             if (interfaceStreams.TryGetValue(id, out var streams)) return streams;
             // Bound aggregate memory even when a capture declares many interfaces.
-            if (interfaceStreams.Count >= 16) return null;
+            if (interfaceStreams.Count >= 16) { tcpReassemblyLimited = true; return null; }
             interfaceStreams[id] = streams = new PcapTcpStreamAssembler();
             return streams;
         }
@@ -79,6 +80,7 @@ public static class PcapNgMetadataAnalyzer
                 var major = ReadU16(sectionRest.AsSpan(0, 2), littleEndian);
                 if (major != 1) throw new InvalidDataException("Поддерживается только PCAP-NG версии 1.x.");
                 interfaces.Clear();
+                tcpReassemblyLimited |= interfaceStreams.Values.Any(s => s.Limited);
                 interfaceStreams.Clear();
                 hasSection = true;
                 continue;
@@ -190,7 +192,7 @@ public static class PcapNgMetadataAnalyzer
                 .ThenBy(x => x.Key.Value, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapApplicationMetadata(x.Key.Kind, $"{x.Key.Value} · {x.Value:N0} пак.") { PacketOccurrences = x.Value }).ToArray(),
             "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов; извлекаются только DNS question/response code, HTTP method/Host и response status, TLS ClientHello SNI. TCP-префиксы разделены по секциям и интерфейсам. Состояние сохраняется для первых 16 использованных интерфейсов секции, до 256 потоков на интерфейс и 16 КиБ на поток. Для остальных интерфейсов анализируются отдельные пакеты. IPv6 extension headers и фильтры ограничены. Payload и другие HTTP-заголовки не сохраняются в отчёте; чтение не является захватом трафика или доказательством атрибуции.")
-        { AppliedProtocolFilter = filter?.Protocol, AppliedAddressFilter = filter?.Address, AppliedPortFilter = filter?.Port, SummaryPacketCount = summaryPacketCount, FirstSummaryPacketUtc = firstSummary, LastSummaryPacketUtc = lastSummary, SummaryTimestampsIncomplete = summaryTimestampsIncomplete, DistinctSummaryLimitReached = limits.Reached, TrafficTimeline = timeline.Snapshot(), TrafficTimelineTruncated = timeline.Truncated };
+        { AppliedProtocolFilter = filter?.Protocol, AppliedAddressFilter = filter?.Address, AppliedPortFilter = filter?.Port, SummaryPacketCount = summaryPacketCount, FirstSummaryPacketUtc = firstSummary, LastSummaryPacketUtc = lastSummary, SummaryTimestampsIncomplete = summaryTimestampsIncomplete, DistinctSummaryLimitReached = limits.Reached, TrafficTimeline = timeline.Snapshot(), TrafficTimelineTruncated = timeline.Truncated, TcpReassemblyLimited = tcpReassemblyLimited || interfaceStreams.Values.Any(s => s.Limited) };
     }
 
     private static void ProcessPacket(ReadOnlySpan<byte> prefix, uint capturedLength, uint originalLength, uint linkType,

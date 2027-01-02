@@ -4056,6 +4056,7 @@ public sealed class MainWindow : Window
             try
             {
                 var comparison = SpectreCaptureComparer.Compare(baseline, current);
+
                 var rows = string.Join("\n", comparison.Protocols.Select(p => $"{p.Protocol} · {p.Before} → {p.After} ({p.Difference:+0;-0;0})"));
                 var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение захватов",
                     Content = new ScrollViewer { MaxHeight = 420, Content = new TextBlock {
@@ -5124,6 +5125,7 @@ public sealed class MainWindow : Window
                         var timelineLines = report.TrafficTimeline.Count == 0 ? "нет датированных пакетов" : string.Join("\n", report.TrafficTimeline.Take(60).Select(item => $"  {item.MinuteUtc:yyyy-MM-dd HH:mm} UTC · {item.Packets:N0} пак."));
                         var timelineNote = report.TrafficTimelineTruncated || report.TrafficTimeline.Count > 60 ? "Показаны первые 60 доступных минут; сводка ограничена 1440 уникальными минутами." : "";
                         output.Text = $"Файл: {file.Name}\nФормат: {report.Format}\nКанальный уровень: {report.LinkType}\nПакетов в файле: {report.PacketCount:N0}\nФильтр протокола: {report.AppliedProtocolFilter ?? "все протоколы"}\nФильтр адреса: {report.AppliedAddressFilter ?? "любой"}\nФильтр порта: {report.AppliedPortFilter?.ToString() ?? "любой"}\nПакетов в сводке: {report.SummaryPacketCount:N0}\nОбрезанных записей: {report.TruncatedPacketCount:N0}\nНераспознанных заголовков: {report.UnclassifiedPacketCount:N0}\nПервый пакет UTC: {report.FirstPacketUtc?.ToString("O") ?? "нет"}\nПоследний пакет UTC: {report.LastPacketUtc?.ToString("O") ?? "нет"}\nАктивность по минутам UTC (отфильтрованные распознанные пакеты):\n{timelineLines}\n{timelineNote}\nПротоколы:\n{protocolLines}\nЧастые адреса/порты:\n{endpointLines}\nСоединения:\n{connectionLines}\nВыбранные поля DNS/HTTP/TLS:\n{applicationLines}\n{(report.DistinctSummaryLimitReached ? "Достигнут предел 20 000 уникальных соединений или полей приложения. Новые значения исключены из сводки." : "")}\n\n{report.Limitations}";
+                        if (report.TcpReassemblyLimited) output.Text += "\nСборка TCP-префиксов ограничена или обнаружены конфликтующие сегменты.";
                     }
                     else if (entry.Item2 == "file.hash")
                     {

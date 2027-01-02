@@ -34,6 +34,8 @@ public static class SpectreCaptureComparer
         var changes = keys.Select(key => new SpectreProtocolChange(key,
             before.ProtocolCounts.GetValueOrDefault(key), after.ProtocolCounts.GetValueOrDefault(key))).ToArray();
         var limitations = new List<string>();
+        if (before.TcpReassemblyLimited || after.TcpReassemblyLimited)
+            limitations.Add("Сборка TCP-префиксов ограничена или обнаружены конфликтующие сегменты");
         if (before.DistinctSummaryLimitReached || after.DistinctSummaryLimitReached)
             limitations.Add("Достигнут лимит различных записей");
         if (before.TrafficTimelineTruncated || after.TrafficTimelineTruncated)
