@@ -170,3 +170,7 @@ Exported TShark comparisons can be checked against both current summaries and TS
 Desktop exports the reconciled operation timeline as CSV, excluding conflicting records. Exports are limited to 10,000 events and 4 MB. Spreadsheet formula prefixes are escaped. The saved file is checked with SHA-256.
 
 Custody comparison receipts bind the selected operation ID and both source exports; the ID remains unauthenticated metadata.
+
+## Operation Workflow — input validation
+
+Graph and report analysis rejects invalid statuses, unzoned deadlines and malformed dependency references.
