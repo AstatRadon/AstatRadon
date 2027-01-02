@@ -118,7 +118,7 @@ public static class OperationWorkflowAnalysis
 
     public sealed record DeadlineConflict(Guid Task, Guid Prerequisite, DateTimeOffset TaskDue, DateTimeOffset PrerequisiteDue);
 
-    /// <summary>Finds unfinished prerequisites scheduled after the task that depends on them.</summary>
+    /// <summary>Finds unfinished direct and indirect prerequisites scheduled after the dependent task.</summary>
     public static IReadOnlyList<DeadlineConflict> DeadlineConflicts(IReadOnlyList<WorkflowTask> tasks,
         IReadOnlyDictionary<Guid, DateTimeOffset?> deadlines)
     {
@@ -129,9 +129,13 @@ public static class OperationWorkflowAnalysis
         foreach (var task in tasks.OrderBy(t => t.Id))
         {
             if (task.Status is "done" or "cancelled" || !deadlines.TryGetValue(task.Id, out var due) || due is null) continue;
-            foreach (var parentId in task.Prerequisites.Distinct().Order())
+            var visited = new HashSet<Guid> { task.Id };
+            var pending = new Stack<Guid>(task.Prerequisites);
+            while (pending.TryPop(out var parentId))
             {
-                if (!byId.TryGetValue(parentId, out var parent) || parent.Status == "done" && (!parent.ReviewRequired || parent.ReviewDecision == "approved")) continue;
+                if (!visited.Add(parentId) || !byId.TryGetValue(parentId, out var parent)) continue;
+                if (parent.Status == "done" && (!parent.ReviewRequired || parent.ReviewDecision == "approved")) continue;
+                foreach (var ancestor in parent.Prerequisites) pending.Push(ancestor);
                 if (deadlines.TryGetValue(parentId, out var parentDue) && parentDue is not null && parentDue > due)
                     conflicts.Add(new(task.Id, parentId, due.Value.ToUniversalTime(), parentDue.Value.ToUniversalTime()));
             }

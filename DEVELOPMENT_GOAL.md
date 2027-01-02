@@ -7035,3 +7035,7 @@ Quality checks и Portable x64 прошли. Архив E:\AstatRadon-Portable-b
 ## Portable 0.5.0 — c8af2e2
 
 Quality checks и Portable x64 прошли. Архив E:\AstatRadon-Portable-c8af2e2\AstatRadon-0.5.0-win-x64.zip проверен по SHA-256 D14B560D627E6628DE697117B24E212C72E56446C25A8041E06B954EAF92103B. Desktop executable присутствует.
+
+## Operation Workflow — косвенные конфликты сроков
+
+Проверка сроков проходит по цепочке незавершённых предпосылок. Циклы и повторные ссылки обрабатываются без повторного обхода. Добавлен тест косвенной зависимости.

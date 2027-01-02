@@ -4667,6 +4667,10 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     Check(OperationWorkflowAnalysis.DeadlineConflicts(tasks, deadlines).Count == 0 &&
         OperationWorkflowAnalysis.DeadlineConflicts(conflictingTasks, new Dictionary<Guid, DateTimeOffset?>()).Count == 0,
         "Workflow ignores completed prerequisites and missing deadlines");
+    var transitive = OperationWorkflowAnalysis.DeadlineConflicts(conflictingTasks, deadlines);
+    Check(transitive.Any(c => c.Task == c && c.Prerequisite == a) &&
+        !transitive.Any(c => c.Task == c && c.Prerequisite == b),
+        "Workflow detects late indirect prerequisites without flagging earlier deadlines");
     var columns = OperationWorkflowAnalysis.GraphColumns(tasks.Reverse().ToArray());
     Check(columns[a] == 0 && columns[b] == 1 && columns[c] == 2, "Workflow graph columns follow dependencies regardless of input order");
     var cycleColumns = OperationWorkflowAnalysis.GraphColumns([new(a, "open", [b], false, null), new(b, "open", [a], false, null), new(c, "open", [], false, null)]);
