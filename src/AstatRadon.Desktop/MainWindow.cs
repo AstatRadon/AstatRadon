@@ -8705,6 +8705,13 @@ try {
                                 versionsPanel.Children.Add(new TextBlock { Text = $"Версия {versionNumber} не прошла локальную проверку SHA-256. Просмотр и экспорт отключены.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
                                 continue;
                             }
+                            var findingReview = AstatRadon.Core.Diagnostics.ReportStructureReview.InspectFindingReferences(content);
+                            if (findingReview.WithoutReference > 0 || findingReview.Limited)
+                                versionsPanel.Children.Add(new TextBlock {
+                                    Text = $"Выводы без ссылки: {findingReview.WithoutReference} из {findingReview.Lines} строк" +
+                                        (findingReview.Limited ? " (проверка ограничена)." : ".") +
+                                        " Наличие ссылки не подтверждает вывод.",
+                                    TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.WarningBright) });
                             var review = AstatRadon.Core.Diagnostics.ReportStructureReview.Inspect(content);
                             var missingSections = review.Where(x => !x.HasContent).Select(x => x.Title).ToArray();
                             var repeatedSections = review.Where(x => x.Repeated).Select(x => x.Title).ToArray();

@@ -5625,6 +5625,10 @@ var reviewEvents = new[] {
     new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "A", "source 2"),
     new ImportedTimelineEvent(DateTimeOffset.UnixEpoch.AddHours(2), "B", "source 3") };
 var timelineReview = ForensicTimelineReview.Analyze(reviewEvents, TimeSpan.FromHours(1));
+var findingReviewTest = ReportStructureReview.InspectFindingReferences(
+    "## Выводы аналитика\nФакт [EVENT 42]\nБез ссылки\n\u2028~~~\nпример\n~~~\n## Другое\nТекст");
+Check(findingReviewTest.Lines == 2 && findingReviewTest.WithoutReference == 1 && !findingReviewTest.Limited,
+    "Report finding review counts only prose inside the findings section.");
 var structureReview = ReportStructureReview.Inspect("## Краткое резюме\nТекст\n## Выводы аналитика\n## Методика и ограничения\n```\n## Материалы и источники\n```");
 Check(ReportStructureReview.Inspect("## Краткое резюме\nПервый текст\n## Краткое резюме\nВторой текст")[0].Repeated &&
       !ReportStructureReview.Inspect("## Краткое резюме\n```\n## Краткое резюме\n```")[0].Repeated,
