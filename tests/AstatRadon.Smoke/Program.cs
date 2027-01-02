@@ -5736,6 +5736,8 @@ var findingReviewTest = ReportStructureReview.InspectFindingReferences(
     "## Выводы аналитика\nФакт [EVENT 42]\nБез ссылки\n\u2028~~~\nпример\n~~~\n## Другое\nТекст");
 Check(findingReviewTest.Lines == 2 && findingReviewTest.WithoutReference == 1 && !findingReviewTest.Limited,
     "Report finding review counts only prose inside the findings section.");
+Check(ReportStructureReview.Inspect("## Краткое резюме\u2028Текст\u0085## Краткое резюме\u2029Повтор")[0].Repeated,
+    "Report sections recognize Unicode line separators");
 var structureReview = ReportStructureReview.Inspect("## Краткое резюме\nТекст\n## Выводы аналитика\n## Методика и ограничения\n```\n## Материалы и источники\n```");
 Check(ReportStructureReview.Inspect("## Краткое резюме\nПервый текст\n## Краткое резюме\nВторой текст")[0].Repeated &&
       !ReportStructureReview.Inspect("## Краткое резюме\n```\n## Краткое резюме\n```")[0].Repeated,

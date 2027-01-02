@@ -72,7 +72,8 @@ public static class ReportStructureReview
         string? active = null;
         char fence = '\0';
         int fenceLength = 0;
-        foreach (var raw in content.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
+        foreach (var raw in content.Replace("\r\n", "\n").Replace('\r', '\n')
+            .Replace('\u0085', '\n').Replace('\u2028', '\n').Replace('\u2029', '\n').Split('\n'))
         {
             var line = raw.Trim();
             int markerLength = 0;
