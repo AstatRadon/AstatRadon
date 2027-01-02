@@ -127,7 +127,7 @@ public static class PngStructureInspector
                         textBudget = 0;
                     }
                     else textBudget -= valueSize;
-                    values.Add(value);
+                    values.Add(value with { CrcValid = crcValid });
                 }
                 if (!valid) warnings.Add("Некорректный ключ текстового блока PNG.");
             }

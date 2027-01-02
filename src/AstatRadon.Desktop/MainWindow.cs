@@ -5128,7 +5128,7 @@ public sealed class MainWindow : Window
                                 {
                                     var text = value.Text is null ? value.Warning : new string(value.Text.Take(512)
                                         .Select(c => char.IsControl(c) ? ' ' : c).ToArray());
-                                    output.Text += $"\n{value.Type} · 0x{value.Offset:X}: {text}{(value.Text?.Length > 512 ? "…" : "")}";
+                                    output.Text += $"\n{value.Type} · 0x{value.Offset:X} · CRC {value.CrcValid}: {text}{(value.Text?.Length > 512 ? "…" : "")}";
                                 }
                             }
                             latestImageReport = report;

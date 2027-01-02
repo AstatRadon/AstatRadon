@@ -37,6 +37,7 @@ public sealed record ImageMetadataComparison(int SchemaVersion, string PreviousS
                 var value = report.TextValues[i];
                 fields[$"PNG text value {i + 1}"] = value.Text ?? "";
                 fields[$"PNG text warning {i + 1}"] = value.Warning ?? "";
+                fields[$"PNG text CRC {i + 1}"] = value.CrcValid?.ToString() ?? "";
             }
             foreach (var warning in report.Warnings) fields["Warning: " + warning] = "present";
             foreach (var timestamp in report.ExifTimestamps)

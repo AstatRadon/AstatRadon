@@ -1781,6 +1781,11 @@ Check(pngStructure.Width == 1 && pngStructure.Height == 1 && pngStructure.HasEnd
 Check(pngStructure.StructureWarnings.Count == 0, "Valid PNG has no structural warnings");
 var pngWithMetadata = pngFixture[..^12].Concat(new byte[] { 0, 0, 0, 1, 116, 69, 88, 116, 65, 0, 0, 0, 0 }).Concat(pngFixture[^12..]).ToArray();
 var metadataLocation = PngStructureInspector.Inspect(pngWithMetadata).MetadataLocations.Single();
+Check(ImageMetadataReport.Inspect("image.png", pngWithMetadata).TextValues.Length == 1,
+      "PNG text reaches the image metadata report");
+Check(PngStructureInspector.Inspect(pngWithMetadata).TextValues.Single().CrcValid ==
+      PngStructureInspector.Inspect(pngWithMetadata).MetadataLocations.Single().CrcValid,
+      "PNG text retains its source CRC status");
 var keywordReport = ImageMetadataReport.Inspect("sample.png", pngWithMetadata);
 Check(keywordReport.TextKeywords.Single().Keyword == null && !keywordReport.TextKeywords.Single().Valid,
     "PNG JSON flags missing text keyword");

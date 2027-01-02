@@ -3,7 +3,10 @@ using System.Text;
 
 namespace AstatRadon.Core.Tools;
 
-public sealed record PngTextValue(string Type, int Offset, string? Text, string? Warning);
+public sealed record PngTextValue(string Type, int Offset, string? Text, string? Warning)
+{
+    public bool? CrcValid { get; init; }
+}
 
 public static class PngTextReader
 {

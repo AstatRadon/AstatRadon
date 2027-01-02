@@ -44,7 +44,7 @@ public sealed record ImageMetadataReport(int SchemaVersion, string Format, long 
             {
                 BitDepth = png.BitDepth, ColorType = png.ColorType, ChunkCount = png.ChunkCount,
                 HasEnd = png.HasEnd, TrailingBytes = png.TrailingBytes,
-                MetadataLocations = png.MetadataLocations.ToArray(), TextKeywords = png.TextKeywords.ToArray()
+                MetadataLocations = png.MetadataLocations.ToArray(), TextKeywords = png.TextKeywords.ToArray(), TextValues = png.TextValues.ToArray()
             };
         }
         var dimensions = JpegExifInspector.ReadFrameDimensions(bytes);
