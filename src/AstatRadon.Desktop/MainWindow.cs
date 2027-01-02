@@ -8573,6 +8573,7 @@ try {
                             {
                                 RequestedTheme = ElementTheme.Dark, Title = "Проверка отчёта перед сохранением",
                                 Content = $"Размер: {reportPreflight.Characters} / 250000 символов. Некорректных ссылок: {reportPreflight.MalformedReferences}. Пустой текст: {reportPreflight.Empty}; нулевые символы: {reportPreflight.HasNull}; скрытые управляющие символы: {reportPreflight.HasUnsafeControls}; превышен лимит уникальных ссылок: {reportPreflight.TooManyReferences}. " +
+                                    (reportPreflight.MalformedReferences > 0 && !reportPreflight.TooLong ? "Строки с некорректными ссылками: " + string.Join(", ", AstatRadon.Core.Diagnostics.ReportPreflight.MalformedReferenceLines(reportText).Take(50)) + ". " : "") +
                                     (reportPreflight.HasUnsafeControls && !reportPreflight.TooLong ? "Строки со скрытыми символами: " + string.Join(", ", AstatRadon.Core.Diagnostics.ReportPreflight.UnsafeLineNumbers(reportText).Take(50)) + ". " : "") + "Локальный экспорт остаётся доступным.",
                                 CloseButtonText = "Продолжить", XamlRoot = Content.XamlRoot
                             };

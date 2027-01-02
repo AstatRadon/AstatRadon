@@ -21,6 +21,20 @@ public static class ReportPreflight
             .Select(x => x.index + 1).ToArray();
     }
 
+    // Return locations without exposing the citation or report text.
+    public static IReadOnlyList<int> MalformedReferenceLines(string content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (content.Length > MaximumCharacters) throw new ArgumentException("Отчёт превышает лимит.", nameof(content));
+        var lines = content.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\u0085', '\n')
+            .Replace('\u2028', '\n').Replace('\u2029', '\n').Split('\n');
+        var result = new List<int>();
+        for (int i = 0; i < lines.Length; i++)
+            if (lines[i].Contains('[') && ReportCitationValidator.FindMalformedReportReferences(lines[i]).Count > 0)
+                result.Add(i + 1);
+        return result;
+    }
+
     public static bool IsValidReason(string? reason)
     {
         if (string.IsNullOrWhiteSpace(reason)) return false;
