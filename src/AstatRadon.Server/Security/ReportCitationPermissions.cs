@@ -16,10 +16,21 @@ public static class ReportCitationPermissions
         if (kinds.Contains("APPROVAL")) yield return "ManageApprovals";
     }
 
+    public static bool HasOnlyKnownKinds(IEnumerable<string> references)
+    {
+        return references.All(reference =>
+        {
+            var fields = reference.Split('|', 2);
+            return fields.Length == 2 && fields[1].Length > 0 &&
+                fields[0] is "MATERIAL" or "TASK" or "ENTITY" or "LINK" or "ASSET" or "MESSAGE" or "APPROVAL" or "EVENT";
+        });
+    }
     public static async Task<bool> AllowedAsync(Npgsql.NpgsqlDataSource db, HttpContext context,
         Guid accountId, IEnumerable<string> references, CancellationToken ct)
     {
-        foreach (var permission in Required(references))
+        var citations = references.ToArray();
+        if (!HasOnlyKnownKinds(citations)) return false;
+        foreach (var permission in Required(citations))
             if (!await BlackOperationsPermissions.HasAsync(db, context, accountId, permission, ct))
                 return false;
         return true;

@@ -476,6 +476,11 @@ internal static class ServerChecks
             { "ReadMaterials", "ReadTasks", "ReadMatrix", "ReadSurface", "Communicate", "ManageApprovals" }) ||
             ReportCitationPermissions.Required(["EVENT|1"]).Any())
             throw new InvalidOperationException("Report citation permissions must match each resource without duplicate matrix checks.");
+        if (!ReportCitationPermissions.HasOnlyKnownKinds(["EVENT|1", "MESSAGE|2"]) ||
+            ReportCitationPermissions.HasOnlyKnownKinds(["FUTURE|1"]) ||
+            ReportCitationPermissions.HasOnlyKnownKinds(["MATERIAL"]) ||
+            ReportCitationPermissions.HasOnlyKnownKinds(["TASK|"]))
+            throw new InvalidOperationException("Unknown report citation kinds must fail closed.");
         const string virusTotalHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         using (var malformedStats=JsonDocument.Parse("""{"data":{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","attributes":{"reputation":"bad","last_analysis_stats":{"malicious":"bad","suspicious":2}}}}"""))
         {

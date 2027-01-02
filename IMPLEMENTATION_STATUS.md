@@ -1,3 +1,7 @@
+## BLACK OPS — неизвестные типы ссылок
+
+Сервер отклоняет ссылки отчёта с неизвестным типом или отсутствующим идентификатором до проверки разрешений. ServerChecks прошли.
+
 ## Portable Windows x64 — d3cac0d
 
 Сборка и проверка структуры ZIP прошли. Архив: E:\AstatRadon-Portable-d3cac0d\artifacts\portable-ci\AstatRadon-0.5.0-win-x64.zip. SHA-256 9B285BCA94444A445F6FCB712E2DB01680FFA7F1879CA3490C05E64FBA18BF2B. Запуск на отдельной машине не проверялся.
