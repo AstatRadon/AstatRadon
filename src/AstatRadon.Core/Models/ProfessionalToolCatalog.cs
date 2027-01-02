@@ -10,7 +10,7 @@ public static class ProfessionalToolCatalog
         new ProfessionalTool("Nmap", "https://nmap.org/book/man-legal.html", "Не включён", "Проверить NPSL и отдельные условия Npcap OEM."),
         new ProfessionalTool("Wireshark", "https://www.wireshark.org/", "Локальный анализ PCAP реализован отдельно", "GPL и лицензии компонентов установщика требуют проверки."),
         new ProfessionalTool("TShark", "https://www.wireshark.org/docs/man-pages/tshark.html", "Импорт TSV, без запуска TShark", "Проверить GPL и зависимости выбранной сборки."),
-        new ProfessionalTool("ExifTool", "https://github.com/exiftool/exiftool", "Не включён", "Проверить Artistic/GPL и среду Perl."),
+        new ProfessionalTool("ExifTool", "https://github.com/exiftool/exiftool", "Импорт JSON без запуска", "Проверить Artistic/GPL и среду Perl."),
         new ProfessionalTool("YARA", "https://github.com/VirusTotal/yara/releases/tag/v4.6.0", "Локальный статический анализ 4.6.0", "BSD-3-Clause, уведомление включено."),
         new ProfessionalTool("Ghidra", "https://github.com/NationalSecurityAgency/ghidra", "Не включён", "Apache-2.0 и лицензии модулей и Java требуют проверки."),
         new ProfessionalTool("Volatility 3", "https://github.com/volatilityfoundation/volatility3", "Не включён", "Проверить условия VSL для интеграции."),

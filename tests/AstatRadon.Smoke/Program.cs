@@ -4485,6 +4485,16 @@ Check(metadataExport.Contains("astatradon-credential-metadata-review-v1", String
 
 static async Task VerifyCoreFixturesAsync()
 {
+var exifImport = ExifToolJsonImport.Parse(System.Text.Encoding.UTF8.GetBytes(
+    """[{"SourceFile":"private.jpg","FileType":"JPEG","ImageWidth":640,"ImageHeight":480,"GPSLatitude":42,"Warning":"test"}]"""));
+Check(exifImport.Count == 1 && exifImport[0].Width == 640 && exifImport[0].HasReportedWarning &&
+      !System.Text.Json.JsonSerializer.Serialize(exifImport).Contains("private.jpg") &&
+      !System.Text.Json.JsonSerializer.Serialize(exifImport).Contains("GPSLatitude"),
+    "ExifTool import excludes paths and location fields");
+bool duplicateExifRejected = false;
+try { ExifToolJsonImport.Parse(System.Text.Encoding.UTF8.GetBytes("""[{"ImageWidth":1,"ImageWidth":2}]""")); }
+catch (ArgumentException) { duplicateExifRejected = true; }
+Check(duplicateExifRejected, "ExifTool import rejects duplicate fields");
 var professionalTools = ProfessionalToolCatalog.Tools;
 Check(professionalTools.Count == 12 &&
       professionalTools.Select(t => t.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 12 &&
