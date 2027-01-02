@@ -16,19 +16,24 @@ try {
         }
     }
     foreach ($name in $required) { if (!$names.Contains($name)) { throw "Missing portable component: $name" } }
+    $entriesByName = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($entry in $zip.Entries) {
+        $normalized = $entry.FullName.Replace('\','/')
+        $entriesByName.Add($normalized, $entry)
+    }
     $yaraPath = 'artifacts/owner-profile/desktop/Assets/Tools/YARA/yara64.exe'
     $yaraLicense = 'artifacts/owner-profile/desktop/Assets/Tools/YARA/LICENSE.txt'
-    $yara = $zip.GetEntry($yaraPath)
-    if ($null -eq $yara -or $null -eq $zip.GetEntry($yaraLicense)) { throw 'Missing bundled YARA or license.' }
+    $yara = $entriesByName[$yaraPath]
+    if ($null -eq $yara -or $null -eq $entriesByName[$yaraLicense]) { throw 'Missing bundled YARA or license.' }
     $yaraStream = $yara.Open()
     try {
         $yaraSha = [Security.Cryptography.SHA256]::Create()
-        try { $yaraHash = [Convert]::ToHexString($yaraSha.ComputeHash($yaraStream)) } finally { $yaraSha.Dispose() }
+        try { $yaraHash = ([BitConverter]::ToString($yaraSha.ComputeHash($yaraStream))).Replace('-','') } finally { $yaraSha.Dispose() }
     } finally { $yaraStream.Dispose() }
     if ($yaraHash -ne '6B4897B945F408080645EC06E2D2540F067A57A68D5E5830781CDC1D88FC41E2') {
         throw 'Bundled YARA hash mismatch.'
     }
-    $manifestEntry = $zip.GetEntry('artifacts/startup/files.tsv')
+    $manifestEntry = $entriesByName['artifacts/startup/files.tsv']
     $reader = [IO.StreamReader]::new($manifestEntry.Open())
     try { $lines = $reader.ReadToEnd() -split "\r?\n" } finally { $reader.Dispose() }
     $listed = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -40,20 +45,20 @@ try {
         $relative = $fields[2].Replace('\','/')
         if (!$relative -or $relative.StartsWith('/') -or $relative.Contains(':') -or
             ($relative.Split('/') -contains '..') -or !$listed.Add($relative)) { throw 'Invalid desktop manifest path.' }
-        $entry = $zip.GetEntry('artifacts/owner-profile/desktop/' + $relative)
+        $entry = $entriesByName['artifacts/owner-profile/desktop/' + $relative]
         if ($null -eq $entry) { throw "Missing manifest file: $relative" }
         $stream = $entry.Open()
         try {
             $sha = [Security.Cryptography.SHA256]::Create()
-            try { $actual = [Convert]::ToHexString($sha.ComputeHash($stream)) } finally { $sha.Dispose() }
+            try { $actual = ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','') } finally { $sha.Dispose() }
         } finally { $stream.Dispose() }
         if ($actual -ne $fields[3]) { throw "Desktop manifest hash mismatch: $relative" }
     }
     if ($listed.Count -eq 0) { throw 'Empty desktop manifest.' }
     $prefix = 'artifacts/owner-profile/desktop/'
     foreach ($entry in $zip.Entries) {
-        if ($entry.FullName.StartsWith($prefix, [StringComparison]::Ordinal) -and !$entry.FullName.EndsWith('/')) {
-            if (!$listed.Contains($entry.FullName.Substring($prefix.Length))) { throw "Unlisted desktop file: $($entry.FullName)" }
+        if ($entry.FullName.Replace('\','/').StartsWith($prefix, [StringComparison]::Ordinal) -and !$entry.FullName.Replace('\','/').EndsWith('/')) {
+            if (!$listed.Contains($entry.FullName.Replace('\','/').Substring($prefix.Length))) { throw "Unlisted desktop file: $($entry.FullName)" }
         }
     }
 
