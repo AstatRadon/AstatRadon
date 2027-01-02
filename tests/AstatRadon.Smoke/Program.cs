@@ -4893,6 +4893,13 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
         "Custom workflow rejects cyclic dependencies");
     Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { DependsOn = [0, 0] }]),
         "Custom workflow rejects duplicate dependencies");
+    var movable = new CustomWorkflowStep[] { valid[0], valid[1] with { DependsOn = [] }, valid[1] with { DependsOn = [0] } };
+    Check(CustomWorkflowDefinition.TryMove(movable, 0, 1, out var moved) &&
+          moved[2].DependsOn!.SequenceEqual(new[] { 1 }) && moved[1].Title == movable[0].Title,
+        "Custom workflow reorders steps and preserves dependencies");
+    Check(!CustomWorkflowDefinition.TryMove(movable, 0, 2, out _) &&
+          !CustomWorkflowDefinition.TryMove(movable, 0, -1, out _),
+        "Custom workflow rejects moves across dependencies and boundaries");
     Check(!CustomWorkflowDefinition.IsValid([valid[0], valid[1] with { Priority = 4 }]),
         "Custom workflow rejects invalid priority");
 }

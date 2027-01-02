@@ -35,6 +35,26 @@ public static class CustomWorkflowDefinition
         if (json.Length > MaximumJsonBytes) throw new InvalidDataException("JSON процесса превышает допустимый размер.");
         return json;
     }
+    public static bool TryMove(IReadOnlyList<CustomWorkflowStep> steps, int from, int to,
+        out CustomWorkflowStep[] result)
+    {
+        result = steps.ToArray();
+        if (from < 0 || from >= steps.Count || to < 0 || to >= steps.Count ||
+            !IsValid(steps)) return false;
+        var order = Enumerable.Range(0, steps.Count).ToList();
+        order.RemoveAt(from);
+        order.Insert(to, from);
+        var positions = new int[steps.Count];
+        for (int i = 0; i < order.Count; i++) positions[order[i]] = i;
+        var moved = order.Select(old => steps[old] with
+        {
+            DependsOn = steps[old].DependsOn!.Select(parent => positions[parent]).Order().ToArray()
+        }).ToArray();
+        if (!IsValid(moved)) return false;
+        result = moved;
+        return true;
+    }
+
     public static bool IsValid(IReadOnlyList<CustomWorkflowStep>? steps) => Validate(steps).Count == 0;
 
     // Dependencies refer to earlier steps, making cycles impossible by construction.

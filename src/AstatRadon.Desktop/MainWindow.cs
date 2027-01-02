@@ -12037,6 +12037,25 @@ try {
                                 selected = draft.Count - 1;
                                 RefreshPicker();
                             }));
+                            foreach (var direction in new[] { -1, 1 })
+                            {
+                                int offset = direction;
+                                panel.Children.Add(Button(offset < 0 ? "Переместить выше" : "Переместить ниже", () =>
+                                {
+                                    SaveStep();
+                                    int destination = selected + offset;
+                                    if (!AstatRadon.Core.Tools.CustomWorkflowDefinition.TryMove(draft, selected, destination, out var reordered))
+                                    {
+                                        message.Text = "Перемещение невозможно. Проверьте границы и зависимости шагов.";
+                                        return;
+                                    }
+                                    draft.Clear();
+                                    draft.AddRange(reordered);
+                                    selected = destination;
+                                    RefreshPicker();
+                                    message.Text = "Порядок обновлён, зависимости сохранены.";
+                                }));
+                            }
                             panel.Children.Add(Button("Удалить выбранный шаг", () =>
                             {
                                 if (draft.Count <= 2) { message.Text = "Нужно минимум два шага."; return; }
