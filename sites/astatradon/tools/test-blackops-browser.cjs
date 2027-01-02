@@ -93,6 +93,34 @@ function assert(value, message) { if (!value) throw Error(message); }
       assert(exposed.some(node=>node.role?.value==='link' && node.name?.value?.trim()===skipName),'Skip link accessible name missing');
       console.log('PASS',width,locale || 'ru');
     }
+    for (const locale of ['', 'en/']) {
+      const url='http://127.0.0.1:' + server.address().port + '/black-ops/' + locale + 'announcement/';
+      await send('Page.navigate',{url});
+      let ready=false;
+      for(let i=0;i<100;i++) {
+        const r=await send('Runtime.evaluate',{expression:"location.href === " + JSON.stringify(url) + " && document.readyState === 'complete'",returnByValue:true});
+        if(r.result.value){ready=true;break;}
+        await delay(100);
+      }
+      assert(ready,'Announcement did not load');
+      const r=await send('Runtime.evaluate',{expression:`(() => ({
+        lang:document.documentElement.lang,
+        headings:document.querySelectorAll('h1').length,
+        main:document.querySelector('main')?.id,
+        skip:document.querySelector('.bo-skipLink')?.getAttribute('href'),
+        width:document.documentElement.scrollWidth,
+        viewport:innerWidth,
+        canonical:document.querySelector('link[rel=canonical]')?.href
+      }))()`,returnByValue:true});
+      const v=r.result.value;
+      assert(v.lang===(locale?'en':'ru') && v.headings===1 && v.main==='main' && v.skip==='#main','Announcement landmarks: '+JSON.stringify(v));
+      assert(v.width<=v.viewport,'Announcement horizontal overflow: '+JSON.stringify(v));
+      assert(v.canonical==='https://astatradon.online/black-ops/'+locale+'announcement/','Announcement canonical mismatch');
+      const ax=await send('Accessibility.getFullAXTree');
+      for(const role of ['main','navigation','heading'])
+        assert(ax.nodes.some(n=>!n.ignored && n.role?.value===role),'Announcement missing role: '+role);
+      console.log('PASS announcement',locale || 'ru');
+    }
   } finally {
     socket?.close(); child?.kill(); server.close();
     if(child) await new Promise(resolve => { if(child.exitCode!==null || child.signalCode!==null) resolve(); else {child.once('exit',resolve);setTimeout(resolve,3000).unref();} });
