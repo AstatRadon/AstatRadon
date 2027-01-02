@@ -8819,7 +8819,7 @@ try {
                     try
                     {
                         var versions = (await account.GetBlackOperationsReportVersionsAsync(operation.Id)).ToList();
-                        if (!AstatRadon.Core.Diagnostics.ReportVersionPage.IsValid(versions.Select(v => v.GetProperty("version").GetInt32()).ToArray()))
+                        if (!AstatRadon.Core.Diagnostics.ReportVersionPage.IsCompletePage(versions.Select(v => v.GetProperty("version").GetInt32()).ToArray()))
                             throw new InvalidDataException("Сервер вернул непоследовательные версии отчёта.");
                         var versionsPanel = new StackPanel { Spacing = 8 };
                         versionsPanel.Children.Add(new TextBlock { Text = "История загружается по 20 серверных версий. SHA-256 идентифицирует сохранённый текст, но не подтверждает полноту или юридическую силу отчёта.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
@@ -9003,7 +9003,7 @@ try {
                                     {
                                         var cursor = versions.Min(v => v.GetProperty("version").GetInt32());
                                         var older = await account.GetOlderBlackOperationsReportVersionsAsync(operation.Id, cursor);
-                                        if (!AstatRadon.Core.Diagnostics.ReportVersionPage.IsValid(
+                                        if (!AstatRadon.Core.Diagnostics.ReportVersionPage.IsCompletePage(
                                             older.Select(version => version.GetProperty("version").GetInt32()).ToArray(), cursor))
                                         {
                                             historyEnded = true;

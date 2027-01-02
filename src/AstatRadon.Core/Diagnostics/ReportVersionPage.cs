@@ -17,4 +17,11 @@ public static class ReportVersionPage
         }
         return true;
     }
+    // A short server page must reach version 1. Otherwise history is incomplete.
+    public static bool IsCompletePage(IReadOnlyList<int> versions, int? before = null)
+    {
+        if (!IsValid(versions, before)) return false;
+        if (versions.Count == 0) return before is null or 1;
+        return versions.Count == PageSize || versions[^1] == 1;
+    }
 }

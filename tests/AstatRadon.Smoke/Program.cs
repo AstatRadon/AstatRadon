@@ -3210,7 +3210,7 @@ Check(mainWindowSource.Contains("AstatRadon.Core.Diagnostics.ReportHistoryPage.T
     "Operation report history rejects non-advancing cursors");
 Check(mainWindowSource.Contains("entityGroups.Any(group => group.Count() > 1)", StringComparison.Ordinal),
     "Operation reports flag duplicate matrix identifiers without aborting");
-Check(mainWindowSource.Contains("AstatRadon.Core.Diagnostics.ReportVersionPage.IsValid(", StringComparison.Ordinal) &&
+Check(mainWindowSource.Contains("AstatRadon.Core.Diagnostics.ReportVersionPage.IsCompletePage(", StringComparison.Ordinal) &&
       !ReportVersionPage.IsValid([19, 19], 20) && !ReportVersionPage.IsValid([], 20),
     "Report version pagination rejects non-advancing pages");
 var yaraScannerSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "YaraStaticScanner.cs"));
@@ -5528,6 +5528,12 @@ Check(incompleteCitations.Malformed.Count == 3 && incompleteCitations.Unknown.Co
     "Report citations detect missing closing brackets across lines");
 
 var custodyMaterial = Guid.NewGuid();
+Check(ReportVersionPage.IsCompletePage([3, 2, 1]) &&
+      ReportVersionPage.IsCompletePage([], 1) &&
+      !ReportVersionPage.IsCompletePage([42, 41, 40]) &&
+      !ReportVersionPage.IsCompletePage([19, 18], 20) &&
+      ReportVersionPage.IsCompletePage(Enumerable.Range(21, 20).Reverse().ToArray()),
+    "Report version pages reject truncated history");
 Check(ReportVersionPage.IsValid([42, 41, 40]) && ReportVersionPage.IsValid([39, 38], 40) &&
       ReportVersionPage.IsValid([], 1) && !ReportVersionPage.IsValid([39, 39], 40) &&
       !ReportVersionPage.IsValid([38], 40) && !ReportVersionPage.IsValid([0]) &&
