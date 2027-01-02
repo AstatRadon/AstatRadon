@@ -77,6 +77,14 @@ function assert(value, message) { if (!value) throw Error(message); }
       await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
       const focus=await send('Runtime.evaluate',{expression:"document.activeElement?.className",returnByValue:true});
       assert(focus.result.value==='bo-skipLink','First keyboard focus must be skip link');
+      await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+      await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+      const skipTarget=await send('Runtime.evaluate',{expression:"document.activeElement?.id",returnByValue:true});
+      assert(skipTarget.result.value==='main','Skip link must move keyboard focus to main');
+      await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+      await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+      const afterSkip=await send('Runtime.evaluate',{expression:"document.querySelector('main')?.contains(document.activeElement)",returnByValue:true});
+      assert(afterSkip.result.value===true,'Keyboard navigation must continue inside main');
       console.log('PASS',width,locale || 'ru');
     }
   } finally {
