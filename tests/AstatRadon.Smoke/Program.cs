@@ -5513,6 +5513,15 @@ using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
         occurredAt = custodyAt, previousHash = custodyGenesis, eventHash = custodyHash } }
 })))
 {
+    var boundResponse = JsonSerializer.SerializeToElement(new { materialId = custodyMaterial, verified = true,
+        events = custodyDoc.RootElement.GetProperty("events") });
+    var alteredResponse = JsonSerializer.SerializeToElement(new { materialId = custodyMaterial, verified = true,
+        events = new[] { new { sequence = 1, action = "submitted", actorId = custodyActor, detail = "altered",
+            occurredAt = custodyAt, previousHash = custodyGenesis, eventHash = custodyHash } } });
+    Check(CustodyResponseBinding.VerifyChain(boundResponse, custodyMaterial, out _) &&
+          !CustodyResponseBinding.VerifyChain(boundResponse, Guid.NewGuid(), out _) &&
+          !CustodyResponseBinding.VerifyChain(alteredResponse, custodyMaterial, out _),
+        "Desktop recomputes custody hashes for the selected material despite server verification flag");
     Check(CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, custodyMaterial, custodyHash, out _) &&
           !CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, Guid.NewGuid(), custodyHash, out _) &&
           !CustodyExportVerifier.VerifyForMaterial(custodyDoc.RootElement, Guid.Empty, null, out _),

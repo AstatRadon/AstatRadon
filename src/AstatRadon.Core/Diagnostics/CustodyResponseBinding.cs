@@ -11,4 +11,18 @@ public static class CustodyResponseBinding
         response.TryGetProperty("verified", out var verified) &&
         verified.ValueKind is JsonValueKind.True or JsonValueKind.False &&
         response.TryGetProperty("events", out var events) && events.ValueKind == JsonValueKind.Array;
+
+    // The server flag is advisory. Recompute the exported chain for the selected material.
+    public static bool VerifyChain(JsonElement response, Guid material, out string message)
+    {
+        message = "Ответ сервера не соответствует выбранному материалу.";
+        if (!Matches(response, material)) return false;
+        var export = JsonSerializer.SerializeToElement(new
+        {
+            format = "astatradon-black-vault-custody-v1",
+            materialId = material,
+            events = response.GetProperty("events")
+        });
+        return CustodyExportVerifier.VerifyForMaterial(export, material, null, out message);
+    }
 }
