@@ -27,6 +27,30 @@ class RotationTests(unittest.TestCase):
                         self.assertEqual(rotation.main(), 1)
                         verify.assert_not_called()
 
+    def test_rejects_symlink_inputs_before_health_or_apply(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            directory = root / "backups"
+            directory.mkdir()
+            identity = root / "identity"
+            identity.write_text("fixture")
+            for linked in (directory, identity):
+                link = root / "link"
+                try:
+                    link.symlink_to(linked, target_is_directory=linked.is_dir())
+                except OSError:
+                    self.skipTest("Symbolic links unavailable")
+                try:
+                    args = ["rotate", "--directory", str(link if linked == directory else directory),
+                            "--identity", str(link if linked == identity else identity), "--apply"]
+                    with patch("sys.argv", args), patch.object(rotation.verifier, "verify") as verify:
+                        with self.assertRaises(SystemExit) as error:
+                            rotation.main()
+                        self.assertEqual(error.exception.code, 2)
+                        verify.assert_not_called()
+                finally:
+                    link.unlink()
+
     def test_health_rejects_unpaired_backup_files(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

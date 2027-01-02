@@ -44,6 +44,8 @@ def main():
     args = parser.parse_args()
     if args.check_health and args.apply:
         parser.error("Health checks cannot delete backups")
+    if args.directory.is_symlink() or args.identity.is_symlink():
+        parser.error("Backup directory and identity must not be symbolic links")
     directory = args.directory.resolve(strict=True)
     if not directory.is_dir() or directory == Path(directory.anchor) or not args.identity.is_file():
         parser.error("Use a dedicated backup directory and an existing identity file")
