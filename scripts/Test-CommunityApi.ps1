@@ -2176,7 +2176,7 @@ END
         $originalFinalHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($reportContentTwo)))
         Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$($reportContentTwo.Replace("'","''"))',sha256='$originalFinalHash' WHERE operation='$operationId' AND version=2;"
     }
-    $unknownFinalContent="Final report [TASK $([guid]::NewGuid())]"
+    $unknownFinalContent=$reportContentTwo + "`n`n[TASK $([guid]::NewGuid())]"
     $unknownFinalHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($unknownFinalContent)))
     Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$unknownFinalContent',sha256='$unknownFinalHash' WHERE operation='$operationId' AND version=2;"
     try {
