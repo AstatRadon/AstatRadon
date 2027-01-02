@@ -4609,28 +4609,6 @@ public sealed class MainWindow : Window
         {
             if (activeRun is not null) { status.Text = "Дождитесь завершения или отмените текущую операцию."; return; }
             if (tool.SelectedItem is not ComboBoxItem selected || selected.Tag is not ValueTuple<string, string?, string> entry) { status.Text = "Выберите инструмент из каталога."; return; }
-            if (entry.Item2 == "tshark.import")
-            {
-                var picker = new FileOpenPicker();
-                picker.FileTypeFilter.Add(".tsv");
-                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
-                var file = await picker.PickSingleFileAsync();
-                if (file is null) return;
-                try
-                {
-                    var bytes = await ReadLocalFileBoundedAsync(file.Path, TsharkMetadataImport.MaxBytes, CancellationToken.None);
-                    var summary = TsharkMetadataImport.AnalyzeUtf8(bytes);
-                    var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
-                    latestTsharkSummary = summary;
-                    latestTsharkHash = hash;
-                    output.Text = $"Экспорт TShark · локальная сводка\nSHA-256 TSV: {hash}\nСтрок: {summary.Rows}, некорректных: {summary.InvalidRows}\nПервый UTC: {summary.FirstUtc:O}\nПоследний UTC: {summary.LastUtc:O}\n" +
-                        string.Join("\n", summary.Protocols.OrderByDescending(pair => pair.Value).Select(pair => $"{pair.Key}: {pair.Value}")) +
-                        "\nПроисхождение экспорта не подтверждено. Пакеты не перехватывались.";
-                    status.Text = "Экспорт TShark прочитан локально.";
-                }
-                catch (Exception ex) { status.Text = "Ошибка импорта TShark: " + Explain(ex); }
-                return;
-            }
             if (entry.Item2 is null) { status.Text = "Этот инструмент пока обозначен как «" + ToolAvailabilityDisplayText.Label(entry.Item3) + "»."; return; }
             if (entry.Item3 == "API Required") { status.Text = "Сохраните локальный ключ источника в разделе «Настройки», чтобы использовать этот инструмент."; return; }
             if (ToolEngine.Operations.Any(operation => operation.Id == entry.Item2))
@@ -4683,6 +4661,29 @@ public sealed class MainWindow : Window
             status.Text = "Выполняется… Максимальное время — 2 минуты.";
             try
             {
+            if (entry.Item2 == "tshark.import")
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".tsv");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var file = await picker.PickSingleFileAsync();
+                if (file is null) return;
+                try
+                {
+                    var bytes = await ReadLocalFileBoundedAsync(file.Path, TsharkMetadataImport.MaxBytes, runToken);
+                    var summary = TsharkMetadataImport.AnalyzeUtf8(bytes, runToken);
+                    var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+                    latestTsharkSummary = summary;
+                    latestTsharkHash = hash;
+                    output.Text = $"Экспорт TShark · локальная сводка\nSHA-256 TSV: {hash}\nСтрок: {summary.Rows}, некорректных: {summary.InvalidRows}\nПервый UTC: {summary.FirstUtc:O}\nПоследний UTC: {summary.LastUtc:O}\n" +
+                        string.Join("\n", summary.Protocols.OrderByDescending(pair => pair.Value).Select(pair => $"{pair.Key}: {pair.Value}")) +
+                        "\nПроисхождение экспорта не подтверждено. Пакеты не перехватывались.";
+                    status.Text = "Экспорт TShark прочитан локально.";
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) { status.Text = "Ошибка импорта TShark: " + Explain(ex); }
+                return;
+            }
             if (entry.Item2 == "forensic.report")
                 {
                     var picker = new FileOpenPicker();
