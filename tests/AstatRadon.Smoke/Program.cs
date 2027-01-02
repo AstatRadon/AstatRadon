@@ -2302,16 +2302,16 @@ Check(arrowForward is not null && arrowReverse is not null && arrowForward.X2 < 
     var vaultId = Guid.NewGuid();
     var payload = Encoding.UTF8.GetBytes("synthetic evidence");
     var digest = Convert.ToHexString(SHA256.HashData(payload));
-    using var valid = JsonDocument.Parse(JsonSerializer.Serialize(new { operationId = vaultBackupOperation, materialId = vaultId, bytes = payload.Length, sha256 = digest, contentBase64 = Convert.ToBase64String(payload) }));
-    Check(VaultDownload.Decode(valid.RootElement, vaultBackupOperation, vaultId, digest).SequenceEqual(payload), "Vault download verifies selected material and digest");
+    using var valid = JsonDocument.Parse(JsonSerializer.Serialize(new { operationId = vaultOperation, materialId = vaultId, bytes = payload.Length, sha256 = digest, contentBase64 = Convert.ToBase64String(payload) }));
+    Check(VaultDownload.Decode(valid.RootElement, vaultOperation, vaultId, digest).SequenceEqual(payload), "Vault download verifies selected material and digest");
     bool rejected = false;
     try { VaultDownload.Decode(valid.RootElement, Guid.NewGuid(), vaultId, digest); } catch (InvalidDataException) { rejected = true; }
     Check(rejected, "Vault download rejects another operation");
     rejected = false;
-    try { VaultDownload.Decode(valid.RootElement, vaultBackupOperation, Guid.NewGuid(), digest); } catch (InvalidDataException) { rejected = true; }
+    try { VaultDownload.Decode(valid.RootElement, vaultOperation, Guid.NewGuid(), digest); } catch (InvalidDataException) { rejected = true; }
     Check(rejected, "Vault download rejects another material");
     rejected = false;
-    try { VaultDownload.Decode(valid.RootElement, vaultBackupOperation, vaultId, new string('0', 64)); } catch (InvalidDataException) { rejected = true; }
+    try { VaultDownload.Decode(valid.RootElement, vaultOperation, vaultId, new string('0', 64)); } catch (InvalidDataException) { rejected = true; }
     Check(rejected, "Vault download rejects a digest differing from the material listing");
 }
 var connectionCsv = CaptureConnectionGraph.ExportConnectionsCsv([new("TCP", "=formula", "a,b", 2)]);
@@ -5752,7 +5752,7 @@ try
     throw new InvalidOperationException("Unexpected backup fields accepted.");
 }
 catch (InvalidDataException) { }
-var vaultBackupOperation = Guid.NewGuid();
+
 using (var receipt = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new { operationId = vaultBackupOperation, materialId = vaultMaterial, sha256 = vaultDigest, bytes = vaultFixture.Length, encryptedAtRest = true, encryptionKeyId = "legacy-v1" })))
 {
     using var malformedReceipt = System.Text.Json.JsonDocument.Parse("""{"materialId":"00000000-0000-0000-0000-000000000001","sha256":"abc","bytes":"invalid"}""");
@@ -6188,6 +6188,11 @@ try
         """)))
     {
         var summary = await CerberusObservationReport.ReadAsync(reportStream);
+        Check(CerberusObservationReport.ObservationState(summary) == "Завершение наблюдения отмечено" &&
+            CerberusObservationReport.ObservationState(summary with { EndObserved = false }) == "Запуск отмечен, завершение отсутствует" &&
+            CerberusObservationReport.ObservationState(summary with { Counts = new Dictionary<string, int> { ["sample not started"] = 1 } }) == "Запуск отменён пользователем" &&
+            CerberusObservationReport.ObservationState(summary with { Counts = new Dictionary<string, int> { ["sample start failed in sandbox"] = 1 } }) == "Запуск завершился ошибкой",
+            "CERBERUS observation state distinguishes completion, interruption and failed starts");
         using var export = System.Text.Json.JsonDocument.Parse(CerberusObservationReport.ExportJson(summary, DateTimeOffset.UnixEpoch));
         var exported = export.RootElement;
         Check(CerberusObservationReport.ObservationsPerMinute(summary) == 30 &&

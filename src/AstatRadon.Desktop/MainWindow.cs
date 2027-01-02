@@ -5018,6 +5018,7 @@ public sealed class MainWindow : Window
                     using var stream = await file.OpenStreamForReadAsync();
                     var report = await CerberusObservationReport.ReadAsync(stream, runToken);
                     latestCerberusReport = report;
+                    status.Text = CerberusObservationReport.ObservationState(report);
                     output.Text = $"CERBERUS · импорт наблюдений\nЗаписей: {report.Events}\nUTC: {report.FirstUtc:O} — {report.LastUtc:O}\nЗавершение отмечено: {(report.EndObserved ? "да" : "нет")}\n" +
                         string.Join("\n", report.Counts.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}: {pair.Value}")) +
                         "\n\nВременная шкала (UTC):\n" +

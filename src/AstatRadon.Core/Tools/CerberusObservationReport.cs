@@ -27,6 +27,16 @@ public sealed record CerberusObservationSummary(int Events, DateTimeOffset First
 /// <summary>Reads a manually exported guest observation log as untrusted data.</summary>
 public static class CerberusObservationReport
 {
+    public static string ObservationState(CerberusObservationSummary report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        if (report.Counts.ContainsKey("sample start failed in sandbox")) return "Запуск завершился ошибкой";
+        if (report.Counts.ContainsKey("sample not started")) return "Запуск отменён пользователем";
+        if (report.EndObserved) return "Завершение наблюдения отмечено";
+        if (report.Counts.ContainsKey("sample process started in sandbox")) return "Запуск отмечен, завершение отсутствует";
+        return "Запуск и завершение не отмечены";
+    }
+
     public static CerberusComparison Compare(CerberusObservationSummary baseline, CerberusObservationSummary current)
     {
         ArgumentNullException.ThrowIfNull(baseline);
