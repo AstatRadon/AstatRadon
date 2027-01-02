@@ -1304,17 +1304,18 @@ using (var eventCancellation = new CancellationTokenSource())
 }
 
 {
+    var operationForReceipt = Guid.NewGuid();
     var bodies = new List<string>();
     using var http = new HttpClient(new DelegateHttpMessageHandler(async (request, _) =>
     {
         bodies.Add(await request.Content!.ReadAsStringAsync());
         if (bodies.Count == 1) throw new TaskCanceledException("Simulated timeout");
-        return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("{\"tasks\":[]}") };
+        return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(new { operationId = operationForReceipt, requestId = JsonDocument.Parse(bodies[^1]).RootElement.GetProperty("requestId").GetGuid() })) };
     }));
     var client = new AccountClient(http);
     client.Configure("https://astatradon.online");
     client.Restore(new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddMinutes(5)));
-    await client.CreateBlackOperationsTaskTemplateAsync(Guid.NewGuid(), "evidence_intake_v1");
+    await client.CreateBlackOperationsTaskTemplateAsync(operationForReceipt, "evidence_intake_v1");
     using var requestBody = JsonDocument.Parse(bodies[0]);
     Check(bodies.Count == 2 && bodies[0] == bodies[1] &&
         requestBody.RootElement.GetProperty("requestId").GetGuid() != Guid.Empty,
@@ -1322,32 +1323,34 @@ using (var eventCancellation = new CancellationTokenSource())
 }
 
 {
+    var operationForReceipt = Guid.NewGuid();
     var bodies = new List<string>();
     using var http = new HttpClient(new DelegateHttpMessageHandler(async (request, _) =>
     {
         bodies.Add(await request.Content!.ReadAsStringAsync());
         return new HttpResponseMessage(bodies.Count == 1 ? System.Net.HttpStatusCode.BadGateway : System.Net.HttpStatusCode.OK)
-            { Content = new StringContent("{}") };
+            { Content = new StringContent(JsonSerializer.Serialize(new { operationId = operationForReceipt, requestId = JsonDocument.Parse(bodies[^1]).RootElement.GetProperty("requestId").GetGuid() })) };
     }));
     var client = new AccountClient(http);
     client.Configure("https://astatradon.online");
     client.Restore(new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddMinutes(5)));
-    await client.CreateBlackOperationsTaskTemplateAsync(Guid.NewGuid(), "evidence_intake_v1");
+    await client.CreateBlackOperationsTaskTemplateAsync(operationForReceipt, "evidence_intake_v1");
     Check(bodies.Count == 2 && bodies[0] == bodies[1], "Workflow gateway retry preserves the request identifier");
 }
 
 {
+    var operationForReceipt = Guid.NewGuid();
     var bodies = new List<string>();
     using var http = new HttpClient(new DelegateHttpMessageHandler(async (request, _) =>
     {
         bodies.Add(await request.Content!.ReadAsStringAsync());
-        return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("{}") };
+        return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(new { operationId = operationForReceipt, requestId = JsonDocument.Parse(bodies[^1]).RootElement.GetProperty("requestId").GetGuid() })) };
     }));
     var client = new AccountClient(http);
     client.Configure("https://astatradon.online");
     client.Restore(new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddMinutes(5)));
     var id = Guid.NewGuid();
-    var operation = Guid.NewGuid();
+    var operation = operationForReceipt;
     CustomWorkflowStep[] steps = [new("Sources", "Record source details", 1, [], false),
         new("Review", "Review source details", 2, [0], true)];
     await client.SubmitCustomWorkflowAsync(operation, steps, id);
@@ -1358,17 +1361,18 @@ using (var eventCancellation = new CancellationTokenSource())
 }
 
 {
+    var operationForReceipt = Guid.NewGuid();
     var bodies = new List<string>();
     using var http = new HttpClient(new DelegateHttpMessageHandler(async (request, _) =>
     {
         bodies.Add(await request.Content!.ReadAsStringAsync());
-        return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("{}") };
+        return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(new { operationId = operationForReceipt, requestId = JsonDocument.Parse(bodies[^1]).RootElement.GetProperty("requestId").GetGuid() })) };
     }));
     var client = new AccountClient(http);
     client.Configure("https://astatradon.online");
     client.Restore(new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddMinutes(5)));
     var id = Guid.NewGuid();
-    var operation = Guid.NewGuid();
+    var operation = operationForReceipt;
     await client.SubmitWorkflowTemplateAsync(operation, "evidence_intake_v1", id);
     await client.SubmitWorkflowTemplateAsync(operation, "evidence_intake_v1", id);
     using var body = JsonDocument.Parse(bodies[0]);
@@ -1376,6 +1380,17 @@ using (var eventCancellation = new CancellationTokenSource())
         "Manual template retry preserves the caller request identifier and payload");
 }
 
+{
+    using var http = new HttpClient(new DelegateHttpMessageHandler((_, _) =>
+        Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("{}") })));
+    var client = new AccountClient(http);
+    client.Configure("https://astatradon.online");
+    client.Restore(new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddMinutes(5)));
+    bool rejected = false;
+    try { await client.SubmitWorkflowTemplateAsync(Guid.NewGuid(), "evidence_intake_v1", Guid.NewGuid()); }
+    catch (InvalidDataException) { rejected = true; }
+    Check(rejected, "Workflow rejects an unbound success receipt");
+}
 foreach (var deniedStatus in new[] { System.Net.HttpStatusCode.Unauthorized, System.Net.HttpStatusCode.Forbidden })
 {
     int requests = 0, denied = 0;
