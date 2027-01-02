@@ -4895,7 +4895,14 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
     using var invalidDates = JsonDocument.Parse("""[{"id":1,"createdAt":"2026-01-01T10:00:00Z"},{"id":2,"createdAt":"2026-01-01T10:00:00"},{"id":0,"createdAt":"2026-01-01T10:00:00Z"},{"id":3,"createdAt":null},null]""");
     Check(ReportTimeline.CountInvalidDatedRecords(invalidDates.RootElement.EnumerateArray(), "EVENT", "createdAt", "action", true) == 3,
         "Report timeline counts malformed dated records without counting optional missing events");
-    var timelineCsv = ReportTimelineCsv.Export([new(t, "TASK", "id", "=SUM(\"x\")")]);
+    foreach (var unsafeLabel in new[] { "line\nnext", "hidden\u202Etext", "separator\u2028text", "tab\tvalue" })
+{
+    bool rejected = false;
+    try { _ = ReportTimelineCsv.Export([new(t, "TASK", "id", unsafeLabel)]); }
+    catch (ArgumentException) { rejected = true; }
+    Check(rejected, "Timeline CSV rejects unsafe labels");
+}
+var timelineCsv = ReportTimelineCsv.Export([new(t, "TASK", "id", "=SUM(\"x\")")]);
     Check(timelineCsv.Contains("\"'=SUM(\"\"x\"\")\"") && timelineCsv.StartsWith("time_utc,kind,id,label\n"),
         "Report timeline CSV escapes spreadsheet formulas and quotes");
 

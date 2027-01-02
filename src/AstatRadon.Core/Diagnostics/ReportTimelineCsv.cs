@@ -10,6 +10,9 @@ public static class ReportTimelineCsv
         ArgumentNullException.ThrowIfNull(entries);
         var rows = entries.Take(10001).ToArray();
         if (rows.Length > 10000) throw new ArgumentException("Слишком много событий.");
+        static bool HasUnsafeField(string value) => ReportPreflight.HasUnsafeText(value) ||
+            value.Contains((char)0x85) || value.Contains((char)0x2028) || value.Contains((char)0x2029) ||
+            value.Contains((char)13) || value.Contains((char)10) || value.Contains((char)9);
         static string Cell(string value)
         {
             var trimmed = value.TrimStart();
@@ -18,7 +21,7 @@ public static class ReportTimelineCsv
             return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
         var result = new StringBuilder("time_utc,kind,id,label\n");
-        if (rows.Any(row => row is null || row.Kind is null || row.Id is null || row.Label is null ||
+        if (rows.Any(row => row is null || row.Kind is null || row.Id is null || row.Label is null || HasUnsafeField(row.Kind) || HasUnsafeField(row.Id) || HasUnsafeField(row.Label) ||
             (long)row.Kind.Length + row.Id.Length + row.Label.Length > 4_000_000))
             throw new ArgumentException("Некорректное или слишком длинное событие.");
         foreach (var row in ReportTimeline.Order(rows))
