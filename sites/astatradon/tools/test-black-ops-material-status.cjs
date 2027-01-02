@@ -49,3 +49,11 @@ for (const [label, html, required] of [
   for (const phrase of required) if (!html.includes(phrase)) throw new Error(`${label} missing local archive limitation: ${phrase}`);
 }
 console.log('PASS BLACK OPS Intelligence Transfer public status distinguishes encrypted attachment, append-only discussion, evidence custody and remaining limits in RU/EN');
+
+for (const [label, html, required] of [
+  ['Russian', ru, ['ASTAT HYDRA', 'Сравнение экспортируется в Markdown', 'SHA-256 сценария и обеих оценок']],
+  ['English', en, ['ASTAT HYDRA', 'Comparison exports include SHA-256 hashes', 'saved Markdown is checked against the original reviews']],
+]) {
+  for (const phrase of required) if (!html.includes(phrase)) throw new Error(label + ' HYDRA disclosure missing: ' + phrase);
+}
+console.log('PASS HYDRA comparison export disclosure in RU/EN');

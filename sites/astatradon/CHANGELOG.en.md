@@ -1,3 +1,7 @@
+## HYDRA — публичное описание сравнения
+
+RU/EN страницы и документация описывают экспорт сравнения и проверку исходных оценок. Проверки публичных страниц прошли.
+
 ## 2026-12-29 · BLACK OPS
 
 Desktop source now includes a navigable SPECTRE timeline with accessible labels. HYDRA validates imported scenario format and checks cancellation before reading. This update has not been deployed to production.
