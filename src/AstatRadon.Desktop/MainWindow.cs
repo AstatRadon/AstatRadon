@@ -1479,13 +1479,14 @@ public sealed class MainWindow : Window
         Card("Временные метки", "Лента содержит даты, введённые вами вручную. Время изменения заметки не выдаётся за время события. Данные не покидают устройство.");
         body.Children.Add(Button("＋ Добавить событие", async () =>
         {
-            var rawDate = await Prompt("Дата и время события (ISO 8601)", DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:sszzz"));
+            var rawDate = await Prompt("Дата события · ISO 8601 с часовым поясом (Z или +01:00)", DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:sszzz"));
             if (rawDate is null) return;
             if (!ForensicTimelineImport.TryParseManualTime(rawDate, out var eventTime))
             { status.Text = "Не удалось распознать дату. Укажите ISO 8601, например 2026-11-29T14:30:00+01:00."; return; }
             var summary = await Prompt("Название события");
             if (string.IsNullOrWhiteSpace(summary)) return;
-            var details = await Prompt("Описание или ссылка на источник (необязательно)");
+            var details = await Prompt("Описание или ссылка на источник (можно оставить пустым)");
+            if (details is null) return;
             ImportedTimelineEvent item;
             try { item = ForensicTimelineImport.CreateManual(eventTime, summary, details); }
             catch (ArgumentException ex) { status.Text = ex.Message; return; }
