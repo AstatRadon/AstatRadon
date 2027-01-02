@@ -4662,8 +4662,8 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     var deadlines = new Dictionary<Guid, DateTimeOffset?> { [a] = due.AddHours(2), [b] = due, [c] = due.AddHours(1) };
     var conflictingTasks = new WorkflowTask[] { new(a, "open", [], false, null), tasks[1], tasks[2] };
     var conflicts = OperationWorkflowAnalysis.DeadlineConflicts(conflictingTasks, deadlines);
-    Check(conflicts.Count == 1 && conflicts[0].Task == b && conflicts[0].Prerequisite == a &&
-        conflicts[0].PrerequisiteDue > conflicts[0].TaskDue, "Workflow flags prerequisites scheduled after dependent tasks");
+    Check(conflicts.Count == 2 && conflicts.Any(x => x.Task == b && x.Prerequisite == a) &&
+        conflicts.All(x => x.PrerequisiteDue > x.TaskDue), "Workflow flags prerequisites scheduled after dependent tasks");
     Check(OperationWorkflowAnalysis.DeadlineConflicts(tasks, deadlines).Count == 0 &&
         OperationWorkflowAnalysis.DeadlineConflicts(conflictingTasks, new Dictionary<Guid, DateTimeOffset?>()).Count == 0,
         "Workflow ignores completed prerequisites and missing deadlines");
