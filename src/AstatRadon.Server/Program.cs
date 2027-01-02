@@ -5671,6 +5671,12 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
             FOR SHARE OF access, account, mfa, member
             """,connection,transaction);
         Add(approval,operationId); if(await approval.ExecuteScalarAsync(ct) is not Guid)return Results.Conflict(new{error="approval_required"});
+        await using var consume = new NpgsqlCommand("""
+            UPDATE astatradon.black_ops_operation_approvals SET invalidated_at=now()
+            WHERE operation=$1 AND status='approved' AND invalidated_at IS NULL
+            """, connection, transaction);
+        Add(consume, operationId);
+        await consume.ExecuteNonQueryAsync(ct);
     }
     await using (var update = new NpgsqlCommand("""
         UPDATE astatradon.black_ops_operations SET status=$2,updated_at=greatest(clock_timestamp(),updated_at+interval '1 microsecond') WHERE id=$1

@@ -902,6 +902,16 @@ internal static class ServerChecks
             !programSource.Contains("AND invalidated_at IS NULL ORDER BY requested_at DESC,id DESC LIMIT 1", StringComparison.Ordinal))
             throw new InvalidOperationException("Draft edits must preserve revisions and invalidate prior approvals before activation.");
         Console.WriteLine("PASS BLACK OPS draft edits preserve history and invalidate prior approvals");
+        var statusStart = programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/status\"", StringComparison.Ordinal);
+        var statusEnd = statusStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/auth/moderation-appeals\"", statusStart, StringComparison.Ordinal);
+        var statusRoute = statusEnd > statusStart ? programSource[statusStart..statusEnd] : "";
+        var approvalCheck = statusRoute.IndexOf("approval_required", StringComparison.Ordinal);
+        var consumeApproval = statusRoute.IndexOf("UPDATE astatradon.black_ops_operation_approvals SET invalidated_at=now()", StringComparison.Ordinal);
+        var statusUpdate = statusRoute.IndexOf("UPDATE astatradon.black_ops_operations SET status=", StringComparison.Ordinal);
+        if (approvalCheck < 0 || consumeApproval <= approvalCheck || statusUpdate <= consumeApproval ||
+            !statusRoute.Contains("status='approved' AND invalidated_at IS NULL", StringComparison.Ordinal))
+            throw new InvalidOperationException("Activation must consume approval before changing status in the same transaction.");
+        Console.WriteLine("PASS BLACK OPS activation consumes approval");
         var approvalRequestStart = programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/approvals\"", StringComparison.Ordinal);
         var approvalRequestEnd = approvalRequestStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/approvals/{approvalId:guid}/decision\"", approvalRequestStart, StringComparison.Ordinal);
         var approvalRequestRoute = approvalRequestEnd > approvalRequestStart ? programSource[approvalRequestStart..approvalRequestEnd] : "";
