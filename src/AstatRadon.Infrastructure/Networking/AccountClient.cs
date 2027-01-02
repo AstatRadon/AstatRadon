@@ -984,6 +984,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 	public async Task<JsonElement> SetBlackOperationsTaskStatusAsync(Guid operationId, Guid taskId, string nextStatus, string reason,
 		CancellationToken ct = default, string? reviewDecision = null, DateTimeOffset? expectedUpdatedAt = null)
 	{
+		if (expectedUpdatedAt is null || expectedUpdatedAt.Value == default) throw new ArgumentException("Укажите версию задачи.", nameof(expectedUpdatedAt));
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post,
 			$"black-ops/operations/{operationId:D}/tasks/{taskId:D}/status",
 			JsonContent.Create(new { status = nextStatus, reason, reviewDecision, expectedUpdatedAt }), ct);

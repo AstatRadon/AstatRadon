@@ -940,6 +940,10 @@ internal static class ServerChecks
             !programSource.Contains("AND invalidated_at IS NULL ORDER BY requested_at DESC,id DESC LIMIT 1", StringComparison.Ordinal))
             throw new InvalidOperationException("Draft edits must preserve revisions and invalidate prior approvals before activation.");
         Console.WriteLine("PASS BLACK OPS draft edits preserve history and invalidate prior approvals");
+        var taskStatusStart = programSource.IndexOf("/tasks/{taskId:guid}/status", StringComparison.Ordinal);
+        var taskStatusEnd = taskStatusStart < 0 ? -1 : programSource.IndexOf("/tasks/{taskId:guid}/assignee", taskStatusStart, StringComparison.Ordinal);
+        if (taskStatusEnd <= taskStatusStart || !programSource[taskStatusStart..taskStatusEnd].Contains("expected_task_version_required", StringComparison.Ordinal))
+            throw new InvalidOperationException("Task status updates must require a version.");
         var statusStart = programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/status\"", StringComparison.Ordinal);
         var statusEnd = statusStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/auth/moderation-appeals\"", statusStart, StringComparison.Ordinal);
         var statusRoute = statusEnd > statusStart ? programSource[statusStart..statusEnd] : "";

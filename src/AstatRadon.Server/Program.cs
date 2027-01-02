@@ -4841,7 +4841,9 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status
     }
     if (memberRole != "lead" && assignedTo != accountId) return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (operationStatus == "closed") return Results.Conflict(new { error = "black_ops_operation_closed" });
-    if (request.ExpectedUpdatedAt is not null && request.ExpectedUpdatedAt.Value.UtcDateTime != taskUpdatedAt)
+    if (request.ExpectedUpdatedAt is null || request.ExpectedUpdatedAt.Value == default)
+        return Results.BadRequest(new { error = "expected_task_version_required" });
+    if (request.ExpectedUpdatedAt.Value.UtcDateTime != taskUpdatedAt)
         return Results.Conflict(new { error = "black_ops_task_changed_reload_required" });
     var reviewDecision = request.ReviewDecision?.Trim().ToLowerInvariant();
     if (requiresIndependentReview && nextStatus == "done" && reviewDecision is not ("approved" or "rejected"))
