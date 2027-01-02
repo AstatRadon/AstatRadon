@@ -72,6 +72,25 @@ public static class HydraAssessmentPackage
             .Where(change => change.Before != change.After).ToArray();
     }
 
+    public static string ExportComparison(string beforeJson, string afterJson)
+    {
+        var before = Verify(beforeJson);
+        var after = Verify(afterJson);
+        _ = CompareVerified(before, after);
+        static string HashPackage(string json) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
+        var reviewBefore = HydraReviewFile.Export(before.Scenario, before.Findings);
+        var reviewAfter = HydraReviewFile.Export(after.Scenario, after.Findings);
+        return "# Пакеты HYDRA\n\nИсходный пакет SHA-256 · " + HashPackage(beforeJson) +
+            "\nПовторный пакет SHA-256 · " + HashPackage(afterJson) + "\n\n" +
+            HydraReviewFile.ExportComparison(reviewBefore, reviewAfter, before.Scenario);
+    }
+
+    public static bool VerifyComparison(string report, string beforeJson, string afterJson)
+    {
+        if (report is null || report.Length > 16384) return false;
+        try { return string.Equals(report, ExportComparison(beforeJson, afterJson), StringComparison.Ordinal); }
+        catch (ArgumentException) { return false; }
+    }
     public static async Task<(HydraScenarioDefinition Scenario, IReadOnlyList<RedTeamTabletopFinding> Findings)> VerifyAsync(
         Stream stream, CancellationToken cancellation = default)
     {

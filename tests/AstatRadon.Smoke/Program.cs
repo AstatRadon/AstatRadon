@@ -2479,6 +2479,11 @@ var compareHydraAfter = HydraAssessmentPackage.Create(compareHydraDefinition,
 Check(HydraAssessmentPackage.Compare(compareHydraBefore, compareHydraAfter).Count == compareHydraDefinition.Steps.Count &&
     HydraAssessmentPackage.Compare(compareHydraBefore, compareHydraBefore).Count == 0,
     "HYDRA package comparison reports only changed findings.");
+var packageComparison = HydraAssessmentPackage.ExportComparison(compareHydraBefore, compareHydraAfter);
+Check(HydraAssessmentPackage.VerifyComparison(packageComparison, compareHydraBefore, compareHydraAfter) &&
+    !HydraAssessmentPackage.VerifyComparison(packageComparison + "!", compareHydraBefore, compareHydraAfter) &&
+    !HydraAssessmentPackage.VerifyComparison(packageComparison, compareHydraAfter, compareHydraBefore),
+    "HYDRA package comparison verifies content and source order.");
 try
 {
     var otherPackage = HydraAssessmentPackage.Create(compareHydraDefinition with { Name = "Other" },

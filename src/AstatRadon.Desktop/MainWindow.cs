@@ -6477,12 +6477,28 @@ try {
                 using var secondStream = await second.OpenStreamForReadAsync();
                 var after = await HydraAssessmentPackage.VerifyAsync(secondStream);
                 var changes = HydraAssessmentPackage.CompareVerified(before, after);
-                await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Изменения оценок HYDRA",
+                var comparisonDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Изменения оценок HYDRA",
                     Content = new ScrollViewer { MaxHeight = 450, Content = new TextBlock {
                         Text = changes.Count == 0 ? "Изменений нет." :
                             string.Join("\n", changes.Select(c => $"{c.TechniqueId} · {c.Before} → {c.After}")),
                         TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
-                    CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                    PrimaryButtonText = "Экспортировать", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                if (await comparisonDialog.ShowAsync() == ContentDialogResult.Primary)
+                {
+                    var save = new FileSavePicker { SuggestedFileName = "astat-hydra-packages-comparison" };
+                    save.FileTypeChoices.Add("Markdown", [".md"]);
+                    InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                    var destination = await save.PickSaveFileAsync();
+                    if (destination is null) return;
+                    // Recreate validated packages in canonical form for a reproducible report.
+                    var firstJson = HydraAssessmentPackage.Create(before.Scenario, before.Findings);
+                    var secondJson = HydraAssessmentPackage.Create(after.Scenario, after.Findings);
+                    await FileIO.WriteTextAsync(destination, HydraAssessmentPackage.ExportComparison(firstJson, secondJson));
+                    using var saved = await destination.OpenStreamForReadAsync();
+                    using var reader = new StreamReader(saved);
+                    if (!HydraAssessmentPackage.VerifyComparison(await reader.ReadToEndAsync(), firstJson, secondJson))
+                        throw new IOException("Сохранённое сравнение не совпадает.");
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             { hydraScenarioStatus.Text = "Не удалось сравнить пакеты: " + ex.Message; }
