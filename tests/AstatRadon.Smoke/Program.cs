@@ -1775,6 +1775,8 @@ var desktopAppSource = await File.ReadAllTextAsync(Path.Combine(
 var forensicTimelineSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "ForensicTimelineImport.cs"));
 var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+Check(mainWindowSource.Contains("ReportTransferPage.TryAcceptReviewPage(transferIds, page)", StringComparison.Ordinal),
+        "Report export validates transfer review evidence");
 var communityApiClientSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"));
 Check(mainWindowSource.Contains("Я подтверждаю отправку IOC выбранному внешнему источнику", StringComparison.Ordinal) &&
@@ -5375,8 +5377,6 @@ using (var reviewPage = JsonDocument.Parse("""[{"destinationOperation":"11111111
 {
     var rows = reviewPage.RootElement.EnumerateArray().ToArray();
     var seen = new HashSet<Guid>();
-    Check(mainWindowSource.Contains("ReportTransferPage.TryAcceptReviewPage(transferIds, page)", StringComparison.Ordinal),
-        "Report export validates transfer review evidence");
     Check(ReportTransferPage.TryAcceptReviewPage(seen, rows) && !ReportTransferPage.TryAcceptReviewPage(seen, rows),
         "Transfer review validates pending state and rejects duplicates");
     var invalidTime = JsonNode.Parse(rows[0].GetRawText())!;
