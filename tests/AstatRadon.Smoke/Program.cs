@@ -4592,6 +4592,10 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
 
 }
 {
+    Check(ReportPreflight.IsValidReason("Проверены источники") &&
+        !ReportPreflight.IsValidReason("Проверка\nподмена") &&
+        !ReportPreflight.IsValidReason("Проверка\u202Eподмена"),
+        "Task status reasons reject multiline and hidden formatting");
     var operationReceiptId = Guid.NewGuid();
     var workflowRequestId = Guid.NewGuid();
     var boundReceipt = JsonSerializer.SerializeToElement(new { operationId = operationReceiptId, requestId = workflowRequestId });

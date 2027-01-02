@@ -4800,7 +4800,8 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status
     if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50) return Results.Unauthorized();
     var nextStatus = request.Status?.Trim().ToLowerInvariant();
     var reason = request.Reason?.Trim();
-    if (nextStatus is not ("open" or "in_progress" or "done" or "cancelled") || reason is null || reason.Length is < 8 or > 500)
+    if (nextStatus is not ("open" or "in_progress" or "done" or "cancelled") ||
+        !AstatRadon.Core.Diagnostics.ReportPreflight.IsValidReason(reason))
         return Results.BadRequest(new { error = "invalid_black_ops_task_status" });
     Guid? accountId = null;
     await using (var actor = db.CreateCommand("""
