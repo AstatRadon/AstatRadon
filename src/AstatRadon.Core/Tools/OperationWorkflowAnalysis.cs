@@ -150,6 +150,33 @@ public static class OperationWorkflowAnalysis
         return tasks.SelectMany(task => task.Prerequisites).Where(id => !known.Contains(id))
             .Distinct().Order().ToArray();
     }
+    // Longest remaining dependency chain for a selected task. Missing references
+    // and cycles are reported separately instead of implying a complete plan.
+    public static IReadOnlyList<Guid> RemainingChain(IReadOnlyList<WorkflowTask> tasks, Guid root)
+    {
+        ArgumentNullException.ThrowIfNull(tasks);
+        var byId = tasks.ToDictionary(t => t.Id);
+        if (!byId.ContainsKey(root)) throw new ArgumentException("Task not found.", nameof(root));
+        var unresolved = UnresolvedPrerequisites(tasks, root).ToHashSet();
+        if (unresolved.Any(id => !byId.ContainsKey(id))) throw new InvalidOperationException("В цепочке отсутствуют задачи.");
+        unresolved.Add(root);
+        var subset = tasks.Where(t => unresolved.Contains(t.Id))
+            .Select(t => t with { Prerequisites = t.Prerequisites.Where(unresolved.Contains).ToArray() }).ToArray();
+        if (MissingPrerequisites(subset).Count != 0 || FindCycle(subset).Count != 0)
+            throw new InvalidOperationException("Цепочка содержит отсутствующие задачи или цикл.");
+        var analysis = Analyze(subset);
+        var parents = subset.ToDictionary(t => t.Id, t => t.Prerequisites);
+        var depths = analysis.Tasks.ToDictionary(t => t.Id, t => t.Depth);
+        var chain = new List<Guid> { root };
+        var current = root;
+        while (parents[current].Count > 0)
+        {
+            current = parents[current].OrderByDescending(id => depths[id]).ThenBy(id => id).First();
+            chain.Add(current);
+        }
+        chain.Reverse();
+        return chain;
+    }
     public static int CountDownstream(IReadOnlyList<WorkflowTask> tasks, Guid root) => DownstreamTasks(tasks, root).Count;
     // Collect unresolved prerequisites in dependency order. Missing IDs remain explicit.
     public static IReadOnlyList<Guid> UnresolvedPrerequisites(IReadOnlyList<WorkflowTask> tasks, Guid root)

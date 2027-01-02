@@ -4672,6 +4672,13 @@ Check(TaskDeadlineAssessment.Order(deadlineTasks, t => t.Item3, t => t.Item2, _ 
     var due = DateTimeOffset.UnixEpoch;
     var deadlines = new Dictionary<Guid, DateTimeOffset?> { [a] = due.AddHours(2), [b] = due, [c] = due.AddHours(1) };
     var conflictingTasks = new WorkflowTask[] { new(a, "open", [], false, null), tasks[1], tasks[2] };
+    Check(OperationWorkflowAnalysis.RemainingChain(conflictingTasks, c).SequenceEqual(new[] { a, b, c }) &&
+          OperationWorkflowAnalysis.RemainingChain(tasks, c).SequenceEqual(new[] { b, c }),
+        "Workflow remaining chain excludes approved prerequisites");
+    bool missingChainRejected = false;
+    try { _ = OperationWorkflowAnalysis.RemainingChain([new(c, "open", [Guid.NewGuid()], false, null)], c); }
+    catch (InvalidOperationException) { missingChainRejected = true; }
+    Check(missingChainRejected, "Workflow remaining chain rejects missing prerequisites");
     var conflicts = OperationWorkflowAnalysis.DeadlineConflicts(conflictingTasks, deadlines);
     Check(conflicts.Count == 2 && conflicts.Any(x => x.Task == b && x.Prerequisite == a) &&
         conflicts.All(x => x.PrerequisiteDue > x.TaskDue), "Workflow flags prerequisites scheduled after dependent tasks");
