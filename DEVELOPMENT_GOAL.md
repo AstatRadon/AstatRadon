@@ -7007,3 +7007,7 @@ Desktop сравнивает хеш копии с хешем выбранног�
 ## HYDRA — чтение пакета
 
 Проверка пакета принимает UTF-8 с BOM, отклоняет повреждённую кодировку и учитывает отмену до чтения.
+
+## Portable 0.5.0 — 27527bd
+
+GitHub Quality checks и Portable x64 прошли. Архив E:\AstatRadon-Portable-27527bd\AstatRadon-0.5.0-win-x64.zip. SHA-256 FDF6E9E30AAEC9599BD708E2B525EDD1F33488DFD78AE384D91EEBAB6FA7B74D совпадает с файлом контрольной суммы. ZIP открывается, содержит 1064 записи.
