@@ -4936,3 +4936,7 @@ Quality checks и Portable x64 прошли. Архив E:\AstatRadon-Portable-f
 ## Operation Workflow — экспорт проверки сроков
 
 Desktop экспортирует JSON с ID операции, полнотой выборки, конфликтами, циклами и отсутствующими предпосылками. Проверка сравнивает отчёт с исходными данными. Core и Desktop собраны локально.
+
+## Portable 0.5.0 — eb5a4ee
+
+Quality checks и Portable x64 прошли. Архив E:\AstatRadon-Portable-eb5a4ee\AstatRadon-0.5.0-win-x64.zip проверен по SHA-256 814DC801649062B8752C13F9EB6A062B35670A75AEA04CF744D695F90E00F3DD. Desktop executable присутствует.
