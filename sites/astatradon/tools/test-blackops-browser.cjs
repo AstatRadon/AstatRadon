@@ -85,6 +85,12 @@ function assert(value, message) { if (!value) throw Error(message); }
       await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
       const afterSkip=await send('Runtime.evaluate',{expression:"document.querySelector('main')?.contains(document.activeElement)",returnByValue:true});
       assert(afterSkip.result.value===true,'Keyboard navigation must continue inside main');
+      const accessibility=await send('Accessibility.getFullAXTree');
+      const exposed=accessibility.nodes.filter(node=>!node.ignored);
+      for (const role of ['main','navigation','heading','link'])
+        assert(exposed.some(node=>node.role?.value===role),'Missing accessibility role: ' + role);
+      const skipName=locale ? 'Skip to content' : 'Перейти к содержимому';
+      assert(exposed.some(node=>node.role?.value==='link' && node.name?.value?.trim()===skipName),'Skip link accessible name missing');
       console.log('PASS',width,locale || 'ru');
     }
   } finally {
