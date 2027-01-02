@@ -2760,6 +2760,18 @@ var verifiedHydraPackage = HydraAssessmentPackage.Verify(hydraPackage);
 Check(verifiedHydraPackage.Findings.SequenceEqual(hydraFindings) &&
       HydraReviewFile.Fingerprint(verifiedHydraPackage.Scenario) == HydraReviewFile.Fingerprint(branchedHydra),
     "HYDRA handoff preserves scenario and manual findings");
+using (var badPackage = new MemoryStream(new byte[] { 0xff }))
+{
+    try { await HydraAssessmentPackage.VerifyAsync(badPackage); throw new Exception("Invalid UTF-8 accepted."); }
+    catch (ArgumentException) { }
+}
+using (var cancelledPackage = new MemoryStream())
+{
+    try { await HydraAssessmentPackage.VerifyAsync(cancelledPackage, new CancellationToken(true)); throw new Exception("Cancellation ignored."); }
+    catch (OperationCanceledException) { }
+}
+using (var bomPackage = new MemoryStream(new byte[] { 0xef, 0xbb, 0xbf }.Concat(Encoding.UTF8.GetBytes(hydraPackage)).ToArray()))
+    Check((await HydraAssessmentPackage.VerifyAsync(bomPackage)).Findings.SequenceEqual(hydraFindings), "HYDRA package accepts UTF-8 BOM");
 var changedHydraPackage = System.Text.Json.Nodes.JsonNode.Parse(hydraPackage)!;
 changedHydraPackage["Summary"] = "altered";
 try { HydraAssessmentPackage.Verify(changedHydraPackage.ToJsonString()); throw new Exception("Altered HYDRA package accepted."); }

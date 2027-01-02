@@ -56,6 +56,7 @@ public static class HydraAssessmentPackage
         Stream stream, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
+        cancellation.ThrowIfCancellationRequested();
         using var buffer = new MemoryStream();
         var chunk = new byte[8192];
         int count;
@@ -64,6 +65,10 @@ public static class HydraAssessmentPackage
             if (buffer.Length + count > MaximumBytes) throw new ArgumentException("Пакет превышает лимит.");
             buffer.Write(chunk, 0, count);
         }
-        return Verify(new UTF8Encoding(false, true).GetString(buffer.ToArray()));
+        cancellation.ThrowIfCancellationRequested();
+        var bytes = buffer.ToArray();
+        int offset = bytes.AsSpan().StartsWith(new byte[] { 0xef, 0xbb, 0xbf }) ? 3 : 0;
+        try { return Verify(new UTF8Encoding(false, true).GetString(bytes, offset, bytes.Length - offset)); }
+        catch (DecoderFallbackException ex) { throw new ArgumentException("Пакет должен быть в UTF-8.", nameof(stream), ex); }
     }
 }
