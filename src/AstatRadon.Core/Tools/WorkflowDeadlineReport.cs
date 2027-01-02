@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Security.Cryptography;
 
 namespace AstatRadon.Core.Tools;
 
@@ -12,7 +13,8 @@ public static class WorkflowDeadlineReport
         var conflicts = OperationWorkflowAnalysis.DeadlineConflicts(tasks, deadlines);
         return JsonSerializer.Serialize(new
         {
-            schema = "astatradon.workflow.deadlines.v1",
+            schema = "astatradon.workflow.deadlines.v2",
+            snapshotSha256 = SnapshotHash(tasks, deadlines),
             operation,
             incomplete,
             taskCount = tasks.Count,
@@ -20,6 +22,25 @@ public static class WorkflowDeadlineReport
             cycle = OperationWorkflowAnalysis.FindCycle(tasks),
             conflicts
         }, new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    // Bind all inputs, including tasks that produce no deadline conflicts.
+    private static string SnapshotHash(IReadOnlyList<WorkflowTask> tasks,
+        IReadOnlyDictionary<Guid, DateTimeOffset?> deadlines)
+    {
+        var snapshot = new
+        {
+            tasks = tasks.OrderBy(t => t.Id).Select(t => new
+            {
+                t.Id, t.Status, prerequisites = t.Prerequisites.Distinct().Order(),
+                t.ReviewRequired, t.ReviewDecision
+            }),
+            deadlines = deadlines.OrderBy(d => d.Key).Select(d => new
+            {
+                task = d.Key, due = d.Value?.ToUniversalTime()
+            })
+        };
+        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(snapshot)));
     }
 
     public static bool Verify(string json, Guid operation, IReadOnlyList<WorkflowTask> tasks,
