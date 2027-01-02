@@ -165,3 +165,6 @@ TShark comparisons export JSON with both source hashes, row counts and protocol 
 
 
 Exported TShark comparisons can be checked against both current summaries and TSV hashes. This does not authenticate authorship.
+
+
+Desktop exports the reconciled operation timeline as CSV, excluding conflicting records. Exports are limited to 10,000 events and 4 MB. Spreadsheet formula prefixes are escaped. The saved file is checked with SHA-256.
