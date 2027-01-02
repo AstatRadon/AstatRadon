@@ -69,17 +69,20 @@ if python3 scripts/Verify-PostgresBackup.py --archive "$tmp/tampered.age" --iden
   echo "Tampered ciphertext was unexpectedly accepted" >&2
   exit 1
 fi
+link_restore="astat_verify_link_$$_$RANDOM"
 ln -s -- "$tmp/identity" "$tmp/identity-link"
-if bash scripts/Restore-PostgresVerification.sh "$tmp/backup.age" "$tmp/identity-link" "astat_verify_link_$$_$RANDOM"; then
+if bash scripts/Restore-PostgresVerification.sh "$tmp/backup.age" "$tmp/identity-link" "$link_restore"; then
   echo "Symbolic identity was unexpectedly accepted" >&2
   exit 1
 fi
+[[ $(psql -At -d postgres -c "SELECT count(*) FROM pg_database WHERE datname='$link_restore'") == 0 ]]
 ln -s -- "$tmp/backup.age" "$tmp/link.age"
 sed 's/  backup.age/  link.age/' "$tmp/backup.age.sha256" > "$tmp/link.age.sha256"
-if bash scripts/Restore-PostgresVerification.sh "$tmp/link.age" "$tmp/identity" "astat_verify_link_$$_$RANDOM"; then
+if bash scripts/Restore-PostgresVerification.sh "$tmp/link.age" "$tmp/identity" "$link_restore"; then
   echo "Symbolic archive was unexpectedly accepted" >&2
   exit 1
 fi
+[[ $(psql -At -d postgres -c "SELECT count(*) FROM pg_database WHERE datname='$link_restore'") == 0 ]]
 bash scripts/Restore-PostgresVerification.sh "$tmp/backup.age" "$tmp/identity" "$restore_db"
 restore_created=1
 if bash scripts/Restore-PostgresVerification.sh "$tmp/backup.age" "$tmp/identity" "$restore_db"; then
