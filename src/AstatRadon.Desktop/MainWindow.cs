@@ -3712,8 +3712,15 @@ public sealed class MainWindow : Window
                 try { recipeJson.Text = CyberChefRecipeInterop.Export(new(1, steps.ToArray())); error.Text = "Рецепт CyberChef готов к копированию."; }
                 catch (ArgumentException ex) { error.Text = ex.Message; }
             }));
+            CancellationTokenSource? recipeImport = null;
+            var cancelRecipeImport = Button("Отменить импорт рецепта", () => recipeImport?.Cancel());
+            cancelRecipeImport.Visibility = Visibility.Collapsed;
             editor.Children.Add(Button("Импорт файла JSON…", async () =>
             {
+                if (recipeImport is not null) return;
+                using var importCancellation = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+                recipeImport = importCancellation;
+                cancelRecipeImport.Visibility = Visibility.Visible;
                 try
                 {
                     var picker = new FileOpenPicker();
@@ -3722,13 +3729,16 @@ public sealed class MainWindow : Window
                     var file = await picker.PickSingleFileAsync();
                     if (file is null) return;
                     using var stream = await file.OpenStreamForReadAsync();
-                    var imported = await LocalTransformationRecipe.ImportAsync(stream);
+                    var imported = await LocalTransformationRecipe.ImportAsync(stream, importCancellation.Token);
                     recipeJson.Text = LocalTransformationRecipe.Export(imported);
                     steps.Clear(); steps.AddRange(imported.Steps); RenderSteps();
                     error.Text = "Рецепт загружен из файла.";
                 }
+                catch (OperationCanceledException) { error.Text = "Импорт отменён."; }
                 catch (Exception ex) { error.Text = "Импорт не выполнен: " + Explain(ex); }
+                finally { recipeImport = null; cancelRecipeImport.Visibility = Visibility.Collapsed; }
             }));
+            editor.Children.Add(cancelRecipeImport);
             editor.Children.Add(Button("Экспорт файла JSON…", async () =>
             {
                 try

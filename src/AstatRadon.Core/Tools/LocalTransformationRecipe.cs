@@ -47,11 +47,14 @@ public static class LocalTransformationRecipe
                 throw new ArgumentException("Recipe file exceeds the size limit.", nameof(stream));
             buffer.Write(chunk, 0, count);
         }
+        cancellation.ThrowIfCancellationRequested();
         try
         {
             var bytes = buffer.ToArray();
             int offset = bytes.AsSpan().StartsWith(new byte[] { 0xef, 0xbb, 0xbf }) ? 3 : 0;
-            return Import(new UTF8Encoding(false, true).GetString(bytes, offset, bytes.Length - offset));
+            var recipe = Import(new UTF8Encoding(false, true).GetString(bytes, offset, bytes.Length - offset));
+            cancellation.ThrowIfCancellationRequested();
+            return recipe;
         }
         catch (DecoderFallbackException ex) { throw new ArgumentException("Recipe file must be UTF-8.", nameof(stream), ex); }
     }
