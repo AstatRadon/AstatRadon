@@ -8690,7 +8690,9 @@ try {
                             if (!await AstatRadon.Core.Diagnostics.ReportContentIntegrity.VerifyExportAsync(savedReport, expected, maximumBytes: 4_000_000))
                                 throw new IOException("Saved report integrity check failed.");
                         }
-                        status.Text = "Черновик отчёта сформирован и сохранён локально.";
+                        status.Text = file.FileType.Equals(".csv", StringComparison.OrdinalIgnoreCase)
+                            ? $"Хронология CSV сохранена. Конфликтующих записей исключено: {reconciledTimeline.Conflicts.Count}."
+                            : "Черновик отчёта сформирован и сохранён локально.";
                     }
                     catch (Exception ex) { status.Text = "Не удалось сформировать отчёт: " + Explain(ex); }
                 }));

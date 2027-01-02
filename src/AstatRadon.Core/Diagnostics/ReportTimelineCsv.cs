@@ -18,9 +18,17 @@ public static class ReportTimelineCsv
             return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
         var result = new StringBuilder("time_utc,kind,id,label\n");
+        if (rows.Any(row => row is null || row.Kind is null || row.Id is null || row.Label is null ||
+            (long)row.Kind.Length + row.Id.Length + row.Label.Length > 4_000_000))
+            throw new ArgumentException("Некорректное или слишком длинное событие.");
         foreach (var row in ReportTimeline.Order(rows))
+        {
             result.Append(Cell(row.Time.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture))).Append(',')
                 .Append(Cell(row.Kind)).Append(',').Append(Cell(row.Id)).Append(',').Append(Cell(row.Label)).Append('\n');
-        return result.ToString();
+            if (result.Length > 4_000_000) throw new ArgumentException("CSV превышает допустимый размер 4 МБ.");
+        }
+        var output = result.ToString();
+        if (Encoding.UTF8.GetByteCount(output) > 4_000_000) throw new ArgumentException("CSV превышает допустимый размер 4 МБ.");
+        return output;
     }
 }
