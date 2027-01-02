@@ -5443,6 +5443,13 @@ using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
           !CustodyExportVerifier.CompareForOperation(earlierOperationDoc.RootElement, laterOperationDoc.RootElement, custodyMaterial, Guid.NewGuid(), out _) &&
           !CustodyExportVerifier.CompareForOperation(custodyDoc.RootElement, extended.RootElement, custodyMaterial, custodyOperation, out _),
         "Custody comparison requires the selected operation in both exports");
+    laterWithOperation["operationId"] = custodyOperation;
+    using var boundLater = JsonDocument.Parse(laterWithOperation.ToJsonString());
+    var boundReceipt = CustodyHistoryReceipt.CreateForOperation(earlierOperationDoc.RootElement, boundLater.RootElement, custodyMaterial, custodyOperation, DateTimeOffset.UtcNow);
+    using var boundReceiptDoc = JsonDocument.Parse(boundReceipt);
+    Check(CustodyHistoryReceipt.VerifyForOperation(boundReceiptDoc.RootElement, earlierOperationDoc.RootElement, boundLater.RootElement, custodyMaterial, custodyOperation) &&
+          !CustodyHistoryReceipt.VerifyForOperation(boundReceiptDoc.RootElement, earlierOperationDoc.RootElement, boundLater.RootElement, custodyMaterial, Guid.NewGuid()),
+        "Custody receipt binds selected operation");
     var receiptJson = CustodyHistoryReceipt.Create(custodyDoc.RootElement, extended.RootElement, custodyMaterial, DateTimeOffset.UtcNow);
     using var receiptDoc = JsonDocument.Parse(receiptJson);
     Check(CustodyHistoryReceipt.Verify(receiptDoc.RootElement, custodyDoc.RootElement, extended.RootElement, custodyMaterial) &&

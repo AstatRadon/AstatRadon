@@ -8993,8 +8993,8 @@ try {
                             earlier.RootElement, later.RootElement, material, operation.Id, out var message);
                         status.Text = (consistent ? "История согласована. " : "Проверка не пройдена. ") + message;
                         if (!consistent) return;
-                        var receipt = AstatRadon.Core.Diagnostics.CustodyHistoryReceipt.Create(
-                            earlier.RootElement, later.RootElement, material, DateTimeOffset.UtcNow);
+                        var receipt = AstatRadon.Core.Diagnostics.CustodyHistoryReceipt.CreateForOperation(
+                            earlier.RootElement, later.RootElement, material, operation.Id, DateTimeOffset.UtcNow);
                         var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение истории хранения",
                             Content = new TextBlock { Text = message + "\nСохраните квитанцию вместе с обоими исходными экспортами.", TextWrapping = TextWrapping.Wrap },
                             PrimaryButtonText = "Сохранить JSON", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
@@ -9014,8 +9014,8 @@ try {
                         {
                             using var saved = await PickChain("Выберите квитанцию JSON.");
                             if (saved is null) return;
-                            bool valid = AstatRadon.Core.Diagnostics.CustodyHistoryReceipt.Verify(
-                                saved.RootElement, earlier.RootElement, later.RootElement, material);
+                            bool valid = AstatRadon.Core.Diagnostics.CustodyHistoryReceipt.VerifyForOperation(
+                                saved.RootElement, earlier.RootElement, later.RootElement, material, operation.Id);
                             status.Text = valid ? "Квитанция соответствует выбранным экспортам." : "Квитанция не соответствует экспортам.";
                         }
                     }

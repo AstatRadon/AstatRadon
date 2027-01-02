@@ -29,6 +29,29 @@ public static class CustodyHistoryReceipt
         }, new JsonSerializerOptions { WriteIndented = true });
     }
 
+    public static string CreateForOperation(JsonElement earlier, JsonElement later, Guid material, Guid operation, DateTimeOffset checkedAt)
+    {
+        if (!CustodyExportVerifier.CompareForOperation(earlier, later, material, operation, out _))
+            throw new ArgumentException("Экспорты не относятся к выбранной операции.");
+        var receipt = JsonNode.Parse(Create(earlier, later, material, checkedAt))!;
+        receipt["format"] = "astatradon-custody-history-comparison-v2";
+        receipt["operationId"] = operation;
+        return receipt.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    public static bool VerifyForOperation(JsonElement receipt, JsonElement earlier, JsonElement later, Guid material, Guid operation)
+    {
+        try
+        {
+            if (!UniqueJsonFields.AreUnique(receipt) ||
+                !receipt.GetProperty("checkedAtUtc").TryGetDateTimeOffset(out var time) || time.Offset != TimeSpan.Zero)
+                return false;
+            return JsonNode.DeepEquals(JsonNode.Parse(receipt.GetRawText()),
+                JsonNode.Parse(CreateForOperation(earlier, later, material, operation, time)));
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException or JsonException)
+        { return false; }
+    }
     public static bool Verify(JsonElement receipt, JsonElement earlier, JsonElement later, Guid material)
     {
         try
