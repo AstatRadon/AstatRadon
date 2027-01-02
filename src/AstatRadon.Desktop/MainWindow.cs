@@ -6998,7 +6998,8 @@ try {
                 var plan = await IncidentResponsePackage.VerifyAsync(stream);
                 var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Пакет проверен",
                     Content = new ScrollViewer { MaxHeight = 450, Content = new TextBlock {
-                        Text = IncidentResponsePlan.Summarize(plan.Incident, plan.Options, plan.Decision) +
+                        Text = IncidentResponsePlan.Summarize(plan.Incident, plan.Options, plan.Decision) + "\n" +
+                            IncidentResponsePlan.DescribeReview(plan) + "\n" + IncidentResponsePlan.DescribeReviewTiming(plan) +
                             "\nЦелостность и соответствие отчёта проверены. Авторство не удостоверено. Текущий план не изменён.",
                         TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
                     PrimaryButtonText = "Экспортировать план", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
