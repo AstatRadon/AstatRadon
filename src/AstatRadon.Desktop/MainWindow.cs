@@ -11422,6 +11422,24 @@ try {
                             }
                             catch (Exception ex) { status.Text = "Экспорт проверки сроков не выполнен: " + Explain(ex); }
                         }));
+
+                        graphPanel.Children.Add(Button("Проверить сохранённый отчёт о сроках…", async () =>
+                        {
+                            try
+                            {
+                                var picker = new FileOpenPicker();
+                                picker.FileTypeFilter.Add(".json");
+                                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                var file = await picker.PickSingleFileAsync();
+                                if (file is null) return;
+                                using var source = await file.OpenStreamForReadAsync();
+                                var json = await BoundedJsonReader.ReadAsync(source, maximumBytes: 4_000_000);
+                                status.Text = WorkflowDeadlineReport.Verify(json, operation.Id, analysisTasks, taskDeadlines, tasksMayBeIncomplete)
+                                    ? "Отчёт совпадает с текущей загруженной выборкой. Происхождение файла не подтверждено."
+                                    : "Отчёт отличается от текущей выборки или имеет неподдерживаемый формат.";
+                            }
+                            catch (Exception ex) { status.Text = "Не удалось проверить отчёт о сроках: " + Explain(ex); }
+                        }));
                         foreach (var conflict in deadlineConflicts.Take(20))
                             graphPanel.Children.Add(new TextBlock
                             {
