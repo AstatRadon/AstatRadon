@@ -4501,6 +4501,15 @@ bool duplicateExifRejected = false;
 try { ExifToolJsonImport.Parse(System.Text.Encoding.UTF8.GetBytes("""[{"ImageWidth":1,"ImageWidth":2}]""")); }
 catch (ArgumentException) { duplicateExifRejected = true; }
 Check(duplicateExifRejected, "ExifTool import rejects duplicate fields");
+var groupedExif = ExifToolJsonImport.Parse(System.Text.Encoding.UTF8.GetBytes(
+    """[{"File:FileType":"JPEG","EXIF:ImageWidth":640,"EXIF:DateTimeOriginal":"2025:01:02 03:04:05"}]"""));
+Check(groupedExif[0].Width == 640 && groupedExif[0].RecordedDate == "2025:01:02 03:04:05",
+    "ExifTool grouped tags preserve selected metadata");
+bool ambiguousExif = false;
+try { ExifToolJsonImport.Parse(System.Text.Encoding.UTF8.GetBytes("""[{"EXIF:ImageWidth":1,"Other:ImageWidth":2}]""")); }
+catch (ArgumentException) { ambiguousExif = true; }
+Check(ambiguousExif, "ExifTool grouped tags reject ambiguous values");
+
 var professionalTools = ProfessionalToolCatalog.Tools;
 Check(professionalTools.Count == 12 &&
       professionalTools.Select(t => t.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 12 &&
