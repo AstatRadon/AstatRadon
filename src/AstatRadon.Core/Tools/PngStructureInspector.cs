@@ -9,6 +9,7 @@ public sealed record PngStructure(int Width, int Height, byte BitDepth, byte Col
     public IReadOnlyList<string> StructureWarnings { get; init; } = [];
     public IReadOnlyList<PngMetadataChunk> MetadataLocations { get; init; } = [];
     public IReadOnlyList<PngTextKeyword> TextKeywords { get; init; } = [];
+    public IReadOnlyList<PngTextValue> TextValues { get; init; } = [];
 }
 public sealed record PngMetadataChunk(string Type, int Offset, int DataLength, bool CrcValid);
 public sealed record PngTextKeyword(string Type, int Offset, string? Keyword, bool Valid);
@@ -35,6 +36,8 @@ public static class PngStructureInspector
         var metadata = new HashSet<string>(StringComparer.Ordinal);
         var locations = new List<PngMetadataChunk>();
         var keywords = new List<PngTextKeyword>();
+        var values = new List<PngTextValue>();
+        int textBudget = 1024 * 1024;
         while (position < bytes.Length)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -112,6 +115,20 @@ public static class PngStructureInspector
                             (i > 0 && keyword[i] == 32 && keyword[i - 1] == 32)) valid = false;
                 }
                 keywords.Add(new(type, position, valid ? Encoding.Latin1.GetString(payload[..separator]) : null, valid));
+                if (values.Count >= 128 || textBudget <= 0)
+                    warnings.Add("Превышен общий лимит текстовых блоков PNG.");
+                else
+                {
+                    var value = PngTextReader.Read(type, position, payload, cancellationToken);
+                    int valueSize = value.Text is null ? 0 : Encoding.UTF8.GetByteCount(value.Text);
+                    if (valueSize > textBudget)
+                    {
+                        value = new(type, position, null, "Превышен общий лимит текста.");
+                        textBudget = 0;
+                    }
+                    else textBudget -= valueSize;
+                    values.Add(value);
+                }
                 if (!valid) warnings.Add("Некорректный ключ текстового блока PNG.");
             }
             position += size + 12;
@@ -126,6 +143,6 @@ public static class PngStructureInspector
         if (!end) warnings.Add("IEND отсутствует.");
         if (end && position < bytes.Length) warnings.Add("После IEND обнаружены дополнительные данные.");
         return new(width, height, depth, color, count, errors, metadata.Order(StringComparer.Ordinal).ToArray(), end, bytes.Length - position)
-        { StructureWarnings = warnings.Order(StringComparer.Ordinal).ToArray(), MetadataLocations = locations, TextKeywords = keywords };
+        { StructureWarnings = warnings.Order(StringComparer.Ordinal).ToArray(), MetadataLocations = locations, TextKeywords = keywords, TextValues = values };
     }
 }

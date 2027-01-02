@@ -5122,6 +5122,15 @@ public sealed class MainWindow : Window
                             output.Text = report.Format == "PNG"
                                 ? $"SHA-256: {report.Sha256}\nPNG: {report.Width} × {report.Height}\nОшибок CRC: {report.CrcErrors} · глубина {report.BitDepth} · цвет {report.ColorType}\nБлоков: {report.ChunkCount} · IEND: {report.HasEnd} · дополнительных байт: {report.TrailingBytes}\nМетаданные: {string.Join(", ", report.MetadataBlocks)}\n{string.Join("\n", report.MetadataLocations.Select(chunk => $"{chunk.Type} · 0x{chunk.Offset:X} · {chunk.DataLength} B · CRC {chunk.CrcValid}"))}\nПредупреждения: {string.Join("; ", report.Warnings)}"
                                 : $"SHA-256: {report.Sha256}\n{report.Summary}";
+                            if (report.Format == "PNG")
+                            {
+                                foreach (var value in report.TextValues)
+                                {
+                                    var text = value.Text is null ? value.Warning : new string(value.Text.Take(512)
+                                        .Select(c => char.IsControl(c) ? ' ' : c).ToArray());
+                                    output.Text += $"\n{value.Type} · 0x{value.Offset:X}: {text}{(value.Text?.Length > 512 ? "…" : "")}";
+                                }
+                            }
                             latestImageReport = report;
                             shareImageButton.Visibility = Visibility.Visible;
                         }

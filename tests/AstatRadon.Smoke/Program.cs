@@ -1758,6 +1758,17 @@ using (var cancelledPng = new CancellationTokenSource())
     catch (OperationCanceledException) { cancelled = true; }
     Check(cancelled, "Image metadata inspection respects cancellation");
 }
+{
+    var plain = PngTextReader.Read("tEXt", 4, new byte[] { 75, 0, 65, 66 });
+    Check(plain.Text == "AB" && plain.Warning is null, "PNG Latin1 text");
+    using var compressed = new MemoryStream();
+    using (var z = new System.IO.Compression.ZLibStream(compressed, System.IO.Compression.CompressionMode.Compress, true))
+        z.Write(new byte[PngTextReader.MaximumTextBytes + 1]);
+    var bomb = new byte[] { 75, 0, 0 }.Concat(compressed.ToArray()).ToArray();
+    Check(PngTextReader.Read("zTXt", 0, bomb).Warning is not null, "PNG text decompression is bounded");
+    Check(PngTextReader.Read("iTXt", 0, new byte[] { 75, 0, 0, 0, 0, 0, 255 }).Warning is not null,
+        "PNG rejects invalid UTF8");
+}
 var pngStructure = PngStructureInspector.Inspect(pngFixture);
 Check(pngStructure.Width == 1 && pngStructure.Height == 1 && pngStructure.HasEnd, "PNG structure reads dimensions and end marker");
 Check(pngStructure.StructureWarnings.Count == 0, "Valid PNG has no structural warnings");

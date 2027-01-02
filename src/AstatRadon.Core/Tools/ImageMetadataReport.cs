@@ -13,6 +13,7 @@ public sealed record ImageMetadataReport(int SchemaVersion, string Format, long 
     public bool? HasEnd { get; init; }
     public int? TrailingBytes { get; init; }
     public PngTextKeyword[] TextKeywords { get; init; } = [];
+    public PngTextValue[] TextValues { get; init; } = [];
     public PngMetadataChunk[] MetadataLocations { get; init; } = [];
 
     public ExifTimestamp[] ExifTimestamps { get; init; } = [];
@@ -26,7 +27,14 @@ public sealed record ImageMetadataReport(int SchemaVersion, string Format, long 
         cancellationToken.ThrowIfCancellationRequested();
         if (bytes.Length == 0 || bytes.Length > MaximumBytes)
             throw new InvalidDataException("Image exceeds the supported size.");
-        var hash = Convert.ToHexString(SHA256.HashData(bytes));
+        using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        for (int offset = 0; offset < bytes.Length; offset += 65536)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            digest.AppendData(bytes, offset, Math.Min(65536, bytes.Length - offset));
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        var hash = Convert.ToHexString(digest.GetHashAndReset());
         if (bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
         {
             var png = PngStructureInspector.Inspect(bytes, cancellationToken);
