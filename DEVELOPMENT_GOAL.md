@@ -7039,3 +7039,7 @@ Quality checks и Portable x64 прошли. Архив E:\AstatRadon-Portable-c
 ## Operation Workflow — косвенные конфликты сроков
 
 Проверка сроков проходит по цепочке незавершённых предпосылок. Циклы и повторные ссылки обрабатываются без повторного обхода. Добавлен тест косвенной зависимости.
+
+## Portable 0.5.0 — f274cf7
+
+Quality checks и Portable x64 прошли. Архив E:\AstatRadon-Portable-f274cf7\AstatRadon-0.5.0-win-x64.zip проверен по SHA-256 B1C05E2E2D43749619569562E995ECB41E695C106133F893986DBD2EFC7D3488. Desktop executable присутствует.
