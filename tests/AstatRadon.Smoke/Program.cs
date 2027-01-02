@@ -5682,7 +5682,8 @@ try
     throw new InvalidOperationException("Unexpected backup fields accepted.");
 }
 catch (InvalidDataException) { }
-using (var receipt = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new { materialId = vaultMaterial, sha256 = vaultDigest, bytes = vaultFixture.Length })))
+var vaultOperation = Guid.NewGuid();
+using (var receipt = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new { operationId = vaultOperation, materialId = vaultMaterial, sha256 = vaultDigest, bytes = vaultFixture.Length, encryptedAtRest = true, encryptionKeyId = "legacy-v1" })))
 {
     using var malformedReceipt = System.Text.Json.JsonDocument.Parse("""{"materialId":"00000000-0000-0000-0000-000000000001","sha256":"abc","bytes":"invalid"}""");
     Check(VaultRestoreReceipt.MatchesListedDigest(vaultDigest.ToLowerInvariant(), vaultDigest) &&
@@ -5690,12 +5691,13 @@ using (var receipt = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSe
           !VaultRestoreReceipt.MatchesListedDigest(new string('0', 64), vaultDigest) &&
           !VaultRestoreReceipt.MatchesListedDigest("invalid", vaultDigest),
           "Vault restoration compares backup digest with the material listing");
-    Check(!VaultRestoreReceipt.Matches(malformedReceipt.RootElement, vaultMaterial, null!, vaultFixture.Length) &&
-          !VaultRestoreReceipt.Matches(malformedReceipt.RootElement, vaultMaterial, vaultDigest, vaultFixture.Length),
+    Check(!VaultRestoreReceipt.Matches(malformedReceipt.RootElement, vaultOperation, vaultMaterial, null!, vaultFixture.Length) &&
+          !VaultRestoreReceipt.Matches(malformedReceipt.RootElement, vaultOperation, vaultMaterial, vaultDigest, vaultFixture.Length),
         "Vault restore rejects malformed receipt values");
-    Check(AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultMaterial, vaultDigest, vaultFixture.Length), "Vault restore receipt matches content");
-    Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, Guid.NewGuid(), vaultDigest, vaultFixture.Length), "Vault restore rejects wrong material receipt");
-    Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultMaterial, vaultDigest, vaultFixture.Length + 1), "Vault restore rejects wrong size receipt");
+    Check(!VaultRestoreReceipt.Matches(receipt.RootElement, Guid.NewGuid(), vaultMaterial, vaultDigest, vaultFixture.Length), "Vault rejects another operation receipt");
+    Check(AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultOperation, vaultMaterial, vaultDigest, vaultFixture.Length), "Vault restore receipt matches content");
+    Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultOperation, Guid.NewGuid(), vaultDigest, vaultFixture.Length), "Vault restore rejects wrong material receipt");
+    Check(!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(receipt.RootElement, vaultOperation, vaultMaterial, vaultDigest, vaultFixture.Length + 1), "Vault restore rejects wrong size receipt");
 }
 using (var firstAudit = new MemoryStream(vaultBackup))
 using (var duplicateAudit = new MemoryStream(vaultBackup))

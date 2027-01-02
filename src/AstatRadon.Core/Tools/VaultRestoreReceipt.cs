@@ -12,11 +12,17 @@ public static class VaultRestoreReceipt
             (listed.Length == 64 && listed.All(Uri.IsHexDigit) && string.Equals(listed, backup, StringComparison.OrdinalIgnoreCase));
     }
 
-    public static bool Matches(JsonElement response, Guid material, string sha256, int bytes)
+    public static bool Matches(JsonElement response, Guid operation, Guid material, string sha256, int bytes)
     {
         if (string.IsNullOrEmpty(sha256) || bytes is <= 0 or > 1_572_864 || material == Guid.Empty) return false;
-        return response.ValueKind == JsonValueKind.Object &&
+        return operation != Guid.Empty && response.ValueKind == JsonValueKind.Object &&
             AstatRadon.Core.Diagnostics.UniqueJsonFields.AreUnique(response) &&
+            response.TryGetProperty("operationId", out var op) && op.ValueKind == JsonValueKind.String &&
+            op.TryGetGuid(out var operationId) && operationId == operation &&
+            response.TryGetProperty("encryptedAtRest", out var encrypted) && encrypted.ValueKind == JsonValueKind.True &&
+            response.TryGetProperty("encryptionKeyId", out var key) && key.ValueKind == JsonValueKind.String &&
+            key.GetString() is { Length: >= 1 and <= 32 } keyId &&
+            keyId.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-') &&
             response.TryGetProperty("materialId", out var id) && id.ValueKind == JsonValueKind.String &&
             id.TryGetGuid(out var parsed) && parsed == material && material != Guid.Empty &&
             response.TryGetProperty("sha256", out var hash) && hash.ValueKind == JsonValueKind.String &&

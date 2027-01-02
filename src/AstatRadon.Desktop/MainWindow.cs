@@ -9258,7 +9258,7 @@ try {
                                                     if (await approval.ShowAsync() != ContentDialogResult.Primary) return;
                                                     var restoreReceipt = await account.UploadBlackOperationsMaterialFileAsync(operation.Id, materialId,
                                                         opened.FileName, Convert.ToBase64String(content), opened.Sha256);
-                                                    if (!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(restoreReceipt, materialId, opened.Sha256, content.Length))
+                                                    if (!AstatRadon.Core.Tools.VaultRestoreReceipt.Matches(restoreReceipt, operation.Id, materialId, opened.Sha256, content.Length))
                                                     { status.Text = "Сервер ответил, но подтверждение восстановления не совпало. Проверьте вложение перед повторной попыткой."; return; }
                                                     status.Text = "Вложение восстановлено на сервере. SHA-256: " + opened.Sha256;
                                                     return;

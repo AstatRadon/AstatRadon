@@ -3682,7 +3682,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
     }
     await BlackVaultCustody.AppendAsync(connection,transaction,materialId,"file_attached",actor.Value,$"key {keyRing.ActiveKeyId} · SHA-256 {digest} · {plaintext.Length} bytes",DateTimeOffset.UtcNow,ct);
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'material_file_attached',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"{materialId:D} · key {keyRing.ActiveKeyId} · SHA-256 {digest} · {plaintext.Length} bytes");await audit.ExecuteNonQueryAsync(ct);}
-    await transaction.CommitAsync(ct);ctx.Response.Headers.CacheControl="no-store";return Results.Created($"/black-ops/operations/{operationId:D}/materials/{materialId:D}/file",new{materialId,sha256=digest,bytes=plaintext.Length,encryptionKeyId=keyRing.ActiveKeyId,encryptedAtRest=true});
+    await transaction.CommitAsync(ct);ctx.Response.Headers.CacheControl="no-store";return Results.Created($"/black-ops/operations/{operationId:D}/materials/{materialId:D}/file",new{operationId,materialId,sha256=digest,bytes=plaintext.Length,encryptionKeyId=keyRing.ActiveKeyId,encryptedAtRest=true});
 });
 
 app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/file",async(Guid operationId,Guid materialId,HttpContext ctx,CancellationToken ct)=>{
