@@ -4660,7 +4660,11 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
             if (reader.GetGuid(0) != accountId.Value || reader.GetString(1) != requestHash)
                 return Results.Conflict(new { error = "workflow_request_id_conflict" });
             ctx.Response.Headers.CacheControl = "no-store";
-            return Results.Content(reader.GetString(2), "application/json", statusCode: 200);
+            // Older stored receipts predate identifier binding. The lookup already verifies both keys.
+            var storedReceipt = System.Text.Json.Nodes.JsonNode.Parse(reader.GetString(2))!.AsObject();
+            storedReceipt["operationId"] = operationId.ToString("D");
+            storedReceipt["requestId"] = requestId.ToString("D");
+            return Results.Json(storedReceipt);
         }
     }
 
