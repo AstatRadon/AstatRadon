@@ -2445,6 +2445,23 @@ Check(redTeamTabletopSteps.Count == 3 &&
       mainWindowSource.Contains("CreateBlackOperationsTaskAsync(operation.Id", StringComparison.Ordinal) &&
       mainWindowSource.Contains("реальная телеметрия не проверялась", StringComparison.Ordinal),
     "Red Team Simulator remains a bounded local tabletop with synthetic ATT&CK events and explicit manual-evidence limits");
+var compareHydraDefinition = new HydraScenarioDefinition("Comparison", RedTeamTabletopSimulator.GetScenario());
+var compareHydraBefore = HydraAssessmentPackage.Create(compareHydraDefinition,
+    Enumerable.Repeat(RedTeamTabletopFinding.NotReviewed, compareHydraDefinition.Steps.Count).ToArray());
+var compareHydraAfter = HydraAssessmentPackage.Create(compareHydraDefinition,
+    Enumerable.Repeat(RedTeamTabletopFinding.Observed, compareHydraDefinition.Steps.Count).ToArray());
+Check(HydraAssessmentPackage.Compare(compareHydraBefore, compareHydraAfter).Count == compareHydraDefinition.Steps.Count &&
+    HydraAssessmentPackage.Compare(compareHydraBefore, compareHydraBefore).Count == 0,
+    "HYDRA package comparison reports only changed findings.");
+try
+{
+    var otherPackage = HydraAssessmentPackage.Create(compareHydraDefinition with { Name = "Other" },
+        Enumerable.Repeat(RedTeamTabletopFinding.Observed, compareHydraDefinition.Steps.Count).ToArray());
+    HydraAssessmentPackage.Compare(compareHydraBefore, otherPackage);
+    throw new InvalidOperationException("Different HYDRA scenarios accepted.");
+}
+catch (ArgumentException) {}
+
 var hydraScenario = HydraScenarioPlanner.Assess([
     RedTeamTabletopFinding.Observed,
     RedTeamTabletopFinding.NotObserved,

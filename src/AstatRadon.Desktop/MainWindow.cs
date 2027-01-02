@@ -6435,6 +6435,32 @@ try {
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             { hydraScenarioStatus.Text = "Пакет не прошёл проверку: " + ex.Message; }
         }));
+        hydraReviewActions.Children.Add(Button("Сравнить пакеты HYDRA", async () =>
+        {
+            var picker = new FileOpenPicker();
+            picker.FileTypeFilter.Add(".json");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            try
+            {
+                var first = await picker.PickSingleFileAsync();
+                if (first is null) return;
+                using var firstStream = await first.OpenStreamForReadAsync();
+                var before = await HydraAssessmentPackage.VerifyAsync(firstStream);
+                var second = await picker.PickSingleFileAsync();
+                if (second is null) return;
+                using var secondStream = await second.OpenStreamForReadAsync();
+                var after = await HydraAssessmentPackage.VerifyAsync(secondStream);
+                var changes = HydraAssessmentPackage.CompareVerified(before, after);
+                await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Изменения оценок HYDRA",
+                    Content = new ScrollViewer { MaxHeight = 450, Content = new TextBlock {
+                        Text = changes.Count == 0 ? "Изменений нет." :
+                            string.Join("\n", changes.Select(c => $"{c.TechniqueId} · {c.Before} → {c.After}")),
+                        TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } },
+                    CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            { hydraScenarioStatus.Text = "Не удалось сравнить пакеты: " + ex.Message; }
+        }));
         body.Children.Add(hydraReviewActions);
         void RenderHydraSteps()
         {

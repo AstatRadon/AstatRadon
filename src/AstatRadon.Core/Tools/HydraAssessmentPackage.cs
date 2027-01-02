@@ -52,6 +52,26 @@ public static class HydraAssessmentPackage
         catch (JsonException ex) { throw new ArgumentException("Некорректный JSON пакета.", nameof(json), ex); }
     }
 
+    public static IReadOnlyList<HydraReviewFile.ReviewChange> Compare(string beforeJson, string afterJson)
+    {
+        var before = Verify(beforeJson);
+        var after = Verify(afterJson);
+        return CompareVerified(before, after);
+    }
+
+    public static IReadOnlyList<HydraReviewFile.ReviewChange> CompareVerified(
+        (HydraScenarioDefinition Scenario, IReadOnlyList<RedTeamTabletopFinding> Findings) before,
+        (HydraScenarioDefinition Scenario, IReadOnlyList<RedTeamTabletopFinding> Findings) after)
+    {
+        _ = HydraScenarioPlanner.Assess(before.Scenario, before.Findings);
+        _ = HydraScenarioPlanner.Assess(after.Scenario, after.Findings);
+        if (HydraReviewFile.Fingerprint(before.Scenario) != HydraReviewFile.Fingerprint(after.Scenario))
+            throw new ArgumentException("Пакеты относятся к разным сценариям.");
+        return before.Scenario.Steps.Select((step, index) =>
+            new HydraReviewFile.ReviewChange(step.TechniqueId, before.Findings[index], after.Findings[index]))
+            .Where(change => change.Before != change.After).ToArray();
+    }
+
     public static async Task<(HydraScenarioDefinition Scenario, IReadOnlyList<RedTeamTabletopFinding> Findings)> VerifyAsync(
         Stream stream, CancellationToken cancellation = default)
     {
