@@ -912,6 +912,8 @@ internal static class ServerChecks
             !statusRoute.Contains("status='approved' AND invalidated_at IS NULL", StringComparison.Ordinal))
             throw new InvalidOperationException("Activation must consume approval before changing status in the same transaction.");
         Console.WriteLine("PASS BLACK OPS activation consumes approval");
+        if (!programSource.Contains("body.Length>3000||AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(body)", StringComparison.Ordinal))
+            throw new InvalidOperationException("Material comments must reject hidden controls.");
         if (File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Server", "Security", "BlackOperationsPermissions.cs")).Contains("HasStreamAccessAsync(", StringComparison.Ordinal))
             throw new InvalidOperationException("Stream authorization must bind session and operation membership.");
         if (!programSource.Contains("ORDER BY a.requested_at DESC,a.id DESC LIMIT $3 OFFSET $4", StringComparison.Ordinal))

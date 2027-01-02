@@ -3489,7 +3489,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
 
 app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/comments",async(Guid operationId,Guid materialId,HttpContext ctx,BlackOperationsMaterialCommentRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,"SubmitMaterials",ct))return Results.StatusCode(403);
-    var body=request.Body?.Trim();if(string.IsNullOrWhiteSpace(body)||body.Length>3000)return Results.BadRequest(new{error="Comment must contain 1 to 3000 characters."});
+    var body=request.Body?.Trim();if(string.IsNullOrWhiteSpace(body)||body.Length>3000||AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(body))return Results.BadRequest(new{error="Comment must contain 1 to 3000 characters without hidden controls."});
     var commentId=Guid.NewGuid();await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
     await using(var lockOperation=new NpgsqlCommand("SELECT id FROM astatradon.black_ops_operations WHERE id=$1 FOR UPDATE",connection,transaction)){Add(lockOperation,operationId);if(await lockOperation.ExecuteScalarAsync(ct) is not Guid)return Results.NotFound();}
     await using(var insert=new NpgsqlCommand("""
