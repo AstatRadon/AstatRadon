@@ -6770,6 +6770,7 @@ try {
             : null;
         var reviewOutcome = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Результат повторной проверки", ItemsSource = new[] { "Не записан", "Подтверждено", "Пересмотреть", "Передать на рассмотрение" }, SelectedIndex = 0 };
         var reviewNotes = ResponseField("Пояснение повторной проверки");
+        var reviewStatus = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
         ResponseReview? recordedReview = null;
         IncidentResponseDocument CurrentPlan() => new(1, incidentName.Text,
             responseOptions.Count == 0 ? new[] { CurrentResponseOption() } : responseOptions.ToArray(), CurrentDecision(), recordedReview);
@@ -6779,6 +6780,7 @@ try {
             if (recordedReview is null) return;
             recordedReview = null;
             recordedReviewText.Text = "Результат изменён. Запишите повторную проверку заново.";
+            reviewStatus.Text = "Результат изменён. Запишите повторную проверку заново.";
         }
         reviewOutcome.SelectionChanged += (_, _) => InvalidateEditedReview();
         reviewNotes.TextChanged += (_, _) => InvalidateEditedReview();
@@ -6861,13 +6863,17 @@ try {
         responseDisruption.SelectionChanged += (_, _) => ClearRecordedReview();
         foreach (var field in new[] { incidentName, responseAsset, responseBasis, responseAction, responseImpact, responseRollback, responseOwner, responseEvidence })
             field.TextChanged += (_, _) => ClearRecordedReview();
-        var reviewStatus = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
         void UpdateReviewStatus()
         {
             try
             {
                 var decision = CurrentDecision();
                 var now = DateTimeOffset.UtcNow;
+                if (recordedReview is not null)
+                {
+                    reviewStatus.Text = "Повторная проверка · " + IncidentResponsePlan.DescribeReviewState(CurrentPlan(), now);
+                    return;
+                }
                 var remaining = IncidentResponsePlan.TimeUntilReview(decision, now);
                 reviewStatus.Text = "Повторная проверка · " + IncidentResponsePlan.ReviewStatus(decision, now) +
                     (remaining is { } span ? $" · {Math.Ceiling(Math.Abs(span.TotalMinutes)):N0} мин. {(span > TimeSpan.Zero ? "до срока" : "после срока")}" : "");
@@ -6893,6 +6899,7 @@ try {
                 recordedReview = candidate;
                 recordedReviewText.Text = description;
                 recordedReviewText.Text += " · " + IncidentResponsePlan.DescribeReviewTiming(plan);
+                UpdateReviewStatus();
             }
             catch (ArgumentException ex) { status.Text = ex.Message; }
         }));

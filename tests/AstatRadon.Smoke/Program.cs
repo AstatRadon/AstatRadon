@@ -2795,6 +2795,20 @@ Check(IncidentResponsePlan.DescribeReviewTiming(timingPlan) == "Результа
       IncidentResponsePlan.DescribeReviewTiming(timingPlan with { Review = new(reviewClock, "confirmed", "Reviewed") }) == "В назначенный срок" &&
       IncidentResponsePlan.DescribeReviewTiming(timingPlan with { Review = new(reviewClock.AddMinutes(1), "confirmed", "Reviewed") }) == "После назначенного срока",
     "NEMESIS reports recorded review timing against the scheduled deadline");
+Check(IncidentResponsePlan.DescribeReviewState(timingPlan, reviewClock) == "Срок наступил" &&
+      IncidentResponsePlan.DescribeReviewState(timingPlan with { Review = new(reviewClock, "confirmed", "Reviewed") }, reviewClock)
+          == "Проверка завершена · подтверждено" &&
+      IncidentResponsePlan.DescribeReviewState(timingPlan with { Review = new(reviewClock, "reconsider", "Reviewed") }, reviewClock)
+          == "Проверка завершена · пересмотреть" &&
+      IncidentResponsePlan.DescribeReviewState(timingPlan with { Review = new(reviewClock, "escalate", "Reviewed") }, reviewClock)
+          == "Проверка завершена · передано на рассмотрение",
+      "NEMESIS distinguishes pending reviews from recorded outcomes");
+try
+{
+    IncidentResponsePlan.DescribeReviewState(timingPlan with { Review = new(reviewClock.AddMinutes(1), "confirmed", "Reviewed") }, reviewClock);
+    throw new InvalidOperationException("Future review accepted.");
+}
+catch (ArgumentException) { }
 var timedDecision = decision with { ReviewAtUtc = DateTimeOffset.Parse("2026-12-25T14:00:00+02:00") };
 Check(IncidentResponsePlan.Import(IncidentResponsePlan.Export(new(1, "Fixture incident", decidedOptions, timedDecision))).Decision == timedDecision &&
     IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, timedDecision).Contains("2026-12-25T12:00:00"), "NEMESIS preserves review time and displays UTC");
@@ -4921,8 +4935,8 @@ Check(largeComparison.UsedSingleRangeFallback && largeComparison.Changes.Count =
     catch (ArgumentException) { rejected = true; }
     Check(rejected, "Timeline CSV rejects unsafe labels");
 }
-var timelineCsv = ReportTimelineCsv.Export([new(t, "TASK", "id", "=SUM(\"x\")")]);
-    Check(timelineCsv.Contains("\"'=SUM(\"\"x\"\")\"") && timelineCsv.StartsWith("time_utc,kind,id,label\n"),
+var reportTimelineCsv = ReportTimelineCsv.Export([new(t, "TASK", "id", "=SUM(\"x\")")]);
+    Check(reportTimelineCsv.Contains("\"'=SUM(\"\"x\"\")\"") && reportTimelineCsv.StartsWith("time_utc,kind,id,label\n"),
         "Report timeline CSV escapes spreadsheet formulas and quotes");
 
     var original = new ReportTimelineEntry(t, "TASK", "a", "first");

@@ -100,6 +100,21 @@ public static class IncidentResponsePlan
         var remaining = review.ToUniversalTime() - now.ToUniversalTime();
         return remaining <= TimeSpan.Zero ? "Срок наступил" : "Ожидается";
     }
+    /// <summary>Shows whether a human review remains pending or has a recorded outcome.</summary>
+    public static string DescribeReviewState(IncidentResponseDocument document, DateTimeOffset now)
+    {
+        ValidateDocument(document);
+        if (document.Review is not { } review) return ReviewStatus(document.Decision, now);
+        if (review.ReviewedAtUtc > now)
+            throw new ArgumentException("Дата записанной проверки находится в будущем.", nameof(document));
+        return review.Outcome switch
+        {
+            "confirmed" => "Проверка завершена · подтверждено",
+            "reconsider" => "Проверка завершена · пересмотреть",
+            _ => "Проверка завершена · передано на рассмотрение"
+        };
+    }
+
     /// <summary>Returns the signed time until a manually scheduled review, using the supplied clock.</summary>
     public static TimeSpan? TimeUntilReview(ResponseDecision? decision, DateTimeOffset now)
     {
