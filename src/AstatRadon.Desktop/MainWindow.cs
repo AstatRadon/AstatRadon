@@ -3676,7 +3676,7 @@ public sealed class MainWindow : Window
                 {
                     RequestedTheme = ElementTheme.Dark, XamlRoot = Content.XamlRoot,
                     Title = "Сравнение результатов", CloseButtonText = "Закрыть",
-                    Content = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 450,
+                    Content = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 450,
                         Text = $"{comparison.OperationId}\n" +
                             (comparison.SameResult ? "Результаты совпадают." : $"Первое различие в позиции {comparison.FirstDifferentCharacter}.") +
                             $"\nСимволов: {comparison.EarlierCharacters} → {comparison.LaterCharacters}\n" +
