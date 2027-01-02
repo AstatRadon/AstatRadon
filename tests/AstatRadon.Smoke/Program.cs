@@ -2615,6 +2615,15 @@ foreach (var field in new[] { "reviewAtUtc", "reviewedAtUtc" })
     catch (ArgumentException) { rejected = true; }
     Check(rejected, "NEMESIS rejects unzoned imported " + field);
 }
+var reviewChanges = IncidentResponseComparison.Compare(datedPlan, datedPlan with
+{
+    Review = datedPlan.Review! with { ReviewedAtUtc = datedPlan.Review!.ReviewedAtUtc.AddMinutes(1),
+        Outcome = "reconsider", Notes = "Additional evidence" }
+});
+Check(reviewChanges.Any(c => c.Field == "Время повторной проверки") &&
+      reviewChanges.Any(c => c.Field == "Результат повторной проверки") &&
+      reviewChanges.Any(c => c.Field == "Пояснение повторной проверки"),
+    "NEMESIS comparison separates review changes");
 var responseChanges = IncidentResponseComparison.Compare(responseDocument,
     responseDocument with { Options = [responseOption with { Urgency = 3 }] });
 Check(responseChanges.Count == 1 && responseChanges[0].After == "3", "NEMESIS compares changed option fields");

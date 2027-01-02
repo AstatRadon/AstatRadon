@@ -84,8 +84,10 @@ public static class IncidentResponseComparison
         Add("Выбранный вариант", before.Decision?.OptionIndex.ToString(), after.Decision?.OptionIndex.ToString());
         Add("Основание решения", before.Decision?.Rationale, after.Decision?.Rationale);
         Add("Срок проверки", before.Decision?.ReviewAtUtc?.ToUniversalTime().ToString("O"), after.Decision?.ReviewAtUtc?.ToUniversalTime().ToString("O"));
-        Add("Повторная проверка", before.Review is null ? null : IncidentResponsePlan.DescribeReview(before),
-            after.Review is null ? null : IncidentResponsePlan.DescribeReview(after));
+        Add("Время повторной проверки", before.Review?.ReviewedAtUtc.ToUniversalTime().ToString("O"),
+            after.Review?.ReviewedAtUtc.ToUniversalTime().ToString("O"));
+        Add("Результат повторной проверки", before.Review?.Outcome, after.Review?.Outcome);
+        Add("Пояснение повторной проверки", before.Review?.Notes, after.Review?.Notes);
         Add("Срок повторной проверки", IncidentResponsePlan.DescribeReviewTiming(before), IncidentResponsePlan.DescribeReviewTiming(after));
         return changes.AsReadOnly();
     }
