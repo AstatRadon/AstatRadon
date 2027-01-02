@@ -9216,7 +9216,7 @@ try {
                                         var transfers = await account.GetBlackOperationsMaterialTransferCursorAsync(operation.Id, materialId, transferCursor);
                                         if (offset == 0 && transfers.Count == 0)
                                             panel.Children.Add(new TextBlock { Text = "Нет передач в доступные вам операции.", TextWrapping = TextWrapping.Wrap });
-                                        if (!AstatRadon.Core.Diagnostics.ReportTransferPage.TryAccept(transferIds, transfers))
+                                        if (!AstatRadon.Core.Diagnostics.ReportTransferPage.TryAcceptReviewPage(transferIds, transfers))
                                         {
                                             more.Visibility = Visibility.Collapsed;
                                             throw new InvalidDataException("История передач изменилась. Откройте её повторно.");

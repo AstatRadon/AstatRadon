@@ -5231,6 +5231,18 @@ using (var transferPage = JsonDocument.Parse("""[{"destinationMaterial":"1111111
           ReportTransferPage.TryAccept(seen, [rows[1]]) && seen.Count == 2,
           "Transfer report rejects overlapping pages without partially accepting them");
 }
+using (var reviewPage = JsonDocument.Parse("""[{"destinationOperation":"11111111-1111-4111-8111-111111111111","destinationMaterial":"22222222-2222-4222-8222-222222222222","reason":"Valid reason","createdAt":"2026-01-01T00:00:00Z","reviewStatus":"pending","reviewReason":null,"reviewedAt":null}]"""))
+{
+    var rows = reviewPage.RootElement.EnumerateArray().ToArray();
+    var seen = new HashSet<Guid>();
+    Check(ReportTransferPage.TryAcceptReviewPage(seen, rows) && !ReportTransferPage.TryAcceptReviewPage(seen, rows),
+        "Transfer review validates pending state and rejects duplicates");
+    var altered = JsonNode.Parse(rows[0].GetRawText())!;
+    altered["reviewStatus"] = "accepted";
+    using var invalid = JsonDocument.Parse(altered.ToJsonString());
+    Check(!ReportTransferPage.TryAcceptReviewPage(new HashSet<Guid>(), [invalid.RootElement]),
+        "Transfer review rejects decisions without review evidence");
+}
 using (var custodyBinding = JsonDocument.Parse("""[{"materialId":"11111111-1111-4111-8111-111111111111","verified":true,"events":[]},{"materialId":"11111111-1111-4111-8111-111111111111","verified":true,"events":[],"events":[]}]"""))
 {
     var rows = custodyBinding.RootElement.EnumerateArray().ToArray();
