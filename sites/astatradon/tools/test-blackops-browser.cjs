@@ -57,11 +57,16 @@ function assert(value, message) { if (!value) throw Error(message); }
           const cards=[...section.querySelectorAll('.bo-module')];
           const bounds=grid?.getBoundingClientRect();
           const sectionBounds=section.getBoundingClientRect();
+          const rects=cards.map(card=>card.getBoundingClientRect());
+          const overlapping=rects.reduce((count,a,i)=>count+rects.slice(i+1).filter(b=>
+            Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 &&
+            Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1).length,0);
+          const outside=rects.filter(r=>r.left<bounds.left-1 || r.right>bounds.right+1).length;
           const cardWidths=cards.map(card=>card.getBoundingClientRect().width);
           const overflowingCards=cards.filter(card=>card.scrollWidth>card.clientWidth+1).length;
           const headerPadding=cards.map(card=>parseFloat(getComputedStyle(card.querySelector('header')).paddingInlineStart));
           const animation=getComputedStyle(document.querySelector('.bo-network path')).animationName;
-          return {overflowingCards,cardCount:cards.length,minCardWidth:Math.min(...cardWidths),maxHeaderPadding:Math.max(...headerPadding),
+          return {overlapping,outside,overflowingCards,cardCount:cards.length,minCardWidth:Math.min(...cardWidths),maxHeaderPadding:Math.max(...headerPadding),
             gridWidth:bounds?.width,sectionWidth:sectionBounds.width,width:document.documentElement.scrollWidth, viewport:innerWidth, main:main?.id, skip:skip?.getAttribute('href'), animation, headings:document.querySelectorAll('h1').length};
         })()`,returnByValue:true});
         result=response.result.value; if(result) break; await delay(100);
@@ -70,6 +75,7 @@ function assert(value, message) { if (!value) throw Error(message); }
       assert(result.main==='main' && result.skip==='#main' && result.headings===1, 'Landmark failure');
       assert(result.cardCount===25 && result.gridWidth>result.sectionWidth*0.8, 'Module grid is too narrow: ' + JSON.stringify(result));
       assert(result.minCardWidth>=Math.min(250,width*0.8), 'Module cards are compressed: ' + JSON.stringify(result));
+      assert(result.overlapping===0 && result.outside===0, 'Module cards overlap or escape grid: ' + JSON.stringify(result));
       assert(result.overflowingCards===0, 'Module content overflows cards: ' + JSON.stringify(result));
       assert(result.maxHeaderPadding===0, 'Global header padding compresses card content: ' + JSON.stringify(result));
       assert(result.animation==='none' , 'Reduced motion ignored');
