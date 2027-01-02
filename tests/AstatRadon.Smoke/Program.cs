@@ -5952,6 +5952,12 @@ try { ForensicTimelineImport.ParseWindowsEvents(Encoding.UTF8.GetBytes("<!DOCTYP
 catch (ArgumentException) { xmlDtdRejected = true; }
 Check(xmlDtdRejected, "Windows event XML rejects DTDs");
 var csvEvents = new[] { new ImportedTimelineEvent(DateTimeOffset.UnixEpoch, "Event", "line 1, \"quoted\"\nline 2", DateTimeOffset.UnixEpoch) };
+var manualEvent = ForensicTimelineImport.CreateManual(DateTimeOffset.UnixEpoch, " Event ", "source");
+Check(manualEvent.Summary == "Event" && manualEvent.Details == "source", "Manual timeline normalizes title");
+try { ForensicTimelineImport.CreateManual(DateTimeOffset.UnixEpoch, "Bad\nTitle", ""); throw new Exception("Unsafe title accepted"); }
+catch (ArgumentException) { }
+try { ForensicTimelineImport.CreateManual(DateTimeOffset.UnixEpoch, "Event", new string('x', 4001)); throw new Exception("Long details accepted"); }
+catch (ArgumentException) { }
 var csvRoundTrip = ForensicTimelineImport.ParseCsv(Encoding.UTF8.GetBytes(ForensicTimelineImport.ExportCsv(csvEvents)));
 Check(csvRoundTrip.SequenceEqual(csvEvents), "Forensic CSV round trip preserves quoted multiline details and UTC timestamps");
 bool badCsvRejected = false;

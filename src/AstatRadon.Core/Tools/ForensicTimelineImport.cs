@@ -10,6 +10,16 @@ public static class ForensicTimelineImport
     public const int MaximumBytes = 1_048_576;
     public const int MaximumEvents = 500;
 
+    public static ImportedTimelineEvent CreateManual(DateTimeOffset time, string? summary, string? details)
+    {
+        if (time == default || summary is null || summary.Any(char.IsControl) ||
+            AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(summary) ||
+            summary.Trim().Length is < 1 or > 160 || (details?.Length ?? 0) > 4000 ||
+            details is not null && AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(details))
+            throw new ArgumentException("Проверьте дату, название (1–160 символов) и описание (до 4000 символов).");
+        return new(time, summary.Trim(), details ?? "");
+    }
+
     public static IReadOnlyList<ImportedTimelineEvent> NewEvents(
         IEnumerable<ImportedTimelineEvent> incoming, IEnumerable<ImportedTimelineEvent> existing)
     {

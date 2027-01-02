@@ -1486,7 +1486,10 @@ public sealed class MainWindow : Window
             var summary = await Prompt("Название события");
             if (string.IsNullOrWhiteSpace(summary)) return;
             var details = await Prompt("Описание или ссылка на источник (необязательно)");
-            await store.SaveNoteAsync(new Note(Guid.NewGuid().ToString("N"), $"Timeline · {eventTime:O} · {summary.Trim()}", details ?? "", false, false, DateTimeOffset.UtcNow));
+            ImportedTimelineEvent item;
+            try { item = ForensicTimelineImport.CreateManual(eventTime, summary, details); }
+            catch (ArgumentException ex) { status.Text = ex.Message; return; }
+            await store.SaveNoteAsync(new Note(Guid.NewGuid().ToString("N"), $"Timeline · {item.EventTime:O} · {item.Summary}", item.Details, false, false, DateTimeOffset.UtcNow));
             await BuildLocalTimelineAsync(store);
             status.Text = "Событие сохранено локально с введённой временной меткой.";
         }));
