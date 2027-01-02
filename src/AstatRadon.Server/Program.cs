@@ -5504,7 +5504,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/approvals", async (Guid ope
 
 app.MapPost("/black-ops/operations/{operationId:guid}/approvals", async (Guid operationId,HttpContext ctx,BlackOperationsApprovalRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503); var auth=ctx.Request.Headers.Authorization.ToString(); if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
-    var reason=request.Reason?.Trim(); if(reason is null||reason.Length is <8 or >1000)return Results.BadRequest(new{error="invalid_approval_reason"});
+    var reason=request.Reason?.Trim(); if(!AstatRadon.Core.Models.BlackOperationsDraftValidation.IsValidApprovalReason(reason))return Results.BadRequest(new{error="invalid_approval_reason"});
     Guid? actorId=null; await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid id)actorId=id;}
     if(actorId is null)return Results.Unauthorized(); if(!await BlackOperationsPermissions.HasAsync(db, ctx,actorId.Value,"ManageApprovals",ct))return Results.StatusCode(403);
     var approvalId=Guid.NewGuid(); await using var connection=await db.OpenConnectionAsync(ct); await using var transaction=await connection.BeginTransactionAsync(ct);
@@ -5522,7 +5522,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/approvals", async (Guid op
 
 app.MapPost("/black-ops/operations/{operationId:guid}/approvals/{approvalId:guid}/decision",async(Guid operationId,Guid approvalId,HttpContext ctx,BlackOperationsApprovalDecisionRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);var auth=ctx.Request.Headers.Authorization.ToString();if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
-    var decision=request.Decision?.Trim().ToLowerInvariant();var reason=request.Reason?.Trim();if(decision is not("approved" or "rejected")||reason is null||reason.Length is <8 or >1000)return Results.BadRequest(new{error="invalid_approval_decision"});
+    var decision=request.Decision?.Trim().ToLowerInvariant();var reason=request.Reason?.Trim();if(decision is not("approved" or "rejected")||!AstatRadon.Core.Models.BlackOperationsDraftValidation.IsValidApprovalReason(reason))return Results.BadRequest(new{error="invalid_approval_decision"});
     Guid? actorId=null;await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid id)actorId=id;}
     if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db, ctx,actorId.Value,"ManageApprovals",ct))return Results.StatusCode(403);
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);Guid requester;
@@ -5554,7 +5554,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
         return Results.Unauthorized();
     var nextStatus = request.Status?.Trim().ToLowerInvariant();
     var reason = request.Reason?.Trim();
-    if (nextStatus is not ("active" or "paused" or "closed") || reason is null || reason.Length is < 8 or > 500)
+    if (nextStatus is not ("active" or "paused" or "closed") || !AstatRadon.Core.Models.BlackOperationsDraftValidation.IsValidReason(reason))
         return Results.BadRequest(new { error = "invalid_black_ops_status_change" });
     Guid? accountId = null;
     await using (var actor = db.CreateCommand("""

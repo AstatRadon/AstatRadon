@@ -2917,6 +2917,9 @@ Check(BlackOperationsDraftValidation.IsValid("Incident", "Review incident", "Own
       !BlackOperationsDraftValidation.IsValid("Incident\u202E", "Review incident", "Owned lab scope", "Written approval", 1) &&
       !BlackOperationsDraftValidation.IsValid("Incident", "Review incident", "Owned\0lab scope", "Written approval", 1) &&
       !BlackOperationsDraftValidation.IsValidReason("Reason\ncontinued") &&
+      BlackOperationsDraftValidation.IsValidApprovalReason(new string('a', 1000)) &&
+      !BlackOperationsDraftValidation.IsValidApprovalReason("Reason\u202Ehidden") &&
+      !BlackOperationsDraftValidation.IsValidApprovalReason("Reason\ncontinued") &&
       BlackOperationsDraftValidation.IsValid("Incident", "Review\nincident", "Owned lab scope", "Written approval", 1),
     "Black operations draft text rejects hidden controls and preserves multiline descriptions");
 Check(BlackOperationsLifecycle.CanTransition("draft", "active") &&

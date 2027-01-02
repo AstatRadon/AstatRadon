@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 
 namespace AstatRadon.Core.Models;
@@ -10,7 +11,8 @@ public static class BlackOperationsDraftValidation
         Valid(title, 3, 160, false) && Valid(objective, 10, 4000, true) &&
         Valid(scope, 10, 4000, true) && Valid(basis, 8, 2000, true) && priority is >= 1 and <= 3;
 
-    public static bool IsValidReason(string? reason) => Valid(reason, 8, 500, false);
+    public static bool IsValidReason([NotNullWhen(true)] string? reason) => Valid(reason, 8, 500, false);
+    public static bool IsValidApprovalReason([NotNullWhen(true)] string? reason) => Valid(reason, 8, 1000, false);
 
     private static bool Valid(string? value, int minimum, int maximum, bool multiline)
     {
