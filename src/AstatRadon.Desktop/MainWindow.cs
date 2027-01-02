@@ -36,7 +36,7 @@ namespace AstatRadon.Desktop;
 
 public sealed class MainWindow : Window
 {
-    private readonly Dictionary<(Guid Operation, Guid Asset), JsonElement> vulnerabilitySnapshots = new();
+    private readonly Dictionary<VulnerabilitySnapshotFile.Scope, JsonElement> vulnerabilitySnapshots = new();
 
     private static class UiTokens
     {
@@ -10322,7 +10322,7 @@ try {
                                     var total = lookup.TryGetProperty("totalResults", out var totalValue) && totalValue.TryGetInt32(out var parsedTotal) ? parsedTotal : rows.Length;
                                     if (!lookup.TryGetProperty("results", out var snapshotRows) || snapshotRows.ValueKind != JsonValueKind.Array)
                                     { status.Text = "Ответ NVD не содержит списка результатов."; return; }
-                                    var snapshotKey = (operation.Id, surfaceAssetId);
+                                    var snapshotKey = VulnerabilitySnapshotFile.CreateScope(operation.Id, surfaceAssetId, cpe);
                                     var changes = vulnerabilitySnapshots.TryGetValue(snapshotKey, out var previousSnapshot)
                                         ? VulnerabilitySnapshotComparison.Compare(previousSnapshot, snapshotRows) : null;
                                     if (vulnerabilitySnapshots.Count >= 100 && !vulnerabilitySnapshots.ContainsKey(snapshotKey))

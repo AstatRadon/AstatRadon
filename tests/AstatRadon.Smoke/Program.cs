@@ -5554,6 +5554,12 @@ using (var custodyDoc = JsonDocument.Parse(JsonSerializer.Serialize(new
 
 var snapshotOperation = Guid.NewGuid();
 var snapshotAsset = Guid.NewGuid();
+var scopeA = VulnerabilitySnapshotFile.CreateScope(snapshotOperation, snapshotAsset, "cpe:test");
+Check(scopeA == VulnerabilitySnapshotFile.CreateScope(snapshotOperation, snapshotAsset, " CPE:TEST ") &&
+      scopeA != VulnerabilitySnapshotFile.CreateScope(snapshotOperation, snapshotAsset, "cpe:other") &&
+      scopeA != VulnerabilitySnapshotFile.CreateScope(snapshotOperation, Guid.NewGuid(), "cpe:test") &&
+      scopeA != VulnerabilitySnapshotFile.CreateScope(Guid.NewGuid(), snapshotAsset, "cpe:test"),
+    "Vulnerability snapshot cache isolates operation, asset and CPE");
 var snapshotJson = JsonSerializer.Serialize(new VulnerabilitySnapshotFile.Snapshot(1, snapshotOperation, snapshotAsset, "cpe:test", DateTimeOffset.UtcNow, JsonSerializer.SerializeToElement(Array.Empty<object>())));
 Check(VulnerabilitySnapshotFile.Read(Encoding.UTF8.GetBytes(snapshotJson), snapshotOperation, snapshotAsset, "cpe:test").Version == 1, "Valid vulnerability snapshot imports");
 var snapshotQuote = (char)34;
