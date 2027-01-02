@@ -8156,8 +8156,7 @@ try {
                         {
                             var page = await ReadSection("tasks", () => account.GetBlackOperationsTaskCursorPageAsync(operation.Id, taskCursor), emptyPage);
                             if (!page.All(WorkflowTaskFields.IsValid)) throw new InvalidDataException("Invalid task analysis fields.");
-                            if (!page.All(WorkflowTaskFields.IsValid)) throw new InvalidDataException("Invalid task analysis fields.");
-                        taskPages.AddPage(page);
+                            taskPages.AddPage(page);
                             if (page.Count > 0) taskCursor = page[^1].GetProperty("id").GetGuid();
                         }
                         if (taskPages.HasDuplicates) unavailableSections.Add("tasks");
@@ -11388,6 +11387,7 @@ try {
                     while (taskPages.MayHaveMore && !taskPages.HasDuplicates && taskPages.Items.Count < 1000)
                     {
                         var page = await account.GetBlackOperationsTaskCursorPageAsync(operation.Id, taskCursor);
+                        if (!page.All(WorkflowTaskFields.IsValid)) throw new InvalidDataException("Invalid task analysis fields.");
                         taskPages.AddPage(page);
                         if (page.Count > 0) taskCursor = page[^1].GetProperty("id").GetGuid();
                     }
