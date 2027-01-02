@@ -6234,6 +6234,14 @@ try
         Check(activity.ActivityMinutes.Count == 120 && activity.OmittedActivityEvents == 1,
             "CERBERUS activity limits distinct minutes and counts omitted observations");
     }
+    using (var cancellationAtEnd = new CancellationTokenSource())
+    using (var cancelledStream = new CancelAtEndStream(Encoding.UTF8.GetBytes("""{"atUtc":"2026-12-25T10:00:00Z","kind":"monitor started","data":{}}"""), cancellationAtEnd))
+    {
+        bool cancelledImport = false;
+        try { await CerberusObservationReport.ReadAsync(cancelledStream, cancellationAtEnd.Token); }
+        catch (OperationCanceledException) { cancelledImport = true; }
+        Check(cancelledImport, "CERBERUS import observes cancellation at end of stream");
+    }
     foreach (var invalidLifecycle in new[] {
         """{"atUtc":"2026-12-25T10:00:00Z","kind":"monitor started","data":{"name":1,"Name":2}}""",
         """{"atUtc":"2026-12-25T10:00:00Z","kind":"monitor started","Kind":"monitor started","data":{}}""",
@@ -6547,4 +6555,14 @@ sealed class HangingReadStream : Stream
     public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
     public override void SetLength(long value) => throw new NotSupportedException();
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+}
+
+sealed class CancelAtEndStream(byte[] data, CancellationTokenSource cancellation) : MemoryStream(data)
+{
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        int count = Read(buffer.Span);
+        if (count == 0) cancellation.Cancel();
+        return ValueTask.FromResult(count);
+    }
 }

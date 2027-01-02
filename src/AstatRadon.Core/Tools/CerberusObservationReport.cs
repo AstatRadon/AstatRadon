@@ -142,6 +142,7 @@ public static class CerberusObservationReport
             if (buffer.Length + n > MaximumBytes) throw new InvalidDataException("Отчёт превышает 16 МиБ.");
             buffer.Write(chunk, 0, n);
         }
+        cancellation.ThrowIfCancellationRequested();
         string content;
         try { content = new UTF8Encoding(false, true).GetString(buffer.GetBuffer(), 0, (int)buffer.Length).TrimStart('\uFEFF'); }
         catch (DecoderFallbackException ex) { throw new InvalidDataException("Отчёт должен быть в UTF-8.", ex); }
@@ -201,6 +202,7 @@ public static class CerberusObservationReport
         }
         if (total == 0 || !counts.ContainsKey("monitor started")) throw new InvalidDataException("Нет начальной записи наблюдения.");
         var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(buffer.GetBuffer().AsSpan(0, (int)buffer.Length)));
+        cancellation.ThrowIfCancellationRequested();
         return new(total, first!.Value, last!.Value, counts, counts.ContainsKey("monitor ended"), digest, timeline)
         {
             ActivityMinutes = minutes.Select(pair => new CerberusActivityMinute(pair.Key, pair.Value)).ToArray(),
