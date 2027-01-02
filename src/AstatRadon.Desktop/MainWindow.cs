@@ -8204,10 +8204,12 @@ try {
                         for (int offset = 0; matrixTruncated && offset < 5000; offset += 200)
                         {
                             var page = await ReadSection("matrix", () => account.GetBlackOperationsMatrixPageAsync(operation.Id, offset), JsonSerializer.SerializeToElement(new { entities = Array.Empty<int>(), links = Array.Empty<int>() }));
-                            var entitiesPage = page.GetProperty("entities");
-                            var linksPage = page.GetProperty("links");
-                            var entityRows = entitiesPage.EnumerateArray().ToArray();
-                            var linkRows = linksPage.EnumerateArray().ToArray();
+                            if (!AstatRadon.Core.Diagnostics.ReportGuidPage.TryReadMatrix(page, out var entityRows, out var linkRows))
+                            {
+                                unavailableSections.Add("matrix");
+                                matrixTruncated = false;
+                                break;
+                            }
                             if (!AstatRadon.Core.Diagnostics.ReportGuidPage.TryAccept(allEntities, entityRows) ||
                                 !AstatRadon.Core.Diagnostics.ReportGuidPage.TryAccept(allLinks, linkRows))
                             {
@@ -8217,7 +8219,7 @@ try {
                             }
                             allEntities.AddRange(entityRows);
                             allLinks.AddRange(linkRows);
-                            matrixTruncated = entitiesPage.GetArrayLength() == 200 || linksPage.GetArrayLength() == 200;
+                            matrixTruncated = entityRows.Length == 200 || linkRows.Length == 200;
                         }
                         var matrix = JsonSerializer.SerializeToElement(new { entities = allEntities, links = allLinks });
                         var surfaceAssets = new List<JsonElement>();

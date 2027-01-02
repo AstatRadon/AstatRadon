@@ -5446,6 +5446,14 @@ using (var reviewPage = JsonDocument.Parse("""[{"title":"Test material","reason"
           !RetentionReviewPage.TryAccept(time, id, [rows[0]]) &&
           !RetentionReviewPage.TryAccept(null, null, [rows[1], rows[2]]), "Retention pages require ordered unique timestamps and IDs");
 }
+using (var matrixPages = JsonDocument.Parse("""[{"entities":[],"links":[]},{"entities":[]},{"entities":[],"links":null},{"entities":[],"links":[],"links":[]}]"""))
+{
+    var pages = matrixPages.RootElement.EnumerateArray().ToArray();
+    Check(ReportGuidPage.TryReadMatrix(pages[0], out var entities, out var links) && entities.Length == 0 && links.Length == 0 &&
+          !ReportGuidPage.TryReadMatrix(pages[1], out _, out _) &&
+          !ReportGuidPage.TryReadMatrix(pages[2], out _, out _) &&
+          !ReportGuidPage.TryReadMatrix(pages[3], out _, out _), "Report matrix rejects malformed page envelopes");
+}
 using (var revisionPage = JsonDocument.Parse("""[{"id":10},{"id":11},{"id":9},{"id":null},{"id":12,"id":13}]"""))
 {
     var rows = revisionPage.RootElement.EnumerateArray().ToArray();

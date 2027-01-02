@@ -4,6 +4,19 @@ namespace AstatRadon.Core.Diagnostics;
 
 public static class ReportGuidPage
 {
+    public static bool TryReadMatrix(JsonElement page, out JsonElement[] entities, out JsonElement[] links)
+    {
+        entities = [];
+        links = [];
+        if (page.ValueKind != JsonValueKind.Object || !UniqueJsonFields.AreUnique(page) ||
+            !page.TryGetProperty("entities", out var entityArray) || entityArray.ValueKind != JsonValueKind.Array ||
+            !page.TryGetProperty("links", out var linkArray) || linkArray.ValueKind != JsonValueKind.Array ||
+            entityArray.GetArrayLength() > 200 || linkArray.GetArrayLength() > 200) return false;
+        entities = entityArray.EnumerateArray().ToArray();
+        links = linkArray.EnumerateArray().ToArray();
+        return true;
+    }
+
     // Reject a whole page before merging if IDs are missing or repeated.
     public static bool TryAccept(IEnumerable<JsonElement> existing, IReadOnlyList<JsonElement> page)
     {
