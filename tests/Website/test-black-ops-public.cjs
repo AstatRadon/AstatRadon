@@ -132,6 +132,14 @@ assert.match(enPage, /Hash checks do not prove completeness or legal validity/i,
 assert.match(ruPage, /при чтении сервер повторно вычисляет хеш содержимого и прекращает выдачу всей истории при несовпадении/i, 'Russian page must describe fail-closed read-time integrity verification');
 assert.match(enPage, /on read, the server recomputes each content hash and stops the entire history response on mismatch/i, 'English page must describe fail-closed read-time integrity verification');
 
+const cssBytes = fs.readFileSync(path.join(root, 'sites/astatradon/src/black-ops/black-ops.css'));
+const cssVersion = 'css-' + require('node:crypto').createHash('sha256').update(cssBytes).digest('hex').slice(0, 12);
+for (const relative of ['index.html', 'en/index.html', 'announcement/index.html', 'en/announcement/index.html']) {
+  const page = read('sites/astatradon/src/black-ops/' + relative);
+  const cssLink = page.match(/href="[^"]*black-ops\.css\?v=([^"]+)"/);
+  assert.equal(cssLink?.[1], cssVersion, 'BLACK OPS stylesheet cache version must match content: ' + relative);
+}
+
 const moduleCss = read('sites/astatradon/src/black-ops/black-ops.css');
 assert.match(moduleCss, /\.bo-modules \.bo-moduleGrid\{[^}]*grid-column:1 \/ -1;[^}]*width:100%;[^}]*grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,280px\),1fr\)\)/,
   'Module catalog must span both section columns and retain a readable minimum card width');
