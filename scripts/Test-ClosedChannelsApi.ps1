@@ -312,8 +312,8 @@ try {
     Write-Output 'PASS revoked membership blocks discovery, history, sends, edits, deletes, reactions, and reports'
 
     $capabilities = "ARRAY['AccessBlackOperations','ViewOperations','ManageOperations','ReadMaterials','SubmitMaterials','ReviewMaterials']::text[]"
-    Invoke-Sql "UPDATE astatradon.sessions SET mfa_verified_at=now() WHERE account IN ('$ownerId','$memberId','$outsiderId')" | Out-Null
     Invoke-Sql "INSERT INTO astatradon.account_mfa(account,enabled_at) VALUES('$ownerId',now()),('$memberId',now()),('$outsiderId',now()) ON CONFLICT(account) DO UPDATE SET enabled_at=now(); INSERT INTO astatradon.black_ops_access(account,granted_by,reason,permissions) VALUES('$ownerId','$ownerId','Integration fixture',$capabilities),('$memberId','$ownerId','Integration fixture',$capabilities),('$outsiderId','$ownerId','Integration fixture',$capabilities)" | Out-Null
+    Invoke-Sql "UPDATE astatradon.sessions SET mfa_verified_at=now() WHERE account IN ('$ownerId','$memberId','$outsiderId')" | Out-Null
     $sourceOp = [Guid]::NewGuid().ToString()
     $destOp = [Guid]::NewGuid().ToString()
     Invoke-Sql "INSERT INTO astatradon.black_ops_operations(id,title,objective,authorized_scope,authorization_basis,created_by) VALUES('$sourceOp','Source fixture','Test source operation','Owned test fixture','Isolated test fixture','$ownerId'),('$destOp','Destination fixture','Test destination operation','Owned test fixture','Isolated test fixture','$ownerId'); INSERT INTO astatradon.black_ops_operation_members(operation,account,member_role,added_by) VALUES('$sourceOp','$ownerId','lead','$ownerId'),('$sourceOp','$memberId','analyst','$ownerId'),('$destOp','$ownerId','lead','$ownerId')" | Out-Null
