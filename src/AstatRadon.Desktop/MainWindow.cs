@@ -12115,6 +12115,18 @@ try {
                                     status.Text = "Целостность последнего отчёта не подтверждена. Обновите отчёт перед закрытием.";
                                     return;
                                 }
+                                var content = latest.GetProperty("content").GetString() ?? "";
+                                if (!AstatRadon.Core.Diagnostics.ReportStructureReview.HasFinalReportStructure(content))
+                                {
+                                    var missing = AstatRadon.Core.Diagnostics.ReportStructureReview.Inspect(content)
+                                        .Where(section => !section.HasContent || section.Repeated).Select(section => section.Title).ToArray();
+                                    var findings = AstatRadon.Core.Diagnostics.ReportStructureReview.InspectFindingReferences(content);
+                                    status.Text = "Проверьте итоговый отчёт перед закрытием. " +
+                                        (missing.Length > 0 ? "Разделы: " + string.Join(", ", missing) + ". " : "") +
+                                        $"Выводы без ссылки: {findings.WithoutReference}; проверено строк: {findings.Lines}." +
+                                        (findings.Limited ? " Достигнут лимит проверки." : "");
+                                    return;
+                                }
                             }
                             await account.SetBlackOperationsStatusAsync(operation.Id, statusKey, reason.Text.Trim(), operation.UpdatedAt);
                             status.Text = "Статус изменён; действие добавлено в историю операции.";
