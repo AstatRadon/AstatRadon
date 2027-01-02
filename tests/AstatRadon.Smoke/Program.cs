@@ -2094,6 +2094,11 @@ var longCredential = CredentialPolicyAssessment.Assess("correct horse battery");
 var combiningCredential = CredentialPolicyAssessment.Assess("e\u0301");
 var commonCredential = CredentialPolicyAssessment.Assess("password123");
 var repeatedCredential = CredentialPolicyAssessment.Assess("aaaaaa-not-real");
+var policyReport = CredentialPolicyReport.Export(CredentialPolicyAssessment.AssessStoragePolicy(true, false, true, true, true, true), DateTimeOffset.UnixEpoch);
+Check(CredentialPolicyReport.Verify(policyReport, out var verifiedPolicy) && verifiedPolicy is { RateLimitsAuthentication: false } &&
+      !CredentialPolicyReport.Verify(policyReport.Replace("\u0022RateLimitsAuthentication\u0022: false", "\u0022RateLimitsAuthentication\u0022: true"), out _) &&
+      !CredentialPolicyReport.Verify(policyReport.Replace("astatradon-credential-policy-review-v1", "unknown"), out _),
+    "Credential policy review validates derived fields and schema");
 var incompleteCredentialPolicy = CredentialPolicyAssessment.AssessStoragePolicy(false, false, false, false, false, false);
 var completeCredentialPolicy = CredentialPolicyAssessment.AssessStoragePolicy(true, true, true, true, true, true);
 var policyExport = CredentialPolicyReport.Export(incompleteCredentialPolicy, DateTimeOffset.UnixEpoch);
