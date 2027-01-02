@@ -2841,6 +2841,12 @@ var hydraReview = HydraReviewFile.Export(branchedHydra, hydraFindings);
 var changedHydraFindings = hydraFindings.ToArray();
 changedHydraFindings[0] = changedHydraFindings[0] == RedTeamTabletopFinding.Observed
     ? RedTeamTabletopFinding.NotObserved : RedTeamTabletopFinding.Observed;
+var hydraAfter = HydraReviewFile.Export(branchedHydra, changedHydraFindings);
+var hydraReport = HydraReviewFile.ExportComparison(hydraReview, hydraAfter, branchedHydra);
+Check(HydraReviewFile.VerifyComparison(hydraReport, hydraReview, hydraAfter, branchedHydra) &&
+      !HydraReviewFile.VerifyComparison(hydraReport, hydraAfter, hydraReview, branchedHydra) &&
+      !HydraReviewFile.VerifyComparison(hydraReport + "edited", hydraReview, hydraAfter, branchedHydra),
+    "HYDRA comparison binds both reviews and rejects edits");
 var hydraChanges = HydraReviewFile.Compare(hydraReview, HydraReviewFile.Export(branchedHydra, changedHydraFindings), branchedHydra);
 Check(hydraChanges.Count == 1 && hydraChanges[0].TechniqueId == branchedHydra.Steps[0].TechniqueId &&
       HydraReviewFile.Compare(hydraReview, hydraReview, branchedHydra).Count == 0,

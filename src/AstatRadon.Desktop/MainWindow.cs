@@ -6399,7 +6399,20 @@ try {
                 panel.Children.Add(new TextBlock { Text = $"Изменено шагов: {changes.Count}. Обе оценки относятся к текущему сценарию.", TextWrapping = TextWrapping.Wrap });
                 foreach (var change in changes)
                     panel.Children.Add(new TextBlock { Text = $"{change.TechniqueId} · {change.Before} → {change.After}", TextWrapping = TextWrapping.Wrap });
-                await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение оценок HYDRA", Content = new ScrollViewer { Content = panel, MaxHeight = 450 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                var comparisonDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сравнение оценок HYDRA",
+                    Content = new ScrollViewer { Content = panel, MaxHeight = 450 }, PrimaryButtonText = "Экспортировать", CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                if (await comparisonDialog.ShowAsync() == ContentDialogResult.Primary)
+                {
+                    var save = new FileSavePicker { SuggestedFileName = "astat-hydra-comparison" };
+                    save.FileTypeChoices.Add("Markdown", [".md"]);
+                    InitializeWithWindow.Initialize(save, WindowNative.GetWindowHandle(this));
+                    var destination = await save.PickSaveFileAsync();
+                    if (destination is null) return;
+                    await FileIO.WriteTextAsync(destination, HydraReviewFile.ExportComparison(before, after, hydraDefinition));
+                    using var saved = await destination.OpenStreamForReadAsync();
+                    if (!await HydraReviewFile.VerifyComparisonAsync(saved, before, after, hydraDefinition))
+                        throw new IOException("Сохранённое сравнение отличается от исходных оценок.");
+                }
                 hydraScenarioStatus.Text = "Сравнение завершено. Текущие отметки сохранены без изменений.";
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
