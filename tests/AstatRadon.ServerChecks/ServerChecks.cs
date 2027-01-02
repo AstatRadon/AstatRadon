@@ -896,6 +896,13 @@ internal static class ServerChecks
             !removal.Contains("DELETE FROM astatradon.black_ops_operation_task_dependencies", StringComparison.Ordinal) ||
             !removal.Contains("'task_dependency_removed'", StringComparison.Ordinal))
             throw new InvalidOperationException("Dependency removal must be authorized, restricted to open tasks and audited.");
+        var dependencyStart = programSource.IndexOf("/tasks/{taskId:guid}/dependencies", StringComparison.Ordinal);
+        var dependencyEnd = programSource.IndexOf("/tasks/{taskId:guid}/status", dependencyStart, StringComparison.Ordinal);
+        var dependencyRoutes = dependencyStart >= 0 && dependencyEnd > dependencyStart ? programSource[dependencyStart..dependencyEnd] : "";
+        if (!dependencyRoutes.Contains("expected_task_version_required", StringComparison.Ordinal) ||
+            dependencyRoutes.Split("black_ops_task_changed_reload_required").Length < 3 ||
+            dependencyRoutes.Split("UPDATE astatradon.black_ops_operation_tasks SET updated_at").Length < 3)
+            throw new InvalidOperationException("Dependency changes must check and advance task versions.");
         Console.WriteLine("PASS BLACK OPS dependency removal is scoped and audited");
         foreach (var route in new[]
         {

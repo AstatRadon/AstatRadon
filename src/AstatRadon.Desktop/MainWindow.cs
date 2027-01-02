@@ -11519,7 +11519,7 @@ try {
                                         if (reason is null) return;
                                         if (reason.Trim().Length < 8) { status.Text = "Укажите причину не короче 8 символов."; return; }
                                         try {
-                                            await account.RemoveBlackOperationsTaskDependencyAsync(operation.Id, assignTaskId, existingId, reason.Trim());
+                                            await account.RemoveBlackOperationsTaskDependencyAsync(operation.Id, assignTaskId, existingId, reason.Trim(), task.GetProperty("updatedAt").GetDateTimeOffset());
                                             status.Text = "Предпосылка удалена, изменение записано в журнал.";
                                             await LoadOperations();
                                         } catch (Exception ex) { status.Text = "Не удалось удалить предпосылку: " + Explain(ex); }
@@ -11532,7 +11532,7 @@ try {
                                     currentTaskPanel.Children.Add(Button("Добавить предпосылку", async () =>
                                     {
                                         if (dependencySelector.SelectedItem is not ComboBoxItem selectedDependency || selectedDependency.Tag is not Guid prerequisiteId || dependencyReason.Text.Trim().Length < 8) { status.Text = "Выберите задачу-предпосылку и укажите причину не короче 8 символов."; return; }
-                                        try { await account.AddBlackOperationsTaskDependencyAsync(operation.Id, assignTaskId, prerequisiteId, dependencyReason.Text.Trim()); status.Text = "Предпосылка добавлена; задача станет доступна после её завершения."; await LoadOperations(); }
+                                        try { await account.AddBlackOperationsTaskDependencyAsync(operation.Id, assignTaskId, prerequisiteId, dependencyReason.Text.Trim(), task.GetProperty("updatedAt").GetDateTimeOffset()); status.Text = "Предпосылка добавлена; задача станет доступна после её завершения."; await LoadOperations(); }
                                         catch (Exception ex) { status.Text = "Не удалось добавить предпосылку: " + Explain(ex); }
                                     }));
                                 }

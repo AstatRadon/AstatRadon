@@ -1017,20 +1017,20 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
-	public async Task<JsonElement> AddBlackOperationsTaskDependencyAsync(Guid operationId, Guid taskId, Guid dependsOn, string reason,
+	public async Task<JsonElement> AddBlackOperationsTaskDependencyAsync(Guid operationId, Guid taskId, Guid dependsOn, string reason, DateTimeOffset expectedUpdatedAt,
 		CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post,
 			$"black-ops/operations/{operationId:D}/tasks/{taskId:D}/dependencies",
-			JsonContent.Create(new { dependsOn, reason }), ct);
+			JsonContent.Create(new { dependsOn, reason, expectedUpdatedAt }), ct);
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
-    public async Task RemoveBlackOperationsTaskDependencyAsync(Guid operationId, Guid taskId, Guid dependsOn, string reason, CancellationToken ct = default)
+    public async Task RemoveBlackOperationsTaskDependencyAsync(Guid operationId, Guid taskId, Guid dependsOn, string reason, DateTimeOffset expectedUpdatedAt, CancellationToken ct = default)
     {
         using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post,
             $"black-ops/operations/{operationId:D}/tasks/{taskId:D}/dependencies/{dependsOn:D}/remove",
-            JsonContent.Create(new { dependsOn, reason }), ct);
+            JsonContent.Create(new { dependsOn, reason, expectedUpdatedAt }), ct);
     }
 
 	public async Task<AdminUserSearchPage> SearchAdminUsersAsync(string query, int page = 1, int pageSize = 25,

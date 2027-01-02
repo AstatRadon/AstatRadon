@@ -4717,15 +4717,18 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/depend
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var auth=ctx.Request.Headers.Authorization.ToString(); if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
     var reason=AstatRadon.Core.Diagnostics.ReportPreflight.NormalizeReason(request.Reason); if(request.DependsOn==Guid.Empty||reason is null||reason.Length is <8 or >500)return Results.BadRequest(new{error="invalid_black_ops_task_dependency"});
+    if (request.ExpectedUpdatedAt is null || request.ExpectedUpdatedAt.Value == default) return Results.BadRequest(new { error = "expected_task_version_required" });
     var actor=await SignedInAccountId(db,ctx,ct); if(actor is null)return Results.Unauthorized(); if(!await BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,"ManageTasks",ct))return Results.StatusCode(403);
     await using var connection=await db.OpenConnectionAsync(ct); await using var transaction=await connection.BeginTransactionAsync(ct);
     string? operationStatus;
     await using(var lockOperation=new NpgsqlCommand("SELECT o.status FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 AND m.member_role='lead' WHERE o.id=$1 FOR UPDATE OF o",connection,transaction)){Add(lockOperation,operationId,actor.Value);operationStatus=await lockOperation.ExecuteScalarAsync(ct) as string;}
     if(operationStatus is null)return Results.StatusCode(403); if(operationStatus=="closed")return Results.Conflict(new{error="black_ops_operation_closed"});
     await using(var validate=new NpgsqlCommand("SELECT status FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND id=$2 FOR UPDATE",connection,transaction)){Add(validate,operationId,taskId);if(await validate.ExecuteScalarAsync(ct) as string!="open")return Results.Conflict(new{error="black_ops_task_dependency_target_must_be_open"});}
+    await using(var version=new NpgsqlCommand("SELECT updated_at FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND id=$2",connection,transaction)){Add(version,operationId,taskId);if(await version.ExecuteScalarAsync(ct) is not DateTime updated || updated != request.ExpectedUpdatedAt.Value.UtcDateTime)return Results.Conflict(new{error="black_ops_task_changed_reload_required"});}
     await using(var cycle=new NpgsqlCommand(""" WITH RECURSIVE prerequisites(id) AS (SELECT $3::uuid UNION SELECT d.depends_on FROM astatradon.black_ops_operation_task_dependencies d JOIN prerequisites p ON d.task=p.id WHERE d.operation=$1) SELECT EXISTS(SELECT 1 FROM prerequisites WHERE id=$2) """,connection,transaction)){Add(cycle,operationId,taskId,request.DependsOn);if(await cycle.ExecuteScalarAsync(ct) is true)return Results.Conflict(new{error="black_ops_task_dependency_cycle"});}
     await using(var existing=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_task_dependencies WHERE operation=$1 AND task=$2 AND depends_on=$3)",connection,transaction)){Add(existing,operationId,taskId,request.DependsOn);if(await existing.ExecuteScalarAsync(ct) is true)return Results.Conflict(new{error="black_ops_task_dependency_exists"});}
     await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_task_dependencies(operation,task,depends_on,created_by) SELECT $1,$2,$3,$4 WHERE EXISTS(SELECT 1 FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND id=$2) AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND id=$3) ON CONFLICT DO NOTHING",connection,transaction)){Add(insert,operationId,taskId,request.DependsOn,actor.Value);if(await insert.ExecuteNonQueryAsync(ct)!=1)return Results.BadRequest(new{error="black_ops_task_dependency_must_be_distinct_member_of_operation"});}
+    await using(var touch=new NpgsqlCommand("UPDATE astatradon.black_ops_operation_tasks SET updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond') WHERE operation=$1 AND id=$2",connection,transaction)){Add(touch,operationId,taskId);await touch.ExecuteNonQueryAsync(ct);}
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'task_dependency_added',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"Task {taskId:D} depends on task {request.DependsOn:D}: {reason}");await audit.ExecuteNonQueryAsync(ct);}
     await transaction.CommitAsync(ct);ctx.Response.Headers.CacheControl="no-store";return Results.Created($"/black-ops/operations/{operationId:D}/tasks/{taskId:D}/dependencies",new{taskId,dependsOn=request.DependsOn});
 });
@@ -4766,6 +4769,11 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/depend
         if (reader.GetBoolean(1))
             return Results.Conflict(new { error = "black_ops_independent_review_dependency_required" });
     }
+    await using (var version = new NpgsqlCommand("SELECT updated_at FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND id=$2", connection, transaction)) {
+        Add(version, operationId, taskId);
+        if (await version.ExecuteScalarAsync(ct) is not DateTime updated || request.ExpectedUpdatedAt is null || updated != request.ExpectedUpdatedAt.Value.UtcDateTime)
+            return Results.Conflict(new { error = "black_ops_task_changed_reload_required" });
+    }
     await using (var protection = new NpgsqlCommand("""
         SELECT template_protected FROM astatradon.black_ops_operation_task_dependencies
         WHERE operation=$1 AND task=$2 AND depends_on=$3
@@ -4781,6 +4789,9 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/depend
         """, connection, transaction)) {
         Add(remove, operationId, taskId, dependsOn);
         if (await remove.ExecuteNonQueryAsync(ct) != 1) return Results.NotFound();
+    }
+    await using (var touch = new NpgsqlCommand("UPDATE astatradon.black_ops_operation_tasks SET updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond') WHERE operation=$1 AND id=$2", connection, transaction)) {
+        Add(touch, operationId, taskId); await touch.ExecuteNonQueryAsync(ct);
     }
     await using (var audit = new NpgsqlCommand("""
         INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail)
@@ -6743,7 +6754,7 @@ record BlackOperationsTaskStatusRequest(string? Status,string? Reason,string? Re
 record BlackOperationsTaskAssigneeRequest(Guid? AssignedTo,string? Reason,DateTimeOffset? ExpectedUpdatedAt);
 record BlackOperationsTaskPriorityRequest(int Priority,string? Reason,DateTimeOffset? ExpectedUpdatedAt);
 record BlackOperationsTaskDueDateRequest(DateTimeOffset? DueAt,string? Reason,DateTimeOffset? ExpectedUpdatedAt);
-record BlackOperationsTaskDependencyRequest(Guid DependsOn,string? Reason);
+record BlackOperationsTaskDependencyRequest(Guid DependsOn,string? Reason,DateTimeOffset? ExpectedUpdatedAt = null);
 record BlackOperationsTaskTemplateRequest(string? TemplateId, AstatRadon.Core.Tools.CustomWorkflowStep[]? Steps = null, Guid? RequestId = null);
 record BlackOperationsApprovalRequest(string? Reason);
 record BlackOperationsApprovalDecisionRequest(string? Decision,string? Reason);
