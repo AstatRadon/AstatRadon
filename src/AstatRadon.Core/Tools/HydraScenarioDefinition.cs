@@ -14,7 +14,7 @@ public sealed record HydraScenarioDefinition(string Name, IReadOnlyList<RedTeamT
     public static HydraScenarioDefinition ParseJson(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
-        if (json.Length > 16_384)
+        if (json.Length > 16_384 || AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(json) || System.Text.Encoding.UTF8.GetByteCount(json) > 16_384)
             throw new ArgumentException("HYDRA scenario JSON exceeds 16 KiB.", nameof(json));
 
         HydraScenarioDefinition? definition;
@@ -47,7 +47,7 @@ public sealed record HydraScenarioDefinition(string Name, IReadOnlyList<RedTeamT
     {
         ArgumentNullException.ThrowIfNull(definition);
         var name = definition.Name?.Trim() ?? string.Empty;
-        if (name.Length is < 1 or > 100 || definition.Name?.Any(char.IsControl) == true)
+        if (name.Length is < 1 or > 100 || definition.Name?.Any(char.IsControl) == true || AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(name))
             throw new ArgumentException("HYDRA scenario name must contain 1 to 100 characters.", nameof(definition));
         if (definition.Steps is null || definition.Steps.Count is < 2 or > 12)
             throw new ArgumentException("HYDRA scenarios must contain 2 to 12 discussion steps.", nameof(definition));
@@ -64,7 +64,10 @@ public sealed record HydraScenarioDefinition(string Name, IReadOnlyList<RedTeamT
             if (string.IsNullOrWhiteSpace(step.TechniqueName) || step.TechniqueName.Trim().Length > 120 ||
                 string.IsNullOrWhiteSpace(step.SyntheticEvent) || step.SyntheticEvent.Trim().Length > 400 ||
                 string.IsNullOrWhiteSpace(step.ReviewPrompt) || step.ReviewPrompt.Trim().Length > 400 ||
-                step.TechniqueName.Any(char.IsControl) || step.SyntheticEvent.Any(char.IsControl) || step.ReviewPrompt.Any(char.IsControl))
+                step.TechniqueName.Any(char.IsControl) || step.SyntheticEvent.Any(char.IsControl) || step.ReviewPrompt.Any(char.IsControl) ||
+                AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(step.TechniqueName) ||
+                AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(step.SyntheticEvent) ||
+                AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(step.ReviewPrompt))
                 throw new ArgumentException("Название шага должно содержать 1–120 символов, событие и вопрос — 1–400.", nameof(definition));
 
             steps.Add(new(techniqueId.ToUpperInvariant(), step.TechniqueName.Trim(), step.SyntheticEvent.Trim(), step.ReviewPrompt.Trim()));

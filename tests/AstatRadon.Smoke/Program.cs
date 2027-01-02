@@ -2483,6 +2483,10 @@ foreach (var (bytes, expected) in new (byte[], string)[] {
     try { _ = HydraScenarioFile.ReadAsync(stream).GetAwaiter().GetResult(); throw new InvalidOperationException("Invalid HYDRA file accepted."); }
     catch (ArgumentException ex) { Check(ex.Message.Contains(expected), "HYDRA import reports the correct validation error"); }
 }
+try { _ = HydraScenarioDefinition.ParseJson(customHydraJson.Replace("Phishing", "Phishing\u202E")); throw new Exception("Hidden HYDRA formatting accepted."); }
+catch (ArgumentException) { }
+try { _ = HydraScenarioDefinition.ParseJson(customHydraJson + new string('я', 9000)); throw new Exception("Oversized UTF-8 HYDRA JSON accepted."); }
+catch (ArgumentException) { }
 var customHydraDefinition = HydraScenarioDefinition.ParseJson(customHydraJson);
 bool controlHydraRejected = false;
 try { _ = HydraScenarioDefinition.Validate(customHydraDefinition with { Name = "Scenario\nInjected" }); }
