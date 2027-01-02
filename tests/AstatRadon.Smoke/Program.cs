@@ -4991,6 +4991,11 @@ Check(SpectreCaptureComparer.Compare(spectreFixture, spectreFixture with { Traff
 Check(comparison.BeforePacketsPerSecond == 3.0 / 120 && comparison.AfterPacketsPerSecond == 2.0 / 120,
     "SPECTRE normalizes observed packet rates by each capture span");
 var spectreAssessmentJson = SpectreObservedSignals.ExportAssessment(spectreFixture, new string('a',64), DateTimeOffset.UnixEpoch);
+var limitedAssessment = SpectreObservedSignals.ExportAssessment(spectreFixture with { TruncatedPacketCount = 2, UnclassifiedPacketCount = 3, SummaryTimestampsIncomplete = true }, new string('a',64), DateTimeOffset.UnixEpoch);
+Check(limitedAssessment.Contains("\"TruncatedPacketCount\": 2") && limitedAssessment.Contains("\"UnclassifiedPacketCount\": 3") &&
+      limitedAssessment.Contains("\"SummaryTimestampsIncomplete\": true") &&
+      !SpectreObservedSignals.VerifyAssessment(limitedAssessment, spectreFixture, new string('a',64)),
+    "SPECTRE assessment includes capture quality limitations");
 Check(SpectreObservedSignals.VerifyAssessment(spectreAssessmentJson, spectreFixture, new string('a',64)) &&
       !SpectreObservedSignals.VerifyAssessment(spectreAssessmentJson.Replace("astatradon.spectre.assessment.v1","modified"), spectreFixture, new string('a',64)) &&
       !SpectreObservedSignals.VerifyAssessment(spectreAssessmentJson, spectreFixture, new string('b',64)),

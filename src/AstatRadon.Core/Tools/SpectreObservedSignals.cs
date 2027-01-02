@@ -20,11 +20,14 @@ public static class SpectreObservedSignals
                 limitation = g.First().Limitation }).ToArray();
         return System.Text.Json.JsonSerializer.Serialize(new
         {
-            schema = "astatradon.spectre.assessment.v1",
+            schema = "astatradon.spectre.assessment.v2",
             assessedAtUtc = assessedAt.ToUniversalTime(),
             captureSha256 = captureHash.ToUpperInvariant(),
             report.PacketCount,
             report.SummaryPacketCount,
+            report.TruncatedPacketCount,
+            report.UnclassifiedPacketCount,
+            report.SummaryTimestampsIncomplete,
             report.DistinctSummaryLimitReached,
             report.TrafficTimelineTruncated,
             categories,
