@@ -5123,7 +5123,7 @@ Check(assessmentJson.Contains("Ошибка DNS") == false && !assessmentJson.Co
     assessmentJson.Contains(new string('B', 64)), "SPECTRE assessment exports hash without queried names");
 using (var assessmentDoc = JsonDocument.Parse(assessmentJson))
     Check(assessmentDoc.RootElement.GetProperty("categories").GetArrayLength() == 2 &&
-        assessmentDoc.RootElement.GetProperty("schema").GetString() == "astatradon.spectre.assessment.v1",
+        assessmentDoc.RootElement.GetProperty("schema").GetString() == "astatradon.spectre.assessment.v3",
         "SPECTRE assessment exports aggregate categories");
 var observedSignals = SpectreObservedSignals.Evaluate(signalFixture);
 Check(observedSignals.Count == 2 && observedSignals.All(s => s.Limitation.Length > 0),
@@ -5186,7 +5186,7 @@ Check(limitedAssessment.Contains("\"TruncatedPacketCount\": 2") && limitedAssess
       !SpectreObservedSignals.VerifyAssessment(limitedAssessment, spectreFixture, new string('a',64)),
     "SPECTRE assessment includes capture quality limitations");
 Check(SpectreObservedSignals.VerifyAssessment(spectreAssessmentJson, spectreFixture, new string('a',64)) &&
-      !SpectreObservedSignals.VerifyAssessment(spectreAssessmentJson.Replace("astatradon.spectre.assessment.v1","modified"), spectreFixture, new string('a',64)) &&
+      !SpectreObservedSignals.VerifyAssessment(spectreAssessmentJson.Replace("astatradon.spectre.assessment.v3","modified"), spectreFixture, new string('a',64)) &&
       !SpectreObservedSignals.VerifyAssessment(spectreAssessmentJson, spectreFixture, new string('b',64)),
     "SPECTRE verifies assessment contents and capture hash");
 using (var bounded = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{}")))
