@@ -2859,6 +2859,15 @@ try { IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, new(1, 
 catch (ArgumentException) { }
 try { IncidentResponsePlan.Summarize("Fixture incident", decidedOptions, new(0, "")); throw new InvalidOperationException("Empty rationale accepted."); }
 catch (ArgumentException) { }
+foreach (var unsafeText in new[] { "hidden\u202Etext", "hidden\u200Btext", "line\u2028break", "bad\uD800text" })
+{
+    try
+    {
+        IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { EvidenceReference = unsafeText }]);
+        throw new InvalidOperationException("Unsafe evidence reference accepted.");
+    }
+    catch (ArgumentException) { }
+}
 var responseSummary = IncidentResponsePlan.Summarize("Fixture incident", [responseOption]);
 Check(responseSummary.Contains("Восстановление не проверено") && responseSummary.Contains("Owned workstation"), "NEMESIS identifies incomplete recovery verification");
 Check(IncidentResponsePlan.Summarize("Fixture incident", [responseOption with { Authorized = false }]).Contains("Нет подтверждения полномочий"), "NEMESIS flags unconfirmed authorization");

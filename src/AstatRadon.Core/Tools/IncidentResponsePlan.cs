@@ -252,7 +252,9 @@ public static class IncidentResponsePlan
     }
 
     // Keep manually entered fields on a single line when exported to a report.
-    private static bool HasControlCharacters(string value) => value.Any(char.IsControl);
+    private static bool HasControlCharacters(string value) => value.Any(char.IsControl) ||
+        AstatRadon.Core.Diagnostics.ReportPreflight.HasUnsafeText(value) ||
+        value.Contains('\u0085') || value.Contains('\u2028') || value.Contains('\u2029');
     public static string Summarize(string incident, IReadOnlyList<ResponseOption> options, ResponseDecision? decision = null)
     {
         ArgumentNullException.ThrowIfNull(options);
