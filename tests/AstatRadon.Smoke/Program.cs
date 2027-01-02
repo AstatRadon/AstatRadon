@@ -6563,6 +6563,16 @@ static async Task VerifyShadowAndVaultReceiptsAsync()
     try { _ = usage.AssessBackupSet([usageExport.RootElement, usageExport.RootElement]); }
     catch (InvalidDataException) { duplicateBackupRejected = true; }
     Check(duplicateBackupRejected, "Black Vault rejects duplicate backup inventory exports");
+    var reordered = System.Text.Json.Nodes.JsonNode.Parse(usage.Export(DateTimeOffset.UnixEpoch))!;
+    var reorderedKeys = reordered["keys"]!.AsArray();
+    var firstKey = reorderedKeys[0]!.DeepClone();
+    reorderedKeys.RemoveAt(0);
+    reorderedKeys.Add(firstKey);
+    using var reorderedInventory = JsonDocument.Parse(reordered.ToJsonString());
+    bool reorderedRejected = false;
+    try { _ = usage.AssessBackupSet([usageExport.RootElement, reorderedInventory.RootElement]); }
+    catch (InvalidDataException) { reorderedRejected = true; }
+    Check(reorderedRejected, "Black Vault rejects duplicate inventories with reordered keys");
     var duplicateFieldJson = usage.Export(DateTimeOffset.UnixEpoch).Replace("\"format\":", "\"format\":\"astatradon-black-vault-key-usage-v1\",\"format\":");
     using var duplicateFieldInventory = JsonDocument.Parse(duplicateFieldJson);
     bool duplicateFieldRejected = false;

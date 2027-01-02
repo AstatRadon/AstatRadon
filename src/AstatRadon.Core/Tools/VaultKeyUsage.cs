@@ -29,9 +29,15 @@ public sealed record VaultKeyUsage(string ActiveKeyId, IReadOnlyList<VaultKeyEnt
         var fingerprints = new HashSet<string>(StringComparer.Ordinal);
         var parsed = selected.Select(root =>
         {
-            ReadExportTime(root);
-            // Reformatting an identical export must not inflate backup coverage.
-            var normalized = JsonSerializer.Serialize(root);
+            var observed = ReadExportTime(root);
+            var inventory = Parse(root);
+            // Compare inventory content independently of JSON property and key order.
+            var normalized = JsonSerializer.Serialize(new
+            {
+                observedAtUtc = observed.ToUniversalTime(),
+                inventory.ActiveKeyId,
+                keys = inventory.Keys.OrderBy(k => k.KeyId, StringComparer.Ordinal)
+            });
             var fingerprint = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(normalized)));
             if (!fingerprints.Add(fingerprint))
                 throw new InvalidDataException("Одна и та же сводка резервной копии выбрана повторно.");
