@@ -1085,6 +1085,12 @@ Check(!comparison.SameResult && comparison.FirstDifferentCharacter == 2 &&
       ToolExecutionComparison.Compare(comparisonFirst, comparisonFirst).SameResult &&
       ToolExecutionComparison.Compare(comparisonFirst, comparisonSecond with { Result = "41x", ResultCharacters = 3 }).FirstDifferentCharacter == 3,
     "Tool result comparison identifies changes and length differences");
+var recipeEarlier = comparisonFirst with { OperationId = "text.recipe", TransformationSteps = [new("hex.encode", 1, 2)] };
+var recipeLater = recipeEarlier with { TransformationSteps = [new("hex.encode", 1, 2) { ElapsedMilliseconds = 5 }, new("json.pretty", 2, 2)] };
+var recipeDiff = ToolExecutionComparison.Compare(recipeEarlier, recipeLater);
+Check(recipeDiff.SameResult && recipeDiff.StepDifferences.Count == 2 &&
+      recipeDiff.StepDifferences[0].Later!.ElapsedMilliseconds == 5 && recipeDiff.StepDifferences[1].Earlier is null,
+    "Tool comparison identifies changed timing and added recipe steps");
 bool mismatchedOperationRejected = false;
 try { _ = ToolExecutionComparison.Compare(comparisonFirst, comparisonSecond with { OperationId = "hex.decode" }); }
 catch (ArgumentException) { mismatchedOperationRejected = true; }

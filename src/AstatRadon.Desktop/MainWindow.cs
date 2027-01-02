@@ -3672,6 +3672,10 @@ public sealed class MainWindow : Window
                 var later = await PickResultAsync("Выберите второй результат.");
                 if (later is null) return;
                 var comparison = ToolExecutionComparison.Compare(earlier, later);
+                string DescribeStep(TransformationStepResult? step) => step is null ? "нет шага" :
+                    $"{step.OperationId} · {step.InputCharacters} → {step.OutputCharacters} · {step.ElapsedMilliseconds:F1} мс";
+                var stepDetails = string.Join("\n", comparison.StepDifferences.Select(d =>
+                    $"Шаг {d.Position}: {DescribeStep(d.Earlier)} → {DescribeStep(d.Later)}"));
                 var dialog = new ContentDialog
                 {
                     RequestedTheme = ElementTheme.Dark, XamlRoot = Content.XamlRoot,
@@ -3681,6 +3685,7 @@ public sealed class MainWindow : Window
                             (comparison.SameResult ? "Результаты совпадают." : $"Первое различие в позиции {comparison.FirstDifferentCharacter}.") +
                             $"\nСимволов: {comparison.EarlierCharacters} → {comparison.LaterCharacters}\n" +
                             $"Время: {comparison.EarlierMilliseconds?.ToString("F1") ?? "нет данных"} → {comparison.LaterMilliseconds?.ToString("F1") ?? "нет данных"} мс\n" +
+                            (stepDetails.Length == 0 ? "" : "Изменения шагов:\n" + stepDetails + "\n") +
                             "Файлы не подписаны. Подлинность не подтверждена." }
                 };
                 await dialog.ShowAsync();
