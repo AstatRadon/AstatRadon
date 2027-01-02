@@ -1078,6 +1078,17 @@ foreach (var xmlOperation in new[] { "xml.pretty", "xml.validate" })
         "XML tool rejects DTD in validation");
 }
 var stages = new List<ToolRunStage>();
+var comparisonFirst = ToolExecutionResult.FromResult("hex.encode", 1, "41", DateTimeOffset.UtcNow);
+var comparisonSecond = ToolExecutionResult.FromResult("hex.encode", 1, "42", DateTimeOffset.UtcNow);
+var comparison = ToolExecutionComparison.Compare(comparisonFirst, comparisonSecond);
+Check(!comparison.SameResult && comparison.FirstDifferentCharacter == 2 &&
+      ToolExecutionComparison.Compare(comparisonFirst, comparisonFirst).SameResult &&
+      ToolExecutionComparison.Compare(comparisonFirst, comparisonSecond with { Result = "41x", ResultCharacters = 3 }).FirstDifferentCharacter == 3,
+    "Tool result comparison identifies changes and length differences");
+bool mismatchedOperationRejected = false;
+try { _ = ToolExecutionComparison.Compare(comparisonFirst, comparisonSecond with { OperationId = "hex.decode" }); }
+catch (ArgumentException) { mismatchedOperationRejected = true; }
+Check(mismatchedOperationRejected, "Tool result comparison rejects different operations");
 var sessionResult = await ToolExecutionSession.RunAsync("hex.encode", "A", new InlineProgress<ToolRunProgress>(p => stages.Add(p.Stage)));
 Check(sessionResult.Result == "41" && stages.SequenceEqual(new[] { ToolRunStage.Validating, ToolRunStage.Running, ToolRunStage.Completed }),
     "Tool execution session reports ordered lifecycle stages and returns structured output");

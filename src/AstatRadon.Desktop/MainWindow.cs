@@ -3652,6 +3652,42 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Не удалось открыть результат: " + Explain(ex); }
         }));
+        resultActions.Children.Add(Button("Сравнить результаты JSON…", async () =>
+        {
+            try
+            {
+                async Task<ToolExecutionResult?> PickResultAsync(string prompt)
+                {
+                    status.Text = prompt;
+                    var picker = new FileOpenPicker();
+                    picker.FileTypeFilter.Add(".json");
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var file = await picker.PickSingleFileAsync();
+                    if (file is null) return null;
+                    using var stream = await file.OpenStreamForReadAsync();
+                    return await ToolExecutionArchive.ImportAsync(stream);
+                }
+                var earlier = await PickResultAsync("Выберите первый результат.");
+                if (earlier is null) return;
+                var later = await PickResultAsync("Выберите второй результат.");
+                if (later is null) return;
+                var comparison = ToolExecutionComparison.Compare(earlier, later);
+                var dialog = new ContentDialog
+                {
+                    RequestedTheme = ElementTheme.Dark, XamlRoot = Content.XamlRoot,
+                    Title = "Сравнение результатов", CloseButtonText = "Закрыть",
+                    Content = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 450,
+                        Text = $"{comparison.OperationId}\n" +
+                            (comparison.SameResult ? "Результаты совпадают." : $"Первое различие в позиции {comparison.FirstDifferentCharacter}.") +
+                            $"\nСимволов: {comparison.EarlierCharacters} → {comparison.LaterCharacters}\n" +
+                            $"Время: {comparison.EarlierMilliseconds?.ToString("F1") ?? "нет данных"} → {comparison.LaterMilliseconds?.ToString("F1") ?? "нет данных"} мс\n" +
+                            "Файлы не подписаны. Подлинность не подтверждена." }
+                };
+                await dialog.ShowAsync();
+                status.Text = "Сравнение завершено.";
+            }
+            catch (Exception ex) { status.Text = "Не удалось сравнить результаты: " + Explain(ex); }
+        }));
         resultActions.Children.Add(Button("Цепочка преобразований…", async () =>
         {
             var steps = new List<string> { "base64.decode", "json.pretty" };
