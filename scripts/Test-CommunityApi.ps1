@@ -2896,10 +2896,19 @@ END
     $nextStep=[int64][Math]::Floor([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()/30)+1;if($nextStep -le $restoredKeyStep){$nextStep=$restoredKeyStep+1};$freshCode=Get-Totp $totpSecret $nextStep
     $totpLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$freshCode;deviceName='Password MFA device';operatingSystem='Test Linux';appVersion='api-fixture'}|ConvertTo-Json -Compress)
     if(!$totpLogin.accessToken){throw 'Valid TOTP did not issue a session.'}
+    $verifiedDigest=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($totpLogin.accessToken))).ToLowerInvariant()
+    if((Read-Sql "SELECT count(*) FROM astatradon.sessions WHERE access=decode('$verifiedDigest','hex') AND mfa_verified_at IS NOT NULL") -ne '1'){throw 'Successful MFA login did not mark its session.'}
+    Invoke-Sql "UPDATE astatradon.sessions SET mfa_verified_at=NULL WHERE account='$fixtureId' AND access=decode('$accessHash','hex')"
+    $preMfaAccess=Invoke-RestMethod ($base+'account/black-ops/access') -SkipCertificateCheck -Headers $headers
+    if($preMfaAccess.enabled){throw 'A session created before MFA enrollment gained BLACK OPS access.'}
+    Write-Output 'PASS MFA login records session proof and enrollment does not upgrade older sessions'
     $passwordHistory=Invoke-RestMethod ($base+'account/security/login-history') -SkipCertificateCheck -Headers @{Authorization='Bearer '+$totpLogin.accessToken}
     if(@($passwordHistory.items|Where-Object {$_.loginType -eq 'password' -and $_.deviceName -eq 'Password MFA device' -and $_.operatingSystem -eq 'Test Linux' -and $_.appVersion -eq 'api-fixture'}).Count -ne 1){throw 'Password/TOTP login history did not retain supplied device metadata.'}
     Write-Output 'PASS password/TOTP login metadata is recorded in security history'
-    Invoke-WebRequest ($base+'auth/logout') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$totpLogin.refreshToken}|ConvertTo-Json -Compress)|Out-Null
+    $verifiedRotation=Invoke-RestMethod ($base+'auth/refresh') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$totpLogin.refreshToken}|ConvertTo-Json -Compress)
+    $verifiedRotationDigest=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($verifiedRotation.accessToken))).ToLowerInvariant()
+    if((Read-Sql "SELECT count(*) FROM astatradon.sessions WHERE access=decode('$verifiedRotationDigest','hex') AND mfa_verified_at IS NOT NULL") -ne '1'){throw 'Refresh lost verified MFA proof.'}
+    Invoke-WebRequest ($base+'auth/logout') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$verifiedRotation.refreshToken}|ConvertTo-Json -Compress)|Out-Null
     $totpReplay=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$freshCode}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $totpReplay 401 'TOTP replay rejected'
     $recoveryCode=$mfaConfirm.recoveryCodes[0]
@@ -3593,6 +3602,8 @@ END
     $manualAward=Invoke-WebRequest ($base+'account/admin/achievements/'+$fixtureId) -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{code='bug_hunter';reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $manualAward 403 'Manual achievement Owner-only'
     $rotated=Invoke-RestMethod ($base+'auth/refresh') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$refresh}|ConvertTo-Json)
+    $rotatedDigest=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($rotated.accessToken))).ToLowerInvariant()
+    if((Read-Sql "SELECT count(*) FROM astatradon.sessions WHERE access=decode('$rotatedDigest','hex') AND mfa_verified_at IS NULL") -ne '1'){throw 'Refresh upgraded an unverified session.'}
     if(!$rotated.accessToken -or !$rotated.refreshToken -or $rotated.refreshToken -eq $refresh){throw 'Refresh did not rotate the session credentials.'};Write-Output 'PASS refresh token rotation'
     $oldAccessHeaders=$headers
     $headers=@{Authorization='Bearer '+$rotated.accessToken}
