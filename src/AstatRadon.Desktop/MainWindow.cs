@@ -11480,7 +11480,11 @@ try {
                                 var file = await picker.PickSaveFileAsync();
                                 if (file is null) return;
                                 await FileIO.WriteTextAsync(file, json);
-                                status.Text = "Отчёт о сроках сохранён. Полнота выборки указана в файле.";
+                                using var saved = await file.OpenStreamForReadAsync();
+                                var savedJson = await BoundedJsonReader.ReadAsync(saved, maximumBytes: 4_000_000);
+                                status.Text = WorkflowDeadlineReport.Verify(savedJson, operation.Id, analysisTasks, taskDeadlines, tasksMayBeIncomplete)
+                                    ? "Отчёт о сроках сохранён и сверён с текущей выборкой."
+                                    : "Файл записан, но сверка с текущей выборкой не пройдена.";
                             }
                             catch (Exception ex) { status.Text = "Экспорт проверки сроков не выполнен: " + Explain(ex); }
                         }));
