@@ -8677,13 +8677,16 @@ try {
                         }
                         var picker = new FileSavePicker { SuggestedFileName = $"black-ops-operation-{operation.Id:N}-report" };
                         picker.FileTypeChoices.Add("Markdown", [".md"]);
+                        picker.FileTypeChoices.Add("Хронология CSV", [".csv"]);
                         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                         var file = await picker.PickSaveFileAsync();
                         if (file is null) return;
-                        await FileIO.WriteTextAsync(file, reportText);
+                        var exportText = file.FileType.Equals(".csv", StringComparison.OrdinalIgnoreCase)
+                            ? AstatRadon.Core.Diagnostics.ReportTimelineCsv.Export(reconciledTimeline.Entries) : reportText;
+                        await FileIO.WriteTextAsync(file, exportText);
                         using (var savedReport = await file.OpenStreamForReadAsync())
                         {
-                            var expected = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reportText)));
+                            var expected = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(exportText)));
                             if (!await AstatRadon.Core.Diagnostics.ReportContentIntegrity.VerifyExportAsync(savedReport, expected, maximumBytes: 4_000_000))
                                 throw new IOException("Saved report integrity check failed.");
                         }
