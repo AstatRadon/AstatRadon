@@ -26,7 +26,7 @@ public static partial class ToolEngine
 
 	private static readonly UTF8Encoding Utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-	public static IReadOnlyList<ToolOperation> Operations { get; } = Array.AsReadOnly(new ToolOperation[44]
+	public static IReadOnlyList<ToolOperation> Operations { get; } = Array.AsReadOnly(new ToolOperation[45]
 	{
 		new ToolOperation("recon.dns", "Разведка", "DNS: адреса домена"),
 		new ToolOperation("recon.ip", "Разведка", "Разбор IP-адреса"),
@@ -44,6 +44,7 @@ public static partial class ToolEngine
 		new ToolOperation("sha1", "Анализ", "SHA-1 · устаревший"),
 		new ToolOperation("md5", "Анализ", "MD5 · устаревший"),
 		new ToolOperation("analyze", "Анализ", "Статистика текста"),
+		new ToolOperation("exiftool.import", "Анализ", "Импорт ExifTool JSON", MaximumInputCharacters: 262144),
 		new ToolOperation("base64.encode", "Кодинг", "Текст → Base64"),
 		new ToolOperation("base64.decode", "Кодинг", "Base64 → Текст"),
 		new ToolOperation("hex.encode", "Кодинг", "Текст → Hex"),
@@ -89,7 +90,11 @@ public static partial class ToolEngine
 		{
 			switch (operation)
 			{
-				case "json.csv":
+				case "exiftool.import":
+                    try { _ = ExifToolJsonImport.Parse(Encoding.UTF8.GetBytes(input)); }
+                    catch (ArgumentException ex) { return ToolInputValidationResult.Invalid(ex.Message); }
+                    break;
+                case "json.csv":
                     try { _ = CsvTable.FromJson(input, cancellation); }
                     catch (Exception ex) when (ex is FormatException or JsonException) { return ToolInputValidationResult.Invalid(ex.Message); }
                     break;
@@ -187,6 +192,7 @@ public static partial class ToolEngine
 			{
 				WriteIndented = true
 			}), 
+			"exiftool.import" => JsonSerializer.Serialize(ExifToolJsonImport.Parse(bytes), new JsonSerializerOptions { WriteIndented = true }),
 			"analyze" => Analyze(input, bytes.Length), 
 			"network.interfaces" => NetworkInterfaces(), 
 			"recon.ip" => AnalyzeIp(input), 

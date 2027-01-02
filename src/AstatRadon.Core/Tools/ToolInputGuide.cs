@@ -9,6 +9,7 @@ public static class ToolInputGuides
         ArgumentNullException.ThrowIfNull(operation);
         var (description, example) = operation.Id switch
         {
+            "exiftool.import" => ("JSON-массив ExifTool. Пути и координаты исключаются.", """[{"FileType":"JPEG","ImageWidth":640,"ImageHeight":480}]"""),
             "bytes" => ("Количество случайных байтов от 1 до 65 536.", "32"),
             "base64.decode" => ("Строка Base64 с кодированным текстом UTF-8.", "SGVsbG8="),
             "hex.decode" => ("Шестнадцатеричные байты UTF-8, по две цифры на байт.", "48656C6C6F"),

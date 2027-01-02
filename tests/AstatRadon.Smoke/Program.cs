@@ -1050,6 +1050,12 @@ Check(ToolAvailabilityDisplayText.Label("nmap_oem_required").Contains("OEM-ра�
       ToolAvailabilityDisplayText.Label("nmap_oem_required").Contains("Npcap не включается", StringComparison.Ordinal),
     "Arsenal reports the exact Nmap OEM/Npcap distribution blocker instead of exposing an unavailable scanner as runnable");
 
+var exifEngineInput = """[{"SourceFile":"private.jpg","FileType":"JPEG","ImageWidth":640}]""";
+var exifEngineOutput = ToolEngine.Execute("exiftool.import", exifEngineInput);
+Check(ToolEngine.ValidateInput("exiftool.import", exifEngineInput).IsValid &&
+      !exifEngineOutput.Contains("private.jpg") && exifEngineOutput.Contains("640") &&
+      !ToolEngine.ValidateInput("exiftool.import", "[]").IsValid,
+    "Common tool engine validates and imports ExifTool reports without source paths");
 Check(ToolEngine.Operations.All(op => ToolInputGuides.For(op) is { MaximumCharacters: > 0 } guide &&
       guide.Required == op.RequiresInput && !string.IsNullOrWhiteSpace(guide.Description)) &&
       ToolInputGuides.For(ToolEngine.Operations.Single(op => op.Id == "hex.decode")).Example == "48656C6C6F",
